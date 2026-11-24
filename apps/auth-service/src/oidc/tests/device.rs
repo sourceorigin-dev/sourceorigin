@@ -452,11 +452,12 @@ async fn reporting_a_device_approval_withdraws_its_consent() {
 }
 
 /// Guessing user codes is throttled: a browser's lookups are counted, whatever
-/// they find, and refused past ten a minute.
+/// they find, and refused past ten a minute, each refusal a `throttled` row.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn guessing_user_codes_is_throttled() {
     let flow = device_flow(false).await;
+    let analytics = sourceorigin_telemetry::analytics::AnalyticsCapture::start();
     for _ in 0..10 {
         let guess = flow.device_page("BCDF-GHJK", None).await;
         assert_eq!(guess.status(), StatusCode::NOT_FOUND);
@@ -466,5 +467,9 @@ async fn guessing_user_codes_is_throttled() {
     assert!(
         html(throttled).await.contains("Too many codes tried."),
         "the page says why"
+    );
+    assert_eq!(
+        analytics.rows("throttled"),
+        [serde_json::json!({"category": "device"})]
     );
 }

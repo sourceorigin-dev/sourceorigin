@@ -5,7 +5,8 @@ server, and read it when you need to: sign in to its pages, query a table, and
 check how much disk it uses.
 
 Every environment and preview runs `clickhouse`, beside `postgres`, from
-`infra/piqueld.toml`. Auth writes its [signals](../architecture/analytics.md) there.
+`infra/piqueld.toml`. Auth and sourceorigin.dev's web server write their
+[signals](../architecture/analytics.md) there.
 A deployment starts it before auth and waits for it to be healthy, so
 `migrate` can create its tables: while it is down, deployments wait for it too.
 A `migrate` that can't read its analytics variables, can't reach it, or can't
@@ -82,7 +83,7 @@ caps its memory at three quarters of the container's 1 GiB.
 | User | Password | Used by | Allowed to |
 | --- | --- | --- | --- |
 | `sourceorigin` | `analytics-password` | the `migrate` job, and you on its pages | everything, and managing users |
-| `sourceorigin_writer` | `analytics-writer-password` | `auth` | insert rows |
+| `sourceorigin_writer` | `analytics-writer-password` | `auth`, `web` | insert rows, into any table |
 
 The image configures `sourceorigin` from the password it mounts each time
 ClickHouse starts, so regenerating `analytics-password` takes effect on the
