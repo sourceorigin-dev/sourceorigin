@@ -722,3 +722,14 @@ async fn resource_commands_run_the_admin_operations() {
     let gone = service.find_resource(&operator(), &identifier).await;
     assert!(gone.is_err(), "{gone:?}");
 }
+
+/// `migrate` creates every analytics table auth declares, as ClickHouse takes
+/// its declaration.
+#[tokio::test]
+#[ignore = "needs TEST_ANALYTICS_URL, a scratch ClickHouse: run `just analytics test`"]
+async fn every_analytics_table_migrates() {
+    Store::test()
+        .migrate(ANALYTICS_TABLES, None)
+        .await
+        .expect("migrated");
+}
