@@ -48,6 +48,7 @@ impl RequestContext {
             browser: Browser::Firefox,
             platform: Platform::Linux,
         },
+        gpc: false,
     };
 
     /// The context of a request from `client_ip`, for handler tests that keep
@@ -221,4 +222,22 @@ fn site() -> url::Origin {
     url::Url::parse("https://auth.sourceorigin.dev")
         .expect("URL")
         .origin()
+}
+
+/// A browser asks for Global Privacy Control with `Sec-GPC: 1`, and only that.
+#[test]
+fn global_privacy_control_is_sec_gpc_1() {
+    for (value, gpc) in [
+        (None, false),
+        (Some("1"), true),
+        (Some("0"), false),
+        (Some("true"), false),
+    ] {
+        let mut headers = HeaderMap::new();
+        if let Some(value) = value {
+            headers.insert("sec-gpc", HeaderValue::from_static(value));
+        }
+        let context = RequestContext::new(IpAddr::from([192, 0, 2, 1]), &headers);
+        assert_eq!(context.gpc, gpc, "Sec-GPC: {value:?}");
+    }
 }

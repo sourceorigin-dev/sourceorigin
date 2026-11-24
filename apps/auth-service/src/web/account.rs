@@ -386,7 +386,7 @@ impl WebApplication {
         row: P::Row,
         outcome: (StatusCode, Messages<'_>),
     ) -> Result<Response, Failure> {
-        match P::render(self, cx, reader, row, outcome).await {
+        match Box::pin(P::render(self, cx, reader, row, outcome)).await {
             Err(Failure::Missing) => {
                 let head = match P::SECTION {
                     Section::Developers => Child::new(
