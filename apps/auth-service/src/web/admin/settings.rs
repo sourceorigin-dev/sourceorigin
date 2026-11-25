@@ -210,7 +210,14 @@ pub(super) async fn emails(cx: &Cx, body: Body) -> Result<Response> {
             sends: false,
         )
     };
-    App::settings_page(cx, user, Tab::Emails, refused.as_deref(), section).await
+    Box::pin(App::settings_page(
+        cx,
+        user,
+        Tab::Emails,
+        refused.as_deref(),
+        section,
+    ))
+    .await
 }
 
 /// `/users/{account}/apps`: the apps that keep access to the account, to remove

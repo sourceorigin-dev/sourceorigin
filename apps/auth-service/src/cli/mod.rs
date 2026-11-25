@@ -194,9 +194,14 @@ impl Command {
             Self::Serve => Self::serve(database).await,
             Self::Migrate => {
                 database.run_migrations().await?;
-                if let Some((store, writer)) = analytics {
-                    store
-                        .migrate(ANALYTICS_TABLES, writer.as_ref())
+                if let Some(migration) = analytics {
+                    migration
+                        .store
+                        .migrate(
+                            ANALYTICS_TABLES,
+                            migration.writer.as_ref(),
+                            migration.reader.as_ref(),
+                        )
                         .await
                         .map_err(CliError::AnalyticsMigration)?;
                 }
@@ -348,7 +353,7 @@ impl Administration {
 
 /// Every signal's table, which `migrate` creates: auth's, and the requests
 /// sourceorigin.dev's web server records too.
-const ANALYTICS_TABLES: &[Table] = &[
+pub(crate) const ANALYTICS_TABLES: &[Table] = &[
     EventRecorded::TABLE,
     PoolSampled::TABLE,
     RequestServed::TABLE,
