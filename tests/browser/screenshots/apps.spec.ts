@@ -1,14 +1,53 @@
-import { expect, test } from '@playwright/test';
+import { type APIRequestContext, expect, test } from '@playwright/test';
 import { addPasskeys, authorization, authUrl, signUp } from '../helpers';
-import { handle, shoot } from './docs';
+import { analyticsQuery, handle, shoot } from './docs';
 
 /** The app the screenshots register. Nothing serves it: they stop at its consent. */
 const app = 'https://notes.example';
 
 /**
- * Settings, then registering an app in the developer console, then its consent
- * page, then the device page approving a device the app signs in with a code,
- * then an API the account registers and the app's consent page for it.
+ * 31 days of sign-ins to `client` and of the tokens it got, the most recent
+ * busiest, so its Insights chart them. Each day's count of a step is a multiple
+ * of 5, which the noise Insights add then round away, so the image is the same
+ * every run.
+ */
+async function seedInsights(request: APIRequestContext, client: string): Promise<void> {
+  // Busier each week, and quieter two days of it.
+  const days = `SELECT number + 1 AS ago,
+    12 + intDiv(30 - number, 5) + [3, 4, 4, 3, 2, -3, -4][number % 7 + 1] AS base
+    FROM numbers(31)`;
+  // Insights end on the day two hours ago began, so the 30 days they show are the same all day.
+  const noon =
+    "toStartOfDay(now() - toIntervalHour(2), 'UTC') - toIntervalDay(ago) + toIntervalHour(12)";
+  // Each of `values`, its `counts` times over: a row per step, or per token.
+  const rows = (values: string, counts: string) =>
+    `arrayJoin(arrayFlatten(arrayMap((value, count) -> arrayResize([value], count, value),
+      ${values}, ${counts})))`;
+  await analyticsQuery(
+    request,
+    `INSERT INTO authorization_steps (time, client, step)
+    SELECT ${noon}, {client:String}, ${rows(
+      "['requested', 'sign_in', 'consent', 'authorized', 'denied']",
+      'arrayMap(fives -> fives * 5, [base, intDiv(base * 6, 10), intDiv(base, 2), intDiv(base * 8, 10), intDiv(base, 10)])'
+    )} FROM (${days})`,
+    { client }
+  );
+  await analyticsQuery(
+    request,
+    `INSERT INTO tokens_issued (time, grant_type, client, id_token, refresh_token)
+    SELECT ${noon}, ${rows(
+      "['authorization_code', 'refresh_token']",
+      '[intDiv(base * 8, 10) * 5, base * 9 + (ago * 5) % 7]'
+    )} AS grant, {client:String}, grant = 'authorization_code', true FROM (${days})`,
+    { client }
+  );
+}
+
+/**
+ * Settings, then registering an app in the developer console, its insights,
+ * then its consent page, then the device page approving a device the app signs
+ * in with a code, then an API the account registers and the app's consent page
+ * for it.
  */
 test('accounts and apps', async ({ page, context }) => {
   await addPasskeys(context, page);
@@ -28,6 +67,14 @@ test('accounts and apps', async ({ page, context }) => {
   // Read before `shoot` replaces it with the one the guides show.
   const id = (await page.locator('#client-id').textContent()) ?? '';
   await shoot(page, 'apps/app-overview');
+
+  await seedInsights(page.request, id);
+  await page
+    .getByRole('navigation', { name: 'App' })
+    .getByRole('link', { name: 'Insights' })
+    .click();
+  await expect(page.getByRole('heading', { name: 'How far sign-ins get' })).toBeVisible();
+  await shoot(page, 'apps/app-insights', page.locator('main'));
 
   await page.goto(authorization(id, `${app}/callback`, 'openid profile email').url);
   await expect(page.getByRole('heading', { name: 'Continue to Notes?' })).toBeVisible();

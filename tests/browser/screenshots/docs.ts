@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { adminUrl, authUrl } from '../helpers';
 
 /**
@@ -14,6 +14,38 @@ import { adminUrl, authUrl } from '../helpers';
  */
 export function handle(name = 'alice'): string {
   return `${name}-docs${Date.now().toString(36)}`;
+}
+
+/** The deployment's ClickHouse, which `just docs screenshots` names, and its owner's password. */
+const analytics = {
+  url: process.env.E2E_ANALYTICS_URL ?? '',
+  password: process.env.E2E_ANALYTICS_PASSWORD ?? ''
+};
+
+/**
+ * Runs `sql` on the deployment's analytics database as its owner, with each of
+ * `params` bound to its `{name:String}`: the rows a guide's page charts, which a
+ * new deployment hasn't counted yet. Fails unless `just docs screenshots` named
+ * the database.
+ */
+export async function analyticsQuery(
+  request: APIRequestContext,
+  sql: string,
+  params: Record<string, string> = {}
+): Promise<void> {
+  if (!analytics.url || !analytics.password) {
+    throw new Error(
+      'Set E2E_ANALYTICS_URL and E2E_ANALYTICS_PASSWORD, as `just docs screenshots` does.'
+    );
+  }
+  const url = new URL('/', analytics.url);
+  url.searchParams.set('database', 'sourceorigin');
+  for (const [name, value] of Object.entries(params)) url.searchParams.set(`param_${name}`, value);
+  const response = await request.post(url.href, {
+    data: sql,
+    headers: { authorization: `Basic ${btoa(`sourceorigin:${analytics.password}`)}` }
+  });
+  expect(response.ok(), await response.text()).toBe(true);
 }
 
 /** The hosts the guides name, for the deployment's own. */
@@ -47,7 +79,34 @@ export async function shoot(page: Page, name: string, area?: Locator): Promise<v
         }
         return seen.get(value) ?? value;
       };
-      const replacements: [RegExp, string | ((match: string) => string)][] = [
+      // A chart's days, such as `Nov 3`: the newest becomes the guides' date,
+      // and each other keeps its distance from it.
+      const months = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+      const chartDay = /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2})\b/g;
+      const dayMs = 86_400_000;
+      const time = (month: string, date: string) => {
+        const year = new Date().getUTCFullYear();
+        const at = Date.UTC(year, months.indexOf(month), Number(date));
+        return at > Date.now() + dayMs
+          ? Date.UTC(year - 1, months.indexOf(month), Number(date))
+          : at;
+      };
+      // Each text on its own: the page's whole text runs a chart's labels together.
+      const texts: Text[] = [];
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        texts.push(node as Text);
+      }
+      const newest = Math.max(
+        ...texts.flatMap((text) =>
+          [...text.textContent.matchAll(chartDay)].map(([, month, date]) => time(month, date))
+        )
+      );
+      const shownDay = (_: string, month: string, date: string) => {
+        const shown = new Date(Date.UTC(2026, 4, 12) - (newest - time(month, date)));
+        return `${months[shown.getUTCMonth()]} ${String(shown.getUTCDate())}`;
+      };
+      const replacements: [RegExp, string | ((match: string, ...groups: string[]) => string)][] = [
         // Hosts first: a preview's host may contain what looks like a handle.
         ...shownHosts.map(
           ([from, to]) => [new RegExp(from.replaceAll('.', '\\.'), 'g'), to] as [RegExp, string]
@@ -64,8 +123,10 @@ export async function shoot(page: Page, name: string, area?: Locator): Promise<v
         ],
         [/\b\d{1,2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}\b/g, '12 May 2026 09:41'],
         [/\b\d{1,2} [A-Z][a-z]{2} \d{4}\b/g, '12 May 2026'],
-        // A time alone, under a heading naming its day, as the history shows it.
-        [/\b\d{2}:\d{2} UTC\b/g, '09:41 UTC'],
+        [chartDay, shownDay],
+        // A time alone, under a heading naming its day, as the history shows it,
+        // but not an hour a page names, such as Insights' `by 02:00 UTC`.
+        [/(?<!by )\b\d{2}:\d{2} UTC\b/g, '09:41 UTC'],
         [/\bActive \d+ \w+ ago\b/g, 'Active 2 minutes ago'],
         // Trace IDs, and the host of the container a command ran in.
         [/\b[0-9a-f]{32}\b/g, '4bf92f3577b34da6a3ce929d0e0e4736'],
@@ -77,12 +138,11 @@ export async function shoot(page: Page, name: string, area?: Locator): Promise<v
       const rewrite = (text: string) =>
         replacements.reduce(
           (done, [pattern, replacement]) =>
-            done.replace(pattern, replacement as (match: string) => string),
+            done.replace(pattern, replacement as (match: string, ...groups: string[]) => string),
           text
         );
-      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        node.textContent = rewrite(node.textContent ?? '');
+      for (const text of texts) {
+        text.textContent = rewrite(text.textContent);
       }
       for (const input of document.querySelectorAll('input')) {
         input.value = rewrite(input.value);

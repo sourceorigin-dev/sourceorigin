@@ -141,7 +141,11 @@ does what its guide does, then saves each page with `shoot` from
 - `shoot(page, '<section>/<name>', area)` saves the window, 1280 by 800 pixels,
   in the dark theme, or only the element `area`, as `docs/images/<section>/<name>.png`. It first
   replaces what changes from run to run: handles, the preview's hosts, IDs,
-  dates, addresses and trace IDs.
+  dates, a chart's days, addresses and trace IDs.
+- `analyticsQuery(request, sql, params)` runs SQL on the preview's analytics
+  database as its owner, to seed what a page charts: a new preview has counted
+  nothing. Seed counts that come out the same every run, such as Insights'
+  multiples of 5.
 
 The dashboard's spec, `admin.spec.ts`, runs first, in a project of its own
 (`docs-admin` in `playwright.config.ts`), so the overview counts only the
