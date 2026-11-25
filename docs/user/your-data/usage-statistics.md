@@ -25,8 +25,12 @@ doesn't hold your account, your name, your email address or your IP address.
 Counts are kept up to 13 months.
 
 SourceOrigin also keeps service logs and counts that keep it running, such as
-how long pages take and how many sign-ins fail. Those are part of running the
-service, so this setting doesn't turn them off. The
+how long pages take and how many sign-ins fail. Among them, Origin Auth's
+pages report from your browser how fast they loaded and the kind of any script
+error they hit, such as `TypeError`, kept 30 days. A report names only which
+page it was, not its address, and never the error's text. Those are part of
+running the service, so this setting doesn't turn them off, but if your browser
+sends Global Privacy Control, the pages send no reports. The
 [privacy policy](https://sourceorigin.dev/privacy) lists everything kept, and
 for how long.
 
@@ -49,7 +53,8 @@ sign-in to an app are counted unless your browser sends Global Privacy Control.
 If your browser sends [Global Privacy Control](https://globalprivacycontrol.org),
 a setting some browsers and extensions offer to ask sites not to track you,
 nothing you do in that browser is counted in usage statistics, whatever this
-setting says.
+setting says, and Origin Auth's pages send no reports of how fast they loaded
+or the script errors they hit.
 
 ## Check that it works
 
