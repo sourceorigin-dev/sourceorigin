@@ -35,6 +35,8 @@ mod overview;
 mod recoveries;
 /// The APIs registered as resources.
 mod resources;
+/// One trace's spans and log lines.
+mod traces;
 /// Account search and one account.
 mod users;
 
@@ -64,6 +66,7 @@ pub use lists::{
 pub use overview::{AdminOverview, Measure, Problem, admin_overview};
 pub use recoveries::{RecoveryKey, RecoveryRow, recovery_list};
 pub use resources::{AdminResourceRow, ResourcePage, resource_list, resource_page};
+pub use traces::{TraceCut, TraceLog, TracePage, TraceReport, TraceSpan, admin_trace};
 pub use users::{
     AccountPages, MessageIntent, MessagePreview, MessageUser, SessionRow, UserRow, UserSearch,
     message_page, user_page, user_search,
