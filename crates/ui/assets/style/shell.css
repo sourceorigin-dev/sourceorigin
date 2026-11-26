@@ -556,6 +556,13 @@ body.admin .main::before {
   gap: 1rem;
   flex-wrap: wrap;
 }
+/* The title, and what counts or marks the page beside it. */
+.page-head .title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+}
 .page-head .lead {
   margin-top: 0.15rem;
 }

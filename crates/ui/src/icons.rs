@@ -71,6 +71,12 @@ pub enum Icon {
     At,
     /// Announcements.
     Megaphone,
+    /// Going back, to the page a page is under.
+    ArrowLeft,
+    /// A notification read: an opened envelope.
+    MailOpen,
+    /// Every notification read: two checks.
+    CheckAll,
 }
 
 impl Icon {
@@ -129,6 +135,9 @@ impl Icon {
                 "M6.5 9.5a3 3 0 004.2 0l2-2a3 3 0 00-4.2-4.2l-1 1M9.5 6.5a3 3 0 00-4.2 0l-2 2a3 3 0 004.2 4.2l1-1",
             ],
             Self::Send => &["M14 2L7 9", "M14 2l-4.5 12L7 9 2 6.5z"],
+            Self::ArrowLeft => &["M13 8H3M7 4L3 8l4 4"],
+            Self::MailOpen => &["M2 6.5l6-4 6 4v7H2z", "M2 6.5l6 4 6-4"],
+            Self::CheckAll => &["M1 8.5l3 3 6.5-7M7.5 11.5l6.5-7"],
             Self::At => &[
                 "M10.5 8a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z",
                 "M10.5 8v1a2 2 0 004 0V8a6.5 6.5 0 10-2.5 5.1",

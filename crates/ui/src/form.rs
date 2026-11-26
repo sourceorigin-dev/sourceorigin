@@ -13,7 +13,8 @@ use crate::{
     DeviceChange, EmailChange, EmailsState, FieldError, HistoryChange, HistoryState, InboxChange,
     LoginChange, LoginQuery, NewAppChange, NotificationState, ProfileChange, RecoverChange,
     ResourceChange, ResourcesChange, SecretsChange, SignInChange, SignInState, UndoChange,
-    icons::icon, layout::alert_notice,
+    icons::{Glyph, Icon, icon},
+    layout::alert_notice,
 };
 use chrono::{DateTime, SecondsFormat, Utc};
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de::IgnoredAny};
@@ -28,7 +29,7 @@ use std::str::FromStr;
 pub use serde_urlencoded::ser::Error as QueryError;
 use topcoat::{
     Result,
-    view::{Child, View, component, view},
+    view::{Child, View, class, component, view},
 };
 
 sourceorigin_common::str_enum! {
@@ -455,24 +456,51 @@ pub(crate) async fn hidden(
     })
 }
 
-/// What a [`change_form`]'s button says: text, or a sign-in provider's logo
-/// and name. A [`switch`] shows only the text.
+/// What a [`change_form`]'s button says: text, a sign-in provider's logo and
+/// name, or an icon alone, named by a tip. A [`switch`] shows only the text.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum ButtonLabel {
     /// Text.
     Text(String),
     /// The provider's logo and name.
     Provider(Provider),
+    /// The icon alone, where what it acts on is plain: its name is the button's
+    /// tip, and what assistive technology calls it.
+    Icon(Icon, String),
 }
 
 impl ButtonLabel {
-    /// The label as text: what the button says beside any logo, and what a
-    /// switch is named.
+    /// The label as text: what the button says beside any logo, what an icon's
+    /// tip says, and what a switch is named.
     fn text(&self) -> &str {
         match self {
-            Self::Text(text) => text,
+            Self::Text(text) | Self::Icon(_, text) => text,
             Self::Provider(provider) => provider.name(),
         }
+    }
+
+    /// The glyph the button draws, if any: alone for an icon, before its name
+    /// for a provider.
+    fn glyph(&self) -> Option<Glyph> {
+        match self {
+            Self::Text(_) => None,
+            Self::Provider(provider) => Some((*provider).into()),
+            Self::Icon(glyph, _) => Some((*glyph).into()),
+        }
+    }
+
+    /// The button's tip, and its name for assistive technology: an icon's name.
+    fn tip(&self) -> Option<&str> {
+        match self {
+            Self::Icon(_, name) => Some(name),
+            Self::Text(_) | Self::Provider(_) => None,
+        }
+    }
+}
+
+impl From<(Icon, &str)> for ButtonLabel {
+    fn from((glyph, name): (Icon, &str)) -> Self {
+        Self::Icon(glyph, name.to_owned())
     }
 }
 
@@ -566,11 +594,18 @@ pub(crate) async fn change_form<'a>(
                 if let Some(on) = on {
                     switch(on: on, label: label.text(), disabled: confirm)
                 } else {
-                    <button class=(class) aria-label=(aria_label.as_deref()) disabled=(confirm)>
-                        if let ButtonLabel::Provider(provider) = label {
-                            icon(kind: provider)
+                    <button
+                        class=(class)
+                        aria-label=(aria_label.as_deref().or(label.tip()))
+                        data-tip=(label.tip())
+                        disabled=(confirm)
+                    >
+                        if let Some(glyph) = label.glyph() {
+                            icon(kind: glyph)
                         }
-                        (label.text())
+                        if label.tip().is_none() {
+                            (label.text())
+                        }
                     </button>
                 }
                 if let Some(cancel) = &cancel {
@@ -864,6 +899,28 @@ pub(crate) async fn open<'a>(
                 (label)
             </button>
         </form>
+    })
+}
+
+/// A link drawn as `kind` alone, to `href`, where where it goes is plain: `name`
+/// is its tip, and what assistive technology calls it. Its `class` places the
+/// tip, as `tip-start` or `tip-end`, at a card's edge.
+#[component]
+pub(crate) async fn icon_link<'a>(
+    /// Where the link goes.
+    href: &'a str,
+    /// The icon it draws.
+    kind: Icon,
+    /// What it is called.
+    name: &'a str,
+    /// Where its tip sits, if not centred above it.
+    #[default]
+    class: &'a str,
+) -> Result<impl View> {
+    Ok(view! {
+        <a class=(class!("button", "icon-button", class)) href=(href) aria-label=(name) data-tip=(name)>
+            icon(kind: kind)
+        </a>
     })
 }
 
