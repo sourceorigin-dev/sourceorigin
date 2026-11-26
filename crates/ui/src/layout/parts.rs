@@ -254,7 +254,8 @@ pub(crate) async fn dialog<'a>(
 
 /// A button drawn as `kind` alone, opening the [`dialog`] `id`: `name` is its
 /// tip, and what assistive technology calls it. Its `class` places the tip, as
-/// `tip-start` or `tip-end`, at a card's edge.
+/// `tip-start` or `tip-end`, at a card's edge. While `blocked` says why the
+/// dialog can't open, the button is disabled, and that is its tip.
 #[component]
 pub(crate) async fn dialog_button<'a>(
     /// The dialog's element ID.
@@ -266,9 +267,19 @@ pub(crate) async fn dialog_button<'a>(
     /// Where its tip sits, if not centred above it.
     #[default]
     class: &'a str,
+    /// Why it can't open the dialog now, if it can't.
+    #[default]
+    blocked: Option<&'a str>,
 ) -> Result<impl View> {
     Ok(view! {
-        <button type="button" class=(class!("icon-button", class)) popovertarget=(id) aria-label=(name) data-tip=(name)>
+        <button
+            type="button"
+            class=(class!("icon-button", class))
+            popovertarget=(blocked.is_none().then_some(id))
+            aria-label=(name)
+            data-tip=(blocked.unwrap_or(name))
+            disabled=(blocked.is_some())
+        >
             icon(kind: kind)
         </button>
     })

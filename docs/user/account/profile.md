@@ -1,10 +1,10 @@
 # Profile
 
 The **Profile** tab of your settings, at `auth.sourceorigin.dev/settings/profile`,
-holds what apps you sign in to with Origin Auth see of you: your handle, your
-display name and your picture.
+holds what apps you sign in to with Origin Auth see of you: your picture, your
+display name and your handle, in one card.
 
-![The profile settings: the picture, handle and display name, each with a Change button](../../images/account/profile.png)
+![The profile settings: the picture, name and handle with a camera and a bin, then the display name and the handle, each ending in a pencil](../../images/account/profile.png)
 
 ## Before you start
 
@@ -31,7 +31,7 @@ handle blocks the one you chose.
 
 ### Change your handle
 
-1. Select **Change** beside **Handle**.
+1. Select the pencil at the end of the **Handle** row, **Change handle**.
 2. Type the new handle in **Change your handle**.
 3. Select **Change handle**, and confirm with your passkey if your browser
    asks.
@@ -44,8 +44,8 @@ else can take it, and you can take it back later.
 If the handle you chose when you signed up isn't right, you can change it
 straight away. After that, each change waits 30 days from the one before,
 including a change support makes for you.
-Until then, its **Change** button is disabled, and the page says when you can
-change it again.
+Until then, the pencil is disabled, and says when you can change it again
+when you point at it.
 
 ## Change your display name
 
@@ -53,7 +53,8 @@ Your display name is the name apps show for you. It can be 1 to 80
 characters, without control characters such as tabs or line breaks, and doesn't
 need to be unique.
 
-1. Select **Change** beside **Display name**.
+1. Select the pencil at the end of the **Display name** row, **Change display
+   name**.
 2. Type the new name under **Display name**, then select **Save name**.
 
 Apps see it the next time they refresh your profile.
@@ -62,7 +63,8 @@ Apps see it the next time they refresh your profile.
 
 Apps show your picture beside your name, or your initials while you have none.
 
-1. Select **Add a picture** beside **Picture**, or **Change** if you have one.
+1. Select the camera beside your name: **Add a picture**, or **Change
+   picture** if you have one.
 2. Under **Picture**, choose a PNG, JPEG or GIF of up to 10 MB.
 3. Choose the square apps show: drag the picture, or use the arrow keys, to
    move it, and use **Zoom** to zoom in.
@@ -72,7 +74,7 @@ Origin Auth keeps only the image, cropped to a square: nothing else in the file,
 such as where a photo was taken. Apps show the new picture once they refresh
 your profile.
 
-To remove it, select **Remove** beside **Picture**, then **Remove picture**.
+To remove it, select the bin beside the camera, then **Remove picture**.
 Apps show your initials instead.
 
 ## Troubleshooting
