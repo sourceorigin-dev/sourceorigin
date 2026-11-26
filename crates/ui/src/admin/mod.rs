@@ -171,6 +171,57 @@ impl Tab {
             Self::Alerts => Icon::Warning,
         }
     }
+
+    /// The group the sidebar lists it in.
+    const fn group(self) -> TabGroup {
+        match self {
+            Self::Overview | Self::Analytics => TabGroup::Home,
+            Self::Users | Self::Administrators | Self::Invitations | Self::Handles => {
+                TabGroup::Accounts
+            }
+            Self::Clients | Self::Resources => TabGroup::Apps,
+            Self::Events | Self::Deliveries | Self::Announcements => TabGroup::Activity,
+            Self::SigningKeys | Self::Alerts | Self::Audit => TabGroup::Security,
+        }
+    }
+}
+
+/// A group of the sidebar's tabs, which its label heads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum TabGroup {
+    /// The overview, where the dashboard opens, and the analytics.
+    Home,
+    /// Who holds an account, and who may make one.
+    Accounts,
+    /// The clients signing people in, and the APIs they call.
+    Apps,
+    /// What happened, and what was sent.
+    Activity,
+    /// The keys, what needs attention, and the proof of the history.
+    Security,
+}
+
+impl TabGroup {
+    /// Every group, in the sidebar's order.
+    const ALL: [Self; 5] = [
+        Self::Home,
+        Self::Accounts,
+        Self::Apps,
+        Self::Activity,
+        Self::Security,
+    ];
+
+    /// Its label in the sidebar, which also names its navigation. The overview
+    /// has none: the dashboard's own name names its navigation.
+    const fn label(self) -> Option<&'static str> {
+        match self {
+            Self::Home => None,
+            Self::Accounts => Some("accounts"),
+            Self::Apps => Some("apps"),
+            Self::Activity => Some("activity"),
+            Self::Security => Some("security"),
+        }
+    }
 }
 
 impl Label for Tab {
@@ -306,7 +357,7 @@ pub struct Dashboard<'a> {
     /// The signed-in administrator's account settings, on auth, which their
     /// avatar links.
     pub me: &'a str,
-    /// Each tab's page.
+    /// Each tab's page, in the order the sidebar lists them within a group.
     pub tabs: &'a [(Tab, &'a str)],
     /// The tab the page belongs to, if any.
     pub current: Option<Tab>,
@@ -374,9 +425,36 @@ pub struct Confirmation<'a> {
     pub target: Option<Target<'a>>,
 }
 
+impl<'a> Dashboard<'a> {
+    /// The sidebar's links: each group that has a tab, in the sidebar's order,
+    /// with its tabs.
+    fn sidebar(&self) -> Vec<(TabGroup, Vec<NavItem<'a>>)> {
+        TabGroup::ALL
+            .into_iter()
+            .map(|group| {
+                let items: Vec<_> = self
+                    .tabs
+                    .iter()
+                    .filter(|(tab, _)| tab.group() == group)
+                    .map(|(tab, href)| NavItem {
+                        icon: tab.icon(),
+                        label: tab.label(),
+                        href,
+                        current: self.current == Some(*tab),
+                        warning: self.attention.contains(tab),
+                        count: None,
+                    })
+                    .collect();
+                (group, items)
+            })
+            .filter(|(_, items)| !items.is_empty())
+            .collect()
+    }
+}
+
 /// The document around every dashboard page, in the shell `dashboard` describes:
-/// the sidebar of its tabs, the signed-in administrator, the status bar with the
-/// service's health; then the page as `child`.
+/// the sidebar of its tabs, in their groups, the signed-in administrator, the
+/// status bar with the service's health; then the page as `child`.
 #[component]
 pub async fn dashboard_frame<'a>(
     /// The dashboard the page belongs to.
@@ -384,18 +462,7 @@ pub async fn dashboard_frame<'a>(
     /// The page.
     child: Child<'_>,
 ) -> Result<impl View> {
-    let items: Vec<_> = dashboard
-        .tabs
-        .iter()
-        .map(|(tab, href)| NavItem {
-            icon: tab.icon(),
-            label: tab.label(),
-            href,
-            current: dashboard.current == Some(*tab),
-            warning: dashboard.attention.contains(tab),
-            count: None,
-        })
-        .collect();
+    let sidebar = dashboard.sidebar();
     let path = dashboard.here.split('?').next().unwrap_or_default();
     let tab = dashboard
         .current
@@ -421,10 +488,13 @@ pub async fn dashboard_frame<'a>(
             suggest: Some(dashboard.suggest),
             page: Some(dashboard.search),
         };
-        let groups = [NavGroup {
-            label: Some("dashboard"),
-            items: &items,
-        }];
+        let groups: Vec<_> = sidebar
+            .iter()
+            .map(|(group, items)| NavGroup {
+                label: group.label(),
+                items,
+            })
+            .collect();
         let frame = Shell {
             home: dashboard.home,
             area: "Admin",
@@ -1395,11 +1465,20 @@ pub async fn handoff_proof<'a>(
 
 #[cfg(test)]
 mod tests {
-    use super::{HandoffQuery, handoff_proof};
+    use super::{HandoffQuery, TabGroup, handoff_proof};
+    use std::collections::HashSet;
     use topcoat::{
         context::Cx,
         view::{ViewExt, view},
     };
+
+    /// No two groups of the sidebar share a label, the one without a label
+    /// included, since each label names its navigation.
+    #[test]
+    fn every_sidebar_group_names_its_own_navigation() {
+        let labels: HashSet<_> = TabGroup::ALL.into_iter().map(TabGroup::label).collect();
+        assert_eq!(labels.len(), TabGroup::ALL.len());
+    }
 
     /// A refused proof, and the placeholder the passkey script says a failed
     /// ceremony in, are error notices with their warning icon and text.
