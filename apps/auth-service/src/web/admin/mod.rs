@@ -1071,13 +1071,13 @@ impl AdminApplication {
                 DashboardTab::Deliveries,
                 href!(deliveries::list).resolve(cx),
             ),
-            (DashboardTab::SigningKeys, href!(keys::list).resolve(cx)),
-            (DashboardTab::Audit, href!(audit::verify).resolve(cx)),
             (
                 DashboardTab::Announcements,
                 href!(announcements::list).resolve(cx),
             ),
+            (DashboardTab::SigningKeys, href!(keys::list).resolve(cx)),
             (DashboardTab::Alerts, href!(alerts::list).resolve(cx)),
+            (DashboardTab::Audit, href!(audit::verify).resolve(cx)),
         ]
     }
 
