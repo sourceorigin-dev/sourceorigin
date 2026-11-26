@@ -51,7 +51,7 @@ test('profile: a picture, and a notice that closes', async ({ browser }) => {
   }
   expect(blocked).toEqual([]);
 
-  await page.getByRole('button', { name: 'Remove', exact: true }).click();
+  await page.getByRole('button', { name: 'Remove picture', exact: true }).click();
   const remove = page.getByRole('dialog', { name: 'Remove the picture?' });
   await remove.getByRole('button', { name: 'Remove picture', exact: true }).click();
   await expect(page.getByText('Your profile picture was removed.')).toBeVisible();

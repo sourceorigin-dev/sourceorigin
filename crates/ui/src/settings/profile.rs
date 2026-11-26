@@ -1,17 +1,19 @@
-//! The profile: what apps see of the account, its handle, display name and
-//! picture, each changed in a dialog of its own.
+//! The profile: what apps see of the account, its picture, display name and
+//! handle, in one card: the name and the handle are changed in their own rows,
+//! and the picture in a dialog.
 
 use super::Audience;
 use crate::{
-    form::{Precision, Query, change_form, handle_input, hidden, time},
-    layout::{AvatarSize, Spot, Who, alert_notice, avatar, dialog, page_head},
+    form::{Precision, Query, change_form, handle_input, hidden, open},
+    icons::{Icon, icon},
+    layout::{AvatarSize, Spot, Who, alert_notice, avatar, dialog, dialog_button, info, page_head},
 };
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sourceorigin_common::{MAX_NAME_CHARS, PICTURE_TYPES};
 use topcoat::{
     Result,
-    view::{View, component, view},
+    view::{Child, View, class, component, view},
 };
 
 /// The file input an upload sends its picture in.
@@ -53,7 +55,7 @@ pub enum ProfileChange {
     },
 }
 
-/// A dialog of the profile page.
+/// What opens on the profile page: a dialog, or a row as its form.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ProfileDialog {
@@ -61,14 +63,14 @@ pub enum ProfileDialog {
     Picture,
     /// Removing the picture.
     Remove,
-    /// Changing the display name.
+    /// Changing the display name, in its row.
     Name,
-    /// Changing the handle.
+    /// Changing the handle, in its row.
     Handle,
 }
 
 impl ProfileDialog {
-    /// Whether the page has this dialog, for `audience`: the owner's alone choose a
+    /// Whether the page has this dialog or form, for `audience`: the owner's alone choose a
     /// picture and change the name, the handle once its cooldown is over, and either
     /// removes a picture the account `stored`.
     fn available(
@@ -97,20 +99,20 @@ impl ProfileDialog {
         })
     }
 
-    /// Its element's ID, which its button opens.
+    /// Its element's ID: a dialog's, which its button opens, or a row's.
     const fn id(self) -> &'static str {
         match self {
             Self::Picture => "dialog-picture",
             Self::Remove => "dialog-remove-picture",
-            Self::Name => "dialog-name",
-            Self::Handle => "dialog-handle",
+            Self::Name => "profile-name",
+            Self::Handle => "profile-handle",
         }
     }
 }
 
-/// Which dialog of the profile page shows open as it loads, as the page's query
-/// names it: one whose change was refused, holding what was typed, or one a link
-/// opens.
+/// Which dialog or row of the profile page shows open as it loads, as the
+/// page's query names it: one whose change was refused, holding what was typed,
+/// or one a pencil or a link opens.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct ProfileState {
     /// The dialog shown open.
@@ -136,16 +138,15 @@ pub struct ProfilePages<'a> {
     pub handle: &'a str,
 }
 
-/// The profile page: `who` as apps see them, with their picture, or their initials
-/// while none shows, and a row for each of the handle, the display name and the
-/// picture. The account `stored` a picture, which may be removed even while the
-/// account is not active and so shows none; the handle may change again from
-/// `changeable_at`, if not yet. Its changes post to `page`, the dialog `state`
-/// names showing open, for `audience`: the owner changes each in a dialog, and an
-/// administrator removes the picture, with a reason, and changes the rest on the
-/// `pages` of the dashboard. Why the change just posted was refused, its `alert`,
-/// shows in its dialog, or above the profile when the page no longer has it, as
-/// when another tab removed the picture.
+/// The profile page: one card showing `who` as apps see them. Their picture, or
+/// their initials while none shows, has the icons choosing and removing the one
+/// the account `stored`; the display name and the handle each end in a pencil
+/// that turns the row into its form. The handle's pencil says when it may
+/// change, while `changeable_at` is to come. Changes post to `page`, with the
+/// row or dialog `state` names open, for `audience`: the owner changes each
+/// here, and an administrator removes the picture, with a reason, and changes
+/// the rest on the dashboard's `pages`. The `alert` of the change just refused
+/// shows in its row or dialog, or above the card when the page no longer has it.
 #[component]
 pub async fn profile_settings<'a>(
     /// Where the page is, which its changes post to.
@@ -156,7 +157,7 @@ pub async fn profile_settings<'a>(
     stored: bool,
     /// When the handle may next change, if not now.
     changeable_at: Option<DateTime<Utc>>,
-    /// Which dialog is open, and what the last attempt said.
+    /// Which row or dialog is open, and what the last attempt said.
     state: &'a ProfileState,
     /// Whom the page is shown to.
     audience: Audience<'a>,
@@ -168,114 +169,253 @@ pub async fn profile_settings<'a>(
     #[default]
     alert: Option<&'a str>,
 ) -> Result<impl View> {
-    let handle = format!("@{}", who.handle);
     let shown = state
         .open
         .filter(|which| which.available(audience, stored, changeable_at));
+    let in_row = matches!(shown, Some(ProfileDialog::Name | ProfileDialog::Handle));
+    let in_dialog = shown.is_some() && !in_row;
     Ok(view! {
         if audience.owns() {
             page_head(
                 title: "Profile",
-                lead: "What apps you sign in to with Origin Auth see of you.".to_owned(),
+                mark: view! { info(text: "What apps you sign in to with Origin Auth see of you.") },
             )
         }
         alert_notice(message: alert.filter(|_| shown.is_none()))
-        <section class="card profile" aria-labelledby="profile-name">
-            <div class="identity">
+        <section class="card profile" aria-label="Profile">
+            <div class="picture">
                 avatar(who: who, size: AvatarSize::Large)
-                <div class="names">
-                    <h2 id="profile-name">(who.name)</h2>
-                    <p class="handle">(handle.as_str())</p>
+                <div class="row nowrap">
+                    if audience.owns() {
+                        dialog_button(
+                            id: ProfileDialog::Picture.id(),
+                            kind: Icon::Camera,
+                            name: if stored { "Change picture" } else { "Add a picture" },
+                            class: "tip-start",
+                        )
+                    }
+                    if stored {
+                        <button
+                            type="button"
+                            class="icon-button danger tip-start"
+                            popovertarget=(ProfileDialog::Remove.id())
+                            aria-label="Remove picture"
+                            data-tip=(if who.picture.is_some() { "Remove picture" } else { "Remove picture: shown nowhere while the account is not active" })
+                        >
+                            icon(kind: Icon::Trash)
+                        </button>
+                    }
                 </div>
             </div>
             <dl class="fields">
-                <div class="field">
-                    <dt>"Handle"</dt>
-                    <dd>
-                        <span class="mono">(handle.as_str())</span>
-                        if let Some(at) = changeable_at.filter(|_| audience.owns()) {
-                            <small>"You can change it again on " time(at: at, precision: Precision::Day) "."</small>
-                        }
-                    </dd>
-                    <dd class="actions">
-                        if let Some(pages) = pages {
-                            <a data-confirm-first="" class="button secondary small" href=(pages.handle) aria-label="Change handle">"Change"</a>
-                        } else {
-                            <button
-                                type="button"
-                                class="secondary small"
-                                popovertarget=(ProfileDialog::Handle.id())
-                                aria-label="Change handle"
-                                disabled=(changeable_at.is_some())
-                            >"Change"</button>
-                        }
-                    </dd>
-                </div>
-                <div class="field">
-                    <dt>"Display name"</dt>
-                    <dd>(who.name)</dd>
-                    <dd class="actions">
-                        if let Some(pages) = pages {
-                            <a data-confirm-first="" class="button secondary small" href=(pages.display_name) aria-label="Change display name">"Change"</a>
-                        } else {
-                            <button type="button" class="secondary small" popovertarget=(ProfileDialog::Name.id()) aria-label="Change display name">"Change"</button>
-                        }
-                    </dd>
-                </div>
-                <div class="field">
-                    <dt>"Picture"</dt>
-                    <dd>
-                        (if !stored {
-                            "None yet. Apps show initials instead."
-                        } else if who.picture.is_some() {
-                            "Apps show it beside the name."
-                        } else {
-                            "Shown nowhere while the account is not active."
-                        })
-                    </dd>
-                    <dd class="actions">
-                        if audience.owns() {
-                            <button type="button" class="secondary small" popovertarget=(ProfileDialog::Picture.id())>
-                                if stored { "Change" } else { "Add a picture" }
-                            </button>
-                        }
-                        if stored {
-                            <button type="button" class="danger small" popovertarget=(ProfileDialog::Remove.id())>"Remove"</button>
-                        }
-                    </dd>
-                </div>
+                name_row(
+                    page: page,
+                    who: who,
+                    editing: shown == Some(ProfileDialog::Name),
+                    typed: state.display_name.as_deref(),
+                    audience: audience,
+                    change: pages.map(|pages| pages.display_name),
+                    alert: alert.filter(|_| in_row),
+                )
+                handle_row(
+                    page: page,
+                    who: who,
+                    editing: shown == Some(ProfileDialog::Handle),
+                    typed: state.handle.as_deref(),
+                    changeable_at: changeable_at,
+                    audience: audience,
+                    change: pages.map(|pages| pages.handle),
+                    alert: alert.filter(|_| in_row),
+                )
             </dl>
         </section>
         profile_dialogs(
             page: page,
-            who: who,
             stored: stored,
-            changeable_at: changeable_at,
-            state: state,
             shown: shown,
             audience: audience,
-            alert: alert.filter(|_| shown.is_some()),
+            alert: alert.filter(|_| in_dialog),
         )
     })
 }
 
-/// The dialogs of [`profile_settings`], each changing what its row shows: for the
-/// owner, unless `changeable_at` is still to come, the handle, the display name
-/// and choosing a picture; and removing the picture the account `stored`, for
-/// either audience. The one `shown` is open, holding what `state` says was typed,
-/// with the `alert` saying why its change was refused.
+/// The pencil at the end of a profile row, named `name`: for the owner, a
+/// button opening `page` with the row `which` as its form, disabled while
+/// `blocked` says why; for an administrator, a link to the dashboard's page
+/// making the `change`, which confirms first.
+#[component]
+async fn edit_button<'a>(
+    /// Where the page is.
+    page: &'a str,
+    /// The row it opens.
+    which: ProfileDialog,
+    /// What the pencil is called.
+    name: &'a str,
+    /// Why the row can't be changed now, if it can't.
+    blocked: Option<&'a str>,
+    /// The dashboard's page making the change, for an administrator.
+    change: Option<&'a str>,
+) -> Result<impl View> {
+    Ok(view! {
+        if let Some(change) = change {
+            <a data-confirm-first="" class="button icon-button tip-end" href=(change) aria-label=(name) data-tip=(name)>
+                icon(kind: Icon::Pencil)
+            </a>
+        } else {
+            open(
+                page: page,
+                opens: ProfileState { open: Some(which), ..ProfileState::default() },
+                label: name,
+                glyph: Icon::Pencil,
+                tip: blocked,
+                disabled: blocked.is_some(),
+            )
+        }
+    })
+}
+
+/// A row of the profile's card, named `name`: `which`'s value and pencil, or,
+/// while `editing`, its form, as `child`. The row holds its content as a child,
+/// which keeps the page's future small.
+#[component]
+async fn field<'a>(
+    /// Which row it is, whose ID it takes.
+    which: ProfileDialog,
+    /// What the row is called.
+    name: &'a str,
+    /// Whether the row is its form.
+    editing: bool,
+    /// The value and its pencil, or the form.
+    child: Child<'_>,
+) -> Result<impl View> {
+    Ok(view! {
+        <div class=(class!("field", "open" if editing)) id=(which.id())>
+            <dt>(name)</dt>
+            (child)
+        </div>
+    })
+}
+
+/// The display name's row of [`profile_settings`]: the name with its pencil,
+/// or, while `editing`, its form, holding what was `typed` last and the `alert` of the
+/// change just refused. A name grants nothing, so it needs no passkey.
+#[component]
+async fn name_row<'a>(
+    /// Where the page is, which the change posts to.
+    page: &'a str,
+    /// Who the account is.
+    who: Who<'a>,
+    /// Whether the row is its form.
+    editing: bool,
+    /// The name the last attempt asked for, if any.
+    typed: Option<&'a str>,
+    /// Whom the page is shown to.
+    audience: Audience<'a>,
+    /// The dashboard's page changing it, for an administrator.
+    change: Option<&'a str>,
+    /// Why the last attempt failed, if it did.
+    alert: Option<&'a str>,
+) -> Result<impl View> {
+    Ok(view! {
+        field(which: ProfileDialog::Name, name: "Display name", editing: editing,
+            if editing {
+                <dd class="edit inline">
+                    alert_notice(message: alert)
+                    change_form(
+                        action: page,
+                        change: ProfileChange::DisplayName { display_name: String::new() },
+                        label: "Save name",
+                        cancel: page.to_owned(),
+                        <input
+                            name="display_name"
+                            aria-label="Display name"
+                            value=(typed.unwrap_or(who.name))
+                            maxlength=(MAX_NAME_CHARS.to_string())
+                            required=""
+                            autofocus=""
+                        >
+                    )
+                </dd>
+            } else {
+                <dd class="name">(who.name)</dd>
+                if audience.owns() || change.is_some() {
+                    <dd class="actions">
+                        edit_button(page: page, which: ProfileDialog::Name, name: "Change display name", blocked: None, change: change)
+                    </dd>
+                }
+            }
+        )
+    })
+}
+
+/// The handle's row of [`profile_settings`]: the handle with its pencil, whose
+/// tip says when it may change again while `changeable_at` is to come, or,
+/// while `editing`, its form, holding what was `typed` last and the `alert` of the
+/// change just refused, which a passkey confirms.
+#[component]
+async fn handle_row<'a>(
+    /// Where the page is, which the change posts to.
+    page: &'a str,
+    /// Who the account is.
+    who: Who<'a>,
+    /// Whether the row is its form.
+    editing: bool,
+    /// The handle the last attempt asked for, if any.
+    typed: Option<&'a str>,
+    /// When the handle may next change, if not now.
+    changeable_at: Option<DateTime<Utc>>,
+    /// Whom the page is shown to.
+    audience: Audience<'a>,
+    /// The dashboard's page changing it, for an administrator.
+    change: Option<&'a str>,
+    /// Why the last attempt failed, if it did.
+    alert: Option<&'a str>,
+) -> Result<impl View> {
+    let handle = format!("@{}", who.handle);
+    let blocked = changeable_at
+        .filter(|_| change.is_none())
+        .map(|at| format!("You can change it again on {}", Precision::Day.write(at)));
+    Ok(view! {
+        field(which: ProfileDialog::Handle, name: "Handle", editing: editing,
+            if editing {
+                <dd class="edit">
+                    alert_notice(message: alert)
+                    change_form(
+                        action: page,
+                        change: ProfileChange::Handle { handle: String::new() },
+                        label: "Change handle",
+                        confirm: audience.confirms(),
+                        cancel: page.to_owned(),
+                        handle_input(new: true, value: typed.or(Some(who.handle)), focus: true, bare: true)
+                        <p class="notice warning">
+                            <span class="text">
+                                <strong>(format!("{handle} stops working right away."))</strong>
+                                " Links to it, and apps that look you up by it, stop finding you. It stays reserved for you, and you can change it again in 30 days."
+                            </span>
+                        </p>
+                    )
+                </dd>
+            } else {
+                <dd class="mono">(handle.as_str())</dd>
+                if audience.owns() || change.is_some() {
+                    <dd class="actions">
+                        edit_button(page: page, which: ProfileDialog::Handle, name: "Change handle", blocked: blocked.as_deref(), change: change)
+                    </dd>
+                }
+            }
+        )
+    })
+}
+
+/// The dialogs of [`profile_settings`]: choosing a picture, for the owner, and
+/// removing the picture the account `stored`, for either audience. The one
+/// `shown` is open, with the `alert` saying why its change was refused.
 #[component]
 async fn profile_dialogs<'a>(
     /// Where the page is, which its changes post to.
     page: &'a str,
-    /// Who the account is.
-    who: Who<'a>,
     /// Whether a picture is stored.
     stored: bool,
-    /// When the handle may next change, if not now.
-    changeable_at: Option<DateTime<Utc>>,
-    /// What the last attempt said.
-    state: &'a ProfileState,
     /// The dialog that is open, if any.
     shown: Option<ProfileDialog>,
     /// Whom the page is shown to.
@@ -283,49 +423,9 @@ async fn profile_dialogs<'a>(
     /// Why the last attempt failed, if it did.
     alert: Option<&'a str>,
 ) -> Result<impl View> {
-    let available = move |which: ProfileDialog| which.available(audience, stored, changeable_at);
     let shown = move |which: ProfileDialog| shown == Some(which);
-    let handle = format!("@{}", who.handle);
     Ok(view! {
-        if available(ProfileDialog::Handle) {
-            dialog(id: ProfileDialog::Handle.id(), title: "Change your handle", shown: shown(ProfileDialog::Handle), back: page, alert: alert,
-                change_form(
-                    action: page,
-                    change: ProfileChange::Handle { handle: String::new() },
-                    label: "Change handle",
-                    confirm: audience.confirms(),
-                    handle_input(new: true, value: state.handle.as_deref().or(Some(who.handle)), focus: true)
-                    <div class="notice warning stack">
-                        <p>
-                            <strong>(format!("{handle} stops working right away."))</strong>
-                            " Links to it, and apps that look you up by it, stop finding you."
-                        </p>
-                        <p>"It stays reserved for you, so nobody else can take it, and you can take it back later. After this change, you can change it again in 30 days."</p>
-                    </div>
-                )
-            )
-        }
-        if available(ProfileDialog::Name) {
-            dialog(id: ProfileDialog::Name.id(), title: "Change your display name", shown: shown(ProfileDialog::Name), back: page, alert: alert,
-                <p class="help">"Apps show it as your name. It needs no passkey: a name grants nothing."</p>
-                change_form(
-                    action: page,
-                    change: ProfileChange::DisplayName { display_name: String::new() },
-                    label: "Save name",
-                    <label>
-                        "Display name"
-                        <input
-                            name="display_name"
-                            value=(state.display_name.as_deref().unwrap_or(who.name))
-                            maxlength=(MAX_NAME_CHARS.to_string())
-                            required=""
-                            autofocus=""
-                        >
-                    </label>
-                )
-            )
-        }
-        if available(ProfileDialog::Picture) {
+        if audience.owns() {
             dialog(id: ProfileDialog::Picture.id(), title: "Choose a picture", shown: shown(ProfileDialog::Picture), back: page, alert: alert,
                 <p class="help">"A PNG, JPEG or GIF of up to 10 MB, cropped to a square. Nothing but the image is kept, so not where a photo was taken."</p>
                 <form method="post" action=(page) enctype="multipart/form-data" data-submit-once="">
@@ -358,7 +458,7 @@ async fn profile_dialogs<'a>(
                 </form>
             )
         }
-        if available(ProfileDialog::Remove) {
+        if stored {
             dialog(id: ProfileDialog::Remove.id(), title: "Remove the picture?", shown: shown(ProfileDialog::Remove), back: page, alert: alert, focus_close: true,
                 <p class="help">
                     if audience.owns() {
