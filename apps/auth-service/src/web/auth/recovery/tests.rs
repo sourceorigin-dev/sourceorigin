@@ -397,11 +397,13 @@ async fn settings_show_the_recovery() {
     );
     assert!(!page.contains("Rename The recovery's passkey"), "{page}");
     assert!(
-        page.contains(r#"aria-label="Remove Existing key" disabled="""#),
+        page.contains(
+            r#"aria-label="Remove Existing key" data-tip="It can’t be removed during the recovery" disabled="""#
+        ),
         "{page}"
     );
     assert!(
-        page.contains(r#"aria-label="Remove The recovery's passkey">"#),
+        page.contains(r#"aria-label="Remove The recovery's passkey" data-tip="Remove">"#),
         "{page}"
     );
 

@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 use sourceorigin_common::{Provider, RecoveryId, TokenId, protocol::claims::Acr};
 use topcoat::{
     Result,
-    view::{View, component, view},
+    view::{Child, View, component, view},
 };
 
 sourceorigin_common::str_enum! {
@@ -350,7 +350,8 @@ impl<'a> Step<'a> {
 /// the sign-in page, `login`, and the page creating an account, `register`, with
 /// it. `alert` says why the change just posted failed, or the provider sign-in
 /// that brought the browser here. Creating an account links SourceOrigin's
-/// `policies`, which it agrees to.
+/// `policies`, which it agrees to. The page holds its forms as a child, which
+/// keeps its future small.
 #[component]
 pub async fn sign_in<'a>(
     /// The step the browser is at.
@@ -389,6 +390,9 @@ pub async fn sign_in<'a>(
         Step::Link { .. } | Step::Linked { .. } | Step::Restore { .. } => None,
     };
     Ok(view! {
+        let forms = Child::new(view! {
+            step_forms(step: step, action: &action, page: page, query: query)
+        });
         <div>
             <h1>(title)</h1>
             <p class="lead">(lead.as_str())</p>
@@ -415,9 +419,7 @@ pub async fn sign_in<'a>(
             <p class="help">(format!("Signed in as @{}.", account.handle))</p>
         }
         alert_notice(message: alert)
-        <div class="stack">
-            step_forms(step: step, action: &action, page: page, query: query)
-        </div>
+        <div class="stack">(forms)</div>
         <footer>
             if let Some((question, label, href)) = &footer {
                 <p class="help">(*question)<a href=(href.as_str())>(*label)</a></p>

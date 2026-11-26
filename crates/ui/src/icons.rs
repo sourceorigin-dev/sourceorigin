@@ -77,6 +77,12 @@ pub enum Icon {
     MailOpen,
     /// Every notification read: two checks.
     CheckAll,
+    /// Adding one more.
+    Plus,
+    /// Renaming or editing.
+    Pencil,
+    /// Removing for good.
+    Trash,
     /// Preferences: two sliders.
     Sliders,
     /// What cannot be changed.
@@ -144,6 +150,12 @@ impl Icon {
             Self::ArrowLeft => &["M13 8H3M7 4L3 8l4 4"],
             Self::MailOpen => &["M2 6.5l6-4 6 4v7H2z", "M2 6.5l6 4 6-4"],
             Self::CheckAll => &["M1 8.5l3 3 6.5-7M7.5 11.5l6.5-7"],
+            Self::Plus => &["M8 3v10M3 8h10"],
+            Self::Pencil => &["M11 2.5l2.5 2.5L6 12.5l-3.5 1 1-3.5z", "M9.5 4l2.5 2.5"],
+            Self::Trash => &[
+                "M2.5 4.5h11M6.5 4.5v-2h3v2M4 4.5l.6 9h6.8l.6-9",
+                "M6.7 7.2v3.6M9.3 7.2v3.6",
+            ],
             Self::Sliders => &[
                 "M2 4.5h6M11 4.5h3M2 11.5h3M8 11.5h6",
                 "M11 4.5a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zM8 11.5a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0z",

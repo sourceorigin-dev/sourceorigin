@@ -3,7 +3,8 @@
 use super::{Audience, Part};
 use crate::{
     form::{Query, change_form, fragment_form, open},
-    layout::{page_head, private_address},
+    icons::{Icon, icon},
+    layout::{dialog, dialog_button, page_head, private_address},
 };
 use serde::{Deserialize, Serialize};
 use sourceorigin_common::EmailId;
@@ -42,7 +43,11 @@ pub struct EmailsState {
     /// The address whose removal awaits confirmation.
     #[serde(rename = "remove")]
     pub removing: Option<EmailId>,
-    /// The address an addition that failed asked for, to ask for it again.
+    /// Whether the dialog adding an address shows open, as a link to it asks.
+    #[serde(rename = "add", default, skip_serializing_if = "std::ops::Not::not")]
+    pub add: bool,
+    /// The address an addition that failed asked for, to ask for it again in
+    /// that dialog.
     #[serde(skip)]
     pub adding: Option<String>,
     /// The address a refused change of the primary asked for, whose form alone
@@ -52,6 +57,26 @@ pub struct EmailsState {
 }
 
 impl Query for EmailsState {}
+
+impl EmailsState {
+    /// The page with its dialog adding an address open, as a link to it asks.
+    pub(crate) fn adds_one() -> Self {
+        Self {
+            add: true,
+            ..Self::default()
+        }
+    }
+
+    /// Whether the dialog adding an address shows open: a link asked for it, or
+    /// its addition was refused.
+    #[must_use]
+    pub const fn adds(&self) -> bool {
+        self.add || self.adding.is_some()
+    }
+}
+
+/// The element ID of the dialog adding an address.
+const ADD_DIALOG: &str = "dialog-add-email";
 
 /// One of the account's addresses.
 #[derive(Clone, Copy, Debug)]
@@ -68,8 +93,9 @@ pub struct EmailRow<'a> {
 
 /// The email addresses page: the account's `emails`, primary first. Its rows open
 /// on `page` as `state` says, and its changes post there, for `audience`. Only the
-/// owner adds addresses, or sends one a new link, and only when SourceOrigin `sends`
-/// email.
+/// owner adds addresses, from the plus in the card's header, which opens a
+/// dialog, or sends one a new link, and only when SourceOrigin `sends` email. The
+/// dialog, shown again, says the `alert` of the addition just refused.
 #[component]
 pub async fn addresses<'a>(
     /// Where the page is, which its changes post to.
@@ -82,6 +108,9 @@ pub async fn addresses<'a>(
     audience: Audience<'a>,
     /// Whether the service can send email.
     sends: bool,
+    /// Why the addition just posted was refused, if it was.
+    #[default]
+    alert: Option<&'a str>,
 ) -> Result<impl View> {
     let replaceable = emails.iter().any(|email| email.verified && !email.primary);
     Ok(view! {
@@ -94,6 +123,13 @@ pub async fn addresses<'a>(
         <section class="card" aria-labelledby=(Part::Addresses.id())>
             <header>
                 <h2 id=(Part::Addresses.id())>"Your addresses " <span class="count">(emails.len().to_string())</span></h2>
+                if audience.owns() && sends {
+                    dialog_button(id: ADD_DIALOG, kind: Icon::Plus, name: "Add an address", class: "tip-end")
+                } else if audience.owns() {
+                    <button type="button" class="icon-button tip-end" aria-label="Add an address" data-tip="Origin Auth can’t send email right now, so no address can be added" disabled="">
+                        icon(kind: Icon::Plus)
+                    </button>
+                }
             </header>
             <ul class="list">
                 for email in emails {
@@ -110,33 +146,29 @@ pub async fn addresses<'a>(
             if emails.is_empty() {
                 <p class="empty">"Add an address so SourceOrigin can tell you about changes to your account."</p>
             }
-            if audience.owns() && sends {
-                <details class="disclosure" id=(Part::AddAddress.id()) open=(state.adding.is_some())>
-                    <summary><span class="button secondary small">"Add an address"</span></summary>
-                    <div class="open-row">
-                        change_form(
-                            action: page,
-                            change: EmailChange::Add { email: String::new() },
-                            label: "Send a confirmation link",
-                            confirm: audience.confirms(),
-                            <label>
-                                "Email address"
-                                <input
-                                    type="email"
-                                    name="email"
-                                    value=(state.adding.as_deref())
-                                    autocomplete="email"
-                                    maxlength="254"
-                                    required=""
-                                >
-                            </label>
-                        )
-                    </div>
-                </details>
-            } else if audience.owns() {
-                <p class="help">"Origin Auth cannot send email right now, so addresses cannot be added."</p>
-            }
         </section>
+        if audience.owns() && sends {
+            dialog(id: ADD_DIALOG, title: "Add an address", shown: state.adds(), back: page, alert: alert,
+                change_form(
+                    action: page,
+                    change: EmailChange::Add { email: String::new() },
+                    label: "Send a confirmation link",
+                    confirm: audience.confirms(),
+                    <label>
+                        "Email address"
+                        <input
+                            type="email"
+                            name="email"
+                            value=(state.adding.as_deref())
+                            autocomplete="email"
+                            maxlength="254"
+                            required=""
+                            autofocus=""
+                        >
+                    </label>
+                )
+            )
+        }
     })
 }
 
@@ -192,17 +224,11 @@ async fn address_row<'a>(
                     } else {
                         " " <span class="badge warning">"Waiting for confirmation"</span>
                     }
-                    <small>
-                        (if blocked {
-                            "Receives security notices. Make another address primary to remove it."
-                        } else if email.primary {
-                            "Receives security notices"
-                        } else if email.verified {
-                            "Verified"
-                        } else {
-                            "Open the link we sent to confirm it"
-                        })
-                    </small>
+                    if email.primary {
+                        <small>"Receives security notices"</small>
+                    } else if !email.verified {
+                        <small>"Open the link we sent to confirm it"</small>
+                    }
                 </div>
                 if email.verified && !email.primary {
                     change_form(
@@ -233,6 +259,8 @@ async fn address_row<'a>(
                     page: page,
                     opens: EmailsState { removing: Some(id), ..EmailsState::default() },
                     label: "Remove",
+                    glyph: Icon::Trash,
+                    tip: blocked.then_some("Make another address primary to remove it"),
                     aria_label: format!("Remove {address}"),
                     disabled: blocked,
                     danger: true,
