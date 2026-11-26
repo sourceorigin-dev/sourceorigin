@@ -90,13 +90,27 @@ async fn migrate_provisions_a_writer_that_only_inserts() {
             .expect("migrated");
     }
     let started = super::Writer::start(writer.clone()).expect("the first writer");
-    Throttled::new("login", 3).record();
+    let row = Throttled::new("login", 3);
+    row.record();
     started.flush().await;
     let stored = owner
-        .select("SELECT category, refused FROM throttled")
+        .select(&format!(
+            "SELECT category, refused FROM throttled WHERE event = '{}'",
+            row.event
+        ))
         .await
         .expect("selected");
     assert_eq!(stored, "login\t3");
+    let unknown = writer
+        .insert(
+            "throttled",
+            bytes::Bytes::from_static(br#"{"category": "login", "unknown": 1}"#),
+        )
+        .await;
+    assert!(
+        matches!(unknown, Err(super::StoreError::Insert { .. })),
+        "a row naming a column the table lacks is refused"
+    );
     assert!(
         writer
             .select("SELECT count() FROM throttled")

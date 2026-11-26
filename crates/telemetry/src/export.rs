@@ -28,8 +28,8 @@ pub enum Export {
     /// Fail: a server must not run without the telemetry its alerts read, so a
     /// broken configuration stops the deployment instead.
     Required,
-    /// Log to stderr only, with a warning: a command-line run, such as a
-    /// migration or an account repair, must work while telemetry is broken.
+    /// Log to stderr only, with a warning: a command-line run, such as an
+    /// account repair, must work while telemetry is broken.
     Optional,
 }
 

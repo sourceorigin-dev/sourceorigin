@@ -216,9 +216,9 @@ generate = { type = "random", bytes = 32, encoding = "hex" }
 name = "analytics-writer-password"
 generate = { type = "random", bytes = 32, encoding = "hex" }
 
-# Applies migrations as the superuser, then creates or resets `sourceorigin_auth`;
-# likewise creates the analytics tables as ClickHouse's `sourceorigin`, then
-# creates or resets `sourceorigin_writer`.
+# Applies migrations as the superuser; then, as ClickHouse's `sourceorigin`,
+# creates or resets `sourceorigin_writer` and the analytics tables; then creates
+# or resets `sourceorigin_auth`. The first step that fails stops the deploy.
 [[spec.jobs]]
 name = "migrate"
 service = "auth"
@@ -412,8 +412,9 @@ name = "database"
 # declared retention (docs/dev/architecture/analytics.md). The image configures
 # `sourceorigin` from `analytics-password` on every start, allowed to manage
 # users; `migrate` creates the `sourceorigin` database, its tables, and the
-# writer as a SQL user. Auth works without it, but starts after it, so `migrate`
-# finds it running.
+# writer as a SQL user. Auth starts after it, so `migrate` finds it running:
+# `migrate` fails without it, so an unhealthy ClickHouse holds back auth's
+# deploys, though a running auth works without it.
 [[spec.services]]
 name = "clickhouse"
 

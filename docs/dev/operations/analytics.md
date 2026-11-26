@@ -6,10 +6,15 @@ check how much disk it uses.
 
 Every environment and preview runs `clickhouse`, beside `postgres`, from
 `infra/piqueld.toml`. Auth writes its [signals](../architecture/analytics.md) there.
-A deployment starts it before auth, so `migrate` can create its tables, but
-nothing waits on it after that. When it is down, auth signs people in as usual
-and drops the rows it can't send, and `migrate` warns that it could not reach
-it and lets the deployment go on.
+A deployment starts it before auth and waits for it to be healthy, so
+`migrate` can create its tables: while it is down, deployments wait for it too.
+A `migrate` that can't read its analytics variables, can't reach it, or can't
+bring a table or a user to its declaration fails, after PostgreSQL's
+migrations but before resetting its runtime role, and so stops the deployment:
+auth would otherwise run without the tables and the writer password its rows
+need. Once auth runs,
+nothing waits on it: when it stops answering, auth signs people in as usual and
+drops the rows it can't send.
 
 ## Sign in to ClickHouse
 
@@ -41,8 +46,9 @@ tailnet only:
    GROUP BY kind ORDER BY count() DESC
    ```
 
-`/dashboard` charts the server's own health. From a terminal, the same
-queries run through `clickhouse-client`:
+`/dashboard`'s health charts stay empty: `infra/clickhouse/config.xml` turns
+off the metric logs they read, to keep the disk small. From a terminal, the
+same queries run through `clickhouse-client`:
 
 ```sh
 piquelctl app exec sourceorigin clickhouse --env production -- clickhouse-client --user sourceorigin --password "<password>" --database sourceorigin
@@ -55,9 +61,10 @@ piquelctl app exec sourceorigin clickhouse --env production -- clickhouse-client
 Each table keeps rows for the retention its signal declares, such as 390 days
 for `events`.
 
-ClickHouse's own logs, other than `system.query_log`, which it keeps a week,
-are off: `infra/clickhouse/config.xml` lists them. It logs warnings and errors
-to its container's output.
+ClickHouse keeps two logs of its own: `system.query_log`, a week, and
+`system.crash_log`, the stack trace of any crash. `infra/clickhouse/config.xml`
+turns off every other one. It logs warnings and errors to its container's
+output.
 
 ## Check how much it stores
 
@@ -81,8 +88,15 @@ The image configures `sourceorigin` from the password it mounts each time
 ClickHouse starts, so regenerating `analytics-password` takes effect on the
 next deployment, which restarts `clickhouse`. `migrate` creates
 `sourceorigin_writer` as a SQL user, and every deployment's `migrate` resets
-its password to `analytics-writer-password`, so regenerate that one like
-[the database runtime password](secrets.md#the-database-runtime-password).
+its password to `analytics-writer-password`. Regenerating that one drops some
+rows, though auth keeps serving:
+
+- the replicas the deployment replaces keep inserting with the old password
+  until they stop, so ClickHouse refuses their last batches;
+- if the deployment's `migrate` fails on analytics, or on resetting
+  `sourceorigin_auth` after it, the deployment stops before replacing any
+  replica, though the old replicas' inserts are refused too once it has reset
+  the password: fix what it names, and deploy again, which runs `migrate` again.
 
 ## Locally
 

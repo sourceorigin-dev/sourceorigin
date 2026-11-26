@@ -83,22 +83,26 @@ long as a `&'static str` is a literal: never leak a `String` to make one.
 
 `auth-service migrate` brings ClickHouse to the declarations of the signals in
 `ANALYTICS_TABLES` (`apps/auth-service/src/cli/mod.rs`). List a new signal
-there. It creates the database if it doesn't exist, then, for each table:
+there. It creates the database if it doesn't exist, and, connected as the
+owner, the writer (below), then, for each table:
 
 1. creates the table if it doesn't exist, partitioned by month and compressed
    with ZSTD;
-2. adds the columns it lacks, and updates every comment;
-3. sets its retention, which applies as parts merge, without rewriting the
-   table.
+2. in one `ALTER`, adds the columns it lacks, updates every comment, and sets
+   its retention, which applies as parts merge, without rewriting the table.
 
 Running it again changes nothing. It never drops a column, changes a type or
 changes a table's sort order: store a new type in a new column, and a new order
 in a new table, and stop recording the old one. A renamed field is a new column
 too.
 
-A failed analytics migration doesn't fail `migrate`: it prints a warning, and
-the deployment goes on. Rows for a table that doesn't match its declaration are
-dropped until the next `migrate` succeeds.
+A failed analytics migration fails `migrate`, which stops the deployment before
+its rollout: rows for a table that doesn't match its declaration would
+otherwise be dropped. It runs after PostgreSQL's migrations, so one of those
+that fails leaves ClickHouse as it was, and before `migrate` resets the runtime
+role's password, so it fails leaving that password as it was, though
+PostgreSQL's migrations stay applied, as every migration keeps the previous
+release working. Fix what it names, and deploy again.
 
 Connected as ClickHouse's owner (`ANALYTICS_OWNER_URL`), `migrate` also
 creates or resets the writer that `ANALYTICS_URL` names, with the
@@ -112,8 +116,10 @@ someone grants it by hand stays.
 `Telemetry::init` starts the writer when `ANALYTICS_URL` is set. Rows wait in a
 queue of 10,000, and a task sends each table's every second, or once 5,000
 wait, as one `INSERT … FORMAT JSONEachRow` over ClickHouse's HTTP interface,
-so ClickHouse gets few, large inserts. `Telemetry::shutdown` sends what is left
-before the process exits.
+so ClickHouse gets few, large inserts. It goes through ClickHouse's own Rust
+client, `clickhouse`, over plain HTTP: ClickHouse is only reached inside the
+deployment's network, so `ANALYTICS_URL` is an `http://` URL.
+`Telemetry::shutdown` sends what is left before the process exits.
 
 Analytics is best effort, like telemetry. When the queue is full, or
 ClickHouse refuses or doesn't answer an insert, the rows are dropped, never
@@ -123,7 +129,8 @@ failed insert's log keeps only ClickHouse's error code: its message can quote
 the rows.
 
 An invalid `ANALYTICS_URL` or `ANALYTICS_PASSWORD` stops `serve` and the web
-app, as broken telemetry does. Other commands warn and discard their rows.
+app, as broken telemetry does, and `migrate`, as does a table or user it can't
+migrate. Other commands warn and discard their rows.
 Unset, every row is discarded.
 
 ## Testing

@@ -48,4 +48,5 @@
     <aggregated_zookeeper_log remove="remove"/>
     <zookeeper_log remove="remove"/>
     <zookeeper_connection_log remove="remove"/>
+    <s3queue_log remove="remove"/>
 </clickhouse>

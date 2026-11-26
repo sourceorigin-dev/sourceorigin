@@ -102,8 +102,9 @@ enum Command {
     /// Apply database migrations, and create or extend the analytics tables.
     /// Connected as the schema owner, also create or reset the role other
     /// commands connect as, and, connected as the analytics owner
-    /// (`ANALYTICS_OWNER_URL`), the analytics writer likewise. An analytics
-    /// migration that fails is only reported: analytics never blocks a deploy.
+    /// (`ANALYTICS_OWNER_URL`), the analytics writer likewise. It runs
+    /// PostgreSQL's migrations, then analytics', then resets the role, and
+    /// stops, and so stops the deploy, at the first that fails.
     Migrate,
     /// Inspect, rotate, revoke and rewrap signing keys, check token digest keys, and
     /// print the audit key's verifier key. Every replica picks up a signing
@@ -170,7 +171,6 @@ enum Operation {
 impl Command {
     /// Executes this command, an administrative one as `operator` when given,
     /// printing to `out`, and returns the original startup or operation failure.
-    /// Analytics never blocks a migration: its failures only warn.
     async fn run(self, operator: Option<OperatorName>, out: Output) -> Result<(), CliError> {
         let analytics = match self {
             Self::Migrate => Store::migration_from_environment()?,
@@ -189,16 +189,14 @@ impl Command {
             Self::Serve => Self::serve(database).await,
             Self::Migrate => {
                 database.run_migrations().await?;
+                if let Some((store, writer)) = analytics {
+                    store
+                        .migrate(ANALYTICS_TABLES, writer.as_ref())
+                        .await
+                        .map_err(CliError::AnalyticsMigration)?;
+                }
                 if let Some(role) = runtime_role {
                     database.provision(&role).await?;
-                }
-                if let Some((store, writer)) = analytics
-                    && let Err(error) = store.migrate(ANALYTICS_TABLES, writer.as_ref()).await
-                {
-                    out.warning(format_args!(
-                        "analytics tables not migrated: {}",
-                        ErrorChain(&error)
-                    ))?;
                 }
                 Ok(())
             }
