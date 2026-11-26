@@ -230,14 +230,35 @@ impl Tab {
                 ),
             )
         });
-        parts.chain(dialogs).chain(preferences).collect()
+        let passkey = SignInState::adds().on("").ok().and_then(|at| {
+            spot(
+                Self::SignIn,
+                at,
+                Spot::setting(
+                    "Add a passkey",
+                    "new passkey webauthn security key register device",
+                ),
+            )
+        });
+        let address = EmailsState::adds_one().on("").ok().and_then(|at| {
+            spot(
+                Self::Emails,
+                at,
+                Spot::setting("Add an email address", "new email address mail verify"),
+            )
+        });
+        parts
+            .chain(dialogs)
+            .chain(preferences)
+            .chain(passkey)
+            .chain(address)
+            .collect()
     }
 }
 
-/// A part of a settings page, a section or what opens with a link to it: its
-/// heading, or its disclosure, takes its ID from here, and the top bar's search
-/// finds it by that ID, so a link to it never goes stale. A settings page's
-/// every section heading is one, which a test checks.
+/// A section of a settings page: its heading takes its ID from here, and the
+/// top bar's search finds it by that ID, so a link to it never goes stale. A
+/// settings page's every section heading is one, which a test checks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Part {
     /// The overview's recent security activity.
@@ -246,14 +267,10 @@ pub(crate) enum Part {
     Inbox,
     /// The passkeys.
     Passkeys,
-    /// Adding a passkey, folded below them.
-    AddPasskey,
     /// Social sign-in.
     Social,
     /// The email addresses.
     Addresses,
-    /// Adding an address, folded below them.
-    AddAddress,
     /// The signed-in devices.
     Devices,
     /// The browsers the account signed in with before, which a new one is not.
@@ -270,14 +287,12 @@ pub(crate) enum Part {
 
 impl Part {
     /// Every part.
-    const ALL: [Self; 13] = [
+    const ALL: [Self; 11] = [
         Self::Activity,
         Self::Inbox,
         Self::Passkeys,
-        Self::AddPasskey,
         Self::Social,
         Self::Addresses,
-        Self::AddAddress,
         Self::Devices,
         Self::KnownBrowsers,
         Self::Apps,
@@ -286,16 +301,14 @@ impl Part {
         Self::Delete,
     ];
 
-    /// The ID its heading or disclosure takes, which links it.
+    /// The ID its heading takes, which links it.
     pub(crate) const fn id(self) -> &'static str {
         match self {
             Self::Activity => "activity-heading",
             Self::Inbox => "inbox-heading",
             Self::Passkeys => "passkeys-heading",
-            Self::AddPasskey => "add-passkey",
             Self::Social => "social-heading",
             Self::Addresses => "emails-heading",
-            Self::AddAddress => "add-email",
             Self::Devices => "sessions-heading",
             Self::KnownBrowsers => "known-heading",
             Self::Apps => "apps-heading",
@@ -315,8 +328,8 @@ impl Part {
         match self {
             Self::Activity => Tab::Overview,
             Self::Inbox => Tab::Notifications,
-            Self::Passkeys | Self::AddPasskey | Self::Social => Tab::SignIn,
-            Self::Addresses | Self::AddAddress => Tab::Emails,
+            Self::Passkeys | Self::Social => Tab::SignIn,
+            Self::Addresses => Tab::Emails,
             Self::Devices | Self::KnownBrowsers => Tab::Devices,
             Self::Apps => Tab::Apps,
             Self::Export | Self::Statistics | Self::Delete => Tab::Data,
@@ -332,18 +345,11 @@ impl Part {
                 "Passkeys",
                 "webauthn security key face id touch id windows hello fingerprint biometrics password rename remove",
             ),
-            Self::AddPasskey => Spot::setting(
-                "Add a passkey",
-                "new passkey webauthn security key register device",
-            ),
             Self::Social => Spot::setting(
                 "Social sign-in",
                 "google github apple microsoft providers linked accounts oauth link unlink",
             ),
             Self::Addresses => Spot::setting("Your addresses", "email primary verified remove"),
-            Self::AddAddress => {
-                Spot::setting("Add an email address", "new email address mail verify")
-            }
             Self::Devices => Spot::setting(
                 "Signed-in devices",
                 "sessions browsers sign out everywhere log out revoke",

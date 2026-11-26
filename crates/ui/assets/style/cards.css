@@ -19,6 +19,11 @@
   align-items: center;
   gap: 0.5rem;
 }
+/* A mark beside a card's title keeps to the title, outside the heading, and
+   what acts on the card keeps to the far end. */
+.card > header > .info {
+  margin: 0 auto 0 -0.25rem;
+}
 .card > header a {
   font-size: 0.86rem;
   font-weight: 500;
@@ -166,35 +171,6 @@
   background: var(--surface-2);
 }
 .open-row:first-child {
-  border-top: 0;
-}
-/* A form folded behind a button, such as adding a passkey: the summary looks
-   like the button, and the form opens below it. */
-.disclosure {
-  border-top: 1px solid var(--line);
-}
-.disclosure > summary {
-  display: flex;
-  list-style: none;
-  padding: 0.6rem 0.9rem;
-  cursor: pointer;
-}
-.disclosure > summary::-webkit-details-marker {
-  display: none;
-}
-.disclosure > summary:focus {
-  outline: none;
-}
-.disclosure > summary:focus-visible .button {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-.disclosure[open] > summary .button {
-  background: var(--accent-soft);
-  color: var(--accent);
-  border-color: transparent;
-}
-.disclosure > .open-row {
   border-top: 0;
 }
 /* A change the service would refuse: its button, disabled, and why. */

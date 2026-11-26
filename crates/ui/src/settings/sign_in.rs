@@ -4,8 +4,8 @@ use super::{Audience, Part};
 use crate::{
     Recovery, RecoveryPasskey, RecoveryStage,
     form::{Ceremony, Precision, Query, change_form, new_passkey, open, passkey_form, time},
-    icons::icon,
-    layout::page_head,
+    icons::{Icon, icon},
+    layout::{dialog, dialog_button, info, page_head},
 };
 use serde::{Deserialize, Serialize};
 use sourceorigin_common::{
@@ -65,9 +65,25 @@ pub struct SignInState {
     /// The name a rename that failed asked for, to ask for it again.
     #[serde(skip)]
     pub name: Option<String>,
+    /// Whether the dialog adding a passkey shows open, as a link to it asks.
+    #[serde(rename = "add", default, skip_serializing_if = "std::ops::Not::not")]
+    pub adding: bool,
 }
 
 impl Query for SignInState {}
+
+impl SignInState {
+    /// The page with its dialog adding a passkey open, as a link to it asks.
+    pub(crate) fn adds() -> Self {
+        Self {
+            adding: true,
+            ..Self::default()
+        }
+    }
+}
+
+/// The element ID of the dialog adding a passkey.
+const ADD_DIALOG: &str = "dialog-add-passkey";
 
 /// A social sign-in provider, as the sign-in methods list it.
 #[derive(Clone, Copy, Debug)]
@@ -122,7 +138,9 @@ pub async fn sign_in_methods<'a>(
     })
 }
 
-/// The passkeys section of [`sign_in_methods`].
+/// The passkeys section of [`sign_in_methods`]: each passkey with the icons
+/// renaming and removing it, and, for the owner, the plus in its header, which
+/// opens the dialog adding one.
 #[component]
 async fn passkey_list<'a>(
     /// Where the page is, which its changes post to.
@@ -143,7 +161,13 @@ async fn passkey_list<'a>(
     Ok(view! {
         <section class="card" aria-labelledby=(Part::Passkeys.id())>
             <header>
-                <h2 id=(Part::Passkeys.id())>"Passkeys " <span class="count">(count.to_string())</span></h2>
+                <h2 id=(Part::Passkeys.id())>
+                    "Passkeys " <span class="count">(count.to_string())</span>
+                </h2>
+                info(text: "Saved with your device or password manager. Keep a second one so you can always get back in.")
+                if audience.owns() {
+                    dialog_button(id: ADD_DIALOG, kind: Icon::Plus, name: "Add a passkey", class: "tip-end")
+                }
             </header>
             <ul class="list">
                 for passkey in passkeys {
@@ -152,7 +176,13 @@ async fn passkey_list<'a>(
                         page: page,
                         passkey: passkey,
                         recovered: recovered,
-                        removable: count > 1 && !recovery.is_some_and(|recovery| recovery.keeps(passkey.id)),
+                        kept: if count == 1 {
+                            Some("Your last passkey can’t be removed")
+                        } else if recovery.is_some_and(|recovery| recovery.keeps(passkey.id)) {
+                            Some("It can’t be removed during the recovery")
+                        } else {
+                            None
+                        },
                         state: state,
                         audience: audience,
                     )
@@ -163,41 +193,38 @@ async fn passkey_list<'a>(
                     (if audience.owns() { "Add your first passkey to protect your account." } else { "No passkey." })
                 </p>
             }
-            <p class="help">
-                "Saved securely with your device or password manager. Keep a second passkey so you can always get back in: your last passkey cannot be removed."
-                match recovery.map(|recovery| recovery.stage) {
-                    Some(RecoveryStage::Open { .. }) => {
-                        " Passkeys can't be removed while the recovery can be cancelled."
-                    }
-                    Some(RecoveryStage::Probation { settles_at, .. }) => {
+            match recovery.map(|recovery| recovery.stage) {
+                Some(RecoveryStage::Open { .. }) => {
+                    <p class="help">"Passkeys can't be removed while the recovery can be cancelled."</p>
+                }
+                Some(RecoveryStage::Probation { settles_at, .. }) => {
+                    <p class="help">
                         (if added.is_some() && count > 1 {
-                            format!(" Only {} can be removed until the recovery settles on ", RecoveryPasskey::NAME)
+                            format!("Only {} can be removed until the recovery settles on ", RecoveryPasskey::NAME)
                         } else {
-                            " Passkeys can't be removed until the recovery settles on ".to_owned()
+                            "Passkeys can't be removed until the recovery settles on ".to_owned()
                         })
                         time(at: settles_at, precision: Precision::Day)
                         "."
-                    }
-                    None => {}
+                    </p>
                 }
-            </p>
-            if audience.owns() {
-                <details class="disclosure" id=(Part::AddPasskey.id())>
-                    <summary><span class="button secondary small">"Add a passkey"</span></summary>
-                    <div class="open-row">
-                        enroll(page: page, android: android)
-                    </div>
-                </details>
+                None => {}
             }
         </section>
+        if audience.owns() {
+            dialog(id: ADD_DIALOG, title: "Add a passkey", shown: state.adding, back: page,
+                enroll(page: page, android: android)
+            )
+        }
     })
 }
 
-/// One passkey of [`passkey_list`]: its name and when it was added, or the open
-/// rename or removal row, which takes the focus. The passkey a recovery added,
-/// which whoever used its link may have named, is `recovered`: it goes by
-/// [`RecoveryPasskey`]'s phrase, with a mark, the minute it was added and its ID,
-/// and it is never renamed here. A passkey that can't be removed never opens its
+/// One passkey of [`passkey_list`]: its name and when it was added, with the
+/// icons renaming and removing it, or the open rename or removal row, which
+/// takes the focus. The passkey a recovery added, which whoever used its link may
+/// have named, is `recovered`: it goes by [`RecoveryPasskey`]'s phrase, with a
+/// mark, the minute it was added and its ID, and it is never renamed here. A
+/// passkey that is `kept` says why in its removal icon's tip, and never opens its
 /// removal row, even from a hand-made link.
 #[component]
 async fn passkey_row<'a>(
@@ -207,8 +234,8 @@ async fn passkey_row<'a>(
     passkey: &'a Passkey,
     /// Whether a recovery added it.
     recovered: bool,
-    /// Whether it can be removed.
-    removable: bool,
+    /// Why it can't be removed, if it can't.
+    kept: Option<&'a str>,
     /// Which row is open, and what the last attempt said.
     state: &'a SignInState,
     /// Whom the page is shown to.
@@ -243,7 +270,7 @@ async fn passkey_row<'a>(
                     </label>
                 )
             </li>
-        } else if state.removing == Some(id) && removable {
+        } else if state.removing == Some(id) && kept.is_none() {
             <li class="open">
                 <strong tabindex="-1" autofocus="">(removal)</strong>
                 <p class="help">"You won’t be able to use this passkey to sign in again."</p>
@@ -277,16 +304,18 @@ async fn passkey_row<'a>(
                         page: page,
                         opens: SignInState { renaming: Some(id), ..SignInState::default() },
                         label: "Rename",
+                        glyph: Icon::Pencil,
                         aria_label: format!("Rename {name}"),
-                        secondary: true,
                     )
                 }
                 open(
                     page: page,
                     opens: SignInState { removing: Some(id), ..SignInState::default() },
                     label: "Remove",
+                    glyph: Icon::Trash,
+                    tip: kept,
                     aria_label: format!("Remove {name}"),
-                    disabled: !removable,
+                    disabled: kept.is_some(),
                     danger: true,
                 )
             </li>
@@ -338,6 +367,7 @@ async fn social<'a>(
                     "Social sign-in"
                     <span class="count">(format!("{linked} / {}", providers.len()))</span>
                 </h2>
+                info(text: "A linked provider signs you in. Only a passkey changes these settings.")
             </header>
             <ul class="list">
                 for row in providers {
@@ -354,9 +384,6 @@ async fn social<'a>(
                     (if audience.owns() { "Social sign-in is not available yet." } else { "No linked provider." })
                 </p>
             }
-            <p class="help">
-                "Linked providers can sign you in. Only a passkey can authorize changes to these settings."
-            </p>
         </section>
     })
 }

@@ -61,7 +61,7 @@ test('an address is confirmed by pasting its link', async ({ browser }) => {
   const page = await signedInWithoutScripts(browser, `noscript-${Date.now().toString(36)}`);
   const address = `noscript-${Date.now().toString(36)}@example.com`;
   await page.goto('/settings/emails');
-  await page.getByText('Add an address', { exact: true }).click();
+  await page.getByRole('button', { name: 'Add an address', exact: true }).click();
   await page.getByLabel('Email address', { exact: true }).fill(address);
   await page.getByRole('button', { name: 'Send a confirmation link', exact: true }).click();
   const link = await mailed(address, /https?:\/\/\S+\/settings\/emails\/verify#token=\S+/);

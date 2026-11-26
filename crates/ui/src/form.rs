@@ -861,7 +861,9 @@ pub(crate) async fn handle_input<'a>(
 }
 
 /// A button opening `page` with the query `opens`, by a `GET` form: a quiet
-/// text button, a `secondary` one, or a `danger` one for a removal.
+/// text button, a `secondary` one, or a `danger` one for a removal. With a
+/// `glyph`, it is that icon alone, at the end of its row, and `label` is its tip;
+/// a `tip` says something else instead, such as why the button is disabled.
 #[component]
 pub(crate) async fn open<'a>(
     /// The page opened.
@@ -869,8 +871,16 @@ pub(crate) async fn open<'a>(
     /// The query sent to it.
     #[into]
     opens: Fields,
-    /// What the button says.
+    /// What the button says, or what its icon is called.
     label: &'a str,
+    #[into]
+    #[default]
+    /// The icon drawn in place of the label, if any.
+    glyph: Option<Icon>,
+    #[into]
+    #[default]
+    /// What an icon's tip says, if not its label.
+    tip: Option<&'a str>,
     #[into]
     #[default]
     /// What the button is named for assistive technology, if not its label.
@@ -885,18 +895,22 @@ pub(crate) async fn open<'a>(
     #[default]
     danger: bool,
 ) -> Result<impl View> {
-    let class = if danger {
-        "danger small"
-    } else if secondary {
-        "secondary small"
-    } else {
-        "text-button"
+    let class = match (glyph, danger, secondary) {
+        (Some(_), true, _) => "icon-button danger tip-end",
+        (Some(_), false, _) => "icon-button tip-end",
+        (None, true, _) => "danger small",
+        (None, false, true) => "secondary small",
+        (None, false, false) => "text-button",
     };
+    let named = aria_label.or_else(|| glyph.map(|_| label.to_owned()));
     Ok(view! {
         <form method="get" action=(page)>
             hidden(fields: opens)
-            <button class=(class) aria-label=(aria_label.as_deref()) disabled=(disabled)>
-                (label)
+            <button class=(class) aria-label=(named.as_deref()) data-tip=(glyph.map(|_| tip.unwrap_or(label))) disabled=(disabled)>
+                match glyph {
+                    Some(glyph) => icon(kind: glyph),
+                    None => (label),
+                }
             </button>
         </form>
     })
