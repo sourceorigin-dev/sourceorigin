@@ -298,9 +298,11 @@ button.small,
   padding: 0.25rem 0.65rem;
   font-size: 0.84rem;
 }
+/* A button or link drawn as its icon alone, where what it acts on is plain:
+   its tip names it. */
 .icon-button {
-  width: 34px;
-  min-height: 34px;
+  width: 32px;
+  min-height: 32px;
   padding: 0;
   background: transparent;
   color: var(--muted);
@@ -310,6 +312,70 @@ button.small,
   background: var(--surface-2);
   color: var(--fg);
   filter: none;
+}
+/* In a row, a card's header or a page's opening, an icon keeps the line's
+   height: it takes no more room than the text beside it. */
+.list > li .icon-button,
+.card > header .icon-button,
+.page-head .icon-button {
+  margin-block: -0.3rem;
+}
+.list > li form:has(> .actions > .icon-button) > .actions,
+.card > header form:has(> .actions > .icon-button) > .actions,
+.page-head form:has(> .actions > .icon-button) > .actions {
+  margin-top: 0;
+}
+/* A tip: what a control does, in a bubble above it while the pointer or the
+   keyboard's focus is on it, so the page needs no sentence saying so. It names
+   an icon, whose `aria-label` says the same to assistive technology. A control
+   at an edge of its card anchors its tip to that edge with `tip-start` or
+   `tip-end`, so the bubble stays inside the page. Until it shows, the bubble
+   takes no room, so it never widens the page. */
+[data-tip] {
+  position: relative;
+}
+[data-tip]::after {
+  content: attr(data-tip);
+  display: none;
+  position: absolute;
+  z-index: 35;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: min(20rem, calc(100vw - 2rem));
+  padding: 0.3rem 0.5rem;
+  border-radius: 5px;
+  background: var(--fg);
+  color: var(--bg);
+  font: 500 0.76rem / 1.35 var(--sans);
+  letter-spacing: 0;
+  text-align: start;
+  text-wrap: wrap;
+  white-space: normal;
+  pointer-events: none;
+}
+[data-tip]:hover::after,
+[data-tip]:focus-visible::after {
+  display: block;
+}
+/* A pointer passing over shows nothing; one that rests does. */
+[data-tip]:hover:not(:focus-visible)::after {
+  animation: tip 0.12s 0.3s backwards;
+}
+@keyframes tip {
+  from {
+    opacity: 0;
+  }
+}
+[data-tip].tip-start::after {
+  left: 0;
+  translate: none;
+}
+[data-tip].tip-end::after {
+  left: auto;
+  right: 0;
+  translate: none;
 }
 .actions {
   margin-top: 0.2rem;

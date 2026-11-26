@@ -243,7 +243,10 @@ Reading and marking are split by who may do them:
 The settings page of one notification (`src/web/settings/notifications.rs`)
 marks it read when opened with `GET` and a `Sec-Fetch-Site` of `same-origin` or
 `none`, so a link from another site cannot dismiss a notification unseen; a
-browser that sends no fetch metadata marks nothing.
+browser that sends no fetch metadata marks nothing. The inbox's page marks one
+read or unread from its row, and every one read, with forms that post an
+`InboxChange`. Marking one comes back to the page of the inbox its row is on,
+and marking every one read to the newest.
 
 The owner's data export includes the inbox, with when each was read
 ([account deletion](account-deletion.md)).

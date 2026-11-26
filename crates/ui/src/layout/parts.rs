@@ -91,13 +91,18 @@ pub(crate) async fn pager<'a>(
     })
 }
 
-/// A page's opening: its `title`, a `lead` paragraph, if any, and what acts on
-/// the whole page as `actions`, beside them.
+/// A page's opening: its `title`, with what counts or marks the page beside it as
+/// `mark`, outside the heading, which keeps its plain name, a `lead` paragraph, if any, and what acts on the whole page as
+/// `actions`, beside them.
 #[component]
 pub async fn page_head(
     /// What the page is titled.
     #[into]
     title: String,
+    #[into]
+    #[default]
+    /// What follows the title on its line, such as a count.
+    mark: Child<'_>,
     #[into]
     #[default]
     /// A paragraph under the title, if any.
@@ -110,7 +115,10 @@ pub async fn page_head(
     Ok(view! {
         <div class="page-head">
             <div>
-                <h1>(title)</h1>
+                <div class="title">
+                    <h1>(title)</h1>
+                    (mark)
+                </div>
                 if let Some(lead) = &lead {
                     <p class="lead">(lead.as_str())</p>
                 }
