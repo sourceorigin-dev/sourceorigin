@@ -144,12 +144,14 @@
   flex: 1 1 14rem;
   min-width: 0;
 }
+/* What a row says of itself, under its name: in the text's face, so a sentence
+   reads as one. The data in it, a time, a code or an address marked `mono`,
+   keeps the monospaced one. */
 .item small,
 .list .text small,
 .list .text .help {
   display: block;
-  font-family: var(--mono);
-  font-size: 0.78rem;
+  font-size: 0.84rem;
 }
 .item strong,
 .list .text strong {
