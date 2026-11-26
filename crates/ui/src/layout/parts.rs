@@ -9,7 +9,7 @@ use crate::{
 use sourceorigin_common::admin::{Announcement, Paging};
 use topcoat::{
     Result,
-    view::{Child, View, component, view},
+    view::{Child, View, class, component, view},
 };
 
 /// Something a navigation links, by its label.
@@ -249,6 +249,44 @@ pub(crate) async fn dialog<'a>(
             alert_notice(message: alert.filter(|_| shown))
             (child)
         </div>
+    })
+}
+
+/// A button drawn as `kind` alone, opening the [`dialog`] `id`: `name` is its
+/// tip, and what assistive technology calls it. Its `class` places the tip, as
+/// `tip-start` or `tip-end`, at a card's edge.
+#[component]
+pub(crate) async fn dialog_button<'a>(
+    /// The dialog's element ID.
+    id: &'a str,
+    /// The icon it draws.
+    kind: Icon,
+    /// What it is called.
+    name: &'a str,
+    /// Where its tip sits, if not centred above it.
+    #[default]
+    class: &'a str,
+) -> Result<impl View> {
+    Ok(view! {
+        <button type="button" class=(class!("icon-button", class)) popovertarget=(id) aria-label=(name) data-tip=(name)>
+            icon(kind: kind)
+        </button>
+    })
+}
+
+/// A mark whose tip says `text`: what is worth knowing of what it follows, but
+/// not worth a sentence on the page. The pointer or the keyboard's focus shows
+/// the tip, and assistive technology reads the text in its place.
+#[component]
+pub(crate) async fn info<'a>(
+    /// What the tip says.
+    text: &'a str,
+) -> Result<impl View> {
+    Ok(view! {
+        <span class="info" tabindex="0" data-tip=(text)>
+            icon(kind: Icon::Info)
+            <span class="visually-hidden">(text)</span>
+        </span>
     })
 }
 

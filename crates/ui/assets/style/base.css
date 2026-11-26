@@ -368,7 +368,21 @@ button.small,
     opacity: 0;
   }
 }
-[data-tip].tip-start::after {
+/* A mark whose tip says more about what it follows. */
+.info {
+  display: inline-flex;
+  margin-left: 0.3rem;
+  border-radius: 50%;
+  color: var(--muted);
+  vertical-align: -0.15em;
+  cursor: help;
+}
+.info:hover,
+.info:focus-visible {
+  color: var(--fg);
+}
+[data-tip].tip-start::after,
+.info[data-tip]::after {
   left: 0;
   translate: none;
 }
@@ -376,6 +390,16 @@ button.small,
   left: auto;
   right: 0;
   translate: none;
+}
+/* On a phone, a mark's tip, a sentence or two, shows along the bottom of the
+   window, where it always fits. */
+@media (max-width: 600px) {
+  .info[data-tip]::after {
+    position: fixed;
+    inset: auto 1rem 1rem;
+    width: auto;
+    max-width: none;
+  }
 }
 .actions {
   margin-top: 0.2rem;
