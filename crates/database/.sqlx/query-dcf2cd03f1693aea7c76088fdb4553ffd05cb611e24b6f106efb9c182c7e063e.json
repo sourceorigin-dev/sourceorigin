@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE device_authorizations SET expires_at = '-infinity'\n                WHERE user_id = $1 AND client_id = $2 AND status = 'approved'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "dcf2cd03f1693aea7c76088fdb4553ffd05cb611e24b6f106efb9c182c7e063e"
+}

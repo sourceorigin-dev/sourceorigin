@@ -1,0 +1,36 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE refresh_token_families f\n                SET revoked_at = now()\n                FROM refresh_tokens t\n                WHERE t.id = $1\n                AND t.secret_digest = ANY($2)\n                AND t.family_id = f.id\n                AND f.client_id = $3\n                AND f.revoked_at IS NULL\n                RETURNING f.id AS \"id: TokenId\", f.user_id AS \"user_id: UserId\",\n                    f.session_id AS \"session_id: SessionId\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: TokenId",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "user_id: UserId",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "session_id: SessionId",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "ByteaArray",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "a8c284c0173739a59ecd80b2eca1bbf41cfe84a0b30eb0929c5cc3eb188499b3"
+}

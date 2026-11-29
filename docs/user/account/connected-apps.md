@@ -50,5 +50,7 @@ you in. Access it already has can last up to 5 minutes.
 An app made by SourceOrigin gets its access back, without asking, the next time you
 sign in to it.
 
-Removing an app's access doesn't sign out your devices: other apps share them.
-To sign a device out, see [devices](devices.md).
+Removing an app's access signs out the devices you signed in to it with a
+code, and stops a code you approved that its device hasn't used yet. It
+doesn't sign out your browsers: other apps share them. To sign a browser out,
+see [devices](devices.md).
