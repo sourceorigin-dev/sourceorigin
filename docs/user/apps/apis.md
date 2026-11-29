@@ -60,7 +60,8 @@ Granting again replaces the scopes the app may request.
 
 An app with a backend may also get tokens for your API as itself, with no user
 signed in, if its owner turns on **Client credentials**. Such a token carries
-every scope you granted the app, and names the app, not a person: see
+the scopes the app asks for among those you granted it, all of them if it asks
+for none, and names the app, not a person: see
 [tell an app from a person](service-tokens.md#tell-an-app-from-a-person-in-your-api).
 
 ## Ask for a token
