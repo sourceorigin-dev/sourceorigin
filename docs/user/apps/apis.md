@@ -131,7 +131,8 @@ most.
   `https://notes.example/api`, not `https://NOTES.example/api`.
 - A scope can't be named `openid`, `profile`, `email` or `offline_access`:
   those are Origin Auth's own.
-- A name can't contain SourceOrigin's or another well-known brand.
+- A name can't contain SourceOrigin's or another well-known brand, and neither
+  can an identifier's host: the consent page shows the address as your API's.
 - Deleting your account deletes your APIs.
 
 ## Troubleshooting

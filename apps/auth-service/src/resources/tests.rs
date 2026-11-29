@@ -17,7 +17,8 @@ fn new(name: &str) -> NewResource {
 
 /// An owner registers a resource once confirmed with a passkey, finds it, and
 /// changes it; another account finds none by its ID. A name after a reserved
-/// brand, an identifier already registered and an eleventh resource are refused.
+/// brand, an identifier on such a brand's host, an identifier already registered
+/// and an eleventh resource are refused.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn owners_register_and_find_only_their_own() {
@@ -93,6 +94,13 @@ async fn owners_register_and_find_only_their_own() {
     assert!(matches!(
         refused(reserved),
         ResourceRegistryError::ReservedName(_)
+    ));
+    let brand =
+        NewResource::typed("https://api.sourceorigin.dev/notes", "Notes API").expect("resource");
+    let brand = service.create_resource(&owner, &brand).await;
+    assert!(matches!(
+        refused(brand),
+        ResourceRegistryError::ReservedIdentifier("sourceorigin")
     ));
     let again = service.create_resource(&stranger, &notes).await;
     assert!(matches!(

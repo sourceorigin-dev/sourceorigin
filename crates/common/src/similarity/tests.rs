@@ -4,6 +4,7 @@ use crate::{
     Handle, HandleError,
     clients::{DisplayName, ReservedDisplayName},
     handle::RESERVED,
+    protocol::resource::ResourceIdentifier,
 };
 
 /// Look-alikes share a skeleton, however they are cased, punctuated, accented or
@@ -106,4 +107,23 @@ fn reserved_brands_are_refused_inside_names() {
             "{name:?}"
         );
     }
+}
+
+/// An API an account registers may not claim a reserved brand's host, or a
+/// look-alike's; its path and other hosts are its own.
+#[test]
+fn reserved_brands_are_refused_in_api_hosts() {
+    let host = |identifier: &str| {
+        identifier
+            .parse::<ResourceIdentifier>()
+            .expect("identifier")
+            .reserved_brand()
+    };
+    assert_eq!(
+        host("https://api.sourceorigin.dev/notes"),
+        Some("sourceorigin")
+    );
+    assert_eq!(host("https://accounts.g00gle.com/api"), Some("google"));
+    assert_eq!(host("https://notes.example/sourceorigin"), None);
+    assert_eq!(host("https://notes.example/api"), None);
 }

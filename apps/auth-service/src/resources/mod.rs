@@ -164,6 +164,9 @@ pub(crate) enum ResourceRegistryError {
     /// An account's resource may not be named after a reserved brand.
     #[error(transparent)]
     ReservedName(#[from] ReservedDisplayName),
+    /// An account's resource may not be at a reserved brand's address.
+    #[error("addresses whose host contains \"{0}\", or a look-alike, are reserved")]
+    ReservedIdentifier(&'static str),
     /// The account already manages [`MAX_OWNED_RESOURCES`] resources.
     #[error("an account may manage at most {MAX_OWNED_RESOURCES} resources")]
     QuotaExceeded,
@@ -193,11 +196,12 @@ impl<'a, 't> ResourceRegistry<'a, 't> {
 
     /// Registers the resource `identifier`, named `name`, managed by `owner`, and
     /// returns its ID. An account may manage at most [`MAX_OWNED_RESOURCES`], and
-    /// may not name one after a reserved brand, which would read as SourceOrigin's
-    /// own on the consent page.
+    /// may not name one after a reserved brand, nor place it on such a brand's
+    /// host, either of which would read as that brand's own on the consent page.
     ///
     /// # Errors
-    /// Fails if the identifier is taken, the name is reserved for an account, the
+    /// Fails if the identifier is taken, the name or the identifier's host is
+    /// reserved for an account, the
     /// owner's quota is used up, or the database fails.
     pub(crate) async fn create(
         &mut self,
@@ -207,6 +211,9 @@ impl<'a, 't> ResourceRegistry<'a, 't> {
     ) -> Result<ResourceId, ResourceRegistryError> {
         if let ClientOwner::Account(user_id) = owner {
             name.ensure_unreserved()?;
+            if let Some(brand) = identifier.reserved_brand() {
+                return Err(ResourceRegistryError::ReservedIdentifier(brand));
+            }
             self.reserve(user_id).await?;
         }
         let id = ResourceId::new();
