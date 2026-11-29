@@ -72,8 +72,8 @@ pub(crate) struct Spot {
     pub terms: &'static str,
     /// Whether it is a change with a page of its own, rather than a setting.
     pub action: bool,
-    /// Whether its page needs the dashboard's passkey confirmation, which the
-    /// dashboard's script asks for before following the link.
+    /// Whether its page needs the dashboard's passkey confirmation, which it
+    /// asks for on auth's handoff page before it shows.
     pub confirms: bool,
 }
 

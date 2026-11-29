@@ -1,7 +1,6 @@
 //! Passkey proofs a signed-in session gives: confirming the session, proving a
 //! handoff to the admin dashboard, which confirms a session that signed in
-//! without a passkey, or confirming the dashboard on its own page, and enrolling
-//! another passkey.
+//! without a passkey, and enrolling another passkey.
 
 use super::{
     PasskeyApplication, PasskeyError, PasskeyName,
@@ -18,12 +17,10 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use sourceorigin_common::{
-    SessionId, UserId,
+    SessionId,
     events::{Actor, DomainEvent},
 };
 use sourceorigin_crypto::Secret;
-use sourceorigin_repository::StoredSession;
-use url::Url;
 
 impl PasskeyApplication {
     /// Starts a passkey proof tied to the current signed-in session.
@@ -108,29 +105,16 @@ impl PasskeyApplication {
         security::Session(session): security::Session,
         headers: HeaderMap,
     ) -> Result<Response, ApiError> {
-        app.start_proof(&headers, session.user_id, session.id).await
-    }
-
-    /// Starts the passkey proof that confirms the admin dashboard for `user_id`'s
-    /// auth session `session_id`, on whose page the browser whose cookies
-    /// `headers` carries runs it: an admin proof, bound to that browser, as
-    /// auth's handoff page starts. [`Self::verify_dashboard_proof`] checks it.
-    pub(crate) async fn start_proof(
-        &self,
-        headers: &HeaderMap,
-        user_id: UserId,
-        session_id: SessionId,
-    ) -> Result<Response, ApiError> {
-        let (challenge, state) = self
+        let (challenge, state) = app
             .webauthn
-            .start_passkey_authentication(&self.keys(user_id).await?)
+            .start_passkey_authentication(&app.keys(session.user_id).await?)
             .map_err(PasskeyError::from)?;
-        Ok(self
+        Ok(app
             .start(
-                headers,
+                &headers,
                 Ceremony::AdminProof(AdminProofCeremony {
-                    user_id,
-                    session_id,
+                    user_id: session.user_id,
+                    session_id: session.id,
                     state,
                 }),
                 challenge,
@@ -139,10 +123,13 @@ impl PasskeyApplication {
     }
 
     /// Verifies the passkey `assertion` a handoff to the admin dashboard posted, as
-    /// JSON, for `owner`, as [`Self::prove`] does. The assertion must be signed for
-    /// auth's own origin. It confirms a session that signed in without a passkey,
-    /// so the administrator is asked for one once: the proof holds that session's
-    /// new cookie.
+    /// JSON, for `owner`: the browser's admin proof ceremony, which their session
+    /// started, is consumed, and its assertion, signed for auth's own origin,
+    /// accepted, and recorded as a confirmation of the session. A session signed
+    /// in with a passkey stays as it was. One that was not is confirmed, as
+    /// [`Self::finish_confirmation`] does, so the administrator is asked for a
+    /// passkey once: the proof holds that session's new cookie. A recovery's
+    /// passkey during its probation proves nothing.
     pub(crate) async fn verify_admin_proof(
         &self,
         headers: &HeaderMap,
@@ -155,63 +142,8 @@ impl PasskeyApplication {
         )]
         let input: AuthenticationFinish = serde_json::from_str(assertion)
             .map_err(|_| ApiError::bad_request("The passkey proof is malformed. Try again."))?;
-        let session = owner.session();
-        let unconfirmed = Some(session).filter(|session| session.passkey_confirmed_at.is_none());
-        self.prove(
-            headers,
-            owner.request(),
-            (session.user_id, session.id),
-            &input,
-            None,
-            unconfirmed,
-        )
-        .await
-    }
-
-    /// Verifies the passkey assertion `input` the admin dashboard's page posted, as
-    /// [`Self::prove`] does, for `user_id`'s auth session `session_id`, which the
-    /// dashboard's session rests on, from `context`. The assertion must be signed
-    /// for the dashboard's origin, a related origin of auth's RP ID.
-    pub(crate) async fn verify_dashboard_proof(
-        &self,
-        headers: &HeaderMap,
-        context: RequestContext,
-        user_id: UserId,
-        session_id: SessionId,
-        input: &AuthenticationFinish,
-    ) -> Result<AdminProof, ApiError> {
-        let dashboard = self
-            .dashboard
-            .as_ref()
-            .ok_or(PasskeyError::OriginNotApproved)?;
-        self.prove(
-            headers,
-            context,
-            (user_id, session_id),
-            input,
-            Some(dashboard.as_url()),
-            None,
-        )
-        .await
-    }
-
-    /// Verifies `input`, a passkey assertion for `user_id`'s session `session_id`:
-    /// the browser's admin proof ceremony, which that session started, is
-    /// consumed, and its assertion, signed for `related`'s origin when given and
-    /// auth's own otherwise, accepted, and recorded as a confirmation of the
-    /// session. A session signed in with a passkey stays as it was. One that was
-    /// not is `unconfirmed`: the passkey confirms it, as
-    /// [`Self::finish_confirmation`] does, replacing its cookie. A recovery's
-    /// passkey during its probation proves nothing.
-    async fn prove(
-        &self,
-        headers: &HeaderMap,
-        context: RequestContext,
-        (user_id, session_id): (UserId, SessionId),
-        input: &AuthenticationFinish,
-        related: Option<&Url>,
-        unconfirmed: Option<&StoredSession>,
-    ) -> Result<AdminProof, ApiError> {
+        let (session, context) = (owner.session(), owner.request());
+        let (user_id, session_id) = (session.user_id, session.id);
         let started = self
             .consume::<AdminProofCeremony>(headers, input.ceremony_id)
             .await?;
@@ -222,22 +154,9 @@ impl PasskeyApplication {
             user_id,
             session_id: Some(session_id),
         };
-        let verified = match related {
-            Some(origin) => {
-                if let Err(error) = Self::signed_for(&input.credential, origin) {
-                    return Err(self
-                        .reject(context, actor.clone(), Some(user_id), error)
-                        .await
-                        .into());
-                }
-                Self::webauthn(&self.origin, Some(origin))
-                    .map_err(PasskeyError::from)?
-                    .finish_passkey_authentication(&input.credential, &started.state)
-            }
-            None => self
-                .webauthn
-                .finish_passkey_authentication(&input.credential, &started.state),
-        };
+        let verified = self
+            .webauthn
+            .finish_passkey_authentication(&input.credential, &started.state);
         let (mut tx, credential) = self
             .accept_credential::<Credential>(context, actor.clone(), user_id, verified)
             .await?;
@@ -245,11 +164,10 @@ impl PasskeyApplication {
             let settles_at = probation.settles_at();
             return Err(RecoveryError::Probation { settles_at }.into());
         }
-        let renewed = match unconfirmed {
-            Some(session) => {
-                Some(security::Session::reauthenticate(&mut tx, session, credential).await?)
-            }
-            None => None,
+        let renewed = if session.passkey_confirmed_at.is_none() {
+            Some(security::Session::reauthenticate(&mut tx, session, credential).await?)
+        } else {
+            None
         };
         tx.record(
             &context.actor(actor),
@@ -332,11 +250,10 @@ impl PasskeyApplication {
     }
 }
 
-/// A passkey proof for the admin dashboard, from a handoff or the dashboard's own
-/// page: its ceremony, which the session the dashboard rests on started, was
-/// consumed and its assertion accepted. Only [`PasskeyApplication`]'s
-/// verifications build one, so a dashboard session counts as confirmed only after
-/// a passkey proved it, for it.
+/// A passkey proof for the admin dashboard, from a handoff: its ceremony, which
+/// the session the dashboard rests on started, was consumed and its assertion
+/// accepted. Only [`PasskeyApplication::verify_admin_proof`] builds one, so a
+/// dashboard session counts as confirmed only after a passkey proved it, for it.
 pub(crate) struct AdminProof {
     /// The session that started the ceremony.
     session_id: SessionId,

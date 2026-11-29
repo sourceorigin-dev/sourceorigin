@@ -3,12 +3,11 @@
 //! change.
 //!
 //! Its `GET` asks for a passkey, in a ceremony started for this handoff only,
-//! which its form posts; its `POST` goes on to the dashboard. The proof also
-//! confirms a session that signed in with a provider, so an administrator is
-//! asked for a passkey once. A browser that is not signed in signs in with a
-//! passkey first, and comes back. An account that does not administer
-//! SourceOrigin is told it has no access: it proves nothing, and nothing is
-//! handed off.
+//! and says what the dashboard asks it to confirm; its `POST` goes on to the
+//! dashboard. The proof also confirms a session that signed in with a provider,
+//! so an administrator is asked once. A signed-out browser signs in with a
+//! passkey first. An account that administers nothing is told so, and proves
+//! nothing.
 
 use crate::web::{Failure, Reach, WebApplication};
 use crate::{
@@ -103,10 +102,7 @@ impl WebApplication {
         let web = app_context::<Self>(cx);
         let sign_in = web.dashboard_sign_in()?;
         let posted: HandoffProof = Self::form(cx, body).await?;
-        let query = HandoffQuery {
-            state: posted.state,
-            return_to: posted.return_to,
-        };
+        let query = posted.handoff;
         let Some(owner) = web.owner(cx).await? else {
             return web
                 .answer_handoff(cx, sign_in, &query, false, Refusal::SignIn)
@@ -194,8 +190,9 @@ impl WebApplication {
     }
 
     /// The page asking for the passkey proof of the handoff `query`, at the status
-    /// and saying why of `refused`, if anything was. Its form may go on to the
-    /// dashboard. It says the proof confirms the browser's session too when that
+    /// and saying why of `refused`, if anything was. It says what the passkey
+    /// confirms, as the dashboard named it for this handoff. Its form may go on to
+    /// the dashboard. It says the proof confirms the browser's session too when that
     /// is `unconfirmed`: it signed in without a passkey.
     async fn handoff_page(
         &self,
@@ -210,11 +207,13 @@ impl WebApplication {
             (status, Some(message))
         });
         let action = uri(cx).path();
+        let confirming = sign_in.confirming(query);
         let page = view! { cx =>
             sourceorigin_ui::handoff_proof(
                 action: action,
                 proof: routes::passkey::ADMIN_PROOF,
                 query: query,
+                confirming: confirming.as_ref(),
                 unconfirmed: unconfirmed,
                 alert: alert,
             )

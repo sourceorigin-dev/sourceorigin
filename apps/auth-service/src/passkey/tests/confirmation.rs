@@ -1,10 +1,8 @@
-//! Browser binding, session confirmation and admin proofs, from a handoff or the
-//! dashboard's own page.
+//! Browser binding, session confirmation and the admin proofs of a handoff.
 
 use super::*;
-use crate::{config::PasskeyConfig, security::Cached};
-use axum::{Json, extract::State, response::IntoResponse};
-use sourceorigin_common::{config::Origin, events::RevocationReason};
+use axum::response::IntoResponse;
+use sourceorigin_common::events::RevocationReason;
 
 /// Checks browser binding, and that a passkey confirmation belongs to one session,
 /// counts from its own time and is required only where an action needs it.
@@ -306,80 +304,33 @@ async fn an_admin_proof_counts_for_its_handoff_only() {
     assert_eq!(confirming.expect("passkey"), Some(fixture.key_id));
 }
 
-/// The admin dashboard confirms on its own page with a passkey signed for its
-/// origin, which `/.well-known/webauthn` lists for browsers. That proof counts
-/// for the dashboard only: auth's handoff refuses it, and the dashboard refuses
-/// one signed for auth's own pages.
+/// A handoff's proof is signed on auth's own page: one signed on another origin
+/// within auth's RP ID, such as the dashboard's, is refused.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
-async fn the_dashboard_proves_with_passkeys_signed_for_its_origin() {
+async fn a_handoff_proof_signed_on_another_origin_is_refused() {
     let mut fixture = Fixture::new().await;
     let cookie = fixture.login().await;
-    let session = fixture.session(&cookie).await.expect("session");
-    let dashboard: Origin = "https://admin.auth.sourceorigin.dev"
-        .parse()
-        .expect("dashboard origin");
-    let app = PasskeyApplication::new(
-        fixture.database().clone(),
-        &PasskeyConfig {
-            origin: AUTH_ORIGIN.parse().expect("origin"),
-            invite_required: false,
-        },
-        &fixture.app.email,
-        Some(&dashboard),
-        fixture.app.oidc.clone(),
-    )
-    .expect("passkeys");
-    let Cached(_, Json(listed)) = PasskeyApplication::related_origins(State(app.clone()))
-        .await
-        .expect("related origins");
-    assert!(
-        listed
-            .origins
-            .iter()
-            .any(|origin| origin.as_str() == "https://admin.auth.sourceorigin.dev")
-    );
     let owner = AccountService::new(fixture.database().clone())
         .owner(RequestContext::TEST, &cookies(&cookie))
         .await
         .expect("lookup")
         .expect("signed in");
-    let prove = async |fixture: &mut Fixture, origin: &Url| {
-        let (started, browser) = fixture
-            .start(routes::passkey::ADMIN_PROOF_START, &cookie, json!({}))
-            .await;
-        let credential = fixture.assertion_for(origin.clone(), &started);
-        let assertion = json!({"ceremony_id": started["ceremony_id"], "credential": credential});
-        (assertion, cookies(&format!("{cookie}; {browser}")))
-    };
-    let verify = async |headers: &HeaderMap, assertion: &Value| {
-        let input = serde_json::from_value(assertion.clone()).expect("assertion");
-        app.verify_dashboard_proof(
-            headers,
-            RequestContext::TEST,
-            session.user_id,
-            session.id,
-            &input,
-        )
-        .await
-    };
-
-    let auth = fixture.origin.clone();
-    let (assertion, browser) = prove(&mut fixture, &auth).await;
-    assert!(
-        verify(&browser, &assertion).await.is_err(),
-        "auth's own origin"
-    );
-
-    let (assertion, browser) = prove(&mut fixture, dashboard.as_url()).await;
-    let refused = app
-        .verify_admin_proof(&browser, &owner, &assertion.to_string())
+    let (started, browser) = fixture
+        .start(routes::passkey::ADMIN_PROOF_START, &cookie, json!({}))
         .await;
-    assert!(refused.is_err(), "a handoff");
-
-    let (assertion, browser) = prove(&mut fixture, dashboard.as_url()).await;
-    let proof = verify(&browser, &assertion).await.expect("proved");
-    assert_eq!(proof.session_id(), session.id);
+    let dashboard = Url::parse("https://admin.auth.sourceorigin.dev").expect("origin");
+    let credential = fixture.assertion_for(dashboard, &started);
+    let assertion = json!({"ceremony_id": started["ceremony_id"], "credential": credential});
+    let refused = fixture
+        .app
+        .verify_admin_proof(
+            &cookies(&format!("{cookie}; {browser}")),
+            &owner,
+            &assertion.to_string(),
+        )
+        .await;
+    assert!(refused.is_err(), "signed for the dashboard's origin");
 }
 
 /// Headers carrying the browser's `cookies`.

@@ -81,7 +81,7 @@ pub(super) async fn create(cx: &Cx, form: Option<Form<CreateInvitation>>) -> Res
     let admin = App::admin(cx).await?;
     let revealed: Option<CreatedInvitation> = App::revealed(cx, admin);
     if revealed.is_none() {
-        App::confirm(cx, admin)?;
+        App::confirm(cx, admin).await?;
     }
     let app = App::of(cx);
     let back = href!(list).resolve(cx);

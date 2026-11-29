@@ -73,6 +73,21 @@ body.admin .auth::before {
   filter: none;
   border-color: var(--muted);
 }
+/* What a passkey confirms, on the handoff to the dashboard: the change, then
+   what it acts on, set apart from the page's own words. */
+.auth .confirming {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.auth .confirming span {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
 /* A quiet line below a page's forms: a question, and the text button that
    answers it, such as signing out for someone else at this browser. */
 .auth .aside {

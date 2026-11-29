@@ -90,8 +90,8 @@ impl ContentPolicy {
     }
 
     /// The admin dashboard's, on `dashboard`: its stylesheet, typefaces and
-    /// scripts, which fetch only the dashboard's own passkey ceremonies and
-    /// search, and auth's images, which serve the profile pictures. A form's answer
+    /// scripts, which fetch only the dashboard's own search, and auth's images,
+    /// which serve the profile pictures. A form's answer
     /// may send the browser on to auth's handoff page, to sign in or confirm again.
     ///
     /// # Errors

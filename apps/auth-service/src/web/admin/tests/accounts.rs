@@ -573,7 +573,7 @@ async fn administrators_read_an_accounts_inbox_and_history() {
 }
 
 /// A change's page names the account it changes, by handle and ID, beside its
-/// button, and its form names it to the passkey dialog: two such pages left open
+/// button, and its form names it in `data-confirming`: two such pages left open
 /// cannot be told apart only by their address.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
@@ -733,7 +733,13 @@ async fn messages_are_previewed_then_sent_from_the_dashboard() {
         received.expect("inbox")
     };
     let unconfirmed_send = post(&unconfirmed, "send").await;
-    assert_eq!(location(&unconfirmed_send).path(), routes::page::ADMIN);
+    assert_eq!(unconfirmed_send.status(), StatusCode::FORBIDDEN);
+    let kept = html(unconfirmed_send).await;
+    assert!(kept.contains("Support needs a word."), "{kept}");
+    assert!(
+        kept.contains(r#"<a href="/confirm" target="_blank">"#),
+        "{kept}"
+    );
     assert_eq!(inbox().await.len(), 0);
 
     let confirmed = harness.confirmed(&admin, &message, Utc::now()).await;

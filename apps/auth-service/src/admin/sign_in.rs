@@ -11,6 +11,7 @@
 
 use super::{AdminError, AdminSession, Operator};
 use crate::{
+    AuthConfig, KeyEncryptionKeys,
     account::Owner,
     federation::ReturnTo,
     passkey::AdminProof,
@@ -18,6 +19,7 @@ use crate::{
     security::{BrowserCookie, DASHBOARD_IDLE_MINUTES, DASHBOARD_LIFETIME_HOURS, RequestContext},
 };
 use axum::http::{HeaderMap, header::InvalidHeaderValue};
+use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use chrono::{DateTime, Duration, Utc};
 use sourceorigin_common::{
     Handle, PictureId, SessionId, UserId,
@@ -26,7 +28,8 @@ use sourceorigin_common::{
 };
 use sourceorigin_crypto::Secret;
 use sourceorigin_repository::{Database, InsertHandoff};
-use sourceorigin_ui::{HandoffQuery, Query};
+use sourceorigin_ui::{Confirming, HandoffQuery, Query};
+use std::sync::Arc;
 use url::Url;
 
 /// How long a handoff code works: the redirect from auth to the dashboard.
@@ -41,6 +44,9 @@ pub(crate) struct DashboardSignIn {
     auth: Origin,
     /// The dashboard's origin, where handoffs go on to.
     dashboard: Origin,
+    /// Seals what a handoff's passkey confirms, which the dashboard names and
+    /// auth's handoff page says.
+    kek: Arc<KeyEncryptionKeys>,
 }
 
 /// An administrator signed in to the dashboard, as a request found them.
@@ -92,13 +98,14 @@ impl DashboardCookie {
 }
 
 impl DashboardSignIn {
-    /// Signs administrators in from `auth`'s handoff page to the dashboard at
-    /// `dashboard`.
-    pub(crate) const fn new(database: Database, auth: Origin, dashboard: Origin) -> Self {
+    /// Signs administrators in from the handoff page of auth, as `config` sets
+    /// it up, to the dashboard at `dashboard`.
+    pub(crate) fn new(database: Database, config: &AuthConfig, dashboard: &Origin) -> Self {
         Self {
             database,
-            auth,
-            dashboard,
+            auth: config.passkey.origin.clone(),
+            dashboard: dashboard.clone(),
+            kek: Arc::clone(&config.key_encryption_keys),
         }
     }
 
@@ -110,15 +117,46 @@ impl DashboardSignIn {
     /// Starts signing the browser in to the dashboard, or confirming its session,
     /// to go on to the dashboard path `return_to`: the handoff page on auth to
     /// send it to, which asks for a passkey, and the state cookie binding the
-    /// handoff to it.
-    pub(crate) fn start(&self, return_to: &str) -> Result<(Url, DashboardCookie), AdminError> {
+    /// handoff to it. The page says the passkey confirms `confirming`, if
+    /// anything, sealed for this handoff alone, so the page never says what the
+    /// dashboard did not.
+    pub(crate) fn start(
+        &self,
+        return_to: &str,
+        confirming: Option<&Confirming>,
+    ) -> Result<(Url, DashboardCookie), AdminError> {
         let state = Secret::generate()?;
-        let query = HandoffQuery {
+        let mut query = HandoffQuery {
             state: state.encoded(),
             return_to: return_to.to_owned(),
+            confirming: None,
         };
+        if let Some(confirming) = confirming {
+            let named = serde_urlencoded::to_string(confirming)?;
+            let sealed = self.kek.seal(named.as_bytes(), &Self::bound_to(&query))?;
+            query.confirming = Some(URL_SAFE_NO_PAD.encode(sealed));
+        }
         let page = query.url(self.auth.as_url(), routes::page::ADMIN)?;
         Ok((page, DashboardCookie(Step::Started(state))))
+    }
+
+    /// What the passkey of the handoff `query` confirms, as the dashboard named
+    /// it for this handoff: `None` when it named nothing, and when what the query
+    /// carries was not sealed for its state and path, as in an edited link.
+    pub(crate) fn confirming(&self, query: &HandoffQuery) -> Option<Confirming> {
+        let sealed = URL_SAFE_NO_PAD.decode(query.confirming.as_ref()?).ok()?;
+        let named = self.kek.open(&sealed, &Self::bound_to(query)).ok()?;
+        serde_urlencoded::from_bytes(&named).ok()
+    }
+
+    /// The associated data binding what a handoff confirms to the state and path
+    /// of `query`, apart from every other use of the key.
+    fn bound_to(query: &HandoffQuery) -> Vec<u8> {
+        format!(
+            "sourceorigin dashboard handoff\0{}\0{}",
+            query.state, query.return_to
+        )
+        .into_bytes()
     }
 
     /// Requires `owner`'s session to be of an account that still holds
@@ -287,25 +325,6 @@ impl DashboardSignIn {
             Err(AdminError::SessionEnded) => Ok(None),
             Err(error) => Err(error),
         }
-    }
-
-    /// Confirms the dashboard session of the browser whose cookies `headers`
-    /// carries with `proof`, a passkey's on the dashboard's own page, which must be
-    /// of the auth session it rests on.
-    pub(crate) async fn confirm(
-        &self,
-        headers: &HeaderMap,
-        proof: &AdminProof,
-    ) -> Result<(), AdminError> {
-        let secret = BrowserCookie::Dashboard
-            .read(headers)
-            .ok_or(AdminError::SessionEnded)?;
-        let confirmed = self
-            .database
-            .dashboard()
-            .confirm_session(secret.digest().as_bytes(), proof.session_id(), proof.at())
-            .await?;
-        confirmed.then_some(()).ok_or(AdminError::SessionEnded)
     }
 
     /// Ends the dashboard session of the browser whose cookies `headers` carries,
