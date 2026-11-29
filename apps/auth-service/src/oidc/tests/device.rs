@@ -168,6 +168,11 @@ async fn a_device_signs_in_once_its_user_approves() {
     assert!(tokens["refresh_token"].is_string(), "{tokens}");
     let device = flow.device_sessions().await.pop().expect("device session");
     assert_eq!(claims["sid"], device.id.to_string());
+    assert_eq!(
+        claims["acr"],
+        Acr::Social.as_str(),
+        "an approval can be phished, so the device's tokens are never phishing-resistant"
+    );
     assert_eq!(device.client_id.as_ref(), Some(&flow.client.id));
     assert!(device.expires_at > Utc::now() + chrono::Duration::days(29));
     assert_eq!(

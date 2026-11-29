@@ -240,8 +240,10 @@ impl SessionRepository<'_> {
     }
 
     /// Creates the session of a device that `client`'s device authorization
-    /// signs in, which the active session `approving` approves. It copies how and
-    /// when `approving` authenticated, so its tokens report that truthfully, has
+    /// signs in, which the active session `approving` approves. It copies the
+    /// methods `approving` signed in with and when, but never a passkey's
+    /// confirmation: someone can be tricked into approving another's code, so a
+    /// device's tokens never report a phishing-resistant authentication. It has
     /// no browser secret, so no cookie ever names it, and ends at `expires_at`
     /// unless [`Self::start_device`] extends it. `None` if `approving` is not an
     /// active session of an active account.
@@ -261,8 +263,7 @@ impl SessionRepository<'_> {
             fetch_optional,
             sessions!(
                 "WITH approving AS (
-                    SELECT a.user_id, a.authentication_methods, a.authenticated_at,
-                        a.passkey_confirmed_at, a.passkey_id
+                    SELECT a.user_id, a.authentication_methods, a.authenticated_at
                     FROM sessions a
                     JOIN users u ON u.id = a.user_id
                     WHERE a.id = $2
@@ -272,10 +273,10 @@ impl SessionRepository<'_> {
                 )
                 INSERT INTO sessions AS s (
                     id, user_id, authentication_methods, authenticated_at, expires_at,
-                    last_seen_at, passkey_confirmed_at, passkey_id, client_id
+                    last_seen_at, client_id
                 )
                 SELECT $1, user_id, authentication_methods, authenticated_at, $4,
-                    now(), passkey_confirmed_at, passkey_id, $3
+                    now(), $3
                 FROM approving
                 RETURNING",
                 "",

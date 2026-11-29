@@ -72,9 +72,11 @@ Five sign-ins differ:
 - **A device signed in with a code** ([device authorization](oidc.md#device-authorization))
   gets a session of its own when its user approves the code
   (`SessionRepository::insert_for_device`). It names its client in
-  `sessions.client_id`, has no browser secret, so no cookie, and copies how and
-  when the approving session authenticated, so its tokens report that
-  truthfully. It lasts no longer than the device code until the device collects
+  `sessions.client_id`, has no browser secret, so no cookie, and copies the
+  methods the approving session signed in with, and when. It never copies a
+  passkey's confirmation: someone can be tricked into approving another's
+  code, so a device's tokens report `urn:sourceorigin:acr:social`, never
+  `phr`. It lasts no longer than the device code until the device collects
   its tokens (`start_device`), which starts its 30 days and records the
   device's address, so an approval nobody collects leaves no session behind.
   Each refresh then renews it (see [expiry](#expiry-and-revocation)).

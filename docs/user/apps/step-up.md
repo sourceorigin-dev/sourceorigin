@@ -19,6 +19,8 @@ A requirement has two optional parts.
   GitHub or Google login must not be enough, for example to delete data or
   change who can access it. `phr` means a passkey signed in or confirmed the
   session. `urn:sourceorigin:acr:social` is weaker, and `phr` also meets it.
+  A device signed in with a code never reaches `phr`, since its user can be
+  tricked into approving someone else's code.
 - **`max_age`: how recently, in seconds.** Ask for it when the user should be
   present right now, for example before showing a recovery code or exporting
   their data. Five minutes (`300`) is what SourceOrigin's own settings use. An API

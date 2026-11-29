@@ -286,7 +286,8 @@ and an untrusted client must still have the consent. It marks the row redeemed,
 starts the device session's 30 days, which each refresh renews, records the client among the session's
 (`oidc_session_clients`) and `GrantIssued`, and creates a refresh family when
 the client and scopes allow one. The tokens report the authentication the
-device's session copied from the approving one.
+device's session copied from the approving one, which is never `phr` (see
+[sessions](sessions.md#signing-in)).
 
 ## Revocation and userinfo
 
