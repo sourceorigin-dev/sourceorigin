@@ -17,7 +17,7 @@ async fn the_audit_page_verifies_on_request_and_leaves_pruning_to_the_owner() {
     let dashboard = harness.sign_in(&admin, "/audit").await;
     let page = html(harness.visit(&dashboard, "/audit").await).await;
     assert!(page.contains("Audit history"), "{page}");
-    assert!(page.contains("needs the database owner"), "{page}");
+    assert!(page.contains("as the database owner"), "{page}");
     let url = format!("{DASHBOARD}/audit");
     let verified = dashboard
         .submit(&harness.dashboard, &url, &[], OWN_PAGE)

@@ -941,18 +941,19 @@ impl std::fmt::Display for VerificationKeys {
 }
 
 /// The dashboard's audit page: the chain as stored, the newest verification the
-/// audit log records, and one page of checkpoints, oldest first, after the anchor.
-/// Reading it recomputes nothing, so it costs the same however long the history.
+/// audit log records, and one page of the checkpoints after the anchor, newest
+/// first. Reading it recomputes nothing, so it costs the same however long the
+/// history.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AuditPage {
     /// The chain as stored, not verified.
     pub chain: StoredChain,
     /// The newest verification recorded, if any.
     pub verified: Option<RecordedVerification>,
-    /// The checkpoints, judged by `verified`.
+    /// The page's checkpoints, judged by `verified`.
     pub checkpoints: Vec<AuditCheckpoint>,
-    /// The position to continue after, when there may be more.
-    pub next: Option<u64>,
+    /// Where the page stands among every checkpoint after the anchor.
+    pub paging: Paging,
 }
 
 /// The audit chain as stored, read without recomputing or checking anything.
