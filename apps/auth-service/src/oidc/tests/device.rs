@@ -189,6 +189,8 @@ async fn a_device_signs_in_once_its_user_approves() {
     );
     let again = flow.device_page(user_code, Some("approve")).await;
     assert_eq!(again.status(), StatusCode::NOT_FOUND);
+    let alerts = flow.notifications().await;
+    assert_eq!(alerts, [Notification::DeviceApproved], "one alert");
 }
 
 /// A device is told when its user refused, and when its code expired before

@@ -18,6 +18,7 @@ use sourceorigin_common::{
     AuthenticationMethod, Handle, PasskeyId, UserId,
     clients::{ClientKind, ClientRegistration},
     events::{Actor, CodeRedemptionFailure, DomainEvent, RevocationReason},
+    notifications::Notification,
     protocol::claims::{Acr, IdTokenClaims},
 };
 use sourceorigin_crypto::{Rs256Key, SigningKeySet};
@@ -151,6 +152,17 @@ impl Flow {
             .events()
             .known_history(self.user_id, 100)
             .await
+    }
+
+    /// The scenario account's notifications, newest first.
+    async fn notifications(&self) -> Vec<Notification> {
+        (self.app.database.notifications())
+            .list(self.user_id, None, 50)
+            .await
+            .expect("notifications")
+            .into_iter()
+            .filter_map(|stored| stored.notification)
+            .collect()
     }
 
     /// Dispatches an encoded protocol request, or a page's form, through the OIDC routes.

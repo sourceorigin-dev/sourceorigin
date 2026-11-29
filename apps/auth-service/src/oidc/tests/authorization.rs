@@ -89,6 +89,7 @@ async fn public_consent_pkce_claim_scoping_and_replay() {
             },
         ]
     );
+    assert_eq!(flow.notifications().await, [Notification::AppAuthorized]);
 }
 
 /// A failed redemption uses its code up even for a redemption already waiting on

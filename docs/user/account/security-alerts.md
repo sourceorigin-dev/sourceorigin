@@ -1,8 +1,8 @@
 # Security alerts
 
 SourceOrigin alerts you when something changes how your account can be used: a
-new device signs in, a sign-in method or address is added or removed, or
-support acts on your account. Use the alerts to catch someone else using your
+new device signs in, an app gets access, a sign-in method or address is added
+or removed, or support acts on your account. Use the alerts to catch someone else using your
 account early.
 
 ## Before you start
@@ -16,6 +16,13 @@ You need an Origin Account. To receive alerts by email, you need a
   did. Each browser stays known for 400 days after its last sign-in, even once
   you sign out of it. The browsers that create your account, or that add a
   passkey from a recovery link, become known without an alert.
+- **An app was given access to your account**, or more of it: you selected
+  **Continue** when it asked. [Connected apps](connected-apps.md) says which
+  app, and removes its access. Apps made by SourceOrigin never ask, so they
+  never alert.
+- **A device signed in with a code** you approved on the device page. The
+  device stays signed in while it's used, for a year at most: see
+  [signing in on a device](signing-in.md#sign-in-on-a-device-with-a-code).
 - **A passkey was added or removed.**
 - **GitHub or Google was linked or unlinked.**
 - **An email address was added**, including one that came from GitHub or Google

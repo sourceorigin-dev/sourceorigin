@@ -364,7 +364,7 @@ impl OidcApplication {
     /// Approves `pending` for `client` as `session`'s account, inside `tx`: saves
     /// and records the consent, creates the device's session, which lasts no
     /// longer than the device code until the device collects its tokens, and
-    /// records the approval.
+    /// records the approval, whose alert alone tells the owner.
     async fn approve_device(
         &self,
         tx: &mut DatabaseTransaction<'_>,
@@ -384,20 +384,17 @@ impl OidcApplication {
         tx.oidc()
             .approve_device_authorization(pending.id, session.user_id, device.id)
             .await?;
-        let events = [
-            DomainEvent::ConsentGranted {
-                client_id: client.clone(),
-                scopes: pending.scopes.clone(),
-            },
-            DomainEvent::DeviceAuthorized {
-                client_id: client.clone(),
-                session_id: device.id,
-            },
-        ];
-        for event in events {
-            tx.record(&context.user(session), Some(session.user_id), event)
-                .await?;
-        }
+        let (context, subject) = (context.user(session), Some(session.user_id));
+        let consent = DomainEvent::ConsentGranted {
+            client_id: client.clone(),
+            scopes: pending.scopes.clone(),
+        };
+        tx.record_quietly(&context, subject, consent).await?;
+        let approval = DomainEvent::DeviceAuthorized {
+            client_id: client.clone(),
+            session_id: device.id,
+        };
+        tx.record(&context, subject, approval).await?;
         Ok(())
     }
 
