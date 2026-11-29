@@ -69,6 +69,7 @@ Every item carries one of these:
 | Origin's roadmap | Four milestones in `sourceorigin-dev/origin`, with epics as parent issues: v0.1 the prototype merged, v0.2 hostable, v0.3 daily use, v1.0 the rest | Decided | [roadmap](roadmap.md#origins-milestones) |
 | The open pull requests | Nothing in the stack has to change for hosting. piquel reviews and merges it from the bottom | Decided | [roadmap](roadmap.md#origin) |
 | Finding repositories | The server reads which repositories exist from a registry named in its configuration, one repository at a time, and caches the answer. Creating one is an explicit call | Decided | [origin](origin.md#finding-repositories) |
+| Projects | The project is the main unit: it groups repositories, is in the URL, and has a default repository so that one repository looks like `<owner>/<repository>`. Members are defined on the project and written into each repository's policy | Decided | [platform](platform.md#projects) |
 | Repositories | Private when created, public by the owner's choice, three per account unless an administrator changes it. A public one can be cloned without an account | Decided | [platform](platform.md#projects) |
 | Colocated mode | A working copy that is an Origin workspace and a git worktree at once, so git tools can read it. Built in Origin's v0.2 | Decided | [origin](origin.md#colocated-mode) |
 | Encrypted remotes | The client has no TLS, which blocks a hosted node. Fixed in v0.2 | Decided | [origin](origin.md#operations) |

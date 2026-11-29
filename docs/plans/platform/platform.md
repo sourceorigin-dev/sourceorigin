@@ -195,20 +195,54 @@ repository. See [hidden paths](origin.md#hidden-paths).
 
 ### Projects
 
-From piquel's notes, not discussed in depth:
+**Decided.** The project is the main unit of organization, as in piquel's
+notes. A project groups the repositories of one product, and a user or an
+organization owns it. piquel's own would be SourceOrigin, piqueld and
+DirkEngine.
 
-- A project is the main unit of organization. A user or an organization owns
-  it.
-- A project holds repositories, permissions and integration settings.
+GitHub has only owners and repositories, so people create an organization
+for each project to group its repositories: `sourceorigin-dev` is one.
 
-**Decided:**
+- **The project is in the URL.** Every repository belongs to one project, and
+  a project has a default repository. `piquel/dirkengine` is both the
+  project's page and its default repository, so a project with one repository
+  looks like GitHub's `<owner>/<repository>`. Another repository is
+  `piquel/sourceorigin/origin`. Bitbucket's way, where projects only group
+  and stay out of the URL, was considered and not chosen.
+- **Two levels under an owner, never nested.** GitLab's nested groups and
+  Azure DevOps' four levels are where inherited permissions became hard.
+- **The project owns** its members, integration settings, notification rules
+  and the default for visibility. **A repository owns** its code and its
+  policy.
+- **Members are defined once on the project, and the platform writes them
+  into each repository's policy.** Every policy stays complete by itself,
+  which Origin's verification needs. It costs one landing per repository.
+- **Origin doesn't learn about projects.** It sees a name of segments mapped
+  to an ID, so moving a repository between projects is a rename in the
+  registry.
+
+**Proposed,** not answered yet, to keep shared members from growing into
+inheritance:
+
+- **Only membership is shared, never rules.** The platform copies who is in
+  which group. What a group may do, the path rules and the landing
+  requirements stay in each repository. Shared rules, if ever wanted, are a
+  template applied when a repository is created, not a live link.
+- **One source, one direction.** The project's groups are the ones in its
+  default repository's policy, and a worker copies them to the project's
+  other repositories whenever that policy changes. The member list then
+  lives in Origin, not in PostgreSQL. A group edited by hand in another
+  repository is overwritten by the next copy.
+
+Origin favours one large repository with hidden folders over satellite
+repositories, so most projects should hold one to three repositories.
+
+**Decided** earlier:
 
 - A repository is private when it is created: its policy lets only its owner
   in. The owner can make it public.
 - An account may create up to three repositories. Administrators can change
   the limit.
-- Organizations will sit beside users as owners. They are not needed yet.
-  Their members are stored in policy, like everyone else.
 - Every environment has its own Origin node and key: production, staging and
   each preview start from scratch.
 - A public repository can be cloned without an account. Callers who aren't
@@ -217,7 +251,27 @@ From piquel's notes, not discussed in depth:
   deleted with it, after the same waiting period, unless the owner hands them
   to someone else first. The deletion page lists them.
 
-Projects and organizations are in milestone 5.
+### Organizations
+
+**Proposed,** and not urgent. Projects with their own members cover most of
+what people use GitHub organizations for, so organizations are only for real
+ones: a company, or a group with shared ownership.
+
+- An organization is an owner that isn't a person: a name, the people who
+  administer it, a roster of members and billing. It exists so that projects
+  outlive any one person's account, and so that someone who leaves is removed
+  once.
+- Each project picks its members from the roster. Removing someone from the
+  roster removes them from every project's groups, through the same copy.
+- No teams at the organization's level at first. They would be a third place
+  where membership is defined.
+- The roster lives in the platform's database. It is tenancy, not something a
+  repository can hold.
+- Users and organizations share one namespace of names, with the same
+  look-alike rules as handles, since both are the first part of a URL.
+- A project can move from a person to an organization.
+
+Projects and organizations as a product are in milestone 5.
 
 ### Smaller features from the notes
 
