@@ -64,7 +64,6 @@ async fn signup_applies_the_handle_rules() {
             invite_required: true,
         },
         &fixture.app.email,
-        None,
         fixture.app.oidc.clone(),
     )
     .expect("passkey app");

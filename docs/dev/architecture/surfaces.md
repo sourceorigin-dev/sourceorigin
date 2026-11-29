@@ -121,7 +121,7 @@ The dashboard is no OIDC client. An administrator signs in by a handoff from aut
 
 1. A browser without a dashboard session, or whose change needs a confirmation, is
    sent to auth's handoff page, `/admin`, with a state the dashboard keeps in a
-   cookie of its own origin.
+   cookie of its own origin, and with what the passkey is to confirm.
 2. The handoff page needs a session of an account that still holds
    administrator rights: anyone else is told they have no access, and proves
    nothing there. It asks for a passkey, in a ceremony started for the handoff,
@@ -146,10 +146,9 @@ the rights, as a change does, so a revocation waits for it and then ends what it
 wrote, or comes first and refuses it. Signing out of the dashboard ends only its
 session. Signing in and out are recorded as `dashboard_signed_in` and
 `dashboard_signed_out`, which the administrator's security history shows; a
-session that times out records nothing. A confirmation on auth's handoff page,
-where the dashboard's script cannot confirm on the page, signs in again: it
-records another sign-in, and the new session's 12 hours start from it, since a
-passkey proved it. The account's devices list each dashboard session under the
+session that times out records nothing. A confirmation, which is a handoff too,
+signs in again: it records another sign-in, and the new session's 12 hours start
+from it, since a passkey proved it. The account's devices list each dashboard session under the
 auth session it rests on, with its last use.
 [The admin dashboard's session](sessions.md#the-admin-dashboards-session) describes
 how it is stored.
@@ -166,19 +165,24 @@ session confirms in a dialog on the list page itself, which the browser opens
 and closes with no script (`popovertarget`), posting to the change's own page;
 a dashboard not confirmed yet links that page instead, which confirms first.
 
-The dashboard's script spares the browser that trip: before following a link to a
-page that confirms first, or posting a change once the confirmation is too old, it
-asks for a passkey in a dialog on the page, then goes on to the change. Each page's
-frame says how long its confirmation lasts. The dialog runs the ceremony for auth's
-RP ID on the dashboard's own origin, which auth's `/.well-known/webauthn` lists as
-a related origin (`WebAuthn` Level 3 §5.11), against the dashboard's `/confirm`
-routes. The proof is the handoff's kind: started by the dashboard session's auth
-session, bound to the browser, signed for the dashboard's origin, which the
-handoff refuses, and kept as the dashboard's confirmation only. The dialog names
-what it confirms, from the link's or form's `data-confirming`: the change, and
-what it acts on. The script also posts each change's form once, so a double
-click makes no second change. Without the script, or in a browser without
-related origins, the browser goes to the handoff page and back.
+The dashboard runs no passkey ceremony of its own, and confirms nowhere else.
+Its origin is outside auth's RP ID, so a ceremony on its pages would need
+`WebAuthn`'s related origins, which some browsers put behind a permission
+prompt: auth's `/.well-known/webauthn` lists only the origins approved for
+apps. The handoff page says what the passkey confirms: the change, and the
+account or client it acts on. The dashboard names them from the page the
+browser was opening (`AdminApplication::confirming`), and seals them under the
+key-encryption key for that handoff's state and path
+(`DashboardSignIn::start`), so auth's page never says what the dashboard did
+not: a link edited to go elsewhere says nothing.
+
+A form posted once its confirmation ran out changes nothing, and nothing
+resumes it: a change is made only by a form the administrator posts, never by
+a redirect coming back. Its page answers `403` with the form as posted, so
+nothing typed is lost, under a notice linking `/confirm`. That page opens in
+another tab, confirms through the handoff page and says so; the administrator
+then submits the form again. The dashboard's script only posts each change's
+form once, so a double click makes no second change.
 
 Every change goes through `AdminApplication::change`, which keeps a change from
 being misread:
@@ -186,7 +190,7 @@ being misread:
 - **Its target.** A change's page names what it acts on beside its button, such
   as the account's handle and ID, so two pages left open cannot be told apart
   only by their address. The account or client comes from the crumb's parent.
-  The passkey dialog names it too, from the account's own page as well.
+  Auth's handoff page names it too, when the page confirms first.
 - **Its status.** A refused change shows its form again with the refusal's
   status, such as `400`, not `200`.
 
@@ -214,8 +218,8 @@ Administrators also message one account, such as to say why it was disabled. A
 message has no draft: the account's page links a form whose text, once written,
 shows as its email will be sent, and sending it needs the dashboard's recent
 confirmation. Writing and previewing need none, so the text is never lost to a
-confirmation that ran out while it was written, as long as the dashboard's
-script asks for one before sending. Unlike the dashboard's changes, a message
+confirmation that ran out while it was written: sending without one keeps the
+text on its page while the administrator confirms in another tab. Unlike the dashboard's changes, a message
 also goes to an administrator's account, since it changes nothing about it (see
 [message an account](../operations/administration.md#message-an-account)).
 

@@ -6,8 +6,8 @@
 //! The pages declare their own paths, under [`routes::dashboard::PREFIXES`], and the listener
 //! mounts them there, so its security layer gives each its request context, rate budget and
 //! Content-Security-Policy (`security::content`). A change needs the dashboard's own passkey
-//! confirmation ([`start_confirmation`], [`finish_confirmation`]), or a trip through auth's
-//! handoff page.
+//! confirmation, which only a trip through auth's handoff page gives: the dashboard runs no
+//! passkey ceremony of its own.
 
 /// The administrators.
 mod administrators;
@@ -59,7 +59,6 @@ use crate::{
     config::{DashboardConfig, PolicyLinks},
     federation::ReturnTo,
     invitations::InvitationLinks,
-    passkey::{AuthenticationFinish, PasskeyApplication},
     recovery::RecoveryLinks,
     routes,
     security::{ApiError, BrowserCookie, RequestContext},
@@ -71,12 +70,15 @@ use sourceorigin_crypto::NoteVerifier;
 use sourceorigin_repository::Database;
 use sourceorigin_telemetry::{HttpTelemetry, analytics::Store};
 use sourceorigin_ui::{
-    Change, Charted, Crumb, Dashboard, DashboardConfirmation, DashboardTab, Health,
-    PreferenceChange, SearchAction, SearchPage, Shortcut, ShortcutKind, Target, Who,
+    Change, Charted, Confirming, Crumb, Dashboard, DashboardTab, Health, PreferenceChange,
+    SearchAction, SearchPage, Shortcut, ShortcutKind, Target, Who,
 };
 use std::{
     future::Future,
-    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    sync::{
+        Arc, Mutex, MutexGuard, PoisonError,
+        atomic::{AtomicBool, Ordering},
+    },
     time::{Duration as StdDuration, Instant},
 };
 use topcoat::{
@@ -84,7 +86,7 @@ use topcoat::{
     context::{Cx, app_context, memoize},
     router::{
         Body, BodyLimit, HeaderValue, Method, Next, OriginPolicy, Route, Router, StatusCode,
-        content::{Form, Json},
+        content::Form,
         error::see_other,
         header, href, layer, parse_query_params,
         request::{extensions, headers, method, uri},
@@ -228,8 +230,6 @@ pub(crate) struct AdminApplication {
     account: AccountService,
     /// Who is signed in, and signing in through auth.
     sign_in: DashboardSignIn,
-    /// The passkey ceremonies that confirm the dashboard on its own pages.
-    passkeys: PasskeyApplication,
     /// Auth's origin: invitations link its registration page, and the dashboard
     /// links the account's settings and signing out of Origin Auth.
     auth: Origin,
@@ -278,9 +278,9 @@ impl HandOff {
 /// What the dashboard does about a change the service refused.
 enum Refusal {
     /// The change needs a newer confirmation, or the administrator's session
-    /// ended: the browser proves a passkey on auth's handoff page, and comes back
-    /// to the form's page.
-    HandOff,
+    /// ended: the page shows the form again, as posted, under a notice to
+    /// confirm with a passkey in another tab, then submit again.
+    Unconfirmed,
     /// The page explains it instead, and logs it: the account administers
     /// nothing.
     Page(AdminError),
@@ -296,7 +296,7 @@ impl From<AdminError> for Refusal {
             ref error => error.log_refusal(),
         }
         match error {
-            AdminError::StepUpRequired(_) | AdminError::SessionEnded => Self::HandOff,
+            AdminError::StepUpRequired(_) | AdminError::SessionEnded => Self::Unconfirmed,
             error => Self::Form(error.into()),
         }
     }
@@ -336,13 +336,11 @@ struct SignInQuery {
 
 impl AdminApplication {
     /// Builds the dashboard at `dashboard`'s origin over `database`, signing in
-    /// through auth's handoff page, as `config` sets auth up, and confirming with
-    /// `passkeys` on its own pages.
+    /// and confirming through auth's handoff page, as `config` sets auth up.
     pub(crate) fn new(
         database: Database,
         config: &AuthConfig,
         dashboard: &DashboardConfig,
-        passkeys: PasskeyApplication,
     ) -> Self {
         let auth = config.passkey.origin.clone();
         Self {
@@ -350,8 +348,7 @@ impl AdminApplication {
             analytics: config.analytics.clone(),
             account: AccountService::new(database.clone()),
             keys: KeyStore::new(database.clone(), Arc::clone(&config.key_encryption_keys)),
-            sign_in: DashboardSignIn::new(database, auth.clone(), dashboard.origin.clone()),
-            passkeys,
+            sign_in: DashboardSignIn::new(database, config, &dashboard.origin),
             inbox: auth.join(routes::page::settings::NOTIFICATIONS),
             auth,
             invite_required: config.passkey.invite_required,
@@ -375,8 +372,7 @@ impl AdminApplication {
             .route(overview::overview)
             .route(preferences)
             .route(sign_in)
-            .route(start_confirmation)
-            .route(finish_confirmation)
+            .route(reconfirm)
             .route(sign_out)
             .route(search::suggest)
             .route(settings::sign_in)
@@ -643,26 +639,130 @@ impl AdminApplication {
         let context = RequestContext::of(extensions(cx))?;
         match app.sign_in.signed_in(context, headers(cx)).await {
             Ok(Some(admin)) => Ok(admin),
-            Ok(None) => Err(app.hand_off(cx)),
+            Ok(None) => Err(app.hand_off(cx, None)),
             Err(error) => Err(error.into()),
         }
     }
 
     /// Requires the dashboard's passkey confirmation recent enough for a change:
     /// still for [`FORM_TIME`] when a page shows its form, and now when it takes
-    /// the form posted. Without one, the browser confirms on auth's handoff page,
-    /// and comes back to the page, where the administrator submits again.
-    fn confirm(cx: &Cx, admin: &SignedInAdmin) -> Result<()> {
-        let ahead = if method(cx) == Method::POST {
-            Duration::zero()
-        } else {
-            FORM_TIME
-        };
-        if admin.operator.is_confirmed(ahead) {
-            Ok(())
-        } else {
-            Err(Self::of(cx).hand_off(cx))
+    /// the form posted. Without one, a page showing its form sends the browser to
+    /// confirm on auth's handoff page, which says what [`Self::confirming`]
+    /// names, and back. A form posted without one makes no change:
+    /// [`Self::change`] shows it again, as posted, to submit once confirmed.
+    async fn confirm(cx: &Cx, admin: &SignedInAdmin) -> Result<()> {
+        if method(cx) == Method::POST {
+            let confirmed = admin.operator.is_confirmed(Duration::zero());
+            (Self::unconfirmed(cx).await).fetch_or(!confirmed, Ordering::Relaxed);
+            return Ok(());
         }
+        if admin.operator.is_confirmed(FORM_TIME) {
+            return Ok(());
+        }
+        let confirming = Self::confirming(cx).await;
+        Err(Self::of(cx).hand_off(cx, confirming.as_ref()))
+    }
+
+    /// Whether the form the request posted needs a passkey confirmation first, so
+    /// its change is not made: one cell per request, which [`Self::confirm`] and
+    /// [`Self::change`] fill and [`Self::render`] reads.
+    #[memoize]
+    async fn unconfirmed(cx: &Cx) -> Arc<AtomicBool> {
+        let _ = cx;
+        Arc::default()
+    }
+
+    /// What a passkey confirms when the request's page sends the browser to
+    /// auth's handoff page first: the change the page makes, and the account or
+    /// client it acts on. `None` for a page naming neither.
+    async fn confirming(cx: &Cx) -> Option<Confirming> {
+        let named: [(&'static dyn Route, Change); 3] = [
+            (&users::revoke_sessions, Change::RevokeSessions),
+            (&users::revoke_session, Change::RevokeSession),
+            (&settings::display_name, Change::ChangeDisplayName),
+        ];
+        let change = AdminOperation::ALL
+            .iter()
+            .filter_map(|&operation| Some((Self::page(operation)?, Self::made_by(operation)?)))
+            .chain(named)
+            .find(|(page, _)| page.is_current(cx))
+            .map(|(_, change)| change);
+        Confirming::of(change, Self::target(cx).await)
+    }
+
+    /// The change `operation`'s page makes, as auth's handoff page names it when
+    /// the page confirms first: `None` for a read, for an operation only the CLI
+    /// runs, and for a client's registration, settings and secrets, whose pages
+    /// name what they act on alone.
+    const fn made_by(operation: AdminOperation) -> Option<Change> {
+        type Op = AdminOperation;
+        Some(match operation {
+            Op::DisableUser => Change::Disable,
+            Op::EnableUser => Change::Enable,
+            Op::ScheduleDeletion => Change::Delete,
+            Op::RestoreUser => Change::Restore,
+            Op::MessageUser => Change::Message,
+            Op::RenameHandle => Change::ChangeHandle,
+            Op::RecoverAccount => Change::Recover,
+            Op::UndoRecovery => Change::UndoRecovery,
+            Op::CreateInvitation => Change::Invite,
+            Op::ResendInvitation => Change::ResendInvitation,
+            Op::RevokeInvitation => Change::RevokeInvitation,
+            Op::EnableClient => Change::EnableClient,
+            Op::DisableClient => Change::DisableClient,
+            Op::SuspendClient => Change::SuspendClient,
+            Op::UnsuspendClient => Change::UnsuspendClient,
+            Op::DeleteClient => Change::DeleteClient,
+            Op::CreateResource => Change::RegisterResource,
+            Op::RenameResource => Change::RenameResource,
+            Op::DefineResourceScope => Change::DefineScope,
+            Op::RemoveResourceScope => Change::RemoveScope,
+            Op::GrantResourceAccess => Change::GrantAccess,
+            Op::RevokeResourceAccess => Change::RevokeAccess,
+            Op::DeleteResource => Change::DeleteResource,
+            Op::GrantAdministrator => Change::GrantAdministrator,
+            Op::RevokeAdministrator => Change::RevokeAdministrator,
+            Op::ApproveRelatedOrigin => Change::ApproveOrigin,
+            Op::RemoveRelatedOrigin => Change::RemoveOrigin,
+            Op::ReleaseHandle => Change::ReleaseHandle,
+            Op::ReserveHandle => Change::ReserveHandle,
+            Op::UnreserveHandle => Change::UnreserveHandle,
+            Op::RetryDelivery => Change::RetryDelivery,
+            Op::CancelDelivery => Change::CancelDelivery,
+            Op::RotateSigningKey => Change::RotateSigningKey,
+            Op::RevokeSigningKey => Change::RevokeSigningKey,
+            Op::RewrapSigningKeys => Change::RewrapSigningKeys,
+            Op::DraftAnnouncement => Change::DraftAnnouncement,
+            Op::EditAnnouncement => Change::EditAnnouncement,
+            Op::DiscardAnnouncement => Change::DiscardAnnouncement,
+            Op::SendAnnouncement => Change::SendAnnouncement,
+            Op::UpdateAlert => Change::UpdateAlert,
+            Op::SearchUsers
+            | Op::ViewUser
+            | Op::ListInvitations
+            | Op::ListClients
+            | Op::ViewClient
+            | Op::CreateClient
+            | Op::UpdateClient
+            | Op::RotateClientSecret
+            | Op::ListResources
+            | Op::ViewResource
+            | Op::ListEvents
+            | Op::VerifyAuditChain
+            | Op::ListAdministrators
+            | Op::CheckHandles
+            | Op::ListDeliveries
+            | Op::ListSigningKeys
+            | Op::ListAnnouncements
+            | Op::ViewAnnouncement
+            | Op::ListAlerts
+            | Op::ViewAnalytics
+            | Op::ViewTrace
+            | Op::QueryAnalytics
+            | Op::PurgeUser
+            | Op::ApplyClient
+            | Op::PruneAuditChain => return None,
+        })
     }
 
     /// The administrator signed in to the dashboard, once its passkey
@@ -670,15 +770,16 @@ impl AdminApplication {
     /// every change's page checks first.
     async fn confirmed(cx: &Cx) -> Result<&SignedInAdmin> {
         let admin = Self::admin(cx).await?;
-        Self::confirm(cx, admin)?;
+        Self::confirm(cx, admin).await?;
         Ok(admin)
     }
 
     /// Sends the browser through auth's handoff page, which signs it in or
-    /// confirms its session with a passkey, and back to the page.
-    fn hand_off(&self, cx: &Cx) -> Error {
+    /// confirms its session with a passkey, saying it confirms `confirming`, if
+    /// anything, and back to the page.
+    fn hand_off(&self, cx: &Cx, confirming: Option<&Confirming>) -> Error {
         let page = uri(cx).path_and_query().map_or("/", |page| page.as_str());
-        match self.sign_in.start(page) {
+        match self.sign_in.start(page, confirming) {
             Ok((to, cookie)) => HandOff { to, cookie }.into(),
             Err(error) => error.into(),
         }
@@ -691,8 +792,10 @@ impl AdminApplication {
     /// query, never changes anything. A refusal comes back with the message the
     /// form shows and the form as posted, so the page keeps what was typed, and
     /// the page answers with the refusal's status. When the change needs a newer
-    /// confirmation, or the session ended meanwhile, the browser goes through
-    /// auth's handoff page and back to the form's page.
+    /// confirmation, or the session ended meanwhile, nothing is changed: the form
+    /// comes back the same way, under the frame's notice to confirm with a
+    /// passkey in another tab, then submit again. Posting it again is the only
+    /// way to make the change: nothing resumes it.
     async fn change<I, T, E, F, Fut>(
         cx: &Cx,
         form: Option<Form<I>>,
@@ -707,12 +810,24 @@ impl AdminApplication {
         let Some(Form(input)) = form.filter(|_| method(cx) == Method::POST) else {
             return Ok(None);
         };
-        let refused = match call(input.clone()).await {
-            Ok(value) => return Ok(Some(Ok(value))),
-            Err(refused) => refused.into(),
+        let unconfirmed = Self::unconfirmed(cx).await;
+        let refused = if unconfirmed.load(Ordering::Relaxed) {
+            Refusal::Unconfirmed
+        } else {
+            match call(input.clone()).await {
+                Ok(value) => return Ok(Some(Ok(value))),
+                Err(refused) => refused.into(),
+            }
         };
         match refused {
-            Refusal::HandOff => Err(Self::of(cx).hand_off(cx)),
+            Refusal::Unconfirmed => {
+                unconfirmed.store(true, Ordering::Relaxed);
+                Self::refused_with(cx, StatusCode::FORBIDDEN).await;
+                Ok(Some(Err(Refused {
+                    message: "Nothing was changed.".to_owned(),
+                    form: input,
+                })))
+            }
             Refusal::Page(error) => Err(error.into()),
             Refusal::Form(refusal) => match refusal.public() {
                 (status, _) if status.is_server_error() => {
@@ -756,14 +871,6 @@ impl AdminApplication {
     async fn refused(cx: &Cx) -> Arc<Mutex<Option<StatusCode>>> {
         let _ = cx;
         Arc::default()
-    }
-
-    /// The answer of a JSON route the dashboard's script calls: `answered`, or its
-    /// refusal in JSON, as auth's own JSON routes answer.
-    fn json(answered: Result<axum::response::Response, ApiError>) -> Response {
-        answered
-            .unwrap_or_else(axum::response::IntoResponse::into_response)
-            .map(Body::new)
     }
 
     /// [`Self::submit`] for a change that checks its reason first: parses the
@@ -1209,10 +1316,8 @@ impl AdminApplication {
             &href!(search::suggest).resolve(cx),
             &href!(preferences).resolve(cx),
         );
-        let (start, finish) = (
-            &href!(start_confirmation).resolve(cx),
-            &href!(finish_confirmation).resolve(cx),
-        );
+        let confirm = &href!(reconfirm).resolve(cx);
+        let unconfirmed = Self::unconfirmed(cx).await.load(Ordering::Relaxed);
         let here = if method(cx) == Method::POST {
             home.as_str()
         } else {
@@ -1253,13 +1358,7 @@ impl AdminApplication {
             },
             shortcuts: &Self::shortcuts(cx, admin, links, attention).await,
             reference: HttpTelemetry::trace_id(status),
-            confirmation: admin.map(|admin| DashboardConfirmation {
-                start,
-                finish,
-                left: admin.operator.confirmation_left().num_seconds(),
-                form_time: FORM_TIME.num_seconds(),
-                target: parent.as_ref().map(Parent::target),
-            }),
+            confirm: unconfirmed.then_some(confirm),
         };
         let page = Child::new(page);
         let scripts = EmbeddedAssets::DASHBOARD_SCRIPTS.map(|script| script.path());
@@ -1393,46 +1492,14 @@ async fn sign_in(cx: &Cx) -> Result<Response> {
     }
 }
 
-/// `POST /confirm/start`: starts the passkey ceremony the dashboard's script runs,
-/// in its dialog, to confirm the dashboard on the page itself, for the auth
-/// session it rests on. It answers as auth's own ceremonies do, in JSON.
-#[route(POST "/confirm/start")]
-async fn start_confirmation(cx: &Cx) -> Result<Response> {
-    let admin = AdminApplication::admin(cx).await?;
-    let app = AdminApplication::of(cx);
-    let started = app
-        .passkeys
-        .start_proof(headers(cx), admin.user_id, admin.session_id)
-        .await;
-    Ok(AdminApplication::json(started))
-}
-
-/// `POST /confirm/finish`: verifies the passkey assertion the dashboard's script
-/// posts, signed for the dashboard's origin in the ceremony
-/// [`start_confirmation`] started, and confirms the dashboard's session with it.
-/// The script then goes on to the change it was for.
-#[route(POST "/confirm/finish")]
-async fn finish_confirmation(cx: &Cx, Json(input): Json<AuthenticationFinish>) -> Result<Response> {
-    let admin = AdminApplication::admin(cx).await?;
-    let app = AdminApplication::of(cx);
-    let context = RequestContext::of(extensions(cx))?;
-    let confirmed = async {
-        let proof = app
-            .passkeys
-            .verify_dashboard_proof(
-                headers(cx),
-                context,
-                admin.user_id,
-                admin.session_id,
-                &input,
-            )
-            .await?;
-        app.sign_in.confirm(headers(cx), &proof).await?;
-        Ok(axum::response::IntoResponse::into_response(
-            StatusCode::NO_CONTENT,
-        ))
-    };
-    Ok(AdminApplication::json(confirmed.await))
+/// `/confirm`: confirms the dashboard with a passkey, on auth's handoff page,
+/// then says so. A form posted without a recent confirmation links it, to open
+/// in another tab, so the form keeps what was typed until it is posted again.
+#[route(GET "/confirm")]
+async fn reconfirm(cx: &Cx) -> Result<Response> {
+    AdminApplication::confirmed(cx).await?;
+    let page = view! { cx => sourceorigin_ui::dashboard_confirmed() };
+    AdminApplication::render(cx, StatusCode::OK, "Confirmed", page).await
 }
 
 /// `/sign-out`: ends the dashboard's session, by `POST`, then says so, by `GET`.

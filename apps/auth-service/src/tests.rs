@@ -183,16 +183,15 @@ impl Replicas {
     /// The admin listener of `config`'s dashboard, for requests from a client
     /// address of its own.
     pub(crate) async fn dashboard(config: &AuthConfig) -> Router {
-        Self::dashboard_over(config, Self::database().await).await
+        Self::dashboard_over(config, Self::database().await)
     }
 
     /// The admin listener of `config`'s dashboard over `database`, for requests
     /// from a client address of its own.
-    pub(crate) async fn dashboard_over(config: &AuthConfig, database: Database) -> Router {
+    pub(crate) fn dashboard_over(config: &AuthConfig, database: Database) -> Router {
         let dashboard = config.dashboard.as_ref().expect("a dashboard");
-        let keys = config.test_keys(database.clone()).await;
         config
-            .admin_router(database, &keys, dashboard)
+            .admin_router(database, dashboard)
             .expect("dashboard")
             .layer(Extension(ConnectInfo(Self::peer())))
     }

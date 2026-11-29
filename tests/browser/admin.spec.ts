@@ -3,10 +3,8 @@
  * page, confirming changes with a passkey, and what administrators change from it,
  * on accounts, rights, invitations, clients, origins, signing keys and handles,
  * an announcement drafted, sent and read in the recipient's inbox, and a
- * message previewed, sent and read in its owner's. CI
- * serves the dashboard on auth's host, `localhost`, so its passkey dialog needs no
- * list of related origins; a preview's dashboard has a host of its own, so there
- * the browser reads auth's `/.well-known/webauthn` first. Skipped without
+ * message previewed, sent and read in its owner's. Every passkey prompt is on
+ * auth's own page: the dashboard runs no ceremony. Skipped without
  * `E2E_ADMIN_URL` and `E2E_GRANT_ADMIN`; the tests that read email also need
  * `E2E_MAIL_URL`.
  */
@@ -493,10 +491,9 @@ test('a handle support renames signs in at once, while the owner waits a month',
 
 /**
  * An announcement's journey: a draft saved without a confirmation, then edited
- * to a small group found and added on its form, sent from the editor after the
- * dashboard's passkey dialog, once the sign-in's confirmation has ended, and read
- * in the recipient's inbox, its paragraphs kept, and, with a mail catcher, their
- * mailbox.
+ * to a small group found and added on its form, sent from the editor while the
+ * sign-in's confirmation lasts, and read in the recipient's inbox, its
+ * paragraphs kept, and, with a mail catcher, their mailbox.
  */
 test('an announcement is drafted, sent to a group found on its form, and read', async ({
   browser
@@ -510,8 +507,6 @@ test('an announcement is drafted, sent to a group found on its form, and read', 
   if (mailUrl) await addAddress(reader, address);
   const subject = `Maintenance ${suffix}`;
 
-  // The page's clock runs as usual until the test moves it on.
-  await admin.clock.install();
   // Saving a draft needs no confirmation; to everyone, it has no accounts to find.
   await openDashboard(admin, '/announcements/new');
   await admin.getByRole('textbox', { name: /^Subject/ }).fill(subject);
@@ -525,19 +520,15 @@ test('an announcement is drafted, sent to a group found on its form, and read', 
     admin.locator('.email-preview').getByText('Sign-in pauses tonight.', { exact: true })
   ).toBeVisible();
 
-  // Its editor finds the reader and adds them, then sends it after the dialog.
+  // Its editor finds the reader and adds them, then sends it.
   await admin.getByRole('link', { name: 'Edit', exact: true }).click();
   await admin.getByRole('radio', { name: 'These accounts', exact: true }).check();
   await admin.getByRole('searchbox', { name: 'Find accounts' }).fill(handle);
   await admin.getByRole('button', { name: 'Find', exact: true }).click();
   await admin.getByRole('button', { name: `Add @${handle}`, exact: true }).click();
   await expect(admin.getByRole('textbox', { name: /^Accounts/ })).toHaveValue(handle);
-  // Past the five minutes signing in confirmed, the dashboard's script asks for a
-  // passkey in a dialog on the page before it sends, never leaving the dashboard.
-  await admin.clock.fastForward('06:00');
+  // Signing in confirmed the dashboard for five minutes, so it sends at once.
   await admin.getByRole('button', { name: 'Send', exact: true }).click();
-  const dialog = admin.getByRole('dialog', { name: "Confirm it's you" });
-  await dialog.getByRole('button', { name: 'Confirm with a passkey', exact: true }).click();
   await expect(admin.getByRole('term').filter({ hasText: /^Sent$/ })).toBeVisible();
 
   if (mailUrl) {
@@ -574,16 +565,9 @@ test('a message is previewed, sent, and read in its owner inbox', async ({ brows
   ).toBeVisible();
 
   // A dashboard confirmed in the last minutes, as signing in to it is, sends at
-  // once; otherwise its dialog asks for the passkey first.
-  const sent = /\/users\/[0-9a-f-]+$/;
-  const dialog = admin.getByRole('dialog', { name: "Confirm it's you" });
+  // once, and goes back to the account's page.
   await admin.getByRole('button', { name: 'Send', exact: true }).click();
-  await Promise.race([admin.waitForURL(sent), dialog.waitFor()]);
-  if (await dialog.isVisible()) {
-    await dialog.getByRole('button', { name: 'Confirm with a passkey', exact: true }).click();
-  }
-  // Sent, it goes back to the account's page.
-  await expect(admin).toHaveURL(sent);
+  await expect(admin).toHaveURL(/\/users\/[0-9a-f-]+$/);
 
   await owner.goto('/settings/notifications');
   await owner.getByRole('link', { name: subject, exact: true }).click();
