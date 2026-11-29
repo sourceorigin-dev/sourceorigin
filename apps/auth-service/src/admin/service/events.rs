@@ -19,7 +19,9 @@ use std::collections::HashMap;
 const EVENT_PAGE_SIZE: u16 = 50;
 
 impl AdminService {
-    /// Returns the page of the events matching `search`, newest first.
+    /// Returns the page of the events matching `search`, newest first. Views of
+    /// accounts are left out unless the search asks for them, names their kind,
+    /// or names one event by its ID.
     pub(crate) async fn events(
         &self,
         operator: &Operator,
@@ -27,9 +29,11 @@ impl AdminService {
     ) -> Result<EventPage, AdminError> {
         operator.authorize_read(&self.database).await?;
         let viewed = DomainEvent::Account(AccountEvent::Viewed {}).kind();
+        let views = search.views || search.kind.is_some() || search.id.is_some();
         let mut filter = EventFilter {
+            id: search.id,
             subject: search.user,
-            except_kind: (!search.views && search.kind.is_none()).then(|| viewed.to_owned()),
+            except_kind: (!views).then(|| viewed.to_owned()),
             kind: search.kind,
             ..EventFilter::default()
         };

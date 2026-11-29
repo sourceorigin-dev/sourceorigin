@@ -388,6 +388,7 @@ impl AdminApplication {
             .route(settings::display_name)
             .route(users::revoke_sessions)
             .route(users::revoke_session)
+            .route(lists::detail)
             .route(alerts::previous);
         let pages = AdminOperation::ALL
             .iter()

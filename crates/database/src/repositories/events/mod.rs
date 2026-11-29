@@ -433,8 +433,8 @@ impl EventRepository<'_> {
         Ok(())
     }
 
-    /// Counts the events matching `filter`, whatever its `before`, `id` and
-    /// `offset`: how many a numbered page is of.
+    /// Counts the events matching `filter`, whatever its `before` and `offset`:
+    /// how many a numbered page is of.
     ///
     /// # Errors
     ///
@@ -448,10 +448,12 @@ impl EventRepository<'_> {
                 FROM domain_events
                 WHERE ($1::uuid IS NULL OR subject_user_id = $1)
                 AND ($2::text IS NULL OR kind = $2)
-                AND ($3::text IS NULL OR kind <> $3)"#,
+                AND ($3::text IS NULL OR kind <> $3)
+                AND ($4::uuid IS NULL OR id = $4)"#,
                 filter.subject.map(UserId::as_uuid),
                 filter.kind.as_deref(),
                 filter.except_kind.as_deref(),
+                filter.id.map(EventId::as_uuid),
             )
         )?
         .into())

@@ -118,11 +118,17 @@ test("the dashboard's pages", async ({ browser }) => {
     await openDashboard(admin, path);
     await expectAccessible(admin, path);
   }
-  // A trace, its spans and log lines, through the Events page's link: the
-  // administrator's own sign-in has one. Its spans reach ClickHouse a few
-  // seconds after the request, so the page is reloaded until they show.
+  // An event's page, which its row in the feed opens, then its trace, its
+  // spans and log lines: the administrator's own sign-in has one. Its spans
+  // reach ClickHouse a few seconds after the request, so the page is reloaded
+  // until they show.
   await openDashboard(admin, '/events');
-  await admin.getByRole('link', { name: 'its trace' }).first().click();
+  await admin
+    .getByRole('link', { name: 'Signed in to the admin dashboard', exact: true })
+    .first()
+    .click();
+  await expectAccessible(admin, 'an event');
+  await admin.getByRole('link', { name: /^[0-9a-f]{32}$/ }).click();
   await expect(admin).toHaveURL(/\/traces\/[0-9a-f]{32}$/);
   const spans = admin.getByRole('list', { name: 'Spans, by when they started' });
   await expect(async () => {
