@@ -88,6 +88,25 @@ crate::str_enum! {
     }
 }
 
+crate::str_enum! {
+    /// The parameters of a Bearer challenge this crate reads; any other name does
+    /// not parse, and the challenge ignores it.
+    enum ParameterName {
+        /// `error`.
+        Error = "error",
+        /// `error_description`.
+        ErrorDescription = "error_description",
+        /// `scope`.
+        Scope = "scope",
+        /// `acr_values`.
+        AcrValues = "acr_values",
+        /// `max_age`.
+        MaxAge = "max_age",
+        /// `resource_metadata`.
+        ResourceMetadata = "resource_metadata",
+    }
+}
+
 impl AuthScheme {
     /// Whether `scheme` names this scheme. Scheme names are case-insensitive
     /// (RFC 9110 §11.1).
@@ -281,16 +300,18 @@ impl BearerChallenge {
             if seen.contains(&name) {
                 return Err(ChallengeError::Duplicate(name));
             }
-            match name.as_str() {
-                "error" => challenge.error = Some(BearerError::from(value.as_str())),
-                "error_description" => {
+            match name.parse() {
+                Ok(ParameterName::Error) => {
+                    challenge.error = Some(BearerError::from(value.as_str()));
+                }
+                Ok(ParameterName::ErrorDescription) => {
                     challenge.error_description = Some(
                         value
                             .parse()
                             .map_err(ChallengeError::InvalidErrorDescription)?,
                     );
                 }
-                "scope" => {
+                Ok(ParameterName::Scope) => {
                     challenge.scope = Some(
                         value
                             .split(' ')
@@ -300,19 +321,19 @@ impl BearerChallenge {
                             .ok_or(ChallengeError::InvalidValue("scope"))?,
                     );
                 }
-                "acr_values" => challenge.step_up.acr = Acr::select(&value),
-                "max_age" => {
+                Ok(ParameterName::AcrValues) => challenge.step_up.acr = Acr::select(&value),
+                Ok(ParameterName::MaxAge) => {
                     challenge.step_up.max_age =
                         Some(value.parse().map_err(ChallengeError::InvalidMaxAge)?);
                 }
-                "resource_metadata" => {
+                Ok(ParameterName::ResourceMetadata) => {
                     challenge.resource_metadata = Some(
                         value
                             .parse()
                             .map_err(ChallengeError::InvalidResourceMetadata)?,
                     );
                 }
-                _ => {}
+                Err(_) => {}
             }
             seen.push(name);
         }

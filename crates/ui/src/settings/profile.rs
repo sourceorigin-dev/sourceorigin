@@ -14,25 +14,31 @@ use topcoat::{
     view::{View, component, view},
 };
 
-/// The file input an upload sends its picture in.
-pub const PICTURE_FIELD: &str = "picture";
-
-/// The hidden inputs an upload sends the square to keep in, in the picture's
-/// pixels once upright: its left edge, its top edge and its side. The picture
-/// script fills them as the owner moves and zooms the picture; without a script
-/// they stay empty, and auth keeps the centred square.
-pub const CROP_X: &str = "crop_x";
-/// See [`CROP_X`].
-pub const CROP_Y: &str = "crop_y";
-/// See [`CROP_X`].
-pub const CROP_SIZE: &str = "crop_size";
+sourceorigin_common::str_enum! {
+    /// The fields of the multipart form an upload posts.
+    pub enum UploadField {
+        /// The change's `action`, as `ProfileChange` names it.
+        Action = "action",
+        /// The file input an upload sends its picture in.
+        Picture = "picture",
+        /// The hidden input holding the left edge of the square to keep, in the
+        /// picture's pixels once upright. The picture script fills the crop
+        /// inputs as the owner moves and zooms the picture; without a script they
+        /// stay empty, and auth keeps the centred square.
+        CropX = "crop_x",
+        /// The top edge of the square to keep, as [`Self::CropX`].
+        CropY = "crop_y",
+        /// The side of the square to keep, as [`Self::CropX`].
+        CropSize = "crop_size",
+    }
+}
 
 /// A change the profile page posts, named by its `action` field. A field the user
 /// types is left empty here, and the form renders its input instead.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case")]
 pub enum ProfileChange {
-    /// Makes the image in the [`PICTURE_FIELD`] file the account's picture. Its
+    /// Makes the image in the [`UploadField::Picture`] file the account's picture. Its
     /// form posts `multipart/form-data`, which the page reads itself; only the
     /// owner sets a picture.
     Upload,
@@ -332,7 +338,7 @@ async fn profile_dialogs<'a>(
                     hidden(fields: ProfileChange::Upload)
                     <label>
                         "Picture"
-                        <input type="file" name=(PICTURE_FIELD) accept=(PICTURE_TYPES) required="" autofocus="">
+                        <input type="file" name=(UploadField::Picture.as_str()) accept=(PICTURE_TYPES) required="" autofocus="">
                     </label>
                     <div class="cropper" data-cropper="" hidden="">
                         <div
@@ -349,9 +355,9 @@ async fn profile_dialogs<'a>(
                             <input type="range" min="1" max="4" step="0.01" value="1" data-crop-zoom="">
                         </label>
                     </div>
-                    <input type="hidden" name=(CROP_X) data-crop="x">
-                    <input type="hidden" name=(CROP_Y) data-crop="y">
-                    <input type="hidden" name=(CROP_SIZE) data-crop="size">
+                    <input type="hidden" name=(UploadField::CropX.as_str()) data-crop="x">
+                    <input type="hidden" name=(UploadField::CropY.as_str()) data-crop="y">
+                    <input type="hidden" name=(UploadField::CropSize.as_str()) data-crop="size">
                     <div class="row actions">
                         <button>"Upload picture"</button>
                     </div>

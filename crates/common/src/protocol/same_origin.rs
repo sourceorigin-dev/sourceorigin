@@ -9,8 +9,20 @@
 
 use url::Origin;
 
-/// The `Sec-Fetch-Site` value of a request from the same origin.
-const SAME_ORIGIN: &str = "same-origin";
+crate::str_enum! {
+    /// A `Sec-Fetch-Site` value: how a request's initiator relates to its target.
+    /// A value this version does not know does not parse.
+    pub enum FetchSite {
+        /// The request comes from the target's own origin.
+        SameOrigin = "same-origin",
+        /// The request comes from another origin of the same site.
+        SameSite = "same-site",
+        /// The request comes from another site.
+        CrossSite = "cross-site",
+        /// The user started the request, as from a bookmark or the address bar.
+        None = "none",
+    }
+}
 
 /// What a browser says about where a request comes from: its `Sec-Fetch-Site` and
 /// `Origin` header values. A header that is absent, or not text, is `None`.
@@ -49,7 +61,7 @@ impl BrowserRequest<'_> {
     #[must_use]
     pub fn is_same_origin(&self, site: &Origin) -> bool {
         match self.fetch_site {
-            Some(fetch_site) => fetch_site == SAME_ORIGIN,
+            Some(fetch_site) => fetch_site.parse() == Ok(FetchSite::SameOrigin),
             None => site.is_tuple() && self.origin == Some(site.ascii_serialization().as_str()),
         }
     }

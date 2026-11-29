@@ -7,11 +7,24 @@ use thiserror::Error;
 /// A boxed underlying error kept as the source for diagnostics.
 type Source = Box<dyn StdError + Send + Sync>;
 
-/// SQLSTATE of a cancelled statement: past its statement timeout, or cancelled by
-/// an operator.
-const QUERY_CANCELED: &str = "57014";
-/// SQLSTATE of a lock not granted within the lock timeout.
-const LOCK_NOT_AVAILABLE: &str = "55P03";
+sourceorigin_common::str_enum! {
+    /// The SQLSTATEs the database layer tells apart.
+    enum SqlState {
+        /// A cancelled statement: past its statement timeout, or cancelled by an
+        /// operator.
+        QueryCanceled = "57014",
+        /// A lock not granted within the lock timeout.
+        LockNotAvailable = "55P03",
+    }
+}
+
+impl SqlState {
+    /// The state `error` carries, or `None` when it carries none or one of the
+    /// others.
+    fn of(error: &dyn sqlx::error::DatabaseError) -> Option<Self> {
+        error.code()?.parse().ok()
+    }
+}
 
 /// Stable, non-SQL database failure categories. Its `Debug` is its error chain,
 /// so it is safe to log either way (see the `Debug` impl).
@@ -198,10 +211,14 @@ impl From<sqlx::Error> for DatabaseError {
             sqlx::Error::Database(error) if error.is_check_violation() => {
                 Self::Refused(Box::new(sqlx::Error::Database(error)))
             }
-            sqlx::Error::Database(error) if error.code().as_deref() == Some(QUERY_CANCELED) => {
+            sqlx::Error::Database(error)
+                if SqlState::of(&*error) == Some(SqlState::QueryCanceled) =>
+            {
                 Self::Cancelled(Box::new(sqlx::Error::Database(error)))
             }
-            sqlx::Error::Database(error) if error.code().as_deref() == Some(LOCK_NOT_AVAILABLE) => {
+            sqlx::Error::Database(error)
+                if SqlState::of(&*error) == Some(SqlState::LockNotAvailable) =>
+            {
                 Self::LockUnavailable(Box::new(sqlx::Error::Database(error)))
             }
             error => Self::Operation(Box::new(error)),

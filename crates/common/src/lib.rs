@@ -185,7 +185,8 @@ macro_rules! __str_enum_sqlx {
 /// plus `SQLx` text decoding when the `sqlx` feature is on. Unknown spellings are
 /// rejected, unless an `else` variant follows the enum: then they read as it, for
 /// labels a newer release may extend that older ones can show coarsely:
-/// `enum Shade { .. } else Other` reads `"teal"` as `Shade::Other`.
+/// `enum Shade { .. } else Other` reads `"teal"` as `Shade::Other`. Its `ALL` and
+/// `as_str` take the enum's visibility.
 #[cfg_attr(feature = "server", macro_export)]
 macro_rules! str_enum {
     ($(#[$meta:meta])* $vis:vis enum $name:ident { $($(#[$variant_meta:meta])* $variant:ident = $value:literal),+ $(,)? } $(else $fallback:ident)?) => {
@@ -194,10 +195,10 @@ macro_rules! str_enum {
         $vis enum $name { $($(#[$variant_meta])* $variant),+ }
         impl $name {
             /// Every vocabulary value in declaration order.
-            pub const ALL: [Self; $crate::str_enum!(@count $($variant),+)] = [$(Self::$variant),+];
+            $vis const ALL: [Self; $crate::str_enum!(@count $($variant),+)] = [$(Self::$variant),+];
             /// Returns the stable storage and wire value.
             #[must_use]
-            pub const fn as_str(self) -> &'static str { match self { $(Self::$variant => $value),+ } }
+            $vis const fn as_str(self) -> &'static str { match self { $(Self::$variant => $value),+ } }
         }
         impl ::std::fmt::Display for $name {
             /// Formats the stable vocabulary spelling.
@@ -206,7 +207,7 @@ macro_rules! str_enum {
         impl ::std::str::FromStr for $name {
             type Err = $crate::VocabularyError;
             /// Parses the stable spelling; an unknown one is rejected or reads as the `else` variant.
-            fn from_str(value: &str) -> Result<Self, Self::Err> { match value { $($value => Ok(Self::$variant),)+ _ => $crate::str_enum!(@unknown $name $($fallback)?) } }
+            fn from_str(value: &str) -> Result<Self, Self::Err> { Self::ALL.into_iter().find(|variant| variant.as_str() == value).map_or_else(|| $crate::str_enum!(@unknown $name $($fallback)?), Ok) }
         }
         impl $crate::__serde::Serialize for $name {
             /// Writes the stable vocabulary spelling to its wire representation.
