@@ -32,7 +32,9 @@ the handle of whoever registered it: SourceOrigin hasn't checked who runs it, so
 continue only if you trust it.
 
 Select **Continue** to allow it, or **Cancel** to refuse. Once you allow it,
-the app doesn't ask again unless it asks for more. To sign in to the app with
+the app doesn't ask again unless it asks for more. Each time you allow an app,
+you get a [security alert](security-alerts.md), so access given by someone
+using your browser shows. To sign in to the app with
 another account, select **Not you? Switch account**.
 
 Apps that SourceOrigin makes don't ask: they are marked **Made by SourceOrigin**.

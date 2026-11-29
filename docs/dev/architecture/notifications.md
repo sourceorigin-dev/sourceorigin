@@ -56,6 +56,8 @@ notices above, these events alert the owner:
 | Event | Notification |
 | --- | --- |
 | `SignedIn { new_device: true }` (see [known devices](sessions.md#known-devices)) | `NewDeviceSignIn` |
+| `ConsentGranted` | `AppAuthorized` |
+| `DeviceAuthorized` (see [device authorization](oidc.md#device-authorization)) | `DeviceApproved` |
 | `PasskeyAdded`, `PasskeyRemoved` | `PasskeyAdded`, `PasskeyRemoved` |
 | `IdentityLinked`, `IdentityUnlinked` | `IdentityLinked`, `IdentityUnlinked`, naming the provider |
 | `EmailAdded` | `EmailAdded`, naming the provider an address imported on linking came from |
@@ -74,7 +76,8 @@ Two rules keep one operation from alerting several times:
   remove alert no one: the account's creation needs no alert, and a recovery
   has its own notifications. Support's own steps of a recovery, the passkeys
   and identities `--revoke` and an undo take back, are recorded with
-  `DatabaseTransaction::record_quietly`, which writes no notification.
+  `DatabaseTransaction::record_quietly`, which writes no notification. So is
+  the consent a device's approval saves: its `DeviceApproved` tells the owner.
 - **A consequence is told once.** `SignedOutBySupport` is a
   `Notification::consequence`: `record` skips it for an account the
   transaction already notified. Support ending several sessions tells the owner

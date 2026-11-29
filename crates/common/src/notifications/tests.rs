@@ -101,7 +101,7 @@ fn notifications_serialize_by_kind() {
     clippy::too_many_lines,
     reason = "One entry per alerting event, so the list reads as the issue's."
 )]
-fn alerts() -> [(DomainEvent, Actor, Notification); 12] {
+fn alerts() -> [(DomainEvent, Actor, Notification); 14] {
     use crate::{
         PasskeyId, Provider, RecoveryId, TokenId,
         events::{GrantRevocation, RevocationReason, SignInFailure},
@@ -118,6 +118,22 @@ fn alerts() -> [(DomainEvent, Actor, Notification); 12] {
             },
             owner(),
             Notification::NewDeviceSignIn,
+        ),
+        (
+            DomainEvent::ConsentGranted {
+                client_id: "notes".parse().expect("client ID"),
+                scopes: vec!["openid".to_owned()],
+            },
+            owner(),
+            Notification::AppAuthorized,
+        ),
+        (
+            DomainEvent::DeviceAuthorized {
+                client_id: "notes-cli".parse().expect("client ID"),
+                session_id: SessionId::new(),
+            },
+            owner(),
+            Notification::DeviceApproved,
         ),
         (
             DomainEvent::PasskeyAdded { passkey_id },

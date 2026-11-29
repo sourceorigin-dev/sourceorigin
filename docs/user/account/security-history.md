@@ -47,6 +47,9 @@ SourceOrigin then:
 - ends the access of every app you use with Origin Auth, including on this device,
   so they ask you to sign in again once their access token expires, within five
   minutes, or when they next check with Origin Auth.
+- for an entry that gave an app access, or signed a device in with a code,
+  removes that app from your [connected apps](connected-apps.md): it asks for
+  your approval again before it signs you in.
 
 Your passkeys keep working. The page says **Your account is secured.**
 

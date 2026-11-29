@@ -292,8 +292,11 @@ impl HistoryApplication {
 impl AccountService {
     /// Reports an entry the account caused as not the owner's. In one
     /// transaction, records the report, ends every other session of the account
-    /// and revokes every refresh family, this session's included. Returns the
-    /// action that undoes the entry, if any.
+    /// and revokes every refresh family, this session's included. An entry that
+    /// gave an app access, a consent or a device's approval, also loses the app
+    /// that access, as removing it from the connected apps does, so it asks
+    /// again before it signs the owner in. Returns the action that undoes the
+    /// entry, if any.
     ///
     /// The owner's session is enough: the worst a stolen cookie can do here is
     /// sign the owner out of their other devices. Undoing the entry needs a
@@ -328,6 +331,24 @@ impl AccountService {
         )
         .await?;
         tx.tokens().revoke_for_user(owner.user(), None).await?;
+        if let Some(
+            DomainEvent::ConsentGranted { client_id, .. }
+            | DomainEvent::DeviceAuthorized { client_id, .. },
+        ) = stored.event.known()
+        {
+            let user = owner.user();
+            let withdrawn = tx.oidc().revoke_consents(user, Some(client_id)).await?;
+            tx.oidc().expire_codes(user, client_id).await?;
+            (tx.oidc())
+                .expire_approved_device_authorizations(user, client_id)
+                .await?;
+            if !withdrawn.is_empty() {
+                let removed = DomainEvent::ConsentRevoked {
+                    client_id: client_id.clone(),
+                };
+                tx.record(&context, Some(user), removed).await?;
+            }
+        }
         tx.commit().await?;
         Ok(entry.follow_up())
     }
