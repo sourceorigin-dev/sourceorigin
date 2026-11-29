@@ -86,7 +86,8 @@ private in every environment, so only the tailnet reaches it
 listener refuses any request that does not name the dashboard's host
 (`Listener::Admin` in `security/http.rs`), takes forms only from the dashboard's
 own pages, and spends a budget of its own. An administrator signs in by a
-handoff from an auth session that signed in with a passkey, and every change
+handoff from their auth session, which a passkey proves each time, and which
+confirms a session that signed in without one, and every change
 needs the dashboard's own passkey confirmation from the last five minutes. Only
 `DashboardSignIn` builds an `AdminSession`
 (`apps/auth-service/src/admin/operator.rs`), so no other code acts as an

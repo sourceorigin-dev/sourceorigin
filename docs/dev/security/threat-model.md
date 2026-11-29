@@ -74,7 +74,7 @@ own. It builds on the [security boundaries](boundaries.md); the
 | Taking over an account | Administrators view, edit and remove, but never add a way in or an address; the types make it a compile error ([changing an account](../architecture/surfaces.md#changing-an-account-on-its-owners-behalf)). A recovery an administrator starts is only mailed, never shown to them. |
 | Acting without a trace | Every change is recorded with the administrator as its actor, and reads as views. Changes to an account's settings on its owner's behalf, the actions on the account and granting or revoking rights need a reason, most of which the owner sees in their history. |
 | One administrator against another | An administrator may not change another administrator's account, nor their own rights or the last active administrator's. |
-| A stolen session reaching the dashboard | The dashboard needs a passkey sign-in, a confirmation of its own for every change, a request naming its host, and the tailnet ([admin.sourceorigin.dev](../architecture/surfaces.md#adminsourceorigindev)). |
+| A stolen session reaching the dashboard | Signing in to the dashboard needs a passkey proof made for it, every time, and so does a confirmation of its own for every change, with a request naming its host, and the tailnet ([admin.sourceorigin.dev](../architecture/surfaces.md#adminsourceorigindev)). |
 
 ### With database access
 

@@ -126,6 +126,12 @@ The ceremony is bound to the session that started it, and its finish
 re-authenticates that session with the passkey and records `PasskeyConfirmed`. A
 recovery's passkey in probation never confirms.
 
+One other ceremony confirms a session: the proof of a handoff to the admin
+dashboard, for an administrator's session that no passkey has confirmed yet
+(see [the admin dashboard's session](#the-admin-dashboards-session)). It
+re-authenticates that session as the confirmation ceremony does. A session a
+passkey already confirmed stays as it was.
+
 ## Authentication claims
 
 `SessionAuthentication::from(&StoredSession)` derives how a session
@@ -226,11 +232,13 @@ logout token, and no app of an expired one is.
 The admin dashboard, on its own origin, keeps a session of its own that hangs off
 an auth session (`DashboardSignIn` in `src/admin/sign_in.rs`):
 
-1. Auth's handoff page hands a session signed in with a passkey, of an account
-   that holds administrator rights, to the dashboard, once a passkey proved the
-   handoff in a ceremony started for it. It answers with a code that works once,
-   for 60 seconds, bound to the dashboard's state cookie
-   (`__Host-sourceorigin_dashboard_state`).
+1. Auth's handoff page hands a session of an account that holds administrator
+   rights to the dashboard, once a passkey proved the handoff in a ceremony
+   started for it. A session that signed in with a provider is confirmed by that
+   proof (`PasskeyApplication::verify_admin_proof`), so every session handed
+   off is signed in with a passkey, which `DashboardSignIn::hand_off` checks
+   again. It answers with a code that works once, for 60 seconds, bound to the
+   dashboard's state cookie (`__Host-sourceorigin_dashboard_state`).
 2. Redeeming the code creates a `dashboard_sessions` row naming the auth session,
    confirmed by the handoff's proof, which ends 12 hours later however busy, and
    the `__Host-sourceorigin_dashboard` cookie on the dashboard's origin, whose
@@ -248,5 +256,5 @@ rights, so neither outlives a revocation. Cleanup deletes the sessions that
 ended. The
 dashboard keeps its own confirmation time, set only by a passkey proof made for
 it, and a change needs that confirmation from the last five minutes; the auth
-session's confirmation never counts. [admin.sourceorigin.dev](surfaces.md#adminsourceorigindev)
+session's own, older confirmation never counts. [admin.sourceorigin.dev](surfaces.md#adminsourceorigindev)
 describes the handoff and confirmation from the administrator's side.

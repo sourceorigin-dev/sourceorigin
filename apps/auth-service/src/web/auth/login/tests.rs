@@ -364,10 +364,7 @@ async fn passkey_only_sign_in_reads_the_authorization() {
         "{LOGIN}?transaction={transaction}&acr=gold&error=nope&social=maybe&return_to=%2F%2Fevil"
     );
     let page = html(browser.visit(&replicas.a, &edited).await).await;
-    assert!(
-        page.contains("This app asks you to sign in with a passkey."),
-        "{page}"
-    );
+    assert!(page.contains("This sign-in needs a passkey."), "{page}");
     assert!(!page.contains("or continue with"), "{page}");
     assert!(!page.contains(r#"role="alert">"#), "{page}");
     let kept = LoginQuery {

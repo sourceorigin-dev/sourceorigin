@@ -7,7 +7,7 @@ use crate::{
     account::AccountService,
     admin::DashboardSignIn,
     assets::EmbeddedAssets,
-    passkey::AdminProof,
+    passkey::{AdminProof, tests::Fixture},
     routes,
     security::{BrowserCookie, RequestContext},
     tests::{
@@ -21,8 +21,9 @@ use axum::{
     response::Response,
 };
 use chrono::{DateTime, Utc};
+use serde_json::json;
 use sourceorigin_common::{
-    AccountStatus, AuthenticationMethod, Handle, PictureId, TokenId, UserId,
+    AccountStatus, Handle, PictureId, TokenId, UserId,
     admin::EventSearch,
     email::NormalizedEmail,
     events::{Actor, DomainEvent},
@@ -213,7 +214,7 @@ impl Harness {
         let proof = AdminProof::unverified(auth.session_id, proved_at);
         let code_url = self
             .sign_in_service()
-            .hand_off(&auth.owner(&self.database).await, &query, proof)
+            .hand_off(&auth.owner(&self.database).await, &query, &proof)
             .await
             .expect("handed off");
         self.redeem(&dashboard, &code_url, path).await

@@ -1,6 +1,7 @@
 //! Passkey proofs a signed-in session gives: confirming the session, proving a
-//! handoff to the admin dashboard or confirming the dashboard on its own page,
-//! and enrolling another passkey.
+//! handoff to the admin dashboard, which confirms a session that signed in
+//! without a passkey, or confirming the dashboard on its own page, and enrolling
+//! another passkey.
 
 use super::{
     PasskeyApplication, PasskeyError, PasskeyName,
@@ -13,13 +14,15 @@ use crate::security::{self, ApiError, BrowserCookie, Credential, RequestContext}
 use axum::{
     Json,
     extract::State,
-    http::{HeaderMap, StatusCode},
+    http::{HeaderMap, StatusCode, header::InvalidHeaderValue},
     response::{IntoResponse, Response},
 };
 use sourceorigin_common::{
     SessionId, UserId,
     events::{Actor, DomainEvent},
 };
+use sourceorigin_crypto::Secret;
+use sourceorigin_repository::StoredSession;
 use url::Url;
 
 impl PasskeyApplication {
@@ -137,7 +140,9 @@ impl PasskeyApplication {
 
     /// Verifies the passkey `assertion` a handoff to the admin dashboard posted, as
     /// JSON, for `owner`, as [`Self::prove`] does. The assertion must be signed for
-    /// auth's own origin.
+    /// auth's own origin. It confirms a session that signed in without a passkey,
+    /// so the administrator is asked for one once: the proof holds that session's
+    /// new cookie.
     pub(crate) async fn verify_admin_proof(
         &self,
         headers: &HeaderMap,
@@ -151,12 +156,14 @@ impl PasskeyApplication {
         let input: AuthenticationFinish = serde_json::from_str(assertion)
             .map_err(|_| ApiError::bad_request("The passkey proof is malformed. Try again."))?;
         let session = owner.session();
+        let unconfirmed = Some(session).filter(|session| session.passkey_confirmed_at.is_none());
         self.prove(
             headers,
             owner.request(),
             (session.user_id, session.id),
             &input,
             None,
+            unconfirmed,
         )
         .await
     }
@@ -183,6 +190,7 @@ impl PasskeyApplication {
             (user_id, session_id),
             input,
             Some(dashboard.as_url()),
+            None,
         )
         .await
     }
@@ -191,8 +199,10 @@ impl PasskeyApplication {
     /// the browser's admin proof ceremony, which that session started, is
     /// consumed, and its assertion, signed for `related`'s origin when given and
     /// auth's own otherwise, accepted, and recorded as a confirmation of the
-    /// session. The session stays as it was. A recovery's passkey during its
-    /// probation proves nothing.
+    /// session. A session signed in with a passkey stays as it was. One that was
+    /// not is `unconfirmed`: the passkey confirms it, as
+    /// [`Self::finish_confirmation`] does, replacing its cookie. A recovery's
+    /// passkey during its probation proves nothing.
     async fn prove(
         &self,
         headers: &HeaderMap,
@@ -200,6 +210,7 @@ impl PasskeyApplication {
         (user_id, session_id): (UserId, SessionId),
         input: &AuthenticationFinish,
         related: Option<&Url>,
+        unconfirmed: Option<&StoredSession>,
     ) -> Result<AdminProof, ApiError> {
         let started = self
             .consume::<AdminProofCeremony>(headers, input.ceremony_id)
@@ -234,6 +245,12 @@ impl PasskeyApplication {
             let settles_at = probation.settles_at();
             return Err(RecoveryError::Probation { settles_at }.into());
         }
+        let renewed = match unconfirmed {
+            Some(session) => {
+                Some(security::Session::reauthenticate(&mut tx, session, credential).await?)
+            }
+            None => None,
+        };
         tx.record(
             &context.actor(actor),
             Some(user_id),
@@ -244,6 +261,7 @@ impl PasskeyApplication {
         Ok(AdminProof {
             session_id,
             at: chrono::Utc::now(),
+            renewed,
         })
     }
 
@@ -324,6 +342,10 @@ pub(crate) struct AdminProof {
     session_id: SessionId,
     /// When the passkey proved it.
     at: chrono::DateTime<chrono::Utc>,
+    /// The secret of the session's new cookie, when the proof confirmed a session
+    /// that had signed in without a passkey: its cookie from before stopped
+    /// working.
+    renewed: Option<Secret>,
 }
 
 impl AdminProof {
@@ -337,13 +359,31 @@ impl AdminProof {
         self.at
     }
 
-    /// A proof of `session_id` at `at`, as if verified: a fixture for the
-    /// handoff's own checks.
+    /// Sets the session's new cookie on `response`, an axum response or a page's,
+    /// when the proof confirmed the session; otherwise its cookie stays. Whatever
+    /// answers the proof sets it, a refusal included: the browser holds no other
+    /// cookie that works.
+    pub(crate) fn set_on<B>(
+        &self,
+        response: &mut axum::http::Response<B>,
+    ) -> Result<(), InvalidHeaderValue> {
+        match &self.renewed {
+            Some(secret) => BrowserCookie::Session.set_on(response, secret),
+            None => Ok(()),
+        }
+    }
+
+    /// A proof of `session_id` at `at`, as if verified, of a session signed in
+    /// with a passkey: a fixture for the handoff's own checks.
     #[cfg(test)]
     pub(crate) const fn unverified(
         session_id: SessionId,
         at: chrono::DateTime<chrono::Utc>,
     ) -> Self {
-        Self { session_id, at }
+        Self {
+            session_id,
+            at,
+            renewed: None,
+        }
     }
 }

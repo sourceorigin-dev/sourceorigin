@@ -24,7 +24,7 @@ async fn signing_in_asks_auth_for_a_passkey_once() {
     let proof = AdminProof::unverified(admin.session_id, Utc::now());
     let code_url = harness
         .sign_in_service()
-        .hand_off(&admin.owner(&harness.database).await, &query, proof)
+        .hand_off(&admin.owner(&harness.database).await, &query, &proof)
         .await
         .expect("handed off");
     let elsewhere = Browser::signed_out().with_cookie(BrowserCookie::DashboardState, "AAAA");
@@ -162,14 +162,15 @@ async fn a_sign_in_racing_a_revocation_never_outlives_it() {
     let sign_in = harness.sign_in_service();
     let proof = || AdminProof::unverified(admin.session_id, Utc::now());
     let code_url = sign_in
-        .hand_off(&owner, &query, proof())
+        .hand_off(&owner, &query, &proof())
         .await
         .expect("handed off");
     let mut revoking = harness.database.begin().await.expect("transaction");
     let revoked = revoking.administrators().revoke(admin.user_id).await;
     assert!(revoked.expect("revoke"));
+    let again = proof();
     let (handed, redeemed, ()) = tokio::join!(
-        sign_in.hand_off(&owner, &query, proof()),
+        sign_in.hand_off(&owner, &query, &again),
         dashboard.visit(&harness.dashboard, code_url.as_str()),
         async {
             revoking.until_blocked(2).await;
@@ -250,11 +251,11 @@ async fn a_change_needs_a_confirmation_done_for_the_dashboard() {
     };
     let other = Browser::sign_in(&harness.database, admin.user_id).await;
     let elsewhere = AdminProof::unverified(other.session_id, Utc::now());
-    let refused = sign_in.hand_off(&owner, &query, elsewhere).await;
+    let refused = sign_in.hand_off(&owner, &query, &elsewhere).await;
     assert!(refused.is_err(), "a proof of another session");
     let proof = AdminProof::unverified(admin.session_id, Utc::now());
     let code_url = sign_in
-        .hand_off(&owner, &query, proof)
+        .hand_off(&owner, &query, &proof)
         .await
         .expect("handed off");
     let browser = dashboard.with_cookie(BrowserCookie::DashboardState, state);
@@ -316,13 +317,12 @@ async fn the_dialog_confirms_on_the_page() {
     assert!(!page.contains(r#"data-confirmed-for="0""#), "{page}");
 }
 
-/// Only an administrator signed in with a passkey is handed off: anyone else is
-/// told they have no access, and a social sign-in signs in with a passkey first,
-/// coming back to the handoff, which the sign-in page's forms may then follow to
-/// the dashboard.
+/// Only an administrator is handed off: anyone else is told they have no access,
+/// and a signed-out browser signs in with a passkey first, coming back to the
+/// handoff, which the sign-in page's forms may then follow to the dashboard.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
-async fn only_administrators_signed_in_with_a_passkey_are_handed_off() {
+async fn only_administrators_are_handed_off() {
     let harness = Harness::new().await;
     let user = Browser::new_account(&harness.database).await;
     let (_, _, refused) = harness.hand_off(&user, "/users").await;
@@ -330,15 +330,8 @@ async fn only_administrators_signed_in_with_a_passkey_are_handed_off() {
     assert!(refused.headers().get(header::LOCATION).is_none());
     assert!(html(refused).await.contains("This account has no access"));
 
-    let social = Browser::new_account(&harness.database).await;
-    harness.grant(social.user_id).await;
-    let social = Browser::sign_in_with(
-        &harness.database,
-        social.user_id,
-        AuthenticationMethod::Federation,
-    )
-    .await;
-    let (_, _, asked) = harness.hand_off(&social, "/users").await;
+    let signed_out = Browser::signed_out();
+    let (_, _, asked) = harness.hand_off(&signed_out, "/users").await;
     let login = Url::parse(AUTH_ORIGIN)
         .and_then(|auth| auth.join(redirect(&asked)))
         .expect("sign-in URL");
@@ -346,7 +339,7 @@ async fn only_administrators_signed_in_with_a_passkey_are_handed_off() {
     assert_eq!(parameter(&login, "acr"), "phr");
     let back = parameter(&login, "return_to");
     assert!(back.starts_with(routes::page::ADMIN), "{back}");
-    let page = social
+    let page = signed_out
         .visit(&harness.auth.a, &login[Position::BeforePath..])
         .await;
     let csp = policy(&page).to_owned();
@@ -355,9 +348,74 @@ async fn only_administrators_signed_in_with_a_passkey_are_handed_off() {
         "{csp}"
     );
     let elsewhere = format!("{}?acr=phr", routes::page::LOGIN);
-    let page = social.visit(&harness.auth.a, &elsewhere).await;
+    let page = signed_out.visit(&harness.auth.a, &elsewhere).await;
     assert_eq!(page.status(), StatusCode::OK);
     assert!(!policy(&page).contains(DASHBOARD), "only on its way there");
+}
+
+/// An administrator who signed in to auth with a provider reaches the dashboard
+/// with one passkey prompt: the handoff page asks for its proof at once, and
+/// that proof, of a ceremony started for the handoff, also confirms the auth
+/// session, whose cookie the redirect replaces. An account that administers
+/// nothing proves nothing there: its session stays as it was.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn a_social_sign_in_reaches_the_dashboard_with_one_passkey() {
+    let harness = Harness::new().await;
+    let mut key = Fixture::new().await;
+    key.on(&harness.auth.a);
+    let social = key.social_sign_in().await;
+    let prove = async |key: &mut Fixture, state: &str| {
+        let (started, ceremony) = key
+            .start(
+                routes::passkey::ADMIN_PROOF_START,
+                &social.cookie,
+                json!({}),
+            )
+            .await;
+        let credential = key.assertion(&started);
+        let assertion = json!({"ceremony_id": started["ceremony_id"], "credential": credential});
+        let browser = Browser {
+            cookie: format!("{}; {ceremony}", social.cookie),
+            ..Browser::signed_out()
+        };
+        let fields = [
+            ("state", state),
+            ("return_to", "/users"),
+            ("assertion", &assertion.to_string()),
+        ];
+        browser
+            .submit(&harness.auth.a, routes::page::ADMIN, &fields, OWN_PAGE)
+            .await
+    };
+
+    let (_, query, _) = harness.hand_off(&social, "/users").await;
+    let refused = prove(&mut key, &query.state).await;
+    assert_eq!(refused.status(), StatusCode::FORBIDDEN, "no administrator");
+    assert!(refused.headers().get(header::SET_COOKIE).is_none());
+    let unconfirmed = key.session(&social.cookie).await.expect("session");
+    assert_eq!(unconfirmed.passkey_confirmed_at, None, "as it was");
+
+    harness.grant(key.user_id).await;
+    let (dashboard, query, asked) = harness.hand_off(&social, "/users").await;
+    assert_eq!(asked.status(), StatusCode::OK, "no sign-in first");
+    assert!(
+        html(asked)
+            .await
+            .contains(r#"data-passkey-assertion="/admin/proof""#),
+        "asks for a passkey"
+    );
+    let handed = prove(&mut key, &query.state).await;
+    let code_url = location(&handed);
+    let (renewed, _) = cookie(&handed, BrowserCookie::Session);
+    let renewed = format!("{}={renewed}", BrowserCookie::Session);
+    assert!(key.session(&social.cookie).await.is_none(), "replaced");
+    let confirmed = key.session(&renewed).await.expect("the same session");
+    assert_eq!(confirmed.id, social.session_id);
+    assert!(confirmed.passkey_confirmed_at.is_some(), "confirmed");
+    let signed_in = harness.redeem(&dashboard, &code_url, "/users").await;
+    let page = harness.visit(&signed_in, "/users").await;
+    assert_eq!(page.status(), StatusCode::OK, "signed in");
 }
 
 /// A change's form is shown only while the dashboard's confirmation has time
