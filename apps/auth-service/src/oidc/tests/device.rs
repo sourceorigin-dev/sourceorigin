@@ -409,6 +409,48 @@ async fn a_device_signs_out_with_its_app() {
     );
 }
 
+/// Reporting a device's approval as not the owner's withdraws the consent it
+/// saved, as reporting any consent does: the app asks again before it signs the
+/// owner in, rather than getting a code with no screen.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn reporting_a_device_approval_withdraws_its_consent() {
+    let mut flow = device_flow(false).await;
+    flow.client.grant_types = GrantTypes::new([
+        GrantType::AuthorizationCode,
+        GrantType::RefreshToken,
+        GrantType::DeviceCode,
+    ])
+    .expect("the code, refresh and device grants");
+    crate::tests::replace(&flow.app.database, &flow.client)
+        .await
+        .expect("register the code grant");
+    flow.signed_in_device().await;
+    let approval = (flow.app.database.events())
+        .history_for_user(flow.user_id, 100)
+        .await
+        .expect("history")
+        .into_iter()
+        .find(|stored| {
+            matches!(
+                stored.event.known(),
+                Some(DomainEvent::DeviceAuthorized { .. })
+            )
+        })
+        .expect("the approval's entry");
+    crate::account::AccountService::new(flow.app.database.clone())
+        .report(&flow.owner().await, approval.id)
+        .await
+        .expect("This wasn't me");
+    let silent = flow
+        .authorize(REFRESH_SCOPES, Some(Prompt::None.as_str()))
+        .await;
+    assert_eq!(
+        parameter(&flow.client_redirect(&silent), "error"),
+        OAuthCode::ConsentRequired.as_str()
+    );
+}
+
 /// Guessing user codes is throttled: a browser's lookups are counted, whatever
 /// they find, and refused past ten a minute.
 #[tokio::test]

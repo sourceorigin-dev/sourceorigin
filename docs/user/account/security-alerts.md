@@ -61,8 +61,10 @@ If you administer Origin Auth, the admin dashboard's top bar has it too.
 3. If it wasn't you, select **This wasn’t me** on the alert's page. It asks
    **Secure your account?**
 4. Select **Sign out everywhere else**. Every other device and every app is
-   signed out. Your [security history](security-history.md) then offers to undo
-   what was added, such as removing a passkey.
+   signed out. For an app given access, or a device signed in with a code, that
+   app also loses its access: it asks again before it signs you in. Your
+   [security history](security-history.md) then offers to undo what was added,
+   such as removing a passkey.
 
 Some alerts, such as support disabling your account, can't be reported: their
 page has no **This wasn’t me**.
