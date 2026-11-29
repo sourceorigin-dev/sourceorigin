@@ -47,6 +47,9 @@ pub(crate) enum AdminError {
     /// No current alert has this ID.
     #[error("no current alert has this ID: it cleared, or never existed")]
     AlertNotFound,
+    /// No recorded event has this ID: it was pruned, or never existed.
+    #[error("no event has this ID: it was pruned, or never existed")]
+    EventNotFound,
     /// No delivery with this ID is in a state the operation applies to.
     #[error("no {states} delivery has ID {id}")]
     DeliveryNotFound {
@@ -246,6 +249,7 @@ impl AdminError {
             Self::ClientNotFound => "client_not_found",
             Self::DeliveryNotFound { .. } => "delivery_not_found",
             Self::AlertNotFound => "alert_not_found",
+            Self::EventNotFound => "event_not_found",
             Self::AdministratorTarget => "administrator_target",
             Self::AlreadyDisabled => "already_disabled",
             Self::AlreadyActive => "already_active",
@@ -343,6 +347,7 @@ impl From<AdminError> for ApiError {
             | AdminError::ClientNotFound
             | AdminError::DeliveryNotFound { .. }
             | AdminError::AlertNotFound
+            | AdminError::EventNotFound
             | AdminError::HandleNotReleased
             | AdminError::HandleNotReserved
             | AdminError::UnknownRecipient(_)

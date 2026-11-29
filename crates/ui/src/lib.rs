@@ -87,8 +87,8 @@ pub use admin::{
     alert_list, alert_update_fields, announcement_form, announcement_list, announcement_page,
     audit_page, client_created, client_list, client_page, client_registration, client_secrets,
     dashboard_change, dashboard_failure, dashboard_frame, dashboard_signed_out, delivery_list,
-    event_list, event_rows, grant_search, handle_list, handoff_proof, invitation_created,
-    invitation_list, message_page, no_access, previous_alerts, recovery_list,
+    event_list, event_page, event_rows, grant_search, handle_list, handoff_proof,
+    invitation_created, invitation_list, message_page, no_access, previous_alerts, recovery_list,
     reserved_handle_choice, resource_list, resource_page, signing_key_list, signing_key_rotation,
     user_page, user_search,
 };

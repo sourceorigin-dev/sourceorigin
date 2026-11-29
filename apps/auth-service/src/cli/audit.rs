@@ -11,6 +11,7 @@ use crate::{
 };
 use clap::{Args, Subcommand};
 use sourceorigin_common::{
+    EventId,
     admin::{Event, EventPage, EventSearch},
     events::Actor,
 };
@@ -141,6 +142,10 @@ report!(AuditVerification, self, out, {
 /// Page through recorded events, newest first.
 #[derive(Args)]
 pub(super) struct ListEvents {
+    /// Only this event, by the ID the list's first column gives, whatever its
+    /// kind. With `--json`, everything recorded about it.
+    #[arg(long)]
+    id: Option<EventId>,
     /// Only events concerning this account: its handle, ID or verified email.
     #[arg(long)]
     user: Option<UserRef>,
@@ -164,6 +169,7 @@ impl ListEvents {
             None => None,
         };
         let search = EventSearch {
+            id: self.id,
             user,
             kind: self.kind,
             views: self.views,

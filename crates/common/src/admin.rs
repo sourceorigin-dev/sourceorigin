@@ -594,6 +594,10 @@ pub struct RecoveryPasskey {
 /// The event list's query. Every filter is optional.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EventSearch {
+    /// Only this event, whatever its kind: an administrator's view of an account
+    /// is found by its ID without asking for the views.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<EventId>,
     /// Only events concerning this account.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub user: Option<UserId>,

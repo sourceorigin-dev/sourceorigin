@@ -310,11 +310,16 @@ When an administrator or operator acts:
   shows changes, with their reasons, not reads. The dashboard's event lists and
   `audit list` leave them out too, unless "Show views" or `--views` asks for
   them, or the kind filter is `account_viewed`.
-- The dashboard's event lists and `audit list` show each event's reason and who
-  caused it: an administrator by their handle, linked on the dashboard, and an
-  operator by name and host. The dashboard describes each known kind in words,
-  with the request's device and IP address, or says retention or a purge erased
-  them. `audit list --json` carries the same view, `EventPage`.
+- The dashboard's event lists say each event in one line: when, what happened
+  in words, and who caused it, an administrator by their handle, linked and
+  marked, and an operator by name and host. A row opens the event's page,
+  `/events/{id}`, which adds the reason, the account it concerns, the facts of
+  its kind, the request's device and IP address, or that retention or a purge
+  erased them, its trace ID and its stored payload. `audit list` shows each
+  event's reason and who caused it, and `audit list --id <event> --json` the
+  same view of one event, `EventPage`. The page and the command read the event
+  through the list's search, `EventSearch::id`, so they are no operation of
+  their own.
 - An administrator may not change another administrator's account: it is refused
   before waiting for the account lock and again under it. A change checks the
   administrator's rights, session and passkey confirmation once more before it

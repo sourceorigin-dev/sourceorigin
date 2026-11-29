@@ -215,10 +215,10 @@ async fn an_accounts_page_names_no_passkey() {
 
 /// Recovering an account mails its primary verified address a link, which the
 /// recovery pages then list, and undoing it cancels the unused link; both go on
-/// to the account's page, whose events say which administrator started it and
-/// why, as `audit list` does. Until then, the account's sign-in methods say no
-/// passkey can be removed. An account whose link would not be mailed is left
-/// alone, saying why.
+/// to the account's page, whose events say which administrator started it, and
+/// the event's own page why, as `audit list` does. Until then, the account's
+/// sign-in methods say no passkey can be removed. An account whose link would
+/// not be mailed is left alone, saying why.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn recoveries_are_started_and_undone_from_the_dashboard() {
@@ -250,12 +250,6 @@ async fn recoveries_are_started_and_undone_from_the_dashboard() {
         .expect("lookup")
         .expect("administrator")
         .handle;
-    let page = html(harness.visit(&dashboard, &account).await).await;
-    let who_and_why = format!(
-        r#"<a href="/users/{}">@{handle}</a>: “<span class="fact">Lost every passkey</span>”"#,
-        admin.user_id
-    );
-    assert!(page.contains(&who_and_why), "{who_and_why}: {page}");
     let started = AdminService::new(harness.database.clone(), true)
         .events(
             &operator(),
@@ -270,6 +264,19 @@ async fn recoveries_are_started_and_undone_from_the_dashboard() {
     let [started] = started.events.as_slice() else {
         panic!("one recovery started: {started:?}");
     };
+    let page = html(harness.visit(&dashboard, &account).await).await;
+    let who = format!(r#"<a href="/users/{}">@{handle}</a>"#, admin.user_id);
+    let event = format!("/events/{}", started.id);
+    let opens = format!(r#"<a href="{event}">Account recovery started</a>"#);
+    assert!(page.contains(&who) && page.contains(&opens), "{page}");
+    let page = html(harness.visit(&dashboard, &event).await).await;
+    for said in [
+        who.as_str(),
+        "<dd>Lost every passkey</dd>",
+        "recovery_started",
+    ] {
+        assert!(page.contains(said), "{said}: {page}");
+    }
     assert_eq!(started.administrator, Some(handle));
     assert_eq!(started.reason.as_deref(), Some("Lost every passkey"));
     assert!(!started.erased && started.ip.is_some(), "{started:?}");

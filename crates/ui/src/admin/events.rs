@@ -1,9 +1,14 @@
-//! Domain events, as the dashboard lists them: each in words, with the facts
-//! that matter beside it, and its stored JSON a click away.
+//! Domain events, as the dashboard shows them: a feed of one line each, and a
+//! page per event with everything recorded about it.
 
-use super::moment;
-use crate::layout::{Pager, page_head, pager};
-use crate::settings::device_name;
+use super::{Badge, badge, moment};
+use crate::{
+    form::{Precision, icon_link, time},
+    icons::Icon,
+    layout::{Pager, info, page_head, pager},
+    settings::device_name,
+};
+use chrono::{DateTime, Utc};
 use sourceorigin_common::{
     AlertId, AuthenticationMethod, Personal, Provider,
     admin::Event,
@@ -19,12 +24,14 @@ use topcoat::{
     view::{View, class, component, view},
 };
 
-/// An event, the link to the account it concerns, if any, and to the account that
-/// caused it, when a user or administrator did.
+/// An event, its own page, and the pages of the account it concerns, if any, and
+/// of the account that caused it, when a user or administrator did.
 #[derive(Clone, Debug)]
 pub struct EventRow<'a> {
     /// The event.
     pub event: &'a Event,
+    /// The event's own page, which its row in a feed opens.
+    pub page: String,
     /// The page of the account it concerns.
     pub account: Option<String>,
     /// The page of the account that caused it.
@@ -33,12 +40,23 @@ pub struct EventRow<'a> {
     pub trace: Option<String>,
 }
 
-/// An event in words: what happened, and the facts worth a glance.
+/// What a fact reads: text, or a moment, which a page writes as a date.
+enum Value {
+    /// Text, shown as it is.
+    Text(String),
+    /// A moment.
+    Moment(DateTime<Utc>),
+}
+
+/// An event in words: what happened, and the facts recorded with it.
 struct Description {
     /// What happened, in one line.
     summary: String,
     /// The facts, each named.
-    facts: Vec<(&'static str, String)>,
+    facts: Vec<(&'static str, Value)>,
+    /// Which of the facts tells the event from others like it, if one does: the
+    /// only one a feed shows.
+    glance: Option<usize>,
 }
 
 impl Description {
@@ -47,12 +65,19 @@ impl Description {
         Self {
             summary: summary.into(),
             facts: Vec::new(),
+            glance: None,
         }
     }
 
     /// With the fact `name`, read `value`.
     fn with(mut self, name: &'static str, value: impl Display) -> Self {
-        self.facts.push((name, value.to_string()));
+        self.facts.push((name, Value::Text(value.to_string())));
+        self
+    }
+
+    /// With the fact `name`, the moment `at`.
+    fn at(mut self, name: &'static str, at: DateTime<Utc>) -> Self {
+        self.facts.push((name, Value::Moment(at)));
         self
     }
 
@@ -72,6 +97,37 @@ impl Description {
             Personal::Erased => self.with(name, "erased"),
         }
     }
+
+    /// With the fact added last as the one a feed shows.
+    fn at_a_glance(mut self) -> Self {
+        self.glance = self.facts.len().checked_sub(1);
+        self
+    }
+
+    /// The fact a feed shows beside the summary, if the event has one.
+    fn glance(&self) -> Option<&Value> {
+        let (_, value) = self.facts.get(self.glance?)?;
+        Some(value)
+    }
+}
+
+/// Who caused an event, as a feed and the event's page name them.
+struct Doer {
+    /// Who, in a few words. An administrator is named by their handle while
+    /// their account exists.
+    name: String,
+    /// What marks an administrator's or operator's doing, which stands out.
+    badge: Option<Badge>,
+}
+
+impl Doer {
+    /// `name`, who holds no rights over other accounts.
+    fn plain(name: impl Into<String>) -> Self {
+        Self {
+            name: name.into(),
+            badge: None,
+        }
+    }
 }
 
 impl EventRow<'_> {
@@ -85,47 +141,40 @@ impl EventRow<'_> {
         serde_json::from_value(self.event.event.clone()).ok()
     }
 
-    /// Who caused it, in a few words, and whether that is an administrator's or
-    /// operator's doing. An administrator is named by their handle while their
-    /// account exists.
-    fn actor(&self) -> (String, bool) {
+    /// What happened, in one line: what its page is titled.
+    #[must_use]
+    pub fn title(&self) -> String {
+        self.describe().summary
+    }
+
+    /// Who caused it.
+    fn doer(&self) -> Doer {
         match self.event.actor() {
-            Ok(Actor::User { .. }) => ("the account".to_owned(), false),
-            Ok(Actor::Admin { .. }) => (
-                self.event.administrator.as_ref().map_or_else(
+            Ok(Actor::User { .. }) => Doer::plain("the account"),
+            Ok(Actor::Admin { .. }) => Doer {
+                name: self.event.administrator.as_ref().map_or_else(
                     || "an administrator".to_owned(),
                     |handle| format!("@{handle}"),
                 ),
-                true,
-            ),
-            Ok(Actor::Cli { os_user, host }) => (format!("the terminal, {os_user}@{host}"), true),
-            Ok(Actor::Client { client_id }) => (format!("the app {client_id}"), false),
-            Ok(Actor::System { job }) => (format!("the {} job", Self::job(job)), false),
-            Ok(Actor::Anonymous) => ("someone not signed in".to_owned(), false),
-            Err(_) => ("nobody recorded".to_owned(), false),
+                badge: Some(Badge::new("admin", "Admin")),
+            },
+            Ok(Actor::Cli { os_user, host }) => Doer {
+                name: format!("{os_user}@{host}"),
+                badge: Some(Badge::new("admin", "Operator")),
+            },
+            Ok(Actor::Client { client_id }) => Doer::plain(format!("the app {client_id}")),
+            Ok(Actor::System { job }) => Doer::plain(format!("the {} job", Self::job(job))),
+            Ok(Actor::Anonymous) => Doer::plain("someone not signed in"),
+            Err(_) => Doer::plain("nobody recorded"),
         }
     }
 
-    /// A job's name, as its event stores it.
+    /// A job's name, as its event stores it, in words.
     fn job(job: JobName) -> String {
         serde_json::to_value(job)
             .ok()
-            .and_then(|name| name.as_str().map(ToOwned::to_owned))
+            .and_then(|name| name.as_str().map(|name| name.replace('_', " ")))
             .unwrap_or_else(|| format!("{job:?}").to_lowercase())
-    }
-
-    /// Where its request came from, as the owner's history says it, or that
-    /// retention or a purge erased it.
-    fn request(&self) -> Vec<(&'static str, String)> {
-        if self.event.erased {
-            return vec![("personal data", "erased".to_owned())];
-        }
-        let device = self
-            .event
-            .device
-            .map(|device| ("device", device_name(device)));
-        let ip = self.event.ip.map(|ip| ("IP", ip.to_string()));
-        device.into_iter().chain(ip).collect()
     }
 
     /// Its stored JSON, pretty-printed.
@@ -148,12 +197,13 @@ impl EventRow<'_> {
         ]
         .iter()
         .any(|word| kind.contains(word))
-            || self.actor().1
+            || self.doer().badge.is_some()
     }
 
-    /// What happened, in words, and the facts beside it. An event this release
-    /// does not know is named by its kind. Every kind is named, so a new one
-    /// cannot be added without words for the dashboard.
+    /// What happened, in words, and the facts recorded with it, one of them
+    /// marked for a feed where it tells the event from others like it. An event
+    /// this release does not know is named by its kind. Every kind is named, so
+    /// a new one cannot be added without words for the dashboard.
     #[deny(clippy::wildcard_enum_match_arm)]
     #[expect(
         clippy::too_many_lines,
@@ -172,7 +222,7 @@ impl EventRow<'_> {
                 method: how,
                 invited,
             } => Description::new(format!("Account created with {}", method(how)))
-                .with("invited", if invited { "yes" } else { "no" }),
+                .with("Invited", if invited { "yes" } else { "no" }),
             DomainEvent::SignedIn {
                 session_id,
                 method: how,
@@ -185,11 +235,12 @@ impl EventRow<'_> {
                         Self::origin(&inline.origin),
                         inline.client_id
                     ),
+                    None if new_device => format!("Signed in with {} on a new device", method(how)),
                     None => format!("Signed in with {}", method(how)),
                 };
                 Description::new(summary)
-                    .with("session", session_id)
-                    .with("new device", if new_device { "yes" } else { "no" })
+                    .with("Session", session_id)
+                    .with("New device", if new_device { "yes" } else { "no" })
             }
             DomainEvent::SignInFailed {
                 method: how,
@@ -207,24 +258,24 @@ impl EventRow<'_> {
             }
             DomainEvent::SessionRevoked { session_id, reason } => {
                 Description::new(format!("Session ended: {}", Self::revocation(&reason)))
-                    .with("session", session_id)
+                    .with("Session", session_id)
             }
             DomainEvent::PasskeyConfirmed { session_id } => {
                 Description::new("Passkey confirmed, for a protected change")
-                    .with("session", session_id)
+                    .with("Session", session_id)
             }
             DomainEvent::PasskeyAdded { passkey_id } => {
-                Description::new("Passkey added").with("passkey", passkey_id)
+                Description::new("Passkey added").with("Passkey", passkey_id)
             }
             DomainEvent::PasskeyRenamed { passkey_id } => {
-                Description::new("Passkey renamed").with("passkey", passkey_id)
+                Description::new("Passkey renamed").with("Passkey", passkey_id)
             }
             DomainEvent::PasskeyRemoved { passkey_id } => {
-                Description::new("Passkey removed").with("passkey", passkey_id)
+                Description::new("Passkey removed").with("Passkey", passkey_id)
             }
             DomainEvent::IdentityLinked { provider, subject } => {
                 Description::new(format!("{} sign-in linked", provider.name()))
-                    .personal("subject", &subject)
+                    .personal("Subject", &subject)
             }
             DomainEvent::IdentityUnlinked { provider } => {
                 Description::new(format!("{} sign-in unlinked", provider.name()))
@@ -234,30 +285,32 @@ impl EventRow<'_> {
                 address,
                 provider,
             } => Description::new("Email address added")
-                .personal("address", &address)
-                .with("email", email_id)
-                .maybe("from", provider.map(Provider::name)),
+                .personal("Address", &address)
+                .at_a_glance()
+                .with("Email", email_id)
+                .maybe("From", provider.map(Provider::name)),
             DomainEvent::EmailVerified { email_id } => {
-                Description::new("Email address confirmed").with("email", email_id)
+                Description::new("Email address confirmed").with("Email", email_id)
             }
             DomainEvent::PrimaryEmailChanged {
                 email_id,
                 previous_email_id,
             } => Description::new("Primary email address changed")
-                .with("now", email_id)
-                .maybe("before", previous_email_id),
+                .with("Now", email_id)
+                .maybe("Before", previous_email_id),
             DomainEvent::EmailRemoved { email_id } => {
-                Description::new("Email address removed").with("email", email_id)
+                Description::new("Email address removed").with("Email", email_id)
             }
             DomainEvent::ConsentGranted { client_id, scopes } => {
                 Description::new(format!("Access approved for {client_id}"))
-                    .with("scopes", scopes.join(" "))
+                    .with("Scopes", scopes.join(" "))
+                    .at_a_glance()
             }
             DomainEvent::DeviceAuthorized {
                 client_id,
                 session_id,
             } => Description::new(format!("Device signed in to {client_id} with a code"))
-                .with("session", session_id),
+                .with("Session", session_id),
             DomainEvent::ConsentRevoked { client_id } => {
                 Description::new(format!("Access withdrawn from {client_id}"))
             }
@@ -266,8 +319,9 @@ impl EventRow<'_> {
                 family_id,
                 scopes,
             } => Description::new(format!("Tokens issued to {client_id}"))
-                .with("scopes", scopes.join(" "))
-                .maybe("refresh family", family_id),
+                .with("Scopes", scopes.join(" "))
+                .at_a_glance()
+                .maybe("Refresh family", family_id),
             DomainEvent::GrantRevoked {
                 client_id,
                 family_id,
@@ -280,7 +334,7 @@ impl EventRow<'_> {
                     GrantRevocation::CodeReplay => "its authorization code was used twice",
                 };
                 Description::new(format!("Refresh grant of {client_id} revoked: {why}"))
-                    .with("refresh family", family_id)
+                    .with("Refresh family", family_id)
             }
             DomainEvent::CodeReplayed { client_id } => {
                 Description::new(format!("{client_id} redeemed an authorization code twice"))
@@ -301,25 +355,26 @@ impl EventRow<'_> {
             } => {
                 let created = Description::new("Invitation created");
                 match invitation_id {
-                    Some(id) => created.with("invitation", id),
+                    Some(id) => created.with("Invitation", id),
                     None => created,
                 }
-                .with("valid until", expires_at.to_rfc3339())
+                .at("Valid until", expires_at)
             }
             DomainEvent::InvitationMailed {
                 invitation_id,
                 recipient,
             } => Description::new("Invitation mailed")
-                .with("invitation", invitation_id)
-                .personal("to", &recipient),
+                .with("Invitation", invitation_id)
+                .personal("To", &recipient)
+                .at_a_glance(),
             DomainEvent::InvitationRedeemed { invitation_id } => {
-                Description::new("Invitation redeemed").with("invitation", invitation_id)
+                Description::new("Invitation redeemed").with("Invitation", invitation_id)
             }
             DomainEvent::InvitationRevoked { invitation_id } => {
-                Description::new("Invitation revoked").with("invitation", invitation_id)
+                Description::new("Invitation revoked").with("Invitation", invitation_id)
             }
             DomainEvent::AccountDisabled { reason } if self.event.reason.is_none() => {
-                Description::new("Account disabled").personal("reason", &reason)
+                Description::new("Account disabled").personal("Reason", &reason)
             }
             DomainEvent::AccountDisabled { .. } => Description::new("Account disabled"),
             DomainEvent::AccountEnabled {} => Description::new("Account enabled again"),
@@ -331,25 +386,29 @@ impl EventRow<'_> {
                 Description::new("Administrator rights revoked")
             }
             DomainEvent::DashboardSignedIn { session_id } => {
-                Description::new("Signed in to the admin dashboard").with("session", session_id)
+                Description::new("Signed in to the admin dashboard").with("Session", session_id)
             }
             DomainEvent::DashboardSignedOut { session_id } => {
-                Description::new("Signed out of the admin dashboard").with("session", session_id)
+                Description::new("Signed out of the admin dashboard").with("Session", session_id)
             }
             DomainEvent::HandleChanged { old, new } => Description::new("Handle changed")
-                .personal("from", &old)
-                .personal("to", &new),
+                .personal("From", &old)
+                .personal("To", &new)
+                .at_a_glance(),
             DomainEvent::DisplayNameChanged { old, new } => {
                 Description::new("Display name changed")
-                    .personal("from", &old)
-                    .personal("to", &new)
+                    .personal("From", &old)
+                    .personal("To", &new)
+                    .at_a_glance()
             }
             DomainEvent::PictureChanged { picture_id } => {
-                Description::new("Profile picture changed").with("picture", picture_id)
+                Description::new("Profile picture changed").with("Picture", picture_id)
             }
             DomainEvent::PictureRemoved {} => Description::new("Profile picture removed"),
             DomainEvent::HandleReleased { handle } => {
-                Description::new("Handle released for anyone to claim").personal("handle", &handle)
+                Description::new("Handle released for anyone to claim")
+                    .personal("Handle", &handle)
+                    .at_a_glance()
             }
             DomainEvent::HandleReserved { handle } => {
                 Description::new(format!("Handle @{handle} reserved"))
@@ -358,18 +417,22 @@ impl EventRow<'_> {
                 Description::new(format!("Handle @{handle} no longer reserved"))
             }
             DomainEvent::ClientRegistered { client_id, kind } => {
-                Description::new(format!("Client {client_id} registered")).with("kind", kind)
+                Description::new(format!("Client {client_id} registered"))
+                    .with("Client kind", kind)
+                    .at_a_glance()
             }
             DomainEvent::ClientUpdated { client_id, changed } => {
                 let changed: Vec<_> = changed.iter().map(ToString::to_string).collect();
-                Description::new(format!("Client {client_id} updated")).with(
-                    "changed",
-                    if changed.is_empty() {
-                        "not recorded".to_owned()
-                    } else {
-                        changed.join(", ")
-                    },
-                )
+                Description::new(format!("Client {client_id} updated"))
+                    .with(
+                        "Changed",
+                        if changed.is_empty() {
+                            "not recorded".to_owned()
+                        } else {
+                            changed.join(", ")
+                        },
+                    )
+                    .at_a_glance()
             }
             DomainEvent::ClientEnabled { client_id } => {
                 Description::new(format!("Client {client_id} enabled"))
@@ -389,31 +452,33 @@ impl EventRow<'_> {
             DomainEvent::ClientSecretRotated {
                 client_id,
                 previous_expire_at,
-            } => Description::new(format!("Client {client_id} got a new secret")).with(
-                "earlier secrets work until",
-                previous_expire_at.to_rfc3339(),
-            ),
+            } => Description::new(format!("Client {client_id} got a new secret"))
+                .at("Earlier secrets work until", previous_expire_at),
             DomainEvent::ResourceRegistered { resource_id } => {
-                Description::new("Resource registered").with("resource", resource_id)
+                Description::new("Resource registered")
+                    .with("Resource", resource_id)
+                    .at_a_glance()
             }
-            DomainEvent::ResourceUpdated { resource_id } => {
-                Description::new("Resource changed").with("resource", resource_id)
-            }
-            DomainEvent::ResourceDeleted { resource_id } => {
-                Description::new("Resource deleted").with("resource", resource_id)
-            }
+            DomainEvent::ResourceUpdated { resource_id } => Description::new("Resource changed")
+                .with("Resource", resource_id)
+                .at_a_glance(),
+            DomainEvent::ResourceDeleted { resource_id } => Description::new("Resource deleted")
+                .with("Resource", resource_id)
+                .at_a_glance(),
             DomainEvent::ResourceAccessGranted {
                 resource_id,
                 client_id,
                 scopes,
             } => Description::new(format!("Client {client_id} given access to a resource"))
-                .with("resource", resource_id)
-                .with("scopes", scopes.join(" ")),
+                .with("Resource", resource_id)
+                .at_a_glance()
+                .with("Scopes", scopes.join(" ")),
             DomainEvent::ResourceAccessRevoked {
                 resource_id,
                 client_id,
             } => Description::new(format!("Client {client_id} lost access to a resource"))
-                .with("resource", resource_id),
+                .with("Resource", resource_id)
+                .at_a_glance(),
             DomainEvent::RecoveryStarted {
                 recovery_id,
                 expires_at,
@@ -429,23 +494,23 @@ impl EventRow<'_> {
                     None => "Account recovery started".to_owned(),
                 };
                 Description::new(summary)
-                    .with("recovery", recovery_id)
-                    .with("link valid until", expires_at.to_rfc3339())
+                    .with("Recovery", recovery_id)
+                    .at("Link valid until", expires_at)
             }
             DomainEvent::RecoveryCompleted {
                 recovery_id,
                 passkey_id,
             } => Description::new("Recovery link used: a passkey was enrolled")
-                .with("recovery", recovery_id)
-                .with("passkey", passkey_id),
+                .with("Recovery", recovery_id)
+                .with("Passkey", passkey_id),
             DomainEvent::RecoveryUndone { recovery_id } => {
-                Description::new("Account recovery undone").with("recovery", recovery_id)
+                Description::new("Account recovery undone").with("Recovery", recovery_id)
             }
             DomainEvent::DeliveryRetried { delivery_id } => {
-                Description::new("Delivery made due again").with("delivery", delivery_id)
+                Description::new("Delivery made due again").with("Delivery", delivery_id)
             }
             DomainEvent::DeliveryCancelled { delivery_id } => {
-                Description::new("Delivery cancelled").with("delivery", delivery_id)
+                Description::new("Delivery cancelled").with("Delivery", delivery_id)
             }
             DomainEvent::RelatedOriginApproved { client_id, origin } => Description::new(format!(
                 "Origin {} approved for {client_id}'s passkey sign-in",
@@ -457,19 +522,18 @@ impl EventRow<'_> {
             )),
             DomainEvent::CompromiseReported { event_id } => {
                 Description::new("The owner reported an event as not theirs")
-                    .with("event", event_id)
+                    .with("Reported event", event_id)
             }
             DomainEvent::SigningKeyChanged { key_id, change } => {
-                Description::new(format!("Signing key {change}")).with("key", key_id)
+                Description::new(format!("Signing key {change}")).with("Key", key_id)
             }
             DomainEvent::AccountExported {} => Description::new("Account data downloaded"),
             DomainEvent::SignedOutEverywhere { notification_id } => {
                 Description::new("Signed out everywhere with a security email's link")
-                    .with("notification", notification_id)
+                    .with("Notification", notification_id)
             }
             DomainEvent::AccountDeletionScheduled { purge_after } => {
-                Description::new("Account deletion scheduled")
-                    .with("purged after", purge_after.to_rfc3339())
+                Description::new("Account deletion scheduled").at("Purged after", purge_after)
             }
             DomainEvent::AccountRestored {} => Description::new("Account restored"),
             DomainEvent::AccountPurged {} => Description::new("Account purged"),
@@ -484,7 +548,7 @@ impl EventRow<'_> {
                         broken.position, broken.problem
                     ),
                 })
-                .with("events checked", verification.events_checked)
+                .with("Events checked", verification.events_checked)
             }
             DomainEvent::AnnouncementSent {
                 announcement_id,
@@ -495,7 +559,7 @@ impl EventRow<'_> {
             } else {
                 format!("Announcement sent to {recipients} accounts")
             })
-            .with("announcement", announcement_id),
+            .with("Announcement", announcement_id),
             DomainEvent::MessageSent {} => Description::new("Message sent to the account"),
             DomainEvent::NotificationPreferenceChanged(preference) => {
                 Description::new(preference.change())
@@ -510,7 +574,9 @@ impl EventRow<'_> {
                 alert_id,
                 alert,
                 status,
-            } => Self::alert("Alert updated", alert_id, &alert).with("status", status),
+            } => Self::alert("Alert updated", alert_id, &alert)
+                .with("Status", status)
+                .at_a_glance(),
             DomainEvent::AlertCleared { alert_id, alert } => {
                 Self::alert("Alert cleared", alert_id, &alert)
             }
@@ -521,11 +587,11 @@ impl EventRow<'_> {
     /// chain broken, for a broken chain.
     fn alert(what: &str, id: AlertId, alert: &Alert) -> Description {
         let description =
-            Description::new(format!("{what}: {}", alert.subject())).with("alert", id);
+            Description::new(format!("{what}: {}", alert.subject())).with("Alert", id);
         match alert {
             Alert::AuditChainBroken(broken) | Alert::CheckpointRefused(broken) => description
-                .with("position", broken.position)
-                .with("problem", broken.problem),
+                .with("Position", broken.position)
+                .with("Problem", broken.problem),
             Alert::PurgesFailing {}
             | Alert::CleanupBehind {}
             | Alert::VerificationFailing {}
@@ -574,11 +640,16 @@ impl EventRow<'_> {
 const UUID_PATTERN: &str =
     "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
 
-/// Domain events, newest first: the filter form sending `user` and `kind` back to
-/// `action` by `GET`, keeping whether administrators' `views` of accounts are
-/// shown, a link to the same list with the views shown or hidden the other way,
-/// `toggle_views`, offered only when no kind is chosen (a kind decides the views
-/// by itself), the events, and the `pages` through them.
+/// What the switch showing administrators' views of accounts says of them.
+const VIEWS_TIP: &str =
+    "An administrator opening an account’s page is recorded too. Views are left out until shown.";
+
+/// Domain events, newest first: how many match, beside the title; the filter
+/// form posting `user` and `kind` back to `action` by `GET`, keeping whether
+/// administrators' `views` of accounts are shown; a switch that is a link to the
+/// same list with the views shown or hidden the other way, `toggle_views`,
+/// offered only when no kind is chosen (a kind decides the views by itself); the
+/// events, each opening its own page; and the `pages` through them.
 #[component]
 pub async fn event_list<'a>(
     /// Where the filter form sends its choice.
@@ -604,38 +675,46 @@ pub async fn event_list<'a>(
     Ok(view! {
         page_head(
             title: "Events",
-            lead: format!("{} recorded, newest first.", pages.paging.total),
+            mark: view! {
+                " " <span class="count" id="event-count">(pages.paging.total)</span>
+            },
         )
         <form method="get" action=(action) class="row search">
             <input
                 type="search"
                 name="user"
                 value=(user)
-                placeholder="Account ID"
+                placeholder="Filter by account ID"
                 aria-label="Account ID"
                 autocomplete="off"
                 pattern=(UUID_PATTERN)
                 title="A full account ID"
-                data-live="event-toggle event-results"
+                data-live="event-count event-toggle event-results"
             >
             <input
                 type="search"
                 name="kind"
                 value=(kind)
-                placeholder="Kind, e.g. session_revoked"
+                placeholder="Filter by kind, e.g. session_revoked"
                 aria-label="Event kind"
                 autocomplete="off"
-                data-live="event-toggle event-results"
+                data-live="event-count event-toggle event-results"
             >
             if views {
                 <input type="hidden" name="views" value="on">
             }
             <button class="secondary">"Filter"</button>
-            <span id="event-toggle">
+            <span class="row nowrap" id="event-toggle">
                 if kind.is_none() {
-                    <a class="button secondary" href=(toggle_views)>
-                        (if views { "Hide views" } else { "Show views" })
-                    </a>
+                    <span class="muted" aria-hidden="true">"Show views"</span>
+                    <a
+                        class="tip-end"
+                        role="switch"
+                        aria-checked=(if views { "true" } else { "false" })
+                        aria-label="Show views"
+                        data-tip=(VIEWS_TIP)
+                        href=(toggle_views)
+                    ></a>
                 }
             </span>
         </form>
@@ -648,8 +727,10 @@ pub async fn event_list<'a>(
     })
 }
 
-/// A feed of events, each in words, linking the account it concerns and the one
-/// that caused it, with its stored JSON behind a disclosure.
+/// A feed of events, one line each: when, a dot coloured by whether it is
+/// something to look at, what happened, the one fact that tells it from others
+/// like it, if it has one, and who caused it, an administrator or operator marked
+/// and an account linked. The whole row opens the event's page.
 #[component]
 pub async fn event_rows<'a>(
     /// The events.
@@ -659,48 +740,156 @@ pub async fn event_rows<'a>(
         if rows.is_empty() {
             <p class="empty">"No event."</p>
         } else {
-            <ul class="events">
+            <ul class="events compact">
                 for row in rows {
                     let described = row.describe();
-                    let request = row.request();
-                    let (actor, _) = row.actor();
                     <li>
-                        moment(at: row.event.occurred_at)
-                        <span class=(class!("dot", "warning" if row.worrying(), "ok" if !row.worrying()))></span>
+                        time(at: row.event.occurred_at, precision: Precision::Recent)
+                        state(row: row)
                         <div class="text">
-                            (described.summary.as_str())
-                            <small class="wrap">
-                                "by "
-                                match &row.actor {
-                                    Some(href) => <a href=(href.as_str())>(actor.as_str())</a>,
-                                    None => (actor.as_str()),
-                                }
-                                if let Some(reason) = &row.event.reason {
-                                    ": “" <span class="fact">(reason.as_str())</span> "”"
-                                }
-                                if let Some(account) = row.account.as_ref().filter(|account| row.actor.as_ref() != Some(account)) {
-                                    " · " <a href=(account.as_str())>"account"</a>
-                                }
-                                for (name, value) in described.facts.iter().chain(&request) {
-                                    " · " (*name) " " <span class="fact">(value.as_str())</span>
-                                }
-                                if let Some(trace) = &row.trace {
-                                    " · " <a href=(trace.as_str())>"its trace"</a>
-                                }
-                            </small>
-                            <details class="raw">
-                                <summary>
-                                    <code>(row.kind())</code>
-                                    if let Some(trace_id) = row.event.trace_id {
-                                        " · trace " (trace_id.to_string())
-                                    }
-                                </summary>
-                                <pre><code>(row.raw())</code></pre>
-                            </details>
+                            <a href=(row.page.as_str())>(described.summary.as_str())</a>
+                            if let Some(value) = described.glance() {
+                                " " <span class="fact">fact(value: value)</span>
+                            }
                         </div>
+                        <span class="by">doer(row: row)</span>
                     </li>
                 }
             </ul>
         }
+    })
+}
+
+/// The dot saying whether `row`'s event is something to look at.
+#[component]
+async fn state<'a>(
+    /// The event.
+    row: &'a EventRow<'a>,
+) -> Result<impl View> {
+    let worrying = row.worrying();
+    Ok(view! {
+        <span
+            class=(class!("dot", "warning" if worrying, "ok" if !worrying))
+            title=(if worrying { "Worth a look" } else { "Routine" })
+        ></span>
+    })
+}
+
+/// Who caused `row`'s event: marked when an administrator or operator did, and
+/// linking their account when an account did.
+#[component]
+async fn doer<'a>(
+    /// The event.
+    row: &'a EventRow<'a>,
+) -> Result<impl View> {
+    let doer = row.doer();
+    Ok(view! {
+        if let Some(shown) = doer.badge {
+            badge(shown: shown) " "
+        }
+        match &row.actor {
+            Some(href) => <a href=(href.as_str())>(doer.name.as_str())</a>,
+            None => (doer.name.as_str()),
+        }
+    })
+}
+
+/// A fact's `value`: text as it is, a moment to the minute.
+#[component]
+async fn fact<'a>(
+    /// What the fact reads.
+    value: &'a Value,
+) -> Result<impl View> {
+    Ok(view! {
+        match value {
+            Value::Text(text) => (text.as_str()),
+            Value::Moment(at) => moment(at: *at),
+        }
+    })
+}
+
+/// One event's page: an arrow back to the `feed`, what happened, coloured as
+/// its row is, and when; then everything recorded about it, each fact named: who
+/// caused it and the account it concerns, each linked, the reason as its
+/// administrator or operator wrote it, the facts of its kind, the device and IP
+/// address of its request, or that retention or a purge erased them with the
+/// reason, its kind and ID, and its trace, linking its page; and its payload as
+/// Origin Auth stores it.
+#[component]
+pub async fn event_page<'a>(
+    /// The event.
+    row: &'a EventRow<'a>,
+    /// The feed of events, which the arrow goes back to.
+    feed: &'a str,
+) -> Result<impl View> {
+    let described = row.describe();
+    let trace = row.event.trace_id.map(|trace| trace.to_string());
+    Ok(view! {
+        <article class="card" aria-labelledby="event-heading">
+            <header>
+                <div class="row nowrap grow">
+                    icon_link(href: feed, kind: Icon::ArrowLeft, name: "Back to events", class: "tip-start")
+                    state(row: row)
+                    <h2 id="event-heading">(described.summary.as_str())</h2>
+                </div>
+                moment(at: row.event.occurred_at)
+            </header>
+            <div class="body">
+                <dl class="facts baseline">
+                    <dt>"By"</dt>
+                    <dd>doer(row: row)</dd>
+                    if let Some(account) = &row.account {
+                        <dt>"Account"</dt>
+                        <dd>
+                            <a class="mono" href=(account.as_str())>
+                                (row.event.subject.map(|subject| subject.to_string()))
+                            </a>
+                        </dd>
+                    }
+                    if let Some(reason) = &row.event.reason {
+                        <dt>"Reason"</dt>
+                        <dd>(reason.as_str())</dd>
+                    }
+                    for (name, value) in &described.facts {
+                        <dt>(*name)</dt>
+                        match value {
+                            Value::Text(text) => <dd class="mono">(text.as_str())</dd>,
+                            Value::Moment(at) => <dd>moment(at: *at)</dd>,
+                        }
+                    }
+                    if row.event.erased {
+                        <dt>"Device and IP address"</dt>
+                        <dd class="muted">"Erased"</dd>
+                    }
+                    if let Some(device) = row.event.device {
+                        <dt>"Device"</dt>
+                        <dd>(device_name(device))</dd>
+                    }
+                    if let Some(ip) = row.event.ip {
+                        <dt>"IP address"</dt>
+                        <dd class="mono">(ip.to_string())</dd>
+                    }
+                    <dt>"Kind"</dt>
+                    <dd><code>(row.kind())</code></dd>
+                    <dt>"Event ID"</dt>
+                    <dd><code>(row.event.id.to_string())</code></dd>
+                    if let (Some(page), Some(trace)) = (&row.trace, &trace) {
+                        <dt>"Trace"</dt>
+                        <dd><a class="mono" href=(page.as_str())>(trace.as_str())</a></dd>
+                    }
+                </dl>
+            </div>
+        </article>
+        <section class="card" aria-labelledby="event-payload">
+            <header>
+                <h2 id="event-payload">
+                    "Stored event"
+                </h2>
+                info(text: "As Origin Auth stores it. A personal value reads {\"$personal\": …}, or \"$erased\" once deleted.")
+            </header>
+            <div class="body">
+                <pre tabindex="0"><code>(row.raw())</code></pre>
+            </div>
+        </section>
     })
 }

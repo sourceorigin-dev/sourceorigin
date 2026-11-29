@@ -1005,6 +1005,7 @@ auth-service audit list [OPTIONS]
 
 Options:
 
+- `--id <ID>`: Only this event, by the ID the list's first column gives, whatever its kind. With `--json`, everything recorded about it.
 - `--user <USER>`: Only events concerning this account: its handle, ID or verified email.
 - `--kind <KIND>`: Only events of this kind, e.g. `session_revoked`.
 - `--views`: List administrators' and operators' views of accounts too, which are left out unless `--kind account_viewed` asks for them.

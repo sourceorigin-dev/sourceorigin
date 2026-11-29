@@ -1,8 +1,9 @@
-//! Domain events.
+//! Domain events: the feed, and each event's own page.
 
 use super::AdminApplication as App;
+use crate::AdminError;
 use sourceorigin_common::{
-    UserId,
+    EventId, UserId,
     admin::{Event, EventSearch},
     events::Actor,
 };
@@ -10,9 +11,11 @@ use sourceorigin_ui::{Checkbox, EventRow, Pager, Query};
 use topcoat::{
     Result,
     context::Cx,
-    router::{StatusCode, href, query_params, response::Response, route},
+    router::{StatusCode, href, path_param, query_params, response::Response, route},
     view::view,
 };
+
+path_param!(pub recorded: EventId, error = not_found);
 
 /// The query of [`events`]: [`EventSearch`]'s filters.
 #[query_params(error = bad_request)]
@@ -28,12 +31,14 @@ struct EventsQuery {
 }
 
 /// `/events`: domain events, newest first, filtered by account and kind, with
-/// administrators' views of accounts only when asked for.
+/// administrators' views of accounts only when asked for. Each opens its own
+/// page, [`detail`].
 #[route(GET "/events")]
 pub(super) async fn events(cx: &Cx) -> Result<Response> {
     let admin = App::admin(cx).await?;
     let query = query_params::<EventsQuery>(cx)?;
     let filter = EventSearch {
+        id: None,
         user: query.user,
         kind: query.kind.clone(),
         views: query.views.is_some(),
@@ -79,9 +84,29 @@ pub(super) async fn events(cx: &Cx) -> Result<Response> {
     App::render(cx, StatusCode::OK, "Events", page).await
 }
 
+/// `/events/{recorded}`: everything recorded about one event, which the feed's
+/// row for it opens. It is read as the feed is, with [`EventSearch::id`], so it
+/// is no operation of its own.
+#[route(GET "/events/{recorded}")]
+pub(super) async fn detail(cx: &Cx) -> Result<Response> {
+    let admin = App::admin(cx).await?;
+    let search = EventSearch {
+        id: Some(*path_param::<Recorded>(cx)?),
+        ..EventSearch::default()
+    };
+    let found = App::of(cx).service.events(&admin.operator, search).await?;
+    let rows = App::event_rows(cx, &found.events);
+    let row = rows.first().ok_or(AdminError::EventNotFound)?;
+    let title = row.title();
+    let feed = href!(events).resolve(cx);
+    let page = view! { cx => sourceorigin_ui::event_page(row: row, feed: feed.as_str()) };
+    Box::pin(App::render(cx, StatusCode::OK, title.as_str(), page)).await
+}
+
 impl App {
-    /// The events `list` holds, as the dashboard lists them, each linking to the
-    /// account it concerns, and to the account that caused it, when one did.
+    /// The events `list` holds, as the dashboard lists them, each linking to its
+    /// own page, to the account it concerns, and to the account that caused it,
+    /// when one did.
     pub(super) fn event_rows<'a>(cx: &Cx, list: &'a [Event]) -> Vec<EventRow<'a>> {
         list.iter()
             .map(|event| {
@@ -93,6 +118,7 @@ impl App {
                 };
                 EventRow {
                     event,
+                    page: href!(detail, Recorded(event.id)).resolve(cx),
                     account: event.subject.map(|subject| App::account(cx, subject)),
                     actor,
                     trace: event.trace_id.map(|id| {

@@ -409,7 +409,8 @@ pub(crate) enum Precision {
     Day,
     /// Its day and minute.
     Minute,
-    /// Its day and minute without its year, for what happened within weeks.
+    /// Its day and minute without its year: for what happened within weeks, or
+    /// in a feed whose rows open a page saying the whole.
     Recent,
     /// Its minute alone, under a heading naming its day.
     Clock,

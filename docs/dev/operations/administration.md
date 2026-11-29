@@ -474,11 +474,22 @@ After 30 days, cleanup deletes a failed or cancelled delivery. See
 ```sh
 auth-service audit list --user alice --kind session_revoked   # who caused each, and why
 auth-service audit list --user alice --views   # with administrators' views of the account
+auth-service audit list --id <event> --json    # everything recorded about one event
 auth-service audit verify                      # recompute the tamper-evident chain
 ```
 
-On the dashboard, the **Events** page lists events, filtered by a full account
-ID or a kind as you type, and **Show views** adds the views. The **Audit** page shows the last verification, and **Verify now** runs
+On the dashboard, the **Events** page lists events, one line each: when, what
+happened and who caused it, with an administrator or operator marked. It counts
+the matches beside its title, filters by a full account ID or a kind as you
+type, and its **Show views** switch adds the views. Select an event to open its
+page, which says the rest: the reason as the administrator or operator wrote
+it, the account it concerns, the facts of its kind, the device and IP address
+of its request, its kind and ID, its trace ID, which opens
+[the trace](analytics.md#look-up-a-failed-request), and the event as
+Origin Auth stores it. The events on an account's page and on the overview
+open the same pages.
+
+The **Audit** page shows the last verification, and **Verify now** runs
 another. Auth also verifies the chain on its own once no verification, other
 than one with `--key`, has been recorded for six hours, so the page always shows
 a recent one; `audit verify` and **Verify now** push the next automatic run
