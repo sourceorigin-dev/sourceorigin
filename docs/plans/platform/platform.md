@@ -253,23 +253,9 @@ repositories, so most projects should hold one to three repositories.
 
 ### Organizations
 
-**Proposed,** and not urgent. Projects with their own members cover most of
-what people use GitHub organizations for, so organizations are only for real
-ones: a company, or a group with shared ownership.
-
-- An organization is an owner that isn't a person: a name, the people who
-  administer it, a roster of members and billing. It exists so that projects
-  outlive any one person's account, and so that someone who leaves is removed
-  once.
-- Each project picks its members from the roster. Removing someone from the
-  roster removes them from every project's groups, through the same copy.
-- No teams at the organization's level at first. They would be a third place
-  where membership is defined.
-- The roster lives in the platform's database. It is tenancy, not something a
-  repository can hold.
-- Users and organizations share one namespace of names, with the same
-  look-alike rules as handles, since both are the first part of a URL.
-- A project can move from a person to an organization.
+**Decided** in outline, and far away: an organization is an owner that isn't
+a person, with a roster its projects pick their members from. See
+[distant plans and ideas](later.md#organizations).
 
 Projects and organizations as a product are in milestone 5.
 

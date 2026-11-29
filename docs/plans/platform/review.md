@@ -69,7 +69,7 @@ security were missing.
 | Question | Answer |
 | --- | --- |
 | Where do issues live once GitHub is a read-only mirror? | In Linear. piquel is moving all development there |
-| Where do organization and team memberships live? | In policy. Organizations will sit beside users, later |
+| Where do organization and team memberships live? | A project's members are in its repositories' policies. An organization's roster is in the platform's database. See [distant plans](later.md#organizations) |
 | Who may create a repository, and with what limits? | Any account, up to three. Administrators can change the limit |
 | Are hosted repositories readable by anyone by default? | No. They start private, and the owner can make one public |
 | Which token system do agents use? | Origin Auth's. On SourceOrigin, all of Origin's sign-in goes through Origin Auth |

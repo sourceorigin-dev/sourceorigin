@@ -33,6 +33,7 @@ same time as Origin itself.
 | [The platform](platform.md) | What SourceOrigin stores, its services, hosting, notifications, integrations and product ideas |
 | [The frontend](frontend.md) | Why Topcoat goes, why SvelteKit replaces it, and what the experiment that chose it found |
 | [The repository, CI and deployment](repository.md) | The layout of this repository, the databases, the piqueld applications, CI by area and the tests to add |
+| [Distant plans and ideas](later.md) | What is agreed in outline and far away, such as organizations. It becomes issues and a roadmap once the core product is done |
 | [The council review](review.md) | What three reviewers found in this plan, what was decided about each finding, and what is still unanswered |
 | [The original notes](notes.md) | piquel's notes that started the discussion, unchanged |
 
@@ -70,6 +71,7 @@ Every item carries one of these:
 | The open pull requests | Nothing in the stack has to change for hosting. piquel reviews and merges it from the bottom | Decided | [roadmap](roadmap.md#origin) |
 | Finding repositories | The server reads which repositories exist from a registry named in its configuration, one repository at a time, and caches the answer. Creating one is an explicit call | Decided | [origin](origin.md#finding-repositories) |
 | Projects | The project is the main unit: it groups repositories, is in the URL, and has a default repository so that one repository looks like `<owner>/<repository>`. Members are defined on the project and written into each repository's policy | Decided | [platform](platform.md#projects) |
+| Organizations | An owner that isn't a person: a name, administrators, a roster and billing. No teams at first. Users and organizations share one namespace | Decided, far away | [later](later.md#organizations) |
 | Repositories | Private when created, public by the owner's choice, three per account unless an administrator changes it. A public one can be cloned without an account | Decided | [platform](platform.md#projects) |
 | Colocated mode | A working copy that is an Origin workspace and a git worktree at once, so git tools can read it. Built in Origin's v0.2 | Decided | [origin](origin.md#colocated-mode) |
 | Encrypted remotes | The client has no TLS, which blocks a hosted node. Fixed in v0.2 | Decided | [origin](origin.md#operations) |
