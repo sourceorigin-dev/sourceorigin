@@ -76,6 +76,7 @@ async fn a_client_gets_a_token_for_itself() {
         assert!(tokens.get(absent).is_none(), "{absent}: {tokens}");
     }
     let claims = flow.own_claims(&tokens);
+    assert_eq!(claims.scope.to_string(), "notes:read notes:write");
     assert_eq!(claims.sub, flow.client.id.as_str());
     assert_eq!(claims.client_id, flow.client.id);
     assert_eq!(claims.aud, Audience::One(api.to_string()));
@@ -91,10 +92,9 @@ async fn a_client_gets_a_token_for_itself() {
     assert_eq!(response.status(), StatusCode::OK);
     let narrowed = json(response).await;
     assert_eq!(narrowed["scope"], "notes:read");
-    assert_eq!(
-        flow.own_claims(&narrowed).aud,
-        Audience::One(api.to_string())
-    );
+    let signed = flow.own_claims(&narrowed);
+    assert_eq!(signed.aud, Audience::One(api.to_string()));
+    assert_eq!(signed.scope.to_string(), "notes:read");
 
     let bearer = format!(
         "{} {}",
@@ -105,6 +105,33 @@ async fn a_client_gets_a_token_for_itself() {
         .request(Method::POST, "/oidc/userinfo", &[], Some(&bearer))
         .await;
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
+}
+
+/// A client disabled while its token is being issued gets no token: the grant
+/// reads the client again under a lock, so the token waits for the change and
+/// sees it.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn a_client_disabled_while_its_token_is_issued_gets_none() {
+    let flow = Flow::service().await;
+    api(&flow.app.database, &flow.client.id, "notes:read").await;
+    let database = flow.app.database.clone();
+    let mut holder = database.begin().await.expect("transaction");
+    holder
+        .oidc()
+        .set_client_enabled(&flow.client.id, false)
+        .await
+        .expect("disable");
+    let asking = flow.clone();
+    let token = tokio::spawn(async move { asking.own_token(&[], asking.basic.as_deref()).await });
+    holder.until_blocked(1).await;
+    holder.commit().await.expect("commit");
+    let response = token.await.expect("token request");
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(
+        json(response).await["error"],
+        OAuthCode::InvalidClient.as_str()
+    );
 }
 
 /// Each request the grant refuses, with its RFC 6749 error: a client without

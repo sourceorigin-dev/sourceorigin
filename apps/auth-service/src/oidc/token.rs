@@ -2,7 +2,8 @@
 
 use super::{
     ACCESS_TOKEN_SECONDS, AuthScheme, Challenge, GrantType, OAuthCode, OAuthError, OidcApplication,
-    OpaqueToken, Reject, Scope, Scopes, TokenPrefix, TokenType, policy::ClientPolicy,
+    OpaqueToken, Reject, Scope, Scopes, TokenPrefix, TokenType,
+    policy::{ClientPolicy, PolicyRefusal},
 };
 use crate::{
     routes,
@@ -394,7 +395,8 @@ impl OidcApplication {
                     .await
             }
             GrantType::ClientCredentials => {
-                app.client_credentials(&Self::parameters(&body)?, &client)
+                app.client_credentials(&Self::parameters(&body)?, &client.id)
+                    .await
             }
         }?;
         Self::count_issued(grant, &tokens);
@@ -409,12 +411,20 @@ impl OidcApplication {
     /// (RFC 9068 §2.2), and it carries no session, authentication or profile. It
     /// comes with no refresh token, since the client's credentials get another,
     /// and no ID token, since nobody signed in. Nothing is stored or recorded:
-    /// the grant is the client's access, which granting it recorded.
-    fn client_credentials(
+    /// the grant is the client's access, which granting it recorded. The
+    /// registration is read again with its row share-locked until the token is
+    /// signed, so a change to the client or its access waits, or is seen.
+    async fn client_credentials(
         &self,
         request: &ClientCredentials,
-        client: &StoredOidcClient,
+        client_id: &ClientId,
     ) -> Result<TokenResponse, OAuthError> {
+        let mut tx = self.database.begin().await?;
+        let policy = ClientPolicy::share(&mut tx, client_id).await?;
+        let client = policy.client();
+        if !client.enabled {
+            return Err(PolicyRefusal::Unavailable.reject(OAuthCode::InvalidClient));
+        }
         Self::registered_for(client, GrantType::ClientCredentials)?;
         let access = request.target(client)?;
         let scopes = request.scopes(access)?;
@@ -426,6 +436,7 @@ impl OidcApplication {
         };
         let claims = grant.claims(self, client.id.to_string());
         let access_token = self.keys.current()?.sign(TokenType::Access, &claims)?;
+        tx.commit().await?;
         Ok(grant.response(access_token))
     }
 
