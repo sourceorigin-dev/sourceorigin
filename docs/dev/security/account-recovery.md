@@ -422,7 +422,8 @@ uses, such as `account_recoveries`, `passkey_credentials`, `sessions` or
 deploying's rule.
 
 To restore further back while a recovery can be undone, undo each open
-recovery first:
+recovery first. From step 1 until the restore completes, support starts no
+recovery, from the terminal or the dashboard: nothing else pauses them.
 
 1. List the recoveries started in the last 16 days, the longest a recovery can
    be undone: 24 hours for its link, then 15 days of probation.
@@ -440,8 +441,8 @@ recovery first:
    without `--yes`, or open its **Undo recovery** page on the dashboard (U5).
    Each lists the account's recent recoveries with where each stands. If one
    can still be undone, confirm at the prompt, or select **Undo the recovery**.
-3. List the recoveries again, as in step 1, and undo any the new list adds:
-   support may have started one since the first list.
+3. List the recoveries again, as in step 1, and undo any the new list adds,
+   such as one that was starting while you took the first list.
 4. Restore the deployment.
 
 This undoes recoveries their real owners may have asked for. Once production
