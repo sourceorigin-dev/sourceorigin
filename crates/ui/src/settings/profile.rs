@@ -71,8 +71,8 @@ pub enum ProfileDialog {
 
 impl ProfileDialog {
     /// Whether the page has this dialog or form, for `audience`: the owner's alone choose a
-    /// picture and change the name, the handle once its cooldown is over, and either
-    /// removes a picture the account `stored`.
+    /// picture and change the name, the handle once its cooldown is over, and they
+    /// or an administrator remove a picture the account `stored`.
     fn available(
         self,
         audience: Audience<'_>,
@@ -82,7 +82,7 @@ impl ProfileDialog {
         match self {
             Self::Picture | Self::Name => audience.owns(),
             Self::Handle => audience.owns() && changeable_at.is_none(),
-            Self::Remove => stored,
+            Self::Remove => stored && audience.changes(),
         }
     }
 
@@ -144,9 +144,9 @@ pub struct ProfilePages<'a> {
 /// that turns the row into its form. The handle's pencil says when it may
 /// change, while `changeable_at` is to come. Changes post to `page`, with the
 /// row or dialog `state` names open, for `audience`: the owner changes each
-/// here, and an administrator removes the picture, with a reason, and changes
-/// the rest on the dashboard's `pages`. The `alert` of the change just refused
-/// shows in its row or dialog, or above the card when the page no longer has it.
+/// here, an administrator removes the picture and changes the rest on the
+/// dashboard's `pages`, and a reader changes nothing. The `alert` of the change
+/// just refused shows in its row or dialog, or above the card.
 #[component]
 pub async fn profile_settings<'a>(
     /// Where the page is, which its changes post to.
@@ -194,7 +194,7 @@ pub async fn profile_settings<'a>(
                             class: "tip-start",
                         )
                     }
-                    if stored {
+                    if stored && audience.changes() {
                         <button
                             type="button"
                             class="icon-button danger tip-start"
@@ -458,7 +458,7 @@ async fn profile_dialogs<'a>(
                 </form>
             )
         }
-        if stored {
+        if stored && audience.changes() {
             dialog(id: ProfileDialog::Remove.id(), title: "Remove the picture?", shown: shown(ProfileDialog::Remove), back: page, alert: alert, focus_close: true,
                 <p class="help">
                     if audience.owns() {

@@ -97,8 +97,8 @@ pub async fn connected_apps<'a>(
     })
 }
 
-/// One app of [`connected_apps`]: what it can see, and removing it. The open
-/// removal row takes the focus.
+/// One app of [`connected_apps`]: what it can see, and removing it, unless a
+/// reader looks. The open removal row takes the focus.
 #[component]
 async fn app_row<'a>(
     /// Where the page is, which its changes post to.
@@ -127,6 +127,7 @@ async fn app_row<'a>(
         format!("{name} will need the owner’s approval again to use the account.")
     };
     let sees: Vec<_> = row.scopes.iter().map(|scope| scope_label(scope)).collect();
+    let removing = removing && audience.changes();
     Ok(view! {
         <li class=(if removing { "open" } else { "" })>
             <div class="text">
@@ -151,7 +152,7 @@ async fn app_row<'a>(
                     reason: audience.asks_reason(),
                     cancel: page.to_owned(),
                 )
-            } else {
+            } else if audience.changes() {
                 open(
                     page: page,
                     opens: ConnectedAppsState { removing: Some(row.client_id.clone()) },

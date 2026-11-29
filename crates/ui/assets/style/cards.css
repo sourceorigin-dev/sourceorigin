@@ -192,6 +192,34 @@
 .open-row:first-child {
   border-top: 0;
 }
+/* A card that is one row of actions: the everyday ones first, a divider
+   between groups, and the ones that take something away at its end. */
+.card.toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.6rem 0.9rem;
+}
+.toolbar .divider {
+  align-self: stretch;
+  width: 1px;
+  margin-inline: 0.2rem;
+  background: var(--line);
+}
+.toolbar .end {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-left: auto;
+  font-size: 0.86rem;
+}
+/* Cards stacked in one column of two keep the page's gap. */
+.two > .stack {
+  gap: 1rem;
+  min-width: 0;
+}
 /* A change the service would refuse: its button, disabled, and why. */
 .refused {
   display: grid;

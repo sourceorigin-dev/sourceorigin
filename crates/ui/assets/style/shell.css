@@ -566,6 +566,21 @@ body.admin .main::before {
 .page-head .lead {
   margin-top: 0.15rem;
 }
+/* An account's page opens with its name and states, over one quiet line of
+   what identifies it. */
+.page-head.account h1 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.5rem;
+}
+.page-head.account .lead {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.2rem 1rem;
+  font-size: 0.86rem;
+}
 .status {
   display: flex;
   align-items: center;

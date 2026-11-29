@@ -8,7 +8,7 @@
  * `E2E_ADMIN_URL` and `E2E_GRANT_ADMIN`; the tests that read email also need
  * `E2E_MAIL_URL`.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   addPasskeys,
   addSecondPasskey,
@@ -38,6 +38,14 @@ test.skip(
 async function openAccount(admin: Page, handle: string): Promise<void> {
   await openDashboard(admin, `/users?q=${handle}`);
   await admin.getByRole('link', { name: `@${handle}`, exact: true }).click();
+}
+
+/**
+ * The reason field of the row open on an account's page. The page's dialogs,
+ * closed, each hold one too, so only the one shown is meant.
+ */
+function reason(admin: Page): Locator {
+  return admin.getByLabel('Reason, shown to the owner in their history').filter({ visible: true });
 }
 
 /** Adds `address` to the account signed in on `page`, confirmed with its emailed link. */
@@ -392,26 +400,23 @@ test("an administrator changes an account's passkeys and addresses, and its owne
   await addAddress(owner, second);
   const lost = await addSecondPasskey(owner, cdp, authenticatorId, 'Second passkey');
 
-  // Every change asks why, beside its own form.
+  // Every change is made from its row of the account's page, and asks why.
   await openAccount(admin, handle);
-  await admin.getByRole('link', { name: 'Sign-in methods', exact: true }).click();
   await admin.getByRole('button', { name: 'Rename Second passkey', exact: true }).click();
   await admin.getByLabel('Passkey name', { exact: true }).fill('Lost passkey');
-  await admin.getByLabel('Reason, shown to the owner in their history').fill('Named for the owner');
+  await reason(admin).fill('Named for the owner');
   await admin.getByRole('button', { name: 'Save name', exact: true }).click();
   await admin.getByRole('button', { name: 'Remove Lost passkey', exact: true }).click();
-  await admin.getByLabel('Reason, shown to the owner in their history').fill('Reported lost');
+  await reason(admin).fill('Reported lost');
   await admin.getByRole('button', { name: 'Confirm removal', exact: true }).click();
   await expect(admin.getByRole('heading', { name: 'Passkeys 1', exact: true })).toBeVisible();
 
-  const tabs = admin.getByRole('navigation').filter({ hasText: 'Connected apps' });
-  await tabs.getByRole('link', { name: 'Email addresses', exact: true }).click();
-  // Making an address primary takes its reason on its own row.
-  const row = admin.getByRole('listitem').filter({ hasText: second });
-  await row.getByLabel('Reason, shown to the owner in their history').fill('Asked by the owner');
-  await row.getByRole('button', { name: `Make primary ${second}`, exact: true }).click();
+  // Making an address primary opens its row, which asks why.
+  await admin.getByRole('button', { name: `Make primary ${second}`, exact: true }).click();
+  await reason(admin).fill('Asked by the owner');
+  await admin.getByRole('button', { name: 'Make primary', exact: true }).click();
   await admin.getByRole('button', { name: `Remove ${first}`, exact: true }).click();
-  await admin.getByLabel('Reason, shown to the owner in their history').fill('Mailbox closed');
+  await reason(admin).fill('Mailbox closed');
   await admin.getByRole('button', { name: 'Confirm removal', exact: true }).click();
   await expect(admin.getByText(first)).toHaveCount(0);
 
@@ -456,7 +461,7 @@ test('a handle support renames signs in at once, while the owner waits a month',
   await admin.getByLabel('New handle').fill(`new-${suffix}`);
   await admin.getByLabel('Reason, shown to the owner in their history').fill('Impersonation');
   await admin.getByRole('button', { name: 'Change handle', exact: true }).click();
-  // It lands on the account's Profile tab, whose Handle row shows the new one.
+  // It lands on the account's page, whose Handle row shows the new one.
   await expect(
     admin.getByRole('definition').getByText(`@new-${suffix}`, { exact: true })
   ).toBeVisible();
