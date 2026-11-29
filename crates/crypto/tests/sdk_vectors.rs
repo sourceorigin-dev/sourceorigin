@@ -1453,6 +1453,7 @@ impl Vectors {
                 "/a\nb".into(),
                 false,
             ),
+            ("delete", "DEL (U+7F) is refused", "/a\u{7f}b".into(), false),
             (
                 "protocol-relative",
                 "// starts a path on another host",
