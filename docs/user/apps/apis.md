@@ -58,6 +58,11 @@ Only the apps you list get tokens for your API, whoever registered them.
 
 Granting again replaces the scopes the app may request.
 
+An app with a backend may also get tokens for your API as itself, with no user
+signed in, if its owner turns on **Client credentials**. Such a token carries
+every scope you granted the app, and names the app, not a person: see
+[tell an app from a person](service-tokens.md#tell-an-app-from-a-person-in-your-api).
+
 ## Ask for a token
 
 The app names your API in the `resource` parameter of its sign-in, and asks for

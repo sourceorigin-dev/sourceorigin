@@ -216,10 +216,10 @@ them once the transaction commits.
 
 `client_credentials` (`token.rs`) issues a confidential client a token for
 itself: for the resource it names, or its only one, with the scopes of it the
-client was granted. Nothing is read beyond the client the endpoint just
-authenticated, whose row carries its resources, and nothing is stored or
-recorded: the grant is the client's access to the resource, which granting it
-recorded. The counter above counts the tokens, by `grant_type`; a client or a
+client was granted. It reads the client again, its row share-locked until the
+token is signed (`ClientPolicy::share`), so a change to the client or to its
+access waits for the token, or is seen by it. Nothing is stored or recorded:
+the grant is the client's access to the resource, which granting it recorded. The counter above counts the tokens, by `grant_type`; a client or a
 resource can't be a label.
 
 `AccessGrant` builds the claims every access token has: client, audience,
