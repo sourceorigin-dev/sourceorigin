@@ -11,6 +11,7 @@ use crate::{
         Ceremony, Checkbox, Fields, Precision, Query, change_form, handle_input, new_passkey, open,
         passkey_form, time,
     },
+    icons::{Icon, icon},
     layout::alert_notice,
 };
 use chrono::{DateTime, Utc};
@@ -18,7 +19,7 @@ use serde::{Deserialize, Serialize};
 use sourceorigin_common::{Provider, RecoveryId, TokenId, protocol::claims::Acr};
 use topcoat::{
     Result,
-    view::{Child, View, component, view},
+    view::{Child, View, class, component, view},
 };
 
 sourceorigin_common::str_enum! {
@@ -228,7 +229,8 @@ pub enum Step<'a> {
         providers: &'a [Provider],
         /// The account the browser is signed in to, if any, which it can sign out
         /// of first: a sign-in that would lower its session's confirmation is
-        /// refused.
+        /// refused. Asked for a passkey, it confirms its session with one
+        /// instead of signing in again.
         signed_in: Option<&'a SignedIn>,
     },
     /// Creating an account with its first passkey.
@@ -301,13 +303,30 @@ impl<'a> Step<'a> {
         }
     }
 
+    /// Whether the step asks a browser already signed in for a passkey, as an
+    /// app's step-up does: it confirms its session, of the account it shows.
+    const fn confirms(&self) -> bool {
+        matches!(
+            self,
+            Self::SignIn {
+                passkey_only: true,
+                signed_in: Some(_),
+                ..
+            }
+        )
+    }
+
     /// What the page says above its forms: its heading and lead.
     fn wording(&self) -> (&'static str, String) {
         match self {
+            Self::SignIn { .. } if self.confirms() => (
+                "Confirm with your passkey",
+                "Going on needs your passkey.".to_owned(),
+            ),
             Self::SignIn { passkey_only, .. } => (
                 "Sign in",
                 if *passkey_only {
-                    "This app asks you to sign in with a passkey."
+                    "This sign-in needs a passkey."
                 } else {
                     "Sign in with a passkey, or continue with a linked account."
                 }
@@ -373,6 +392,7 @@ pub async fn sign_in<'a>(
     let action = query.on(page)?;
     let (title, lead) = step.wording();
     let footer = match step {
+        Step::SignIn { .. } if step.confirms() => None,
         Step::SignIn { .. } => Some((
             "New to SourceOrigin? ",
             "Create an account",
@@ -390,12 +410,15 @@ pub async fn sign_in<'a>(
         Step::Link { .. } | Step::Linked { .. } | Step::Restore { .. } => None,
     };
     Ok(view! {
-        let forms = Child::new(view! {
-            step_forms(step: step, action: &action, page: page, query: query)
-        });
-        <div>
+        <div class=(class!("stack tight" if step.signed_in().is_some()))>
+            if step.confirms() {
+                <span class="dialog-mark">icon(kind: Icon::Key)</span>
+            }
             <h1>(title)</h1>
             <p class="lead">(lead.as_str())</p>
+            if let Some(account) = step.signed_in() {
+                <p class="help">(format!("Signed in as @{}.", account.handle))</p>
+            }
         </div>
         match step {
             Step::SignUp { social: Some((provider, _)), .. } => {
@@ -415,11 +438,8 @@ pub async fn sign_in<'a>(
             }
             _ => {}
         }
-        if let Some(account) = step.signed_in() {
-            <p class="help">(format!("Signed in as @{}.", account.handle))</p>
-        }
         alert_notice(message: alert)
-        <div class="stack">(forms)</div>
+        forms(step_forms(step: step, action: &action, page: page, query: query))
         <footer>
             if let Some((question, label, href)) = &footer {
                 <p class="help">(*question)<a href=(href.as_str())>(*label)</a></p>
@@ -438,6 +458,17 @@ pub async fn sign_in<'a>(
     })
 }
 
+/// A step's forms, the `child`, one under the other.
+#[component]
+async fn forms(
+    /// The forms.
+    child: Child<'_>,
+) -> Result<impl View> {
+    Ok(view! {
+        <div class="stack">(child)</div>
+    })
+}
+
 /// The forms of `step`, posting to `action`, on the sign-in `page` with `query`.
 #[component]
 async fn step_forms<'a>(
@@ -452,6 +483,7 @@ async fn step_forms<'a>(
 ) -> Result<impl View> {
     Ok(view! {
         match step {
+            Step::SignIn { .. } if step.confirms() => confirm_forms(action: action),
             Step::SignIn { passkey_only, handle_open, providers, signed_in } => sign_in_forms(
                 action: action,
                 page: page,
@@ -488,10 +520,10 @@ async fn step_forms<'a>(
     })
 }
 
-/// The forms of [`Step::SignIn`], posting to `action`: signing in with a passkey,
-/// opening `page` with `query` to ask for a handle, signing in at one of the
-/// `providers` unless the application asks for a passkey, and, when the browser
-/// is `signed_in`, signing it out first.
+/// The forms of a [`Step::SignIn`] that signs in, posting to `action`: signing in
+/// with a passkey, opening `page` with `query` to ask for a handle, signing in at
+/// one of the `providers`, unless the application asks for a passkey, and, when
+/// the browser is `signed_in`, signing it out first.
 #[component]
 async fn sign_in_forms<'a>(
     /// Where the forms post.
@@ -532,8 +564,44 @@ async fn sign_in_forms<'a>(
             </div>
         }
         if signed_in {
-            switch_account(action: action, label: "Sign out", class: "secondary")
+            sign_out_aside(action: action)
         }
+    })
+}
+
+/// The forms of a [`Step::SignIn`] that confirms the browser's session, posting
+/// to `action`: the session's own passkey confirmation, which offers the
+/// account's passkeys alone, then goes on; and, quietly below, signing out, for
+/// someone else at this browser.
+#[component]
+async fn confirm_forms<'a>(
+    /// Where the forms post.
+    action: &'a str,
+) -> Result<impl View> {
+    Ok(view! {
+        change_form(
+            action: action,
+            change: LoginChange::SignedIn {},
+            label: "Confirm with your passkey",
+            class: "full",
+            confirm: true,
+        )
+        sign_out_aside(action: action)
+    })
+}
+
+/// Signing the browser out by posting to `action`, as a quiet line below a
+/// step's forms, for someone else at this browser.
+#[component]
+async fn sign_out_aside<'a>(
+    /// Where signing out posts.
+    action: &'a str,
+) -> Result<impl View> {
+    Ok(view! {
+        <div class="row aside">
+            <span class="help">"Not you?"</span>
+            switch_account(action: action, label: "Sign out", class: "text-button")
+        </div>
     })
 }
 

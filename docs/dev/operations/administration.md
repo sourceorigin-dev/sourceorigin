@@ -53,10 +53,13 @@ first.
 ## Sign in to the admin dashboard
 
 1. Open the dashboard. It sends the browser to auth's `/admin` page.
-2. Sign in with a passkey, if the browser isn't already: a session signed in
-   with GitHub or Google is asked for a passkey first.
+2. Sign in with a passkey, if the browser isn't signed in to Origin Auth at
+   all.
 3. Select **Confirm with a passkey**. Auth asks for your passkey every time you
    sign in to the dashboard, then sends the browser back, signed in.
+
+If you signed in to Origin Auth with GitHub or Google, that one passkey prompt
+is enough: it also confirms your Origin Auth session, as the page says.
 
 Signing in counts as a confirmation for five minutes. A later change asks for a
 passkey again, unless you gave one in the last five minutes. The dashboard signs

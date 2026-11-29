@@ -1,11 +1,13 @@
-//! `/admin`: hands an administrator's passkey session off to the admin dashboard,
-//! which sent the browser here (see [`DashboardSignIn`]), to sign in or to
-//! confirm a change.
+//! `/admin`: hands an administrator's session off to the admin dashboard, which
+//! sent the browser here (see [`DashboardSignIn`]), to sign in or to confirm a
+//! change.
 //!
 //! Its `GET` asks for a passkey, in a ceremony started for this handoff only,
-//! which its form posts; its `POST` goes on to the dashboard. A browser that is
-//! not signed in with a passkey signs in first, and comes back. An account that
-//! does not administer SourceOrigin is told it has no access, and nothing is
+//! which its form posts; its `POST` goes on to the dashboard. The proof also
+//! confirms a session that signed in with a provider, so an administrator is
+//! asked for a passkey once. A browser that is not signed in signs in with a
+//! passkey first, and comes back. An account that does not administer
+//! SourceOrigin is told it has no access: it proves nothing, and nothing is
 //! handed off.
 
 use crate::web::{Failure, Reach, WebApplication};
@@ -14,12 +16,14 @@ use crate::{
     account::Owner,
     admin::DashboardSignIn,
     oidc::{OAuthCode, Reject},
+    passkey::AdminProof,
     routes,
     security::ApiError,
 };
 use sourceorigin_common::protocol::claims::Acr;
 use sourceorigin_ui::{HandoffProof, HandoffQuery, LoginQuery, Query, Title};
 use topcoat::{
+    Error,
     context::{Cx, app_context},
     router::{
         Body, StatusCode,
@@ -32,7 +36,8 @@ use topcoat::{
 
 /// Why the handoff page cannot go on to the dashboard.
 enum Refusal {
-    /// The browser must sign in with a passkey first.
+    /// The browser must sign in with a passkey first: it is signed out, or its
+    /// session ended.
     SignIn,
     /// The account does not administer Origin Auth.
     NoAccess,
@@ -68,17 +73,32 @@ impl WebApplication {
         let query: HandoffQuery = Self::query(cx)?;
         let Some(owner) = web.owner(cx).await? else {
             return web
-                .answer_handoff(cx, sign_in, &query, Refusal::SignIn)
+                .answer_handoff(cx, sign_in, &query, false, Refusal::SignIn)
                 .await;
         };
+        let unconfirmed = Self::unconfirmed(&owner);
         match sign_in.admit(&owner).await {
-            Ok(()) => web.handoff_page(cx, sign_in, &query, None).await,
-            Err(error) => web.answer_handoff(cx, sign_in, &query, error.into()).await,
+            Ok(()) => {
+                web.handoff_page(cx, sign_in, &query, unconfirmed, None)
+                    .await
+            }
+            Err(error) => {
+                web.answer_handoff(cx, sign_in, &query, unconfirmed, error.into())
+                    .await
+            }
         }
+    }
+
+    /// Whether `owner`'s session signed in without a passkey, so the handoff's
+    /// proof confirms it too, as its page says.
+    fn unconfirmed(owner: &Owner) -> bool {
+        owner.session().passkey_confirmed_at.is_none()
     }
 
     /// `POST /admin`: verifies the passkey proof its form posted, for the browser's
     /// session only, then goes on to the dashboard, signed in and confirmed now.
+    /// Its answer, a refusal included, carries the session's new cookie when the
+    /// proof confirmed the session.
     pub(in crate::web) async fn admin_proof(cx: &Cx, body: Body) -> Result<Response, Failure> {
         let web = app_context::<Self>(cx);
         let sign_in = web.dashboard_sign_in()?;
@@ -89,43 +109,56 @@ impl WebApplication {
         };
         let Some(owner) = web.owner(cx).await? else {
             return web
-                .answer_handoff(cx, sign_in, &query, Refusal::SignIn)
+                .answer_handoff(cx, sign_in, &query, false, Refusal::SignIn)
                 .await;
         };
-        match web
-            .prove(cx, sign_in, &owner, &query, &posted.assertion)
-            .await
-        {
-            Ok(target) => Ok(see_other(target).into_response(cx)?),
-            Err(refusal) => web.answer_handoff(cx, sign_in, &query, refusal).await,
-        }
+        let proof = match web.prove(cx, sign_in, &owner, &posted.assertion).await {
+            Ok(proof) => proof,
+            Err(refusal) => {
+                let unconfirmed = Self::unconfirmed(&owner);
+                return web
+                    .answer_handoff(cx, sign_in, &query, unconfirmed, refusal)
+                    .await;
+            }
+        };
+        let mut response = match sign_in.hand_off(&owner, &query, &proof).await {
+            Ok(target) => see_other(target).into_response(cx)?,
+            Err(error) => {
+                web.answer_handoff(cx, sign_in, &query, false, error.into())
+                    .await?
+            }
+        };
+        proof.set_on(&mut response).map_err(Error::from)?;
+        Ok(response)
     }
 
-    /// Verifies `owner`'s passkey `assertion` for the handoff `query` asks for,
-    /// and hands off, confirmed: the dashboard URL to go on to.
+    /// Verifies `owner`'s passkey `assertion` as the proof of a handoff, once
+    /// their account may be handed off: no other account's session is confirmed
+    /// here.
     async fn prove(
         &self,
         cx: &Cx,
         sign_in: &DashboardSignIn,
         owner: &Owner,
-        query: &HandoffQuery,
         assertion: &str,
-    ) -> Result<url::Url, Refusal> {
-        let proof = self
+    ) -> Result<AdminProof, Refusal> {
+        sign_in.admit(owner).await?;
+        Ok(self
             .passkeys
             .verify_admin_proof(headers(cx), owner, assertion)
-            .await?;
-        Ok(sign_in.hand_off(owner, query, proof).await?)
+            .await?)
     }
 
     /// Answers the handoff `query` that `refusal` stopped: a passkey sign-in that
-    /// comes back to it, the account's lack of access, or the page again, saying
-    /// why.
+    /// comes back to it, for a browser that is signed out, the account's lack of
+    /// access, or the page again, saying why, and that its proof confirms the
+    /// session too when it is `unconfirmed`.
     async fn answer_handoff(
         &self,
         cx: &Cx,
         sign_in: &DashboardSignIn,
         query: &HandoffQuery,
+        unconfirmed: bool,
         refusal: Refusal,
     ) -> Result<Response, Failure> {
         match refusal {
@@ -153,18 +186,23 @@ impl WebApplication {
                     )
                     .await?)
             }
-            Refusal::Alert(error) => self.handoff_page(cx, sign_in, query, Some(error)).await,
+            Refusal::Alert(error) => {
+                self.handoff_page(cx, sign_in, query, unconfirmed, Some(error))
+                    .await
+            }
         }
     }
 
     /// The page asking for the passkey proof of the handoff `query`, at the status
     /// and saying why of `refused`, if anything was. Its form may go on to the
-    /// dashboard.
+    /// dashboard. It says the proof confirms the browser's session too when that
+    /// is `unconfirmed`: it signed in without a passkey.
     async fn handoff_page(
         &self,
         cx: &Cx,
         sign_in: &DashboardSignIn,
         query: &HandoffQuery,
+        unconfirmed: bool,
         refused: Option<ApiError>,
     ) -> Result<Response, Failure> {
         let (status, alert) = refused.as_ref().map_or((StatusCode::OK, None), |error| {
@@ -177,6 +215,7 @@ impl WebApplication {
                 action: action,
                 proof: routes::passkey::ADMIN_PROOF,
                 query: query,
+                unconfirmed: unconfirmed,
                 alert: alert,
             )
         };

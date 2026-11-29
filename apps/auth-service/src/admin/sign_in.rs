@@ -1,7 +1,8 @@
 //! Signing administrators in to the admin dashboard, which auth serves on its admin
 //! listener, for the dashboard's own origin. It is no OIDC client: auth's handoff page hands
-//! an administrator's passkey session over in-process ([`DashboardSignIn::start`],
-//! [`DashboardSignIn::hand_off`] and [`DashboardSignIn::finish`]).
+//! an administrator's session over in-process, once a passkey proved the handoff
+//! ([`DashboardSignIn::start`], [`DashboardSignIn::hand_off`] and
+//! [`DashboardSignIn::finish`]).
 //!
 //! A dashboard session lasts while its auth session does, ends [`DASHBOARD_IDLE_MINUTES`] after
 //! its last request and [`DASHBOARD_LIFETIME_HOURS`] after its sign-in, and checks the
@@ -120,33 +121,44 @@ impl DashboardSignIn {
         Ok((page, DashboardCookie(Step::Started(state))))
     }
 
-    /// Requires `owner`'s session to be signed in with a passkey, of an account
-    /// that still holds administrator rights: what a handoff needs, which its
-    /// page checks before asking for a passkey.
+    /// Requires `owner`'s session to be of an account that still holds
+    /// administrator rights, however it signed in: what the handoff page checks
+    /// before asking for a passkey, whose proof confirms a session that signed
+    /// in without one.
     pub(crate) async fn admit(&self, owner: &Owner) -> Result<(), AdminError> {
+        Self::handing_off(owner)
+            .authorize_proof(&self.database)
+            .await
+    }
+
+    /// `owner`, as the administrator whose session a handoff hands off: the
+    /// dashboard has confirmed nothing yet.
+    fn handing_off(owner: &Owner) -> Operator {
         let session = owner.session();
-        let operator = Operator::Admin(AdminSession {
+        Operator::Admin(AdminSession {
             user_id: session.user_id,
             session_id: session.id,
             confirmed_at: None,
             context: owner.request(),
-        });
-        operator.authorize_read(&self.database).await
+        })
     }
 
     /// Hands `owner`'s session off to the dashboard as `handoff` asks, with
     /// `proof`, a passkey's of this session: where the dashboard is to go on to,
-    /// with the code to redeem there. The session must be one [`Self::admit`]
-    /// admits. The dashboard session the code starts keeps the proof's time as
-    /// its confirmation.
+    /// with the code to redeem there. The account must still hold administrator
+    /// rights, and its session be signed in with a passkey, as the proof leaves
+    /// one that was not. The dashboard session the code starts keeps the proof's
+    /// time as its confirmation.
     pub(crate) async fn hand_off(
         &self,
         owner: &Owner,
         handoff: &HandoffQuery,
-        proof: AdminProof,
+        proof: &AdminProof,
     ) -> Result<Url, AdminError> {
         let session = owner.session();
-        self.admit(owner).await?;
+        Self::handing_off(owner)
+            .authorize_read(&self.database)
+            .await?;
         if proof.session_id() != session.id {
             return Err(AdminError::SessionEnded);
         }

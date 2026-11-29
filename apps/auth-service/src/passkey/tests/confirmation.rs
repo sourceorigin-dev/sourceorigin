@@ -6,7 +6,7 @@ use crate::{
     config::PasskeyConfig,
     security::{Cached, SessionError},
 };
-use axum::{Json, extract::State};
+use axum::{Json, extract::State, response::IntoResponse};
 use sourceorigin_common::{
     config::Origin,
     events::{PasskeyEvent, RevocationReason, SessionEvent},
@@ -251,8 +251,10 @@ async fn enrolling_asks_for_confirmation_first() {
 
 /// A passkey proof of a handoff to the admin dashboard counts for that handoff
 /// only: its ceremony is bound to the browser and session that started it, is
-/// used once, and leaves the session's own confirmation as it was. A ceremony
-/// confirming the session is no proof of a handoff.
+/// used once, and leaves a passkey session's own confirmation, and its cookie,
+/// as they were. A session that signed in with a provider is confirmed by it,
+/// as by a confirmation of its own, and gets a new cookie. A ceremony confirming
+/// the session is no proof of a handoff.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn an_admin_proof_counts_for_its_handoff_only() {
@@ -260,21 +262,28 @@ async fn an_admin_proof_counts_for_its_handoff_only() {
     let cookie = fixture.login().await;
     let session = fixture.session(&cookie).await.expect("session");
     let owner = fixture.owner(&cookie).await;
-    let prove = async |fixture: &mut Fixture, start: &str| {
-        let (started, browser) = fixture.start(start, &cookie, json!({})).await;
+    let prove = async |fixture: &mut Fixture, start: &str, cookie: &str| {
+        let (started, browser) = fixture.start(start, cookie, json!({})).await;
         let credential = fixture.assertion(&started);
         let assertion = json!({"ceremony_id": started["ceremony_id"], "credential": credential});
         (assertion.to_string(), format!("{cookie}; {browser}"))
     };
+    let renewed = |proof: &AdminProof| {
+        let mut response = StatusCode::OK.into_response();
+        proof.set_on(&mut response).expect("cookie");
+        (response.headers().get(header::SET_COOKIE).is_some()).then(|| Fixture::cookie(&response))
+    };
 
-    let (confirmation, browser) = prove(&mut fixture, routes::passkey::CONFIRM_START).await;
+    let (confirmation, browser) =
+        prove(&mut fixture, routes::passkey::CONFIRM_START, &cookie).await;
     let refused = fixture
         .app
         .verify_admin_proof(&cookies(&browser), &owner, &confirmation)
         .await;
     assert!(refused.is_err(), "a confirmation of the session");
 
-    let (assertion, browser) = prove(&mut fixture, routes::passkey::ADMIN_PROOF_START).await;
+    let (assertion, browser) =
+        prove(&mut fixture, routes::passkey::ADMIN_PROOF_START, &cookie).await;
     let refused = fixture
         .app
         .verify_admin_proof(&cookies(&cookie), &owner, &assertion)
@@ -286,6 +295,7 @@ async fn an_admin_proof_counts_for_its_handoff_only() {
         .await
         .expect("proved");
     assert_eq!(proof.session_id(), session.id);
+    assert_eq!(renewed(&proof), None, "the cookie stays");
     let after = fixture.session(&cookie).await.expect("session");
     assert_eq!(
         after.passkey_confirmed_at, session.passkey_confirmed_at,
@@ -296,6 +306,30 @@ async fn an_admin_proof_counts_for_its_handoff_only() {
         .verify_admin_proof(&cookies(&browser), &owner, &assertion)
         .await;
     assert!(replayed.is_err(), "once only");
+
+    let social = fixture.social_sign_in().await;
+    let owner = social.owner(fixture.database()).await;
+    let (assertion, browser) = prove(
+        &mut fixture,
+        routes::passkey::ADMIN_PROOF_START,
+        &social.cookie,
+    )
+    .await;
+    let proof = fixture
+        .app
+        .verify_admin_proof(&cookies(&browser), &owner, &assertion)
+        .await
+        .expect("proved");
+    assert_eq!(proof.session_id(), social.session_id);
+    let renewed = renewed(&proof).expect("a new cookie");
+    assert!(fixture.session(&social.cookie).await.is_none(), "replaced");
+    let confirmed = fixture.session(&renewed).await.expect("the same session");
+    assert_eq!(confirmed.id, social.session_id);
+    assert!(confirmed.passkey_confirmed_at.is_some(), "confirmed");
+    let confirming = (fixture.database().sessions())
+        .passkey(social.session_id)
+        .await;
+    assert_eq!(confirming.expect("passkey"), Some(fixture.key_id));
 }
 
 /// The admin dashboard confirms on its own page with a passkey signed for its
