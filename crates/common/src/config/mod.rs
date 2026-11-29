@@ -29,6 +29,16 @@ pub enum ConfigurationError {
         #[source]
         source: Option<Box<dyn StdError + Send + Sync>>,
     },
+    /// A variable that must hold an `env://NAME` or `file://PATH` reference holds
+    /// something else, such as the secret itself.
+    #[error(
+        "{variable} must be a secret reference, env://NAME or file://PATH without spaces, \
+         not the secret itself"
+    )]
+    MalformedReference {
+        /// Variable to correct.
+        variable: &'static str,
+    },
     /// Resolved secret bytes are not text.
     #[error("secret must contain UTF-8 text")]
     Utf8(#[from] std::str::Utf8Error),
@@ -147,6 +157,24 @@ impl Variable {
             .parse()
             .map_err(|source| self.error("is invalid", source))
     }
+    /// Reads this required variable as a secret reference.
+    ///
+    /// # Errors
+    /// Returns an error when absent, non-Unicode or not a secret reference, as
+    /// [`Self::secret_reference_from`] does.
+    pub fn secret_reference(self) -> Result<SecretReference, ConfigurationError> {
+        self.secret_reference_from(&self.required()?)
+    }
+    /// Parses `value`, already read from this variable, as an `env://NAME` or
+    /// `file://PATH` secret reference.
+    ///
+    /// # Errors
+    /// Returns [`ConfigurationError::MalformedReference`], naming this variable.
+    pub fn secret_reference_from(self, value: &str) -> Result<SecretReference, ConfigurationError> {
+        value.parse().map_err(
+            |MalformedReference| ConfigurationError::MalformedReference { variable: self.0 },
+        )
+    }
     /// Parses an optional setting; `None` when it is absent.
     ///
     /// # Errors
@@ -247,13 +275,16 @@ impl FromStr for Origin {
     }
 }
 
-/// Why a secret reference could not be parsed or resolved. Messages never contain
-/// the reference or the secret.
+/// A value is not an `env://NAME` or `file://PATH` secret reference. The message
+/// never contains the value, which may be the secret itself.
+#[derive(Debug, Error)]
+#[error("secret reference is not env://NAME or file://PATH")]
+pub struct MalformedReference;
+
+/// Why a secret reference could not be resolved. Messages never contain the
+/// reference or the secret.
 #[derive(Debug, Error)]
 pub enum SecretError {
-    /// The reference is not `env://NAME` or `file://PATH`.
-    #[error("secret reference is not env://NAME or file://PATH")]
-    Malformed,
     /// The referenced environment variable is not set.
     #[error("secret environment variable is not set")]
     MissingVariable,
@@ -291,7 +322,7 @@ impl SecretReference {
     ///
     /// # Errors
     /// Rejects unsupported, empty or whitespace-containing references.
-    pub fn parse(value: &str) -> Result<Self, SecretError> {
+    pub fn parse(value: &str) -> Result<Self, MalformedReference> {
         value.parse()
     }
     /// Reads the secret without ever logging it.
@@ -318,7 +349,7 @@ impl SecretReference {
     }
 }
 impl FromStr for SecretReference {
-    type Err = SecretError;
+    type Err = MalformedReference;
     /// Accepts a known prefix followed by a nonempty locator without whitespace.
     fn from_str(value: &str) -> Result<Self, Self::Err> {
         let valid = |locator: &str| !locator.is_empty() && !locator.contains(char::is_whitespace);
@@ -328,7 +359,7 @@ impl FromStr for SecretReference {
         ) {
             (Some(name), _) if valid(name) => SecretLocation::Environment(name.to_owned()),
             (_, Some(path)) if valid(path) => SecretLocation::File(path.into()),
-            _ => return Err(SecretError::Malformed),
+            _ => return Err(MalformedReference),
         };
         Ok(Self(location))
     }

@@ -13,7 +13,7 @@ use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use secrecy::zeroize::Zeroizing;
 use sourceorigin_common::{
     TokenId,
-    config::{ConfigurationError, Origin, SecretBytes, SecretReference, Variable},
+    config::{ConfigurationError, Origin, SecretBytes, Variable},
 };
 use sourceorigin_crypto::{CryptoError, Digest, KeyEncryptionKey, NoteKey, NoteVerifier, Secret};
 use std::sync::Arc;
@@ -430,10 +430,12 @@ impl AuditConfig {
     /// Names the variable when it is missing, does not resolve, or does not hold a
     /// 32-byte seed in hex.
     pub(crate) fn from_environment(origin: &Origin) -> Result<Self, ConfigurationError> {
-        let reference: SecretReference = AUDIT_KEY_PROVIDER.parse()?;
-        let secret = reference.resolve().map_err(|source| {
-            AUDIT_KEY_PROVIDER.error("must resolve to a 32-byte Ed25519 seed in hex", source)
-        })?;
+        let secret = AUDIT_KEY_PROVIDER
+            .secret_reference()?
+            .resolve()
+            .map_err(|source| {
+                AUDIT_KEY_PROVIDER.error("must resolve to a 32-byte Ed25519 seed in hex", source)
+            })?;
         Self::parse(origin, &secret)
     }
 

@@ -14,7 +14,8 @@ fn audit_keys_must_be_32_hex_encoded_bytes() {
     let parse = |value: &str| {
         std::fs::write(&path, value).expect("secret file");
         let secret = SecretReference::parse(&format!("file://{}", path.display()))
-            .and_then(|reference| reference.resolve())
+            .expect("reference")
+            .resolve()
             .expect("secret");
         AuditConfig::parse(&origin, &secret)
     };

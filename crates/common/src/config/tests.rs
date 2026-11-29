@@ -74,6 +74,13 @@ fn variable_errors_name_the_setting() {
             .to_string()
             .contains(variable.name())
     );
+    let error = variable
+        .secret_reference_from("hunter2")
+        .expect_err("not a reference")
+        .to_string();
+    assert!(error.contains(variable.name()), "{error}");
+    assert!(error.contains("env://NAME or file://PATH"), "{error}");
+    assert!(!error.contains("hunter2"), "{error}");
     let source = "not-an-integer".parse::<u32>().expect_err("integer");
     let error = variable.error("must be an integer", source);
     assert!(StdError::source(&error).is_some());
