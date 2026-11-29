@@ -202,6 +202,16 @@ auth-service deliveries retry <id> --reason "…"    # a failed or cancelled del
 auth-service deliveries cancel <id> --reason "…"   # a pending or failed delivery
 ```
 
+The list, at the terminal and on the dashboard's Deliveries page, says what
+each delivery sends and to whom, which `DeliveryRepository::list` reads from the
+stored recipient and payload: the kind of an email, and of the notification it
+delivers (`DeliveryKind`, `NotificationKind`); the account, with its handle
+while it has one; and the app a logout token tells, with its name. It never
+reads the address a notification's email copies, or a message's text. A kind
+only a newer release queues is listed as `other`, under its channel's name. The
+terminal also prints each delivery's ID and its stored `destination`, which the
+dashboard shows in the tip of a row's first cell.
+
 `just auth deliveries …` runs them with the caller's configuration, and each
 change is recorded as `delivery_retried` or `delivery_cancelled`. Retrying a
 delivery makes it due now and restarts its channel's `MAX_AGE`. Cancelling an

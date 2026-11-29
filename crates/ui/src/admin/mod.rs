@@ -1180,13 +1180,18 @@ async fn message_fields<'a>(
 /// link to the change's page otherwise. When several rows of a page make the
 /// same change to different things, each names its `subject`, which its dialog
 /// shows and its button is named by. The passkey dialog names the `subject`, or
-/// else the `target` the page acts on, such as its account.
+/// else the `target` the page acts on, such as its account. With a `glyph`, the
+/// button is that icon alone, at the end of its row, named by its tip.
 #[component]
 pub(crate) async fn confirm<'a>(
     /// The dashboard action the button belongs to.
     action: &'a Action,
     /// The change the button makes.
     change: Change,
+    #[into]
+    #[default]
+    /// The icon drawn in place of the button's words, if any.
+    glyph: Option<Icon>,
     #[into]
     #[default]
     /// What the dialog names as the subject, if any.
@@ -1199,17 +1204,27 @@ pub(crate) async fn confirm<'a>(
     #[default]
     child: Child<'_>,
 ) -> Result<impl View> {
-    let class = if change.danger() {
-        "button danger small"
-    } else {
-        "button secondary small"
+    let class = match (glyph, change.danger()) {
+        (Some(_), true) => "button icon-button danger tip-end",
+        (Some(_), false) => "button icon-button tip-end",
+        (None, true) => "button danger small",
+        (None, false) => "button secondary small",
     };
     let dialog = action.dialog(subject);
-    let name = subject.map(|subject| change.confirming(Some(subject)));
+    let tip = glyph.map(|_| change.label());
+    let name = subject
+        .map(|subject| change.confirming(Some(subject)))
+        .or_else(|| tip.map(str::to_owned));
     let confirming = change.confirming(subject.or(target));
     Ok(view! {
+        let label = view! {
+            match glyph {
+                Some(glyph) => icon(kind: glyph),
+                None => (change.label()),
+            }
+        };
         if action.inline {
-            <button type="button" class=(class) popovertarget=(dialog.as_str()) aria-label=(name.as_deref())>(change.label())</button>
+            <button type="button" class=(class) popovertarget=(dialog.as_str()) aria-label=(name.as_deref()) data-tip=(tip)>(label)</button>
             <div class="dialog" id=(dialog.as_str()) popover="" role="dialog" aria-labelledby=(format!("title-{dialog}"))>
                 <h2 id=(format!("title-{dialog}"))>(change.title())</h2>
                 if let Some(subject) = subject {
@@ -1226,7 +1241,7 @@ pub(crate) async fn confirm<'a>(
                 </form>
             </div>
         } else {
-            <a data-confirm-first=(change.confirms()) data-confirming=(confirming.as_str()) class=(class) href=(action.href.as_str()) aria-label=(name.as_deref())>(change.label())</a>
+            <a data-confirm-first=(change.confirms()) data-confirming=(confirming.as_str()) class=(class) href=(action.href.as_str()) aria-label=(name.as_deref()) data-tip=(tip)>(label)</a>
         }
     })
 }
