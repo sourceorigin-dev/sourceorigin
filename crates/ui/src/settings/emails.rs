@@ -4,7 +4,7 @@ use super::{Audience, Part};
 use crate::{
     form::{Query, change_form, fragment_form, open},
     icons::{Icon, icon},
-    layout::{dialog, dialog_button, page_head, private_address},
+    layout::{dialog, dialog_button, info, page_head, private_address},
 };
 use serde::{Deserialize, Serialize};
 use sourceorigin_common::EmailId;
@@ -117,7 +117,9 @@ pub async fn addresses<'a>(
         if audience.owns() {
             page_head(
                 title: "Email addresses",
-                lead: "Origin Auth sends security notices to your primary address, and apps you sign in to receive it. Every address is verified before it is used.".to_owned(),
+                mark: view! {
+                    info(text: "Security notices go to your primary address, and apps you sign in to receive it. An address is used only once you confirm it.")
+                },
             )
         }
         <section class="card" aria-labelledby=(Part::Addresses.id())>
