@@ -17,7 +17,8 @@ once, and is deleted for good 30 days later. Until then, you can restore it.
 Deleting signs every device out at once, and after 30 days it can't be undone.
 
 1. In your settings, open **Your data**.
-2. Under **Delete your account**, select **Delete account**.
+2. In the **Delete your account** row, select **Delete account**. The row
+   opens its form.
 3. Type your handle in **Type your handle, \<handle>, to confirm**.
 4. Select **Delete my account**.
 5. If Origin Auth asks, confirm with your passkey.

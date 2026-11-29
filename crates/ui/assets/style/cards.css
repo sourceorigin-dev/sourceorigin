@@ -162,6 +162,25 @@
 .list .text strong {
   font-weight: 600;
 }
+/* A row's own title, where each row is a section of its page, and the icon a
+   row may start with. */
+.list .text h2 {
+  display: inline;
+  font-size: inherit;
+}
+.list > li > .icon:first-child:not(.logo) {
+  color: var(--muted);
+}
+/* A row's change that waits for a passkey: what it says while it cannot run
+   sits small on the button's side, and never squeezes the row's text. */
+.list > li:not(.open) > form:has([data-unavailable]) {
+  flex: 0 1 20rem;
+  justify-items: end;
+  text-align: right;
+}
+.list > li:not(.open) > form [data-unavailable] {
+  font-size: 0.8rem;
+}
 /* A row opened for editing or confirmation. */
 .open-row {
   display: grid;
