@@ -238,7 +238,10 @@ On a resource server, each error maps to one `WWW-Authenticate: Bearer` challeng
 
 The Rust SDK's axum extractors report the request rows themselves. The TypeScript
 SDK's `AuthError` reports them with two codes outside the shared categories,
-`missing_token` and `invalid_request`, and every row with `toResponse()`.
+`missing_token` and `invalid_request`, and every row with `toResponse()`. The
+Rust SDK and auth's own `UserInfo` read `Authorization` with one function,
+`BearerCredentials::read` in `sourceorigin-common`, so they answer these rows
+alike.
 
 The parameters are always written in the order `error`, `error_description`,
 `scope`, `acr_values`, `max_age`, `resource_metadata`, with every value quoted, so

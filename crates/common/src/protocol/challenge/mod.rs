@@ -115,6 +115,53 @@ impl AuthScheme {
     }
 }
 
+/// What a request's `Authorization` headers carry for a resource server, which
+/// reads tokens from `Authorization: Bearer` only (RFC 6750 §2.1). Answer
+/// [`Self::Missing`] with a challenge without `error`, and [`Self::Malformed`]
+/// with `invalid_request` (RFC 6750 §3.1).
+///
+/// ```
+/// use sourceorigin_common::protocol::challenge::BearerCredentials;
+///
+/// let read = |values: &[&'static str]| {
+///     BearerCredentials::read(values.iter().copied().map(str::as_bytes))
+/// };
+/// assert_eq!(read(&["bearer  a.B"]), BearerCredentials::Token("a.B"));
+/// assert_eq!(read(&["Basic Zm9v"]), BearerCredentials::Missing);
+/// assert_eq!(read(&["Bearer"]), BearerCredentials::Malformed);
+/// assert_eq!(read(&["Bearer a", "Bearer b"]), BearerCredentials::Malformed);
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BearerCredentials<'a> {
+    /// No bearer token: no header, or one of another scheme.
+    Missing,
+    /// `Bearer` without a token, more than one header, or one that isn't UTF-8.
+    Malformed,
+    /// The token, to validate.
+    Token(&'a str),
+}
+
+impl<'a> BearerCredentials<'a> {
+    /// Reads the bytes of every `Authorization` header a request sent.
+    pub fn read(values: impl IntoIterator<Item = &'a [u8]>) -> Self {
+        let mut values = values.into_iter();
+        let value = match (values.next(), values.next()) {
+            (None, _) => return Self::Missing,
+            (Some(_), Some(_)) => return Self::Malformed,
+            (Some(value), None) => value,
+        };
+        let Ok(value) = std::str::from_utf8(value) else {
+            return Self::Malformed;
+        };
+        let (scheme, token) = value.split_once(' ').unwrap_or((value, ""));
+        match (AuthScheme::Bearer.matches(scheme), token.trim()) {
+            (false, _) => Self::Missing,
+            (true, "") => Self::Malformed,
+            (true, token) => Self::Token(token),
+        }
+    }
+}
+
 /// One `Bearer` challenge. Without `error` it means no token was sent (RFC 6750 §3.1).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(optional_fields))]

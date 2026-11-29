@@ -11,7 +11,7 @@ use axum::{
 use serde::de::DeserializeOwned;
 use sourceorigin_common::{
     ErrorChain,
-    protocol::challenge::{AuthScheme, BearerChallenge, BearerError},
+    protocol::challenge::{BearerChallenge, BearerCredentials, BearerError},
 };
 use std::{
     future::Future,
@@ -141,30 +141,17 @@ where
         let mut inner = std::mem::replace(&mut self.inner, ready);
         let validator = self.validator.clone();
         Box::pin(async move {
-            let mut values = request.headers().get_all(header::AUTHORIZATION).iter();
-            let outcome = match (values.next(), values.next()) {
-                (Some(value), None) => match value.to_str() {
-                    Err(_) => Outcome::Malformed,
-                    Ok(value) => {
-                        let (scheme, credentials) = value.split_once(' ').unwrap_or((value, ""));
-                        match AuthScheme::Bearer
-                            .matches(scheme)
-                            .then(|| credentials.trim())
-                        {
-                            None => Outcome::Missing,
-                            Some("") => Outcome::Malformed,
-                            Some(token) => Outcome::Validated(
-                                validator
-                                    .validate::<Scopes>(token)
-                                    .await
-                                    .map(Box::new)
-                                    .map_err(Arc::new),
-                            ),
-                        }
-                    }
-                },
-                (None, _) => Outcome::Missing,
-                (Some(_), Some(_)) => Outcome::Malformed,
+            let values = request.headers().get_all(header::AUTHORIZATION);
+            let outcome = match BearerCredentials::read(values.iter().map(HeaderValue::as_bytes)) {
+                BearerCredentials::Missing => Outcome::Missing,
+                BearerCredentials::Malformed => Outcome::Malformed,
+                BearerCredentials::Token(token) => Outcome::Validated(
+                    validator
+                        .validate::<Scopes>(token)
+                        .await
+                        .map(Box::new)
+                        .map_err(Arc::new),
+                ),
             };
             request
                 .extensions_mut()
