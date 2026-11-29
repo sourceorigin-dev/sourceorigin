@@ -12,13 +12,8 @@ test('your data', async ({ page, context }) => {
   await expect(page.getByRole('heading', { name: 'Your data', exact: true })).toBeVisible();
   await shoot(page, 'account/data');
 
+  const deleting = page.getByRole('dialog', { name: 'Delete your account?' });
   await page.getByRole('button', { name: 'Delete account', exact: true }).click();
-  await page.getByLabel(`Type your handle, ${name}, to confirm`).fill(name);
-  await shoot(
-    page,
-    'account/delete',
-    page
-      .locator('section')
-      .filter({ has: page.getByRole('heading', { name: 'Delete your account' }) })
-  );
+  await deleting.getByRole('textbox').fill(name);
+  await shoot(page, 'account/delete', deleting);
 });

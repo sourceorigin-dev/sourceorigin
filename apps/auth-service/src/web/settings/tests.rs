@@ -1102,8 +1102,10 @@ async fn data_page_downloads_the_data_and_deletes_the_account() {
     let export: serde_json::Value = serde_json::from_slice(&body).expect("JSON");
     assert_eq!(export["format"], "sourceorigin.account-export");
 
+    let shown = r#"class="dialog shown" id="dialog-delete-account""#;
     let opened = format!("{}?delete=true", settings::DATA);
     let page = html(browser.visit(&replicas.a, &opened).await).await;
+    assert!(page.contains(shown), "the dialog opens: {page}");
     assert!(
         page.contains(&format!("Type your handle, {handle}, to confirm")),
         "{page}"
@@ -1114,10 +1116,11 @@ async fn data_page_downloads_the_data_and_deletes_the_account() {
     let refused = browser.post(&replicas, settings::DATA, &mismatch).await;
     assert_eq!(refused.status(), StatusCode::BAD_REQUEST);
     let page = html(refused).await;
-    assert!(page.contains("Type your handle exactly as shown"), "{page}");
+    let dialog = &page[page.find(shown).expect("the dialog stays open")..];
+    let above_form = &dialog[..dialog.find("<form").expect("the dialog's form")];
     assert!(
-        page.contains("Type your handle, "),
-        "the row stays open: {page}"
+        above_form.contains("Type your handle exactly as shown"),
+        "the refusal shows in the dialog: {page}"
     );
 
     let delete = DataChange::Delete {

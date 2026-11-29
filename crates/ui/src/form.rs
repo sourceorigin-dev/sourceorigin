@@ -9,10 +9,10 @@
 //! page deserializes, so a field's name is written once.
 
 use crate::{
-    AppChange, AppSettingsState, ConnectedAppChange, ConnectedAppsState, DataChange, DataState,
-    DeviceChange, EmailChange, EmailsState, FieldError, HistoryChange, HistoryState, InboxChange,
-    LoginChange, LoginQuery, NewAppChange, NotificationState, ProfileChange, RecoverChange,
-    ResourceChange, ResourcesChange, SecretsChange, SignInChange, SignInState, UndoChange,
+    AppChange, AppSettingsState, ConnectedAppChange, ConnectedAppsState, DataChange, DeviceChange,
+    EmailChange, EmailsState, FieldError, HistoryChange, HistoryState, InboxChange, LoginChange,
+    LoginQuery, NewAppChange, NotificationState, ProfileChange, RecoverChange, ResourceChange,
+    ResourcesChange, SecretsChange, SignInChange, SignInState, UndoChange,
     icons::{Glyph, Icon, icon},
     layout::alert_notice,
 };
@@ -276,8 +276,6 @@ fields! {
     SignInRow(SignInState),
     /// A row of the addresses.
     EmailRow(EmailsState),
-    /// A row of the account's data.
-    DataRow(DataState),
     /// A page or row of the history.
     HistoryRow(HistoryState),
     /// A row of the connected apps.
