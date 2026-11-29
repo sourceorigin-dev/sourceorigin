@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"count!: Unsigned\"\n                FROM users u\n                JOIN handles h ON h.user_id = u.id AND h.released_at IS NULL\n                WHERE (\n                    $1 = ''\n                    OR u.id::text = lower($1)\n                    OR h.handle ILIKE ('%' || $2 || '%')\n                    OR u.display_name ILIKE ('%' || $2 || '%')\n                    OR EXISTS (\n                        SELECT FROM user_emails e\n                        WHERE e.user_id = u.id\n                        AND e.normalized_email ILIKE ('%' || $2 || '%')\n                    )\n                )\n                AND (\n                    NOT $3\n                    OR EXISTS (SELECT FROM administrators a WHERE a.user_id = u.id)\n                )",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!: Unsigned",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "4a1ed4f84eaa9e24695a13f0f411fe19aa650aa2af1fa481ffd9605045c35200"
+}

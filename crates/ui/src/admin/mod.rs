@@ -26,7 +26,7 @@ mod events;
 mod handles;
 /// Signing keys.
 mod keys;
-/// The lists: administrators and invitations.
+/// The invitations, and a new one.
 mod lists;
 /// What needs attention, and what the service is doing now.
 mod overview;
@@ -58,17 +58,15 @@ pub use handles::{
     HandlesPage, ReleasedRow, ReservationRow, ReservedHolder, handle_list, reserved_handle_choice,
 };
 pub use keys::{SigningKeyRow, signing_key_list, signing_key_rotation};
-pub use lists::{
-    AdministratorRow, InvitationRow, administrator_list, grant_search, invitation_created,
-    invitation_list,
-};
+pub use lists::{InvitationRow, invitation_created, invitation_list};
 pub use overview::{AdminOverview, Measure, Problem, admin_overview};
 pub use recoveries::{RecoveryKey, RecoveryRow, recovery_list};
 pub use resources::{AdminResourceRow, ResourcePage, resource_list, resource_page};
 pub use traces::{Millis, TraceCut, TraceLog, TracePage, TraceReport, TraceSpan, admin_trace};
 pub use users::{
     AccountLinks, AccountPages, AccountRows, AccountView, MessageIntent, MessagePreview,
-    MessageUser, SessionRow, UserRow, UserSearch, message_page, user_page, user_search,
+    MessageUser, Rights, SessionRow, UserFilter, UserRow, UserSearch, message_page, user_page,
+    user_search,
 };
 
 use crate::{
@@ -157,10 +155,8 @@ pub enum Tab {
     Overview,
     /// What the analytics database counts, as charts.
     Analytics,
-    /// Accounts.
+    /// Accounts, and who among them administers Origin Auth.
     Users,
-    /// Who administers Origin Auth.
-    Administrators,
     /// Signup invitations.
     Invitations,
     /// Reserved handles, and releasing one.
@@ -190,7 +186,6 @@ impl Tab {
             Self::Overview => Icon::Home,
             Self::Analytics => Icon::Chart,
             Self::Users => Icon::Users,
-            Self::Administrators => Icon::Shield,
             Self::Invitations => Icon::Invitation,
             Self::Handles => Icon::At,
             Self::Clients => Icon::Client,
@@ -208,9 +203,7 @@ impl Tab {
     const fn group(self) -> TabGroup {
         match self {
             Self::Overview | Self::Analytics => TabGroup::Home,
-            Self::Users | Self::Administrators | Self::Invitations | Self::Handles => {
-                TabGroup::Accounts
-            }
+            Self::Users | Self::Invitations | Self::Handles => TabGroup::Accounts,
             Self::Clients | Self::Resources => TabGroup::Apps,
             Self::Events | Self::Deliveries | Self::Announcements => TabGroup::Activity,
             Self::SigningKeys | Self::Alerts | Self::Audit => TabGroup::Security,
@@ -263,7 +256,6 @@ impl Label for Tab {
             Self::Overview => "Overview",
             Self::Analytics => "Analytics",
             Self::Users => "Users",
-            Self::Administrators => "Administrators",
             Self::Invitations => "Invitations",
             Self::Handles => "Handles",
             Self::Clients => "Clients",
@@ -289,8 +281,7 @@ impl Searchable for Tab {
             Self::Analytics => {
                 "charts statistics traffic requests latency sign-ins funnel passkeys storage clickhouse"
             }
-            Self::Users => "accounts people members search",
-            Self::Administrators => "admins rights roles operators",
+            Self::Users => "accounts people members search administrators admins rights roles",
             Self::Invitations => "invites signup links codes",
             Self::Handles => "usernames reserved released trademark",
             Self::Clients => "oidc oauth apps applications relying parties",
@@ -305,12 +296,13 @@ impl Searchable for Tab {
     }
 }
 
-/// A change the dashboard's top bar finds, which acts on no account or client
-/// and so has one page: auth decides, for every admin operation, whether it is
-/// one, and links it by its route.
+/// A change the dashboard's top bar finds, which has one page: it acts on no
+/// account or client, or, as granting rights does, starts from the list where
+/// its account is found. Auth decides, for every admin operation, whether it
+/// finds one, and links it by its route.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SearchAction {
-    /// Granting administrator rights.
+    /// Granting administrator rights, from the account's page, which Users finds.
     GrantAdministrator,
     /// Creating an invitation.
     Invite,
@@ -332,7 +324,7 @@ impl SearchAction {
     /// The tab its page belongs to.
     const fn tab(self) -> Tab {
         match self {
-            Self::GrantAdministrator => Tab::Administrators,
+            Self::GrantAdministrator => Tab::Users,
             Self::Invite => Tab::Invitations,
             Self::ReserveHandle => Tab::Handles,
             Self::RegisterClient => Tab::Clients,
@@ -345,9 +337,11 @@ impl SearchAction {
     /// What search finds it by, and whether its page confirms first.
     const fn spot(self) -> Spot {
         match self {
-            Self::GrantAdministrator => {
-                Change::GrantAdministrator.spot("add admin promote make administrator")
-            }
+            Self::GrantAdministrator => Spot::action(
+                Change::GrantAdministrator.title(),
+                "add admin promote make administrator",
+                false,
+            ),
             Self::Invite => Change::Invite.spot("create invitation new signup link email send"),
             Self::ReserveHandle => {
                 Change::ReserveHandle.spot("block keep protect username trademark")
@@ -853,7 +847,7 @@ impl Change {
             Self::UnsuspendClient => "Lift suspension",
             Self::Recover => "Recover",
             Self::UndoRecovery => "Undo recovery",
-            Self::GrantAdministrator => "Grant rights",
+            Self::GrantAdministrator | Self::RevokeAdministrator => self.title(),
             Self::Invite => "Invite someone",
             Self::Disable
             | Self::Enable
@@ -861,7 +855,6 @@ impl Change {
             | Self::RevokeSessions
             | Self::RevokeSession
             | Self::Message
-            | Self::RevokeAdministrator
             | Self::RevokeInvitation
             | Self::ResendInvitation
             | Self::ApproveOrigin

@@ -37,7 +37,12 @@ impl AdminOperation {
             announcement(AnnouncementRecipients::Everyone),
         );
         Some(match self {
-            Self::SearchUsers => vec![service.search_users(operator, "", None).await.map(drop)],
+            Self::SearchUsers => vec![
+                service
+                    .search_users(operator, "", false, None)
+                    .await
+                    .map(drop),
+            ],
             Self::ViewUser => vec![
                 service
                     .find_user(operator, &UserRef::Id(user))
