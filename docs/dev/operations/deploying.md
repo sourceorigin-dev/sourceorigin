@@ -75,7 +75,7 @@ To set them up on a new daemon, once the manifest is on `main`:
 3. Deploy staging:
 
    ```sh
-   piquelctl --timeout 30m env deploy sourceorigin staging
+   piquelctl --wait-timeout 30m env deploy sourceorigin staging
    ```
 
    piqueld generates each environment's other secrets on its first deployment.
@@ -112,7 +112,7 @@ piquelctl env logs sourceorigin staging --service auth
 
 `env wait` returns once the deployment succeeded and every route answers. To
 deploy `main` again without a push, run
-`piquelctl --timeout 30m env deploy sourceorigin staging`.
+`piquelctl --wait-timeout 30m env deploy sourceorigin staging`.
 
 ## Promote to production
 
@@ -132,7 +132,7 @@ per-environment value is a runtime `environment` entry.
 4. Promote it:
 
    ```sh
-   piquelctl --timeout 30m env promote sourceorigin production --deployment <deployment-id> --yes
+   piquelctl --wait-timeout 30m env promote sourceorigin production --deployment <deployment-id> --yes
    ```
 
 piqueld refuses the promotion unless staging's current deployment succeeded and
@@ -197,13 +197,13 @@ without new code, deploy production's own release again:
 2. Check what it would deploy, and that it can use every secret:
 
    ```sh
-   piquelctl --timeout 30m env promote sourceorigin production --release <release-id> --plan
+   piquelctl env promote sourceorigin production --release <release-id> --plan
    ```
 
 3. Deploy it:
 
    ```sh
-   piquelctl --timeout 30m env promote sourceorigin production --release <release-id>
+   piquelctl --wait-timeout 30m env promote sourceorigin production --release <release-id>
    ```
 
 It deploys the same images with production's current secrets. Its `migrate`

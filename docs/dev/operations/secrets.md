@@ -47,7 +47,7 @@ comes from.
 
 3. Deploy the environments that mount it. Running services keep the old value
    until then. Deploy staging with
-   `piquelctl --timeout 30m env deploy sourceorigin staging`, and production by
+   `piquelctl --wait-timeout 30m env deploy sourceorigin staging`, and production by
    [deploying its own release again](deploying.md#pick-up-a-changed-secret-in-production).
 4. Revoke the old value where it came from, once the deployments succeeded.
 
@@ -96,7 +96,7 @@ generated secret:
    ```
 
 2. Deploy the environment: staging with
-   `piquelctl --timeout 30m env deploy sourceorigin staging`, and production by
+   `piquelctl --wait-timeout 30m env deploy sourceorigin staging`, and production by
    [deploying its own release again](deploying.md#pick-up-a-changed-secret-in-production).
 
 The deployment restarts `postgres` with the new value before its `migrate`
