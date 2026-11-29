@@ -187,6 +187,13 @@ impl Workspace {
     /// Cargo, run from `root` without the package variables `cargo run` gave
     /// this xtask. Build scripts track `CARGO_MANIFEST_DIR`, so passing xtask's
     /// on would make every nested build, and the next ordinary one, recompile.
+    #[cfg_attr(
+        dylint_lib = "standard_lints",
+        expect(
+            string_literal_logic,
+            reason = "the environment's variable names are free text: these are the ones Cargo sets for the package it runs"
+        )
+    )]
     fn cargo_in(root: &Path) -> Command {
         let mut command = Command::new("cargo");
         command.current_dir(root);

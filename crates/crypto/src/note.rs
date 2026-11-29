@@ -283,10 +283,7 @@ impl NoteVerifiers {
             .ok_or(CryptoError::NoteFormat)?;
         let mut verified = false;
         for line in signatures.split('\n') {
-            let (name, signature) = line
-                .strip_prefix(SIGNATURE_PREFIX)
-                .and_then(|line| line.rsplit_once(' '))
-                .ok_or(CryptoError::NoteFormat)?;
+            let SignatureLine { name, signature } = line.parse()?;
             let signature = STANDARD
                 .decode(signature)
                 .map_err(CryptoError::NoteSignatureEncoding)?;
@@ -311,6 +308,32 @@ impl NoteVerifiers {
         } else {
             Err(CryptoError::NoteUnverified)
         }
+    }
+}
+
+/// One signature line of a note: its prefix, the key's name and the base64
+/// signature, as `— name signature`.
+struct SignatureLine {
+    /// The signing key's name.
+    name: String,
+    /// The base64 of the key ID and the signature.
+    signature: String,
+}
+
+impl FromStr for SignatureLine {
+    type Err = CryptoError;
+
+    /// Reads a line that starts with the signature prefix and ends with the
+    /// signature after its last space.
+    fn from_str(line: &str) -> Result<Self, CryptoError> {
+        let (name, signature) = line
+            .strip_prefix(SIGNATURE_PREFIX)
+            .and_then(|line| line.rsplit_once(' '))
+            .ok_or(CryptoError::NoteFormat)?;
+        Ok(Self {
+            name: name.to_owned(),
+            signature: signature.to_owned(),
+        })
     }
 }
 
