@@ -45,8 +45,7 @@ Origin Auth answers with the token alone:
 }
 ```
 
-- `resource` is the API's identifier. You can leave it out when your app has
-  access to exactly one API.
+- `resource` is the API's identifier. It is required.
 - `scope` lists the scopes you need, among those the API's owner gave your
   app. Leave it out to get all of them.
 - There is no refresh token and no ID token: nobody signed in, and your secret
@@ -87,5 +86,6 @@ Decode the access token. Its `sub` and `client_id` are both your client ID, its
 | --- | --- | --- |
 | `invalid_client` | The client ID or secret is wrong, the secret was replaced by a rotation, or the app is disabled. | Check both, and [rotate the secret](rotate-secrets.md) if it is lost. |
 | `unauthorized_client` | The app isn't registered for this grant. | Turn on **Client credentials** in the app's settings. |
-| `invalid_target` | `resource` names an API the app has no access to, or it was left out and the app has access to none, or to several. | Name the API, and ask its owner for access. |
+| `invalid_request` | `resource` was left out. | Name the API in `resource`. |
+| `invalid_target` | `resource` names an API the app has no access to. | Check the identifier, and ask the API's owner for access. |
 | `invalid_scope` | The app wasn't granted one of the scopes for this API. `openid`, `profile`, `email` and `offline_access` are never granted here: they describe a user. | Ask for the API's own scopes, or ask its owner for more. |

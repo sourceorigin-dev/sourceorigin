@@ -215,7 +215,9 @@ them once the transaction commits.
 ### Client credentials
 
 `client_credentials` (`token.rs`) issues a confidential client a token for
-itself: for the resource it names, or its only one, with the scopes of it the
+itself: for the resource it names, which it must always name, since any
+resource's owner may admit a client and so change which would be its only
+one. It gets the scopes of it the
 client was granted. It reads the client again, its row share-locked until the
 token is signed (`ClientPolicy::share`), so a change to the client or to its
 access waits for the token, or is seen by it. Nothing is stored or recorded:

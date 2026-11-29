@@ -80,28 +80,22 @@ struct ClientCredentials {
     /// Space-separated scopes of the resource to ask for; every one the client
     /// was granted when absent.
     scope: Option<String>,
-    /// The resource the token is for; the client's only one when absent.
-    resource: Option<String>,
+    /// The resource the token is for. Always named: an implicit "only one"
+    /// would change meaning whenever another resource admits the client, which
+    /// any resource's owner may do.
+    resource: String,
 }
 
 impl ClientCredentials {
-    /// The resource the token is for, with the scopes of it `client` may
-    /// request: the one `resource` names, or the only one `client` has access to.
-    /// A token for the client itself would let it call nothing, so there is no
-    /// other target.
+    /// The resource `resource` names, with the scopes of it `client` may
+    /// request. A token for the client itself would let it call nothing, so
+    /// there is no other target.
     fn target<'a>(&self, client: &'a StoredOidcClient) -> Result<&'a ClientResource, OAuthError> {
-        let (found, refusal) = match (self.resource.as_deref(), client.resources.as_slice()) {
-            (Some(resource), granted) => (
-                granted.iter().find(|access| access.resource == resource),
-                "this client has no access to the resource",
-            ),
-            (None, [only]) => (Some(only), ""),
-            (None, _) => (
-                None,
-                "resource is required unless this client has access to exactly one",
-            ),
-        };
-        found.ok_or_else(|| OAuthCode::InvalidTarget.reject(refusal))
+        (client.resources.iter())
+            .find(|access| access.resource == self.resource)
+            .ok_or_else(|| {
+                OAuthCode::InvalidTarget.reject("this client has no access to the resource")
+            })
     }
 
     /// The scopes the token carries: those asked for, each of which `access`

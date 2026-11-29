@@ -183,11 +183,11 @@ A confidential client registered for `client_credentials` gets an access token
 for itself (RFC 6749 §4.4): see
 [calling an API as your app](../apps/service-tokens.md). It posts
 `grant_type=client_credentials` to the token endpoint with its HTTP Basic
-credentials, and may send `resource` and `scope`.
+credentials and `resource`, and may send `scope`.
 
-The token is for an [API](#apis-and-the-resource-parameter) the client has
-access to: the one `resource` names, or its only one when `resource` is left
-out. `scope` lists scopes of that API the client was granted, and every one of
+The token is for the [API](#apis-and-the-resource-parameter) `resource` names,
+which the client must have access to; leaving `resource` out is
+`invalid_request`. `scope` lists scopes of that API the client was granted, and every one of
 them when it is left out. Origin Auth's own scopes are refused, since they
 describe a user.
 
@@ -199,7 +199,7 @@ has no refresh token and no ID token. `UserInfo` refuses the token.
 | Error | When |
 | --- | --- |
 | `unauthorized_client` | The client isn't registered for the grant. A public client never is. |
-| `invalid_target` | The client has no access to the `resource`, or none was sent and the client has access to no API, or to several. |
+| `invalid_target` | The client has no access to the `resource`. |
 | `invalid_scope` | A scope isn't one the client was granted for that API. |
 
 ## Authentication claims

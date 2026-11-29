@@ -49,10 +49,10 @@ impl Flow {
     }
 }
 
-/// A confidential client with the grant gets an access token for the one
-/// resource it has access to, with every scope it was granted: its subject is
-/// the client, it says nothing of a user, and it comes alone, without a refresh
-/// token or an ID token. It may name the resource and narrow the scopes.
+/// A confidential client with the grant gets an access token for the resource
+/// it names, with every scope it was granted: its subject is the client, it
+/// says nothing of a user, and it comes alone, without a refresh token or an ID
+/// token. It may narrow the scopes.
 /// `UserInfo` refuses the token, which names no user.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
@@ -65,7 +65,8 @@ async fn a_client_gets_a_token_for_itself() {
     )
     .await;
 
-    let response = flow.own_token(&[], flow.basic.as_deref()).await;
+    let named = [("resource", api.as_str())];
+    let response = flow.own_token(&named, flow.basic.as_deref()).await;
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(response.headers()[header::PRAGMA], "no-cache");
     let tokens = json(response).await;
@@ -114,7 +115,7 @@ async fn a_client_gets_a_token_for_itself() {
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn a_client_disabled_while_its_token_is_issued_gets_none() {
     let flow = Flow::service().await;
-    api(&flow.app.database, &flow.client.id, "notes:read").await;
+    let (_, api) = api(&flow.app.database, &flow.client.id, "notes:read").await;
     let database = flow.app.database.clone();
     let mut holder = database.begin().await.expect("transaction");
     holder
@@ -123,7 +124,10 @@ async fn a_client_disabled_while_its_token_is_issued_gets_none() {
         .await
         .expect("disable");
     let asking = flow.clone();
-    let token = tokio::spawn(async move { asking.own_token(&[], asking.basic.as_deref()).await });
+    let token = tokio::spawn(async move {
+        let named = [("resource", api.as_str())];
+        asking.own_token(&named, asking.basic.as_deref()).await
+    });
     holder.until_blocked(1).await;
     holder.commit().await.expect("commit");
     let response = token.await.expect("token request");
@@ -135,8 +139,8 @@ async fn a_client_disabled_while_its_token_is_issued_gets_none() {
 }
 
 /// Each request the grant refuses, with its RFC 6749 error: a client without
-/// the grant type, public or confidential, a wrong secret, no resource to
-/// target or several, a resource the client has no access to, one of Origin
+/// the grant type, public or confidential, a wrong secret, no resource named,
+/// a resource the client has no access to, one of Origin
 /// Auth's own scopes, and a scope of the resource it was not granted. Once its
 /// access is revoked, the client gets no token at all.
 #[tokio::test]
@@ -144,19 +148,25 @@ async fn a_client_disabled_while_its_token_is_issued_gets_none() {
 async fn requests_outside_the_clients_access_are_refused() {
     let unauthorized = OAuthCode::UnauthorizedClient.as_str();
     let public = Flow::new(false, true).await;
-    let own = [("client_id", public.client.id.as_str())];
+    let own = [
+        ("client_id", public.client.id.as_str()),
+        ("resource", "https://notes.example/api"),
+    ];
     let response = public.own_token(&own, None).await;
     assert_eq!(json(response).await["error"], unauthorized);
     let unregistered = Flow::new(true, true).await;
-    assert_eq!(unregistered.refused(&[]).await, unauthorized);
+    let anywhere = [("resource", "https://notes.example/api")];
+    assert_eq!(unregistered.refused(&anywhere).await, unauthorized);
 
     let flow = Flow::service().await;
     let database = flow.app.database.clone();
     let target = OAuthCode::InvalidTarget.as_str();
-    assert_eq!(flow.refused(&[]).await, target, "no resource at all");
     let (id, api) = api(&database, &flow.client.id, "notes:read").await;
+    let request = OAuthCode::InvalidRequest.as_str();
+    assert_eq!(flow.refused(&[]).await, request, "resource is required");
+    let named = [("resource", api.as_str())];
     let wrong = format!("{} bm90ZXM6d3Jvbmc", AuthScheme::Basic.as_str());
-    let response = flow.own_token(&[], Some(&wrong)).await;
+    let response = flow.own_token(&named, Some(&wrong)).await;
     assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
     assert_eq!(
         json(response).await["error"],
@@ -172,15 +182,23 @@ async fn requests_outside_the_clients_access_are_refused() {
             target,
         ),
         (&[("resource", flow.client.id.as_str())][..], target),
-        (&[("scope", "openid")][..], scope),
-        (&[("scope", "notes:read notes:write")][..], scope),
-        (&[("scope", "")][..], scope),
+        (
+            &[("resource", api.as_str()), ("scope", "openid")][..],
+            scope,
+        ),
+        (
+            &[
+                ("resource", api.as_str()),
+                ("scope", "notes:read notes:write"),
+            ][..],
+            scope,
+        ),
+        (&[("resource", api.as_str()), ("scope", "")][..], scope),
     ] {
         assert_eq!(flow.refused(fields).await, expected, "{fields:?}");
     }
 
     let (_, second) = self::api(&database, &flow.client.id, "notes:read").await;
-    assert_eq!(flow.refused(&[]).await, target, "two resources, none named");
     let named = [("resource", second.as_str())];
     let response = flow.own_token(&named, flow.basic.as_deref()).await;
     assert_eq!(response.status(), StatusCode::OK);

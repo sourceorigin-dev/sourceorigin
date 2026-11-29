@@ -135,7 +135,10 @@ async fn sdk_reads_a_clients_own_token_as_the_clients() {
         .await
         .expect("client credentials grant");
     let (_, api) = crate::tests::api(&flow.app.database, &flow.client.id, "notes:read").await;
-    let grant = [("grant_type", GrantType::ClientCredentials.as_str())];
+    let grant = [
+        ("grant_type", GrantType::ClientCredentials.as_str()),
+        ("resource", api.as_str()),
+    ];
     let own = flow
         .request(Method::POST, "/oauth/token", &grant, flow.basic.as_deref())
         .await;
