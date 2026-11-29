@@ -192,7 +192,12 @@ can skip the event. Its callers:
   used ends every session; undoing one still unused only cancels its link.
 - RP-initiated logout, which also ends the session its `id_token_hint` names
   when it has no cookie and is the app's: its own passkey sign-in, or a device
-  it signed in with a code (`src/oidc/logout.rs`).
+  it signed in with a code (`src/oidc/logout.rs`). Token revocation ends a
+  device's session the same way when the app revokes its refresh token
+  (`src/oidc/token.rs`).
+- Removing an app's access (`src/grants`), which ends the sessions of the
+  devices that signed in to it with a code, and expires the device codes
+  approved for it that no device collected yet.
 - `Session::end_all`, for an account disabled, scheduled for deletion, purged or
   recovered, and for the sign-out link of a notification's email
   (`src/notifications`): every session, with every refresh grant of the account.

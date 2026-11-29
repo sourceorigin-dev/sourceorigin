@@ -17,7 +17,7 @@ use chrono::{DateTime, Duration, Utc};
 use serde::{Deserialize, de::DeserializeOwned};
 use sourceorigin_common::{
     ClientId, SessionId, TokenId, UserId,
-    events::{CodeRedemptionFailure, DomainEvent, EventContext, GrantRevocation},
+    events::{CodeRedemptionFailure, DomainEvent, EventContext, GrantRevocation, RevocationReason},
     protocol::{
         challenge::{BearerChallenge, BearerError},
         claims::{
@@ -30,8 +30,8 @@ use sourceorigin_common::{
 use sourceorigin_repository::{
     CodeRedemptionError, ConsumedAuthorizationCode, DatabaseTransaction, InsertRefreshFamily,
     InsertRefreshToken, RedeemedRefreshToken, RefreshOutcome, RefreshRedemption,
-    RefreshRedemptionError, RefreshSuccessor, SessionAuthentication, StoredOidcClient,
-    StoredSession,
+    RefreshRedemptionError, RefreshSuccessor, SessionAuthentication, SessionScope,
+    StoredOidcClient, StoredSession,
 };
 use sourceorigin_telemetry::{Counter, Label};
 
@@ -603,6 +603,8 @@ impl OidcApplication {
     }
 
     /// Revokes the authenticated client’s refresh family, concealing invalid-token existence.
+    /// A device that signed in to the client with a code is signed out with it: its session
+    /// is the client's alone, and holds nothing else once its grant ends.
     pub(super) async fn revoke(
         State(app): State<Self>,
         context: RequestContext,
@@ -617,21 +619,35 @@ impl OidcApplication {
         if let Ok(opaque) = OpaqueToken::parse(TokenPrefix::RefreshToken, &form.token) {
             let digests = app.accepted_digests(&opaque);
             let mut tx = app.database.begin().await?;
+            let id = client.id.as_str();
+            if let Some(user) = tx
+                .tokens()
+                .refresh_token_user(opaque.id, &digests, id)
+                .await?
+            {
+                tx.users().find_by_id_for_update(user).await?;
+            }
             if let Some(family) = tx
                 .tokens()
                 .revoke_family_for_client_token(opaque.id, &digests, client.id.as_str())
                 .await?
             {
-                tx.record(
-                    &context.client(&client.id),
-                    Some(family.user_id),
-                    DomainEvent::GrantRevoked {
+                let context = context.client(&client.id);
+                let revoked = DomainEvent::GrantRevoked {
+                    client_id: client.id.clone(),
+                    family_id: family.id,
+                    reason: GrantRevocation::ClientRevoked,
+                };
+                tx.record(&context, Some(family.user_id), revoked).await?;
+                let session = tx.sessions().find_by_id(family.session_id).await?;
+                if session.is_some_and(|session| session.client_id.as_ref() == Some(&client.id)) {
+                    let reason = RevocationReason::RelyingPartyLogout {
                         client_id: client.id.clone(),
-                        family_id: family.id,
-                        reason: GrantRevocation::ClientRevoked,
-                    },
-                )
-                .await?;
+                    };
+                    let device = SessionScope::One(family.session_id);
+                    tx.revoke_sessions(&context, family.user_id, device, &reason)
+                        .await?;
+                }
             }
             tx.commit().await?;
         }

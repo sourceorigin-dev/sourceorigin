@@ -78,6 +78,15 @@ impl Flow {
             .await
     }
 
+    /// Signs a device in with a code its user approves, and returns its tokens.
+    async fn signed_in_device(&self) -> Value {
+        let started = self.device_authorization(REFRESH_SCOPES).await;
+        let user_code = started["user_code"].as_str().expect("user code");
+        self.device_page(user_code, Some("approve")).await;
+        let device_code = started["device_code"].as_str().expect("device code");
+        json(self.poll(device_code).await).await
+    }
+
     /// The active sessions of the scenario's account that are a device's.
     async fn device_sessions(&self) -> Vec<sourceorigin_repository::StoredSession> {
         (self.app.database.sessions())
@@ -339,6 +348,58 @@ async fn a_device_stays_signed_in_while_it_refreshes_for_a_year_at_most() {
         age().await;
         Flow::assert_invalid_grant(flow.refresh(&token).await).await;
     }
+}
+
+/// Removing an app's access stops a device its user approved that has not
+/// collected its tokens yet, even a trusted app's, which no consent check stops.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn removing_the_app_stops_an_approved_device() {
+    let flow = device_flow(true).await;
+    let started = flow.device_authorization(REFRESH_SCOPES).await;
+    let user_code = started["user_code"].as_str().expect("user code");
+    flow.device_page(user_code, Some("approve")).await;
+    let service = crate::account::AccountService::new(flow.app.database.clone());
+    let owner = flow.owner().await;
+    service
+        .remove_app(&crate::account::Subject::from(owner), &flow.client.id)
+        .await
+        .expect("remove");
+    assert_eq!(
+        flow.poll_error(started["device_code"].as_str().expect("device code"))
+            .await,
+        OAuthCode::ExpiredToken.as_str()
+    );
+}
+
+/// A device is signed out when its app revokes its refresh token, and when its
+/// user removes the app: its session is the app's alone, so it is not left
+/// listed among the user's devices with nothing to sign in with.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn a_device_signs_out_with_its_app() {
+    let flow = device_flow(false).await;
+    let tokens = flow.signed_in_device().await;
+    let token = tokens["refresh_token"].as_str().expect("refresh token");
+    let fields = [("token", token), ("client_id", flow.client.id.as_str())];
+    let revoked = (flow.request(Method::POST, routes::oidc::REVOKE, &fields, None)).await;
+    assert_eq!(revoked.status(), StatusCode::OK);
+    assert!(
+        flow.device_sessions().await.is_empty(),
+        "revoking signs it out"
+    );
+
+    flow.signed_in_device().await;
+    assert_eq!(flow.device_sessions().await.len(), 1);
+    let service = crate::account::AccountService::new(flow.app.database.clone());
+    let owner = crate::account::Subject::from(flow.owner().await);
+    (service.remove_app(&owner, &flow.client.id))
+        .await
+        .expect("remove");
+    assert!(
+        flow.device_sessions().await.is_empty(),
+        "removing signs it out"
+    );
 }
 
 /// Guessing user codes is throttled: a browser's lookups are counted, whatever

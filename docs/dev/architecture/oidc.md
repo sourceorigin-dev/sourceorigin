@@ -292,7 +292,10 @@ device's session copied from the approving one.
 
 `/oauth/revoke` (RFC 7009) authenticates the client, revokes the family of the
 refresh token it sends if that token is its own, and records `GrantRevoked`
-(`client_revoked`). It answers `200` whatever the token, so it reveals nothing.
+(`client_revoked`). When the token's session is a device's that signed in to this
+client with a code, it ends that session too, as a `RelyingPartyLogout`, so the
+device leaves the user's devices list. It locks the account first, as a refresh
+does. It answers `200` whatever the token, so it reveals nothing.
 Access tokens cannot be revoked; they expire within five minutes.
 
 `/oidc/userinfo` verifies a bearer access token against the current key set and

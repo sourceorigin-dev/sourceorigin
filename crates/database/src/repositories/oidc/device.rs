@@ -245,6 +245,31 @@ impl OidcRepository<'_> {
         )
     }
 
+    /// Expires the device authorizations `user` approved for `client` that no
+    /// device has collected yet, so their devices get no tokens: removing the
+    /// app's access stops them as it stops the app's unused codes.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DatabaseError`] if the query fails.
+    pub async fn expire_approved_device_authorizations(
+        &mut self,
+        user: UserId,
+        client: &ClientId,
+    ) -> Result<(), DatabaseError> {
+        run!(
+            self,
+            execute,
+            sqlx::query!(
+                "UPDATE device_authorizations SET expires_at = '-infinity'
+                WHERE user_id = $1 AND client_id = $2 AND status = 'approved'",
+                user.as_uuid(),
+                client.as_str(),
+            )
+        )?;
+        Ok(())
+    }
+
     /// The account that approved the device authorization `id`, whose device
     /// code's digest is any of `digests`, read without a lock: `None` if no such
     /// authorization exists, or nobody approved it.

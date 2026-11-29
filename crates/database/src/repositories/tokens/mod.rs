@@ -154,6 +154,8 @@ pub struct RevokedFamily {
     pub id: TokenId,
     /// Account the grant belonged to.
     pub user_id: UserId,
+    /// The session the grant was issued from.
+    pub session_id: SessionId,
 }
 
 /// Why a refresh token could not be redeemed.
@@ -561,7 +563,38 @@ impl TokenRepository<'_> {
                 AND t.family_id = f.id
                 AND f.client_id = $3
                 AND f.revoked_at IS NULL
-                RETURNING f.id AS "id: TokenId", f.user_id AS "user_id: UserId""#,
+                RETURNING f.id AS "id: TokenId", f.user_id AS "user_id: UserId",
+                    f.session_id AS "session_id: SessionId""#,
+                id.as_uuid(),
+                digests,
+                client,
+            )
+        )
+    }
+
+    /// The account whose refresh token `id`, with one of `digests`, `client`
+    /// holds, read without a lock, so a revocation can lock the account first,
+    /// as a refresh does: `None` if no such token exists.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DatabaseError`] if the query fails.
+    pub async fn refresh_token_user(
+        &mut self,
+        id: TokenId,
+        digests: &[Vec<u8>],
+        client: &str,
+    ) -> Result<Option<UserId>, DatabaseError> {
+        run!(
+            self,
+            fetch_optional,
+            sqlx::query_scalar!(
+                r#"SELECT f.user_id AS "user_id: UserId"
+                FROM refresh_tokens t
+                JOIN refresh_token_families f ON f.id = t.family_id
+                WHERE t.id = $1
+                AND t.secret_digest = ANY($2)
+                AND f.client_id = $3"#,
                 id.as_uuid(),
                 digests,
                 client,
