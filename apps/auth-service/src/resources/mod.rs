@@ -292,6 +292,8 @@ impl<'a, 't> ResourceRegistry<'a, 't> {
     /// # Errors
     /// Fails if the resource does not exist or the database fails.
     async fn delete(&mut self, id: ResourceId) -> Result<DomainEvent, ResourceRegistryError> {
+        self.locked(id).await?;
+        self.lock_admitted(id).await?;
         if !self.tx.resources().delete(id).await? {
             return Err(ResourceRegistryError::Unknown);
         }
@@ -333,6 +335,7 @@ impl<'a, 't> ResourceRegistry<'a, 't> {
         name: &str,
     ) -> Result<DomainEvent, ResourceRegistryError> {
         self.locked(id).await?;
+        self.lock_admitted(id).await?;
         if !self.tx.resources().remove_scope(id, name).await? {
             return Err(ResourceRegistryError::UnknownScope(name.to_owned()));
         }
@@ -360,9 +363,14 @@ impl<'a, 't> ResourceRegistry<'a, 't> {
         {
             return Err(ResourceRegistryError::UnknownScope(unknown.to_string()));
         }
+        let unknown = || ResourceRegistryError::UnknownClient(client.clone());
+        match self.lock_clients(std::slice::from_ref(client)).await {
+            Err(ResourceRegistryError::Database(DatabaseError::NotFound)) => return Err(unknown()),
+            locked => locked?,
+        }
         let registered = self.tx.oidc().find_client(client.as_str()).await?;
         if registered.is_none_or(|client| client.deleted_at.is_some()) {
-            return Err(ResourceRegistryError::UnknownClient(client.clone()));
+            return Err(unknown());
         }
         self.tx.resources().grant_access(client, id, scopes).await?;
         Ok(DomainEvent::ResourceAccessGranted {
@@ -384,6 +392,12 @@ impl<'a, 't> ResourceRegistry<'a, 't> {
         id: ResourceId,
     ) -> Result<DomainEvent, ResourceRegistryError> {
         self.locked(id).await?;
+        match self.lock_clients(std::slice::from_ref(client)).await {
+            Err(ResourceRegistryError::Database(DatabaseError::NotFound)) => {
+                return Err(ResourceRegistryError::NoAccess(client.clone()));
+            }
+            locked => locked?,
+        }
         if !self.tx.resources().revoke_access(client, id).await? {
             return Err(ResourceRegistryError::NoAccess(client.clone()));
         }
@@ -391,6 +405,31 @@ impl<'a, 't> ResourceRegistry<'a, 't> {
             resource_id: id,
             client_id: client.clone(),
         })
+    }
+
+    /// Locks the clients the resource `id` admits, as [`Self::lock_clients`] does.
+    async fn lock_admitted(&mut self, id: ResourceId) -> Result<(), ResourceRegistryError> {
+        let detail = self.tx.resources().detail(id).await?;
+        let admitted: Vec<ClientId> = (detail.into_iter())
+            .flat_map(|detail| detail.access)
+            .map(|access| access.client_id)
+            .collect();
+        self.lock_clients(&admitted).await
+    }
+
+    /// Locks `clients` until the transaction ends, their refresh families first,
+    /// as a client's own change does, then their rows in ID order. A change to
+    /// what they may request of a resource then waits for a token being issued
+    /// to one of them, which holds its row share-locked, and a token request that
+    /// comes after sees the change.
+    async fn lock_clients(&mut self, clients: &[ClientId]) -> Result<(), ResourceRegistryError> {
+        let mut clients = clients.to_vec();
+        clients.sort();
+        self.tx.tokens().lock_client_families(&clients).await?;
+        for client in &clients {
+            self.tx.oidc().lock_client(client).await?;
+        }
+        Ok(())
     }
 
     /// The resource `id`, locked until the transaction ends, so changes to it

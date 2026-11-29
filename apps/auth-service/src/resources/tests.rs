@@ -160,3 +160,41 @@ async fn edits_name_what_exists() {
         .await
         .expect("describe anew");
 }
+
+/// Each change to what a client may request of a resource waits for a token
+/// being issued to that client, which holds the client's row share-locked
+/// through issuance, so no token is signed for access already gone.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn access_changes_wait_for_a_token_being_issued() {
+    let database = Replicas::database().await;
+    let browser = Browser::new_account(&database).await;
+    let client = browser
+        .register_app(&database, ClientKind::Confidential, "https://notes.example")
+        .await;
+    let (notes, _) = api(&database, &client, "notes:read notes:write").await;
+    let (deleted, _) = api(&database, &client, "notes:read").await;
+    let edits = [
+        (
+            notes,
+            ResourceEdit::grant(client.as_str(), "notes:read").expect("grant"),
+        ),
+        (notes, ResourceEdit::RemoveScope("notes:read".to_owned())),
+        (
+            notes,
+            ResourceEdit::revoke(client.as_str()).expect("revoke"),
+        ),
+        (deleted, ResourceEdit::Delete),
+    ];
+    for (id, edit) in edits {
+        let mut issuing = database.begin().await.expect("transaction");
+        issuing.oidc().share_client(&client).await.expect("share");
+        let changing = database.clone();
+        let change = tokio::spawn(async move {
+            change_resources(&changing, async |resources| resources.edit(id, edit).await).await
+        });
+        issuing.until_blocked(1).await;
+        issuing.commit().await.expect("commit");
+        change.await.expect("change").expect("changed");
+    }
+}

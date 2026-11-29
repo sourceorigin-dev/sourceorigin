@@ -95,6 +95,13 @@ purging its owner does. `ResourceRegistry` (`apps/auth-service/src/resources`)
 is the one place that changes resources, for the console, the dashboard and the
 `resource` command, and records each change's event.
 
+A change to what a client may request of a resource (granting, revoking,
+removing a scope, deleting the resource) first locks the clients it concerns:
+their families, then their rows, in ID order, as a client's own change does. A
+token being issued holds its client's row share-locked through issuance
+(`ClientPolicy::share`), so the change waits for it, and a request that comes
+after sees the change.
+
 ### Pushed requests
 
 `/oauth/par` (`push_authorization`) authenticates the client as the token
