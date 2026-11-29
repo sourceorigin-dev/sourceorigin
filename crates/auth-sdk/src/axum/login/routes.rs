@@ -83,7 +83,7 @@ impl Login {
         let name = login.cookies.pending(pending.state());
         let subject = match login.open_session(&headers) {
             SessionCookie::Open(session) if query.step_up => Some(session.subject().to_owned()),
-            _ => None,
+            SessionCookie::Open(_) | SessionCookie::Absent | SessionCookie::Ended => None,
         };
         let mut pending = PendingAuthorization {
             login: pending,
@@ -190,7 +190,12 @@ impl Login {
                 tracing::debug!(error = %ErrorChain(&error), "sign-in failed");
                 let status = match error.code().code {
                     ErrorCategory::Network | ErrorCategory::Keys => StatusCode::BAD_GATEWAY,
-                    _ => StatusCode::BAD_REQUEST,
+                    ErrorCategory::Discovery
+                    | ErrorCategory::InvalidToken
+                    | ErrorCategory::InsufficientScope
+                    | ErrorCategory::InsufficientUserAuthentication
+                    | ErrorCategory::Callback
+                    | ErrorCategory::OAuth => StatusCode::BAD_REQUEST,
                 };
                 return (status, format!("Sign-in failed: {error}.")).into_response();
             }
@@ -200,7 +205,7 @@ impl Login {
         };
         let previous = match self.open_session(headers) {
             SessionCookie::Open(previous) => Some(previous),
-            _ => None,
+            SessionCookie::Absent | SessionCookie::Ended => None,
         };
         let replaced = previous.as_ref().map(|previous| previous.subject());
         if pending.step_up

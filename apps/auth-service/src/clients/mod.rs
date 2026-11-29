@@ -157,7 +157,14 @@ impl ClientRegistryError {
     fn lookup(id: &ClientId) -> impl FnOnce(DatabaseError) -> Self {
         move |error| match error {
             DatabaseError::NotFound => Self::Unknown(id.clone()),
-            error => error.into(),
+            error @ (DatabaseError::Conflict(_)
+            | DatabaseError::Refused(_)
+            | DatabaseError::Timeout(_)
+            | DatabaseError::Cancelled(_)
+            | DatabaseError::LockUnavailable(_)
+            | DatabaseError::InvalidStoredData { .. }
+            | DatabaseError::Operation(_)
+            | DatabaseError::OutsideTransaction) => error.into(),
         }
     }
 }
@@ -198,7 +205,14 @@ impl<'a, 't> ClientRegistry<'a, 't> {
                     id: registration.id.clone(),
                     source: error,
                 },
-                error => error.into(),
+                error @ (DatabaseError::NotFound
+                | DatabaseError::Refused(_)
+                | DatabaseError::Timeout(_)
+                | DatabaseError::Cancelled(_)
+                | DatabaseError::LockUnavailable(_)
+                | DatabaseError::InvalidStoredData { .. }
+                | DatabaseError::Operation(_)
+                | DatabaseError::OutsideTransaction) => error.into(),
             })?;
         let secret = match registration.kind {
             ClientKind::Public => None,
@@ -515,7 +529,14 @@ impl<'a, 't> ClientRegistry<'a, 't> {
                     origin: origin.clone(),
                     source: error,
                 },
-                error => error.into(),
+                error @ (DatabaseError::NotFound
+                | DatabaseError::Refused(_)
+                | DatabaseError::Timeout(_)
+                | DatabaseError::Cancelled(_)
+                | DatabaseError::LockUnavailable(_)
+                | DatabaseError::InvalidStoredData { .. }
+                | DatabaseError::Operation(_)
+                | DatabaseError::OutsideTransaction) => error.into(),
             })?;
         self.record(DomainEvent::RelatedOriginApproved {
             client_id: id.clone(),

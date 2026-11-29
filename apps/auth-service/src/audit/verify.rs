@@ -218,7 +218,7 @@ impl AuditChain {
                         verification,
                     })
                 }
-                _ => None,
+                RecordedEvent::Known(_) | RecordedEvent::Unknown { .. } => None,
             });
         let after =
             after.unwrap_or_else(|| chain.anchor.as_ref().map_or(0, |anchor| anchor.position));

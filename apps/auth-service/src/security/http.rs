@@ -490,7 +490,18 @@ impl HttpSecurity {
             | Endpoint::Picture
             | Endpoint::Directory => Some(CorsGrant::Public),
             Endpoint::RelatedLogin => origin.filter(|_| allowed).map(CorsGrant::Related),
-            _ => origin.filter(|_| allowed).map(CorsGrant::Client),
+            Endpoint::OAuthBackChannel
+            | Endpoint::UserInfo
+            | Endpoint::Health
+            | Endpoint::Authorize
+            | Endpoint::Logout
+            | Endpoint::Account
+            | Endpoint::Page
+            | Endpoint::Dashboard
+            | Endpoint::DashboardSearch
+            | Endpoint::Unsubscribe
+            | Endpoint::Beacon
+            | Endpoint::Other => origin.filter(|_| allowed).map(CorsGrant::Client),
         };
         Self::decorate(&mut response, grant);
         policy.content.set_on(&mut response);

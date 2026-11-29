@@ -152,7 +152,11 @@ impl<'a> DatabaseTransaction<'a> {
             actor: HistoryActor::from(&context.actor),
             administrator: match context.actor {
                 Actor::Admin { user_id, .. } => Some(user_id),
-                _ => None,
+                Actor::User { .. }
+                | Actor::Cli { .. }
+                | Actor::Client { .. }
+                | Actor::System { .. }
+                | Actor::Anonymous => None,
             },
             subject,
             event,

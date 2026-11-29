@@ -190,7 +190,24 @@ impl TokenError {
             Self::InsufficientUserAuthentication(requirement) => {
                 Some(BearerChallenge::step_up(*requirement))
             }
-            _ => Some(BearerChallenge::error(BearerError::InvalidToken)),
+            Self::Malformed(..)
+            | Self::MalformedHeader(..)
+            | Self::UnsupportedCriticalHeader
+            | Self::WrongType { .. }
+            | Self::UnsupportedAlgorithm(..)
+            | Self::UnknownKey(..)
+            | Self::BadSignature
+            | Self::InvalidClaims(..)
+            | Self::InvalidSubject(..)
+            | Self::Claims(..)
+            | Self::LifetimeTooLong { .. }
+            | Self::NoLogoutTarget
+            | Self::WrongAuthorizedParty { .. }
+            | Self::AuthenticationTooOld { .. }
+            | Self::SubjectMismatch { .. }
+            | Self::AuthenticationChanged(..) => {
+                Some(BearerChallenge::error(BearerError::InvalidToken))
+            }
         }
     }
 

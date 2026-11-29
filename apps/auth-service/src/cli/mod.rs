@@ -195,7 +195,9 @@ impl Command {
             Self::Administration(Administration::Audit(AuditCommand::Prune { .. })) => {
                 (AuthConfig::owner_database_from_environment()?, None)
             }
-            _ => (AuthConfig::database_from_environment()?, None),
+            Self::Serve | Self::Keys(_) | Self::Administration(_) => {
+                (AuthConfig::database_from_environment()?, None)
+            }
         };
         let database = Database::connect(config).await?;
         let operation = self.operation();
