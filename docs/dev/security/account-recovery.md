@@ -431,14 +431,18 @@ recovery first:
    auth-service audit list --kind recovery_started
    ```
 
-   The dashboard's **Events** page, filtered by `recovery_started`, lists them
+   It lists 50 events a page, newest first: add `--page 2`, `--page 3` and so
+   on until a page reaches events older than 16 days. The dashboard's
+   **Events** page, filtered by `recovery_started`, lists them
    too. [A leaked token digest key](../operations/incidents.md#a-leaked-token-digest-key)
    deals with recoveries the same way.
 2. For each account, run `auth-service user undo-recovery <user> --reason "…"`
    without `--yes`, or open its **Undo recovery** page on the dashboard (U5).
    Each lists the account's recent recoveries with where each stands. If one
    can still be undone, confirm at the prompt, or select **Undo the recovery**.
-3. Restore the deployment.
+3. List the recoveries again, as in step 1, and undo any the new list adds:
+   support may have started one since the first list.
+4. Restore the deployment.
 
 This undoes recoveries their real owners may have asked for. Once production
 runs a release past those migrations again, support starts a new recovery for
@@ -488,8 +492,8 @@ Start recoveries only once a rollout has succeeded: once
 While a rollout runs, both releases serve and claim deliveries. A rollout that
 fails rolls back on its own. A recovery started then is the one most likely to
 lose its email or meet an older page. Restoring the previous deployment is
-always allowed, so a recovery started after a successful rollout needs no
-further wait.
+allowed unless a migration since breaks it (see above), so a recovery started
+after a successful rollout needs no further wait.
 
 ## Threat model
 
