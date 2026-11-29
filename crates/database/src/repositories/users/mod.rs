@@ -169,7 +169,8 @@ impl UserRepository<'_> {
     ///
     /// # Errors
     ///
-    /// Returns [`DatabaseError`] if the query fails or the row is invalid.
+    /// Returns [`DatabaseError::OutsideTransaction`] outside a transaction, or
+    /// another [`DatabaseError`] if the query fails or the row is invalid.
     pub async fn find_active_by_id_for_update(
         &mut self,
         id: UserId,
@@ -186,6 +187,7 @@ impl UserRepository<'_> {
         id: UserId,
         active: bool,
     ) -> Result<Option<StoredUser>, DatabaseError> {
+        self.executor.require_transaction()?;
         let locked = run!(
             self,
             fetch_optional,
@@ -230,7 +232,8 @@ impl UserRepository<'_> {
     ///
     /// # Errors
     ///
-    /// Returns [`DatabaseError`] if the query fails or the row is invalid.
+    /// Returns [`DatabaseError::OutsideTransaction`] outside a transaction, or
+    /// another [`DatabaseError`] if the query fails or the row is invalid.
     pub async fn find_by_id_for_update(
         &mut self,
         id: UserId,

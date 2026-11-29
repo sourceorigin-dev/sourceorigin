@@ -1,10 +1,11 @@
 //! Stored values that their Rust types reject surface as invalid data, and
 //! transaction-scoped locks refuse to run outside a transaction.
 use crate::{
-    Database, DatabaseError, LockKey,
+    CodeRedemptionError, Database, DatabaseError, LockKey,
     repositories::{SessionRepository, UserRepository},
 };
-use sourceorigin_common::{Handle, SessionId, UserId};
+use sourceorigin_common::{ClientId, Handle, SessionId, TokenId, UserId};
+use sqlx::PgPool;
 
 /// A non-`UUIDv7` ID and JSON outside its record's type both fail decoding as
 /// [`DatabaseError::InvalidStoredData`], not as a generic operation failure.
@@ -78,4 +79,45 @@ async fn transaction_scoped_locks_need_a_transaction() {
         Err(DatabaseError::OutsideTransaction)
     ));
     exclusive.release().await.expect("release");
+}
+
+/// Every operation whose row locks must outlast their statement refuses the pool
+/// before it runs a query: the pool here has no server, so a query would fail
+/// another way.
+#[tokio::test]
+async fn row_locks_need_a_transaction() {
+    let database = Database {
+        pool: PgPool::connect_lazy("postgres://127.0.0.1:1/none").expect("lazy pool"),
+    };
+    let (user, session, token) = (UserId::new(), SessionId::new(), TokenId::new());
+    let client: ClientId = "guard-test".parse().expect("client ID");
+    macro_rules! refused {
+        ($($operation:expr),+ $(,)?) => {$(
+            assert!(
+                matches!($operation.await, Err(DatabaseError::OutsideTransaction)),
+                "{}",
+                stringify!($operation),
+            );
+        )+};
+    }
+    refused!(
+        database.administrators().contains_for_share(user),
+        database.audit().unsealed(1),
+        database.deletions().purge(user),
+        database.oidc().lock_client(&client),
+        database.oidc().share_client(&client),
+        database.oidc().lock_code(token, &[]),
+        database.passkeys().find_active_by_credential_id_for_update(&[]),
+        database.sessions().find_active_by_id_for_update(session),
+        database.tokens().lock_family(token),
+        database
+            .tokens()
+            .lock_client_families(std::slice::from_ref(&client)),
+        database.users().find_active_by_id_for_update(user),
+        database.users().find_by_id_for_update(user),
+    );
+    assert!(matches!(
+        database.oidc().consume_code(token, &[], &client).await,
+        Err(CodeRedemptionError::Database(DatabaseError::OutsideTransaction))
+    ));
 }

@@ -454,13 +454,14 @@ impl OidcRepository<'_> {
     ///
     /// Returns [`CodeRedemptionError::Replay`] after revoking the code's refresh families,
     /// [`CodeRedemptionError::Invalid`] if the code is otherwise not usable, or
-    /// [`CodeRedemptionError::Database`] if a query fails.
+    /// [`CodeRedemptionError::Database`] outside a transaction or if a query fails.
     pub async fn consume_code(
         &mut self,
         id: TokenId,
         digests: &[Vec<u8>],
         client_id: &ClientId,
     ) -> Result<ConsumedAuthorizationCode, CodeRedemptionError> {
+        self.executor.require_transaction()?;
         let code = run!(
             self,
             fetch_optional,
@@ -504,12 +505,14 @@ impl OidcRepository<'_> {
     ///
     /// # Errors
     ///
-    /// Returns [`DatabaseError`] if the query fails.
+    /// Returns [`DatabaseError::OutsideTransaction`] outside a transaction, or
+    /// another [`DatabaseError`] if the query fails.
     pub async fn lock_code(
         &mut self,
         id: TokenId,
         digests: &[Vec<u8>],
     ) -> Result<Option<ConsumedAuthorizationCode>, DatabaseError> {
+        self.executor.require_transaction()?;
         run!(
             self,
             fetch_optional,

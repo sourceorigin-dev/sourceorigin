@@ -624,9 +624,11 @@ impl TokenRepository<'_> {
     ///
     /// # Errors
     ///
-    /// Returns [`DatabaseError`] if the query fails.
+    /// Returns [`DatabaseError::OutsideTransaction`] outside a transaction, or
+    /// another [`DatabaseError`] if the query fails.
     #[cfg(any(test, feature = "test-util"))]
     pub async fn lock_family(&mut self, id: TokenId) -> Result<(), DatabaseError> {
+        self.executor.require_transaction()?;
         run!(
             self,
             fetch_all,
@@ -667,11 +669,13 @@ impl TokenRepository<'_> {
     ///
     /// # Errors
     ///
-    /// Returns [`DatabaseError`] if the query fails.
+    /// Returns [`DatabaseError::OutsideTransaction`] outside a transaction, or
+    /// another [`DatabaseError`] if the query fails.
     pub async fn lock_client_families(
         &mut self,
         clients: &[ClientId],
     ) -> Result<(), DatabaseError> {
+        self.executor.require_transaction()?;
         let clients: Vec<&str> = clients.iter().map(ClientId::as_str).collect();
         run!(
             self,

@@ -533,9 +533,11 @@ impl OidcRepository<'_> {
     ///
     /// # Errors
     ///
-    /// Returns [`DatabaseError::NotFound`] for an unknown client, or another
+    /// Returns [`DatabaseError::OutsideTransaction`] outside a transaction,
+    /// [`DatabaseError::NotFound`] for an unknown client, or another
     /// [`DatabaseError`] if the query fails.
     pub async fn lock_client(&mut self, id: &ClientId) -> Result<(), DatabaseError> {
+        self.executor.require_transaction()?;
         run!(
             self,
             fetch_one,
@@ -555,11 +557,13 @@ impl OidcRepository<'_> {
     ///
     /// # Errors
     ///
-    /// Returns [`DatabaseError`] if a query fails or the row is invalid.
+    /// Returns [`DatabaseError::OutsideTransaction`] outside a transaction, or
+    /// another [`DatabaseError`] if a query fails or the row is invalid.
     pub async fn share_client(
         &mut self,
         id: &ClientId,
     ) -> Result<Option<StoredOidcClient>, DatabaseError> {
+        self.executor.require_transaction()?;
         let found = run!(
             self,
             fetch_optional,

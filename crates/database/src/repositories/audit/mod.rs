@@ -185,8 +185,10 @@ impl AuditRepository<'_> {
     ///
     /// # Errors
     ///
-    /// Returns [`DatabaseError`] if the query fails.
+    /// Returns [`DatabaseError::OutsideTransaction`] outside a transaction, or
+    /// another [`DatabaseError`] if the query fails.
     pub async fn unsealed(&mut self, limit: u32) -> Result<Vec<EventContent>, DatabaseError> {
+        self.executor.require_transaction()?;
         run!(
             self,
             fetch_all,
