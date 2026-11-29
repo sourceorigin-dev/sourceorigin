@@ -105,16 +105,17 @@ impl AdminService {
     }
 
     /// The chain as stored, the newest verification [`Self::verify_audit_chain`]
-    /// recorded, and up to 100 checkpoints after `after`, or after the anchor, with
-    /// whether the chain may be pruned through each, by the rules
-    /// [`Self::prune_audit_chain`] applies to that verification. Verifies nothing.
+    /// recorded, and `page` of the checkpoints after the anchor, newest first, or
+    /// the first page without one, with whether the chain may be pruned through
+    /// each, by the rules [`Self::prune_audit_chain`] applies to that
+    /// verification. Verifies nothing.
     pub(crate) async fn audit_page(
         &self,
         operator: &Operator,
-        after: Option<u64>,
+        page: Option<u32>,
     ) -> Result<AuditPage, AdminError> {
         operator.authorize_read(&self.database).await?;
-        Ok(AuditChain::new(self.database.clone()).page(after).await?)
+        Ok(AuditChain::new(self.database.clone()).page(page).await?)
     }
 
     /// Deletes every event through the checkpoint at `through`, which becomes the

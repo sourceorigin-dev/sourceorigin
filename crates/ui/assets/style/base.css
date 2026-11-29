@@ -329,6 +329,7 @@ button.small,
 /* In a row, a card's header or a page's opening, an icon keeps the line's
    height: it takes no more room than the text beside it. */
 .list > li .icon-button,
+td .icon-button,
 .card > header .icon-button,
 .page-head .icon-button {
   margin-block: -0.3rem;

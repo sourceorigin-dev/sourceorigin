@@ -12,6 +12,7 @@ use chrono::{SubsecRound, TimeDelta};
 use sourceorigin_common::alerts::{Alert, AlertKind};
 use sourceorigin_common::{
     Personal, Provider,
+    admin::Paging,
     config::Origin,
     events::{Actor, DomainEvent, EventContext, JobName, RequestOrigin},
 };
@@ -589,7 +590,7 @@ async fn the_audit_page_shows_the_newest_recorded_verification() {
     let stale = page(&broken, None).await;
     assert_eq!(
         pruning(&stale),
-        [(3, Pruning::Prunable), (6, Pruning::Prunable)]
+        [(6, Pruning::Prunable), (3, Pruning::Prunable)]
     );
     assert_eq!(
         stale.verified.map(|verified| verified.verification),
@@ -604,7 +605,7 @@ async fn the_audit_page_shows_the_newest_recorded_verification() {
     let reverified = page(&broken, None).await;
     assert_eq!(
         pruning(&reverified),
-        [(3, Pruning::Prunable), (6, Pruning::Broken(at))]
+        [(6, Pruning::Broken(at)), (3, Pruning::Prunable)]
     );
     assert_eq!(
         reverified.verified.map(|verified| verified.verification),
@@ -616,14 +617,34 @@ async fn the_audit_page_shows_the_newest_recorded_verification() {
         .prune_audit_chain(&operator(), &pruned.keys, 3, reason())
         .await
         .expect("prune");
-    assert_eq!(
-        pruning(&page(&pruned, None).await),
-        [(6, Pruning::Prunable)]
-    );
-    assert_eq!(
-        pruning(&page(&pruned, Some(0)).await),
-        [(3, Pruning::Pruned { anchor: 3 }), (6, Pruning::Prunable)]
-    );
+    let after_anchor = page(&pruned, None).await;
+    assert_eq!(pruning(&after_anchor), [(6, Pruning::Prunable)]);
+    assert_eq!(after_anchor.paging.total, 1);
+}
+
+/// The audit page lists the checkpoints newest first, a page at a time, and a
+/// page past the last reads as the last.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn the_audit_page_pages_its_checkpoints_newest_first() {
+    let mut fixture = Fixture::new().await;
+    for _ in 0..27 {
+        fixture.record(1).await;
+        fixture.seal().await;
+    }
+    let chain = AuditChain::new(fixture.database.clone());
+    let positions = |page: &AuditPage| {
+        page.checkpoints
+            .iter()
+            .map(|checkpoint| checkpoint.point.position)
+            .collect::<Vec<_>>()
+    };
+    let first = chain.page(None).await.expect("first page");
+    assert_eq!(first.paging, Paging::new(Some(1), 27, 25));
+    assert_eq!(positions(&first), (3..=27).rev().collect::<Vec<_>>());
+    let last = chain.page(Some(9)).await.expect("last page");
+    assert_eq!(last.paging, Paging::new(Some(2), 27, 25));
+    assert_eq!(positions(&last), [2, 1]);
 }
 
 /// The verifier job verifies the chain when no verification was recorded lately,
