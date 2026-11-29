@@ -26,6 +26,7 @@ use crate::{
     Handle, HandleError,
     clients::{DisplayName, RESERVED_BRANDS, ReservedDisplayName},
     handle::RESERVED,
+    protocol::resource::ResourceIdentifier,
 };
 use unicode_security::skeleton;
 
@@ -126,6 +127,20 @@ impl DisplayName {
             Some(brand) => Err(ReservedDisplayName(brand)),
             None => Ok(()),
         }
+    }
+}
+
+impl ResourceIdentifier {
+    /// The brand of [`RESERVED_BRANDS`] the identifier's host contains, or a
+    /// look-alike of, as [`DisplayName::ensure_unreserved`] reads names: an API
+    /// an account registers may not claim a reserved brand's address, which
+    /// consent pages show as its own.
+    #[must_use]
+    pub fn reserved_brand(&self) -> Option<&'static str> {
+        let url = url::Url::parse(self.as_str()).ok()?;
+        Skeleton::of(url.host_str()?)
+            .find_contained(RESERVED_BRANDS)
+            .copied()
     }
 }
 
