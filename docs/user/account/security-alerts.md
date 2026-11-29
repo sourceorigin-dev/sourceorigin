@@ -20,8 +20,9 @@ You need an Origin Account. To receive alerts by email, you need a
   **Continue** when it asked. [Connected apps](connected-apps.md) says which
   app, and removes its access. Apps made by SourceOrigin never ask, so they
   never alert.
-- **A device signed in with a code** you approved on the device page. The
-  device stays signed in while it's used, for a year at most: see
+- **A device was approved to sign in** with a code you approved on the device
+  page. The alert comes with the approval, before the device signs in. Once
+  it does, it stays signed in while it's used, for a year at most: see
   [signing in on a device](signing-in.md#sign-in-on-a-device-with-a-code).
 - **A passkey was added or removed.**
 - **GitHub or Google was linked or unlinked.**
@@ -61,7 +62,7 @@ If you administer Origin Auth, the admin dashboard's top bar has it too.
 3. If it wasn't you, select **This wasn’t me** on the alert's page. It asks
    **Secure your account?**
 4. Select **Sign out everywhere else**. Every other device and every app is
-   signed out. For an app given access, or a device signed in with a code, that
+   signed out. For an app given access, or a device approved with a code, that
    app also loses its access: it asks again before it signs you in. Your
    [security history](security-history.md) then offers to undo what was added,
    such as removing a passkey.

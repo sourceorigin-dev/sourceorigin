@@ -585,7 +585,7 @@ impl Notification {
             Self::AccountRestored => "Your account was restored",
             Self::NewDeviceSignIn => "A new device signed in to your account",
             Self::AppAuthorized => "An app was given access to your account",
-            Self::DeviceApproved => "A device signed in to your account with a code",
+            Self::DeviceApproved => "A device was approved to sign in to your account",
             Self::PasskeyAdded => "A passkey was added to your account",
             Self::PasskeyRemoved => "A passkey was removed from your account",
             Self::IdentityLinked { .. } => "A social sign-in was linked to your account",
@@ -632,7 +632,7 @@ impl Notification {
             Self::AccountRestored => "It is no longer scheduled for deletion.".to_owned(),
             Self::NewDeviceSignIn => "A browser that had never signed in to your account did. If it was you, there is nothing to do. If it wasn’t, open this notification and select “This wasn’t me”, or sign out everywhere from the link in its email.".to_owned(),
             Self::AppAuthorized => "It can sign you in and receive what it asked for. If it was you, there is nothing to do. If it wasn’t, open this notification and select “This wasn’t me”, which signs out every other device and app. Your connected apps say which app it was.".to_owned(),
-            Self::DeviceApproved => "Someone approved a code a device showed, from a browser signed in to your account, so that device is now signed in through its app. It stays signed in while it’s used, for a year at most. If it was you, there is nothing to do. If it wasn’t, or someone sent you the code, open this notification and select “This wasn’t me”, or sign out everywhere from the link in its email.".to_owned(),
+            Self::DeviceApproved => "Someone approved a code a device showed, from a browser signed in to your account, so that device can now sign in through its app. Once it does, it stays signed in while it’s used, for a year at most. If it was you, there is nothing to do. If it wasn’t, or someone sent you the code, open this notification and select “This wasn’t me”, or sign out everywhere from the link in its email.".to_owned(),
             Self::PasskeyAdded => "It can sign in to your account from now on. If you didn’t add it, remove it from your sign-in methods and report the change in your security history.".to_owned(),
             Self::PasskeyRemoved => "It can no longer sign in to your account, and your other devices were signed out. If you didn’t remove it, report the change in your security history.".to_owned(),
             Self::IdentityLinked { provider } => format!(
