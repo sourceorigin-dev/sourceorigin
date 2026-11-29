@@ -9,11 +9,11 @@ use crate::{
 };
 use sourceorigin_common::{
     AccountStatus, PictureId, SessionId, UserId,
-    admin::{EventSearch, Recovery, User, UserSearch},
+    admin::{EventSearch, Recovery, User},
 };
 use sourceorigin_ui::{
     AccountPages, Action, Change, Crumb, MessageIntent, MessagePreview, MessageUser, Pager, Query,
-    RecoveryKey, RecoveryRow, SessionRow, Target, UserRow,
+    RecoveryKey, RecoveryRow, SessionRow, Target, UserRow, UserSearch,
 };
 use topcoat::{
     Result,

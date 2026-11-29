@@ -5,6 +5,7 @@ use super::{
     message_fields, moment, refused_action,
 };
 use crate::{
+    Query,
     email::{Mail, email_preview},
     icons::Icon,
     layout::{
@@ -21,6 +22,20 @@ use topcoat::{
     Result,
     view::{View, component, view},
 };
+
+/// The account search's query.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UserSearch {
+    /// An account ID, or part of a handle, display name or email, ignoring case.
+    /// Empty matches every account.
+    #[serde(default)]
+    pub q: String,
+    /// The page wanted, counting from 1; the first when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page: Option<u32>,
+}
+
+impl Query for UserSearch {}
 
 /// The form sending an account a message, as typed: the dashboard checks it,
 /// so a mistake is explained beside the form.

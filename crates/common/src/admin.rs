@@ -1,8 +1,7 @@
 //! The views of administration: what the admin dashboard shows and the CLI's `--json` prints,
 //! and the searches the service takes, such as [`EventSearch`](crate::admin::EventSearch).
 //!
-//! The dashboard's forms are not here, except two page queries, [`UserSearch`](crate::admin::UserSearch)
-//! and [`SendAnnouncement`](crate::admin::SendAnnouncement), until they move to `sourceorigin-ui`.
+//! The dashboard's forms and page queries are not here: `sourceorigin-ui` declares them.
 //! Bodies the account settings also return come from [`crate::protocol::api`] and are
 //! re-exported here, as is the [`UserAgentFamily`](crate::admin::UserAgentFamily) the session
 //! and device views show.
@@ -40,18 +39,6 @@ pub struct User {
     pub picture: Option<PictureId>,
     /// When the account was created.
     pub created_at: DateTime<Utc>,
-}
-
-/// The account search's query.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct UserSearch {
-    /// An account ID, or part of a handle, display name or email, ignoring case.
-    /// Empty matches every account.
-    #[serde(default)]
-    pub q: String,
-    /// The page wanted, counting from 1; the first when absent.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub page: Option<u32>,
 }
 
 /// One page of accounts, by ID.
@@ -823,14 +810,6 @@ pub struct AnnouncementEmails {
     pub failed: u64,
     /// Cancelled by an operator.
     pub cancelled: u64,
-}
-
-/// The send page's query: the revision of the draft its sender checked, so a
-/// change made meanwhile is not sent unseen.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SendAnnouncement {
-    /// The draft's revision, as its page showed it.
-    pub revision: u64,
 }
 
 /// The result of verifying the audit chain, as `auth-service audit verify` prints

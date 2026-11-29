@@ -12,13 +12,10 @@ use crate::{
 };
 use chrono::Duration;
 use serde::de::IgnoredAny;
-use sourceorigin_common::{
-    AnnouncementId,
-    admin::{AnnouncementDetail, SendAnnouncement},
-};
+use sourceorigin_common::{AnnouncementId, admin::AnnouncementDetail};
 use sourceorigin_ui::{
     Action, AdminAnnouncementRow, AnnouncementAudience, Change, Checkbox, Crumb, DraftActions,
-    DraftAnnouncement, DraftIntent, FoundAccount, Query, Target,
+    DraftAnnouncement, DraftIntent, FoundAccount, Query, SendAnnouncement, Target,
 };
 use topcoat::{
     Error, Result,
