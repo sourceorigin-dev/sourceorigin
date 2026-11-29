@@ -27,6 +27,9 @@ pub(super) enum UserCommand {
         /// The page to list, counting from 1.
         #[arg(long)]
         page: Option<u32>,
+        /// List only the accounts that administer Origin Auth.
+        #[arg(long)]
+        administrators: bool,
     },
     /// Show an account's profile, status, emails, passkeys, linked identities,
     /// sessions, known browsers and consents. Recorded, since it shows personal
@@ -140,8 +143,13 @@ impl UserCommand {
             ..
         } = console;
         match self {
-            Self::Search { query, page } => {
-                out.emit(&service.search_users(operator, &query, page).await?)?;
+            Self::Search {
+                query,
+                page,
+                administrators,
+            } => {
+                let found = service.search_users(operator, &query, administrators, page);
+                out.emit(&found.await?)?;
             }
             Self::Show { user } => {
                 let id = console.user(&user).await?;

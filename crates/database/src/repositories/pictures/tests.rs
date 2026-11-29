@@ -65,7 +65,7 @@ async fn a_picture_serves_only_while_current_and_active() {
     assert_eq!(user().await.picture, None);
     let found = database
         .users()
-        .search(&account.id.to_string(), 0, 1)
+        .search(&account.id.to_string(), false, 0, 1)
         .await
         .expect("search");
     assert_eq!(found[0].picture, None);

@@ -39,7 +39,7 @@ pub(super) async fn suggest(cx: &Cx) -> Result<Response> {
     } else {
         let mut users = app
             .service
-            .search_users(&admin.operator, q, None)
+            .search_users(&admin.operator, q, false, None)
             .await?
             .users;
         users.truncate(SUGGESTED);

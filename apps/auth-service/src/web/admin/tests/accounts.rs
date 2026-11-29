@@ -457,47 +457,52 @@ async fn administrators_change_an_accounts_settings_with_a_reason() {
     assert_eq!(stored.display_name, "Renamed by support");
 }
 
-/// Granting rights starts from a search: the page lists the accounts matching a
-/// handle, a page at a time, with a button for each that may be granted, and the
-/// button's form makes the account an administrator.
+/// Rights are granted and revoked from the account's page, each with a reason,
+/// and the Users page lists the administrators alone under its filter. An
+/// administrator's own page offers neither, and says why.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
-async fn rights_are_granted_from_a_search() {
+async fn rights_are_granted_and_revoked_from_the_accounts_page() {
     let harness = Harness::new().await;
     let admin = harness.admin().await;
     let other = Browser::new_account(&harness.database).await;
-    let dashboard = harness
-        .confirmed(&admin, "/administrators/grant", Utc::now())
-        .await;
-    let empty = html(harness.visit(&dashboard, "/administrators/grant").await).await;
-    assert!(empty.contains("Search for the account"), "{empty}");
-    assert!(
-        !empty.contains(r#"name="user_id""#),
-        "nothing listed: {empty}"
+    let account = format!("/users/{}", other.user_id);
+    let (grant, revoke) = (
+        format!("{account}/rights/grant"),
+        format!("{account}/rights/revoke"),
     );
-    let search = format!("/administrators/grant?q={}", other.user_id);
-    let page = html(harness.visit(&dashboard, &search).await).await;
-    assert!(
-        page.contains(&format!(r#"name="user_id" value="{}""#, other.user_id)),
-        "{page}"
+    let only = format!("/users?q={}&administrators=true", other.user_id);
+    let dashboard = harness.confirmed(&admin, &account, Utc::now()).await;
+    let shows = async |path: &str, what: &str| {
+        html(harness.visit(&dashboard, path).await)
+            .await
+            .contains(what)
+    };
+    let post = async |path: &str| {
+        let url = format!("{DASHBOARD}{path}");
+        dashboard
+            .submit(&harness.dashboard, &url, &[REASON], OWN_PAGE)
+            .await
+    };
+    let (granting, revoking, listed) = (
+        format!(r#"action="{grant}""#),
+        format!(r#"action="{revoke}""#),
+        format!(r#"href="{account}""#),
     );
-    let paged = harness.visit(&dashboard, &format!("{search}&page=2")).await;
-    assert_eq!(paged.status(), StatusCode::OK, "{search}&page=2");
-    let granted = dashboard
-        .submit(
-            &harness.dashboard,
-            &format!("{DASHBOARD}/administrators/grant"),
-            &[("user_id", other.user_id.to_string().as_str()), REASON],
-            OWN_PAGE,
-        )
-        .await;
-    assert_eq!(redirect(&granted), "/administrators");
-    let page = html(harness.visit(&dashboard, &search).await).await;
-    assert!(page.contains(">Administrator<"), "{page}");
-    assert!(
-        !page.contains(r#"name="user_id""#),
-        "granted already: {page}"
-    );
+    assert!(shows(&account, &granting).await);
+    assert!(!shows(&account, &revoking).await);
+    assert!(!shows(&only, &listed).await, "no administrator yet");
+
+    assert_eq!(redirect(&post(&grant).await), account);
+    assert!(shows(&only, &listed).await, "an administrator");
+    assert!(shows(&account, &revoking).await);
+    assert!(!shows(&account, &granting).await);
+    let own = format!("/users/{}", admin.user_id);
+    assert!(shows(&own, "You cannot change your own rights.").await);
+    assert!(!shows(&own, &format!(r#"action="{own}/rights/revoke""#)).await);
+
+    assert_eq!(redirect(&post(&revoke).await), account);
+    assert!(!shows(&only, &listed).await, "revoked");
 }
 
 /// An administrator schedules an account's deletion and restores it from the

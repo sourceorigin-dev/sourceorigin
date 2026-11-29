@@ -81,20 +81,24 @@ impl AdminService {
     }
 
     /// Lists `page` of the accounts matching `query`, the closest first: the
-    /// first page when `None`. A handle may be written with its `@`.
+    /// first page when `None`, and only those that administer Origin Auth when
+    /// `administrators`. A handle may be written with its `@`.
     pub(crate) async fn search_users(
         &self,
         operator: &Operator,
         query: &str,
+        administrators: bool,
         page: Option<u32>,
     ) -> Result<UserPage, AdminError> {
         operator.authorize_read(&self.database).await?;
         let query = query.trim();
         let query = query.strip_prefix('@').unwrap_or(query);
         let mut users = self.database.users();
-        let total = users.count_matching(query).await?;
+        let total = users.count_matching(query, administrators).await?;
         let paging = Paging::new(page, total, u32::from(USER_PAGE_SIZE));
-        let users = users.search(query, paging.offset(), USER_PAGE_SIZE).await?;
+        let users = users
+            .search(query, administrators, paging.offset(), USER_PAGE_SIZE)
+            .await?;
         Ok(UserPage { users, paging })
     }
 

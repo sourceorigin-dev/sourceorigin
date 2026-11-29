@@ -578,6 +578,34 @@ img.avatar {
   cursor: copy;
 }
 
+/* A list's filter, as links side by side: the one applied is filled. */
+.segmented {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.segmented a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 0.8rem;
+  color: var(--muted);
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.segmented a + a {
+  border-left: 1px solid var(--line);
+}
+.segmented a:hover {
+  color: var(--fg);
+}
+.segmented a[aria-current] {
+  background: var(--surface-2);
+  color: var(--fg);
+}
+
 /* Tabs within a page, such as an app's. */
 .tabs {
   display: flex;

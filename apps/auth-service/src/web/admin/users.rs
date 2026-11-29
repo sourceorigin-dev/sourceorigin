@@ -17,7 +17,7 @@ use sourceorigin_common::{
 use sourceorigin_ui::{
     AccountLinks, AccountPages, AccountRows, AccountView, Action, Change, ConnectedAppRow, Crumb,
     EmailRow, MessageIntent, MessagePreview, MessageUser, Pager, Query, RecoveryKey, RecoveryRow,
-    SessionRow, Tab, Target, UserRow, UserSearch,
+    Rights, SessionRow, Tab, Target, UserFilter, UserRow, UserSearch,
 };
 use topcoat::{
     Result,
@@ -35,6 +35,8 @@ path_param!(pub session: SessionId, error = not_found);
 /// Why the dashboard changes no administrator's account.
 const ADMINISTRATOR_TARGET: &str =
     "Administrator accounts can only be changed after revoking their rights.";
+/// Why the dashboard changes no administrator's own rights.
+const OWN_RIGHTS: &str = "You cannot change your own rights.";
 /// How many of an account's events its page shows.
 const RECENT_EVENTS: usize = 10;
 
@@ -53,22 +55,67 @@ struct SearchQuery {
     q: Option<String>,
     /// The page wanted, counting from 1.
     page: Option<u32>,
+    /// Whether only the administrators are listed.
+    administrators: Option<bool>,
 }
 
-/// `/users`: searches accounts by handle, display name, email or ID.
+/// `/users`: searches accounts by handle, display name, email or ID, among
+/// every account or only those that administer Origin Auth.
 #[route(GET "/users")]
 pub(super) async fn search(cx: &Cx) -> Result<Response> {
     let admin = App::admin(cx).await?;
     let query = query_params::<SearchQuery>(cx)?;
-    let q = query.q.clone().unwrap_or_default();
+    let wanted = UserSearch {
+        q: query.q.clone().unwrap_or_default(),
+        page: query.page,
+        administrators: query.administrators.unwrap_or_default(),
+    };
     let action = href!(search).resolve(cx);
-    let (users, administrators, pager) =
-        App::found_users(cx, admin, &q, query.page, &action).await?;
-    let rows = App::user_rows(cx, &users, &administrators);
+    let found = App::of(cx)
+        .service
+        .search_users(
+            &admin.operator,
+            &wanted.q,
+            wanted.administrators,
+            wanted.page,
+        )
+        .await?;
+    let administrators = App::administrator_ids(cx, admin).await?;
+    let listing = |administrators, page| {
+        UserSearch {
+            page,
+            administrators,
+            ..wanted.clone()
+        }
+        .on(&action)
+    };
+    let pager = Pager::of(found.paging, |page| {
+        listing(wanted.administrators, Some(page))
+    })?;
+    let filters = [
+        (UserFilter::All, listing(false, None)?),
+        (UserFilter::Administrators, listing(true, None)?),
+    ];
+    let filters = &filters
+        .each_ref()
+        .map(|(filter, href)| (*filter, href.as_str()));
+    let filter = if wanted.administrators {
+        UserFilter::Administrators
+    } else {
+        UserFilter::All
+    };
+    let rows = App::user_rows(cx, &found.users, &administrators);
     let invite = href!(invitations::create).resolve(cx);
-    let (q, rows, pager, invite) = (&q, &rows, &pager, invite.as_str());
+    let (q, rows, pager, invite) = (wanted.q.as_str(), &rows, &pager, invite.as_str());
     let page = view! { cx =>
-        sourceorigin_ui::user_search(q: q.as_str(), rows: rows, pages: pager, invite: invite)
+        sourceorigin_ui::user_search(
+            q: q,
+            filter: filter,
+            filters: filters,
+            rows: rows,
+            pages: pager,
+            invite: invite,
+        )
     };
     App::render(cx, StatusCode::OK, "Users", page).await
 }
@@ -99,6 +146,10 @@ struct AccountUrls {
     delete: Action,
     /// Ending every session.
     revoke_sessions: Action,
+    /// Granting it administrator rights.
+    grant_rights: Action,
+    /// Revoking its administrator rights.
+    revoke_rights: Action,
     /// Starting a recovery.
     recover: String,
     /// Undoing its recovery.
@@ -142,6 +193,8 @@ impl AccountUrls {
             }),
             delete: action(href!(delete, Account(id)).resolve(cx)),
             revoke_sessions: action(href!(revoke_sessions, Account(id)).resolve(cx)),
+            grant_rights: action(href!(grant_rights, Account(id)).resolve(cx)),
+            revoke_rights: action(href!(revoke_rights, Account(id)).resolve(cx)),
             recover: href!(recover, Account(id)).resolve(cx),
             undo_recovery: href!(undo_recovery, Account(id)).resolve(cx),
             handle: href!(settings::handle, Account(id)).resolve(cx),
@@ -167,6 +220,19 @@ impl AccountUrls {
             undo_recovery: &self.undo_recovery,
             handle: &self.handle,
             display_name: &self.display_name,
+        }
+    }
+
+    /// What the account's page offers about administrator rights: revoking an
+    /// `administrator`'s, unless the account is the signed-in one, `own`, or
+    /// granting them to an account that is `grantable`, active and not being
+    /// recovered.
+    const fn rights(&self, administrator: bool, own: bool, grantable: bool) -> Rights<'_> {
+        match (administrator, own, grantable) {
+            (true, true, _) => Rights::Refused(OWN_RIGHTS),
+            (true, false, _) => Rights::Revoke(&self.revoke_rights),
+            (false, _, true) => Rights::Grant(&self.grant_rights),
+            (false, _, false) => Rights::Unavailable,
         }
     }
 
@@ -214,6 +280,18 @@ pub(super) async fn restore(cx: &Cx, form: Option<Form<ReasonForm>>) -> Result<R
 #[route([GET, POST] "/users/{account}/sessions/revoke")]
 pub(super) async fn revoke_sessions(cx: &Cx, form: Option<Form<ReasonForm>>) -> Result<Response> {
     AccountChange::RevokeSessions.page(cx, form).await
+}
+
+/// `/users/{account}/rights/grant`: makes the account an administrator.
+#[route([GET, POST] "/users/{account}/rights/grant")]
+pub(super) async fn grant_rights(cx: &Cx, form: Option<Form<ReasonForm>>) -> Result<Response> {
+    AccountChange::GrantRights.page(cx, form).await
+}
+
+/// `/users/{account}/rights/revoke`: removes another administrator's rights.
+#[route([GET, POST] "/users/{account}/rights/revoke")]
+pub(super) async fn revoke_rights(cx: &Cx, form: Option<Form<ReasonForm>>) -> Result<Response> {
+    AccountChange::RevokeRights.page(cx, form).await
 }
 
 /// `/users/{account}/sessions/{session}/revoke`: ends one session of the account;
@@ -334,6 +412,10 @@ enum AccountChange {
     Recover,
     /// `user undo-recovery`.
     UndoRecovery,
+    /// `admin grant`.
+    GrantRights,
+    /// `admin revoke`.
+    RevokeRights,
 }
 
 impl AccountChange {
@@ -348,6 +430,8 @@ impl AccountChange {
             Self::RevokeSession(_) => (Change::RevokeSession, "Revoke a session"),
             Self::Recover => (Change::Recover, "Recover"),
             Self::UndoRecovery => (Change::UndoRecovery, "Undo a recovery"),
+            Self::GrantRights => (Change::GrantAdministrator, "Grant rights"),
+            Self::RevokeRights => (Change::RevokeAdministrator, "Revoke rights"),
         }
     }
 
@@ -381,6 +465,8 @@ impl AccountChange {
                     .await?;
             }
             Self::UndoRecovery => service.undo_recovery(operator, id, reason).await?,
+            Self::GrantRights => service.grant_administrator(operator, id, reason).await?,
+            Self::RevokeRights => service.revoke_administrator(operator, id, reason).await?,
         }
         Ok(())
     }
@@ -502,11 +588,14 @@ impl App {
             AccountRows::default()
         };
         let links = urls.links();
+        let grantable = shown.user.status == AccountStatus::Active && recovery.is_none();
+        let rights = urls.rights(shown.administrator, admin.user_id == id, grantable);
         let page = view! { cx =>
             sourceorigin_ui::user_page(
                 account: account,
                 links: links,
                 pages: pages,
+                rights: rights,
                 rows: rows,
                 refusal: refusal,
             )
@@ -543,30 +632,6 @@ impl App {
     /// Where auth serves the picture `id`, if any: the dashboard serves none.
     pub(super) fn picture(cx: &Cx, id: Option<PictureId>) -> Option<String> {
         id.map(|id| routes::pictures::url(&Self::of(cx).auth, id))
-    }
-
-    /// The accounts on `page` of those matching `q`, those that administer Origin
-    /// Auth, and the pager linking the other pages of the search at `action`.
-    pub(super) async fn found_users(
-        cx: &Cx,
-        admin: &SignedInAdmin,
-        q: &str,
-        page: Option<u32>,
-        action: &str,
-    ) -> Result<(Vec<User>, Vec<UserId>, Pager)> {
-        let found = Self::of(cx)
-            .service
-            .search_users(&admin.operator, q, page)
-            .await?;
-        let administrators = Self::administrator_ids(cx, admin).await?;
-        let pager = Pager::of(found.paging, |page| {
-            UserSearch {
-                q: q.to_owned(),
-                page: Some(page),
-            }
-            .on(action)
-        })?;
-        Ok((found.users, administrators, pager))
     }
 
     /// The accounts that administer Origin Auth, as `admin` reads them.

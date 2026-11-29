@@ -45,10 +45,16 @@ deployed. In production (for staging, use `--env staging` and its own hosts):
 4. From a device on the tailnet, open `https://admin.sourceorigin.dev`, and sign in
    with the passkey.
 
-Grant further administrators on the dashboard's **Administrators** page, with
-**Grant rights**, whose search lists the accounts as you type, or with
-`admin grant`. `admin list` lists them, oldest grant
-first.
+Grant further administrators from the dashboard or the terminal:
+
+- **On the dashboard**, open the account from **Users**, select **Grant
+  administrator rights**, and give the reason. **Revoke administrator rights**
+  takes its place on an administrator's page. Your own page offers neither.
+- **At the terminal**, run `admin grant` or `admin revoke`.
+
+To see who administers Origin Auth, select **Administrators** at the top of
+the dashboard's **Users** page, or run `admin list`, which lists them oldest
+grant first, or `user search --administrators`.
 
 ## Sign in to the admin dashboard
 

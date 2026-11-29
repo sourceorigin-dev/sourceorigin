@@ -185,7 +185,7 @@ async fn search_lists_the_closest_accounts_first() {
             .expect("user");
     }
     let found = UserRepository::from_pool(&pool)
-        .search(&query.to_uppercase(), 0, 10)
+        .search(&query.to_uppercase(), false, 0, 10)
         .await
         .expect("search");
     let found: Vec<_> = found.iter().map(|user| user.id).collect();
@@ -193,7 +193,7 @@ async fn search_lists_the_closest_accounts_first() {
     assert_eq!(found, expected);
     let pasted = expected[1].to_string().to_uppercase();
     let found = UserRepository::from_pool(&pool)
-        .search(&pasted, 0, 10)
+        .search(&pasted, false, 0, 10)
         .await
         .expect("search by ID");
     assert_eq!(found.first().map(|user| user.id), Some(expected[1]));

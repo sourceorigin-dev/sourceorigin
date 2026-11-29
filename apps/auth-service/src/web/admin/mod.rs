@@ -9,8 +9,6 @@
 //! confirmation, which only a trip through auth's handoff page gives: the dashboard runs no
 //! passkey ceremony of its own.
 
-/// The administrators.
-mod administrators;
 /// The alerts administrators are shown, and the updates they post on them.
 mod alerts;
 /// What the analytics database counts, as charts.
@@ -372,9 +370,16 @@ impl AdminApplication {
             .route(users::revoke_session)
             .route(lists::detail)
             .route(alerts::previous);
+        let mut mounted = Vec::new();
         let pages = AdminOperation::ALL
             .iter()
             .filter_map(|operation| Self::page(*operation))
+            .filter(|&page| {
+                let path = page.path().as_str();
+                let new = !mounted.contains(&path);
+                mounted.push(path);
+                new
+            })
             .fold(pages, topcoat::router::RouterBuilder::route)
             .build();
         let service = TowerService::new(pages);
@@ -411,14 +416,15 @@ impl AdminApplication {
             .unwrap_or_default()
     }
 
-    /// The change the top bar's search finds for `operation`, if it is one: one
-    /// whose page names nothing it acts on, so it is a page of its own. Every
-    /// other operation runs from the page of what it acts on, is a tab's page,
-    /// which search finds instead, or has no page.
+    /// The change the top bar's search finds on `operation`'s page, if it finds
+    /// one there: one that acts on no account or client, so its page is one, or
+    /// granting rights, on the page listing the administrators, Users, where its
+    /// account is found. Every other operation runs from the page of what it
+    /// acts on, or is a tab's page, which search finds instead.
     const fn search_action(operation: AdminOperation) -> Option<SearchAction> {
         type Op = AdminOperation;
         Some(match operation {
-            Op::GrantAdministrator => SearchAction::GrantAdministrator,
+            Op::ListAdministrators => SearchAction::GrantAdministrator,
             Op::CreateInvitation => SearchAction::Invite,
             Op::ReserveHandle => SearchAction::ReserveHandle,
             Op::CreateClient => SearchAction::RegisterClient,
@@ -435,6 +441,7 @@ impl AdminApplication {
             | Op::RestoreUser
             | Op::MessageUser
             | Op::RenameHandle
+            | Op::GrantAdministrator
             | Op::RevokeAdministrator
             | Op::ViewClient
             | Op::UpdateClient
@@ -470,7 +477,6 @@ impl AdminApplication {
             | Op::ListClients
             | Op::ListResources
             | Op::ListEvents
-            | Op::ListAdministrators
             | Op::CheckHandles
             | Op::ListDeliveries
             | Op::ListSigningKeys
@@ -498,11 +504,12 @@ impl AdminApplication {
     }
 
     /// The page running `operation`, or `None` when only the CLI runs it, for the
-    /// reason its [`AdminOperation`] variant's doc comment gives.
+    /// reason next to its arm. Users lists the administrators too, under its
+    /// filter, so two operations share its page.
     fn page(operation: AdminOperation) -> Option<&'static dyn Route> {
         type Op = AdminOperation;
         Some(match operation {
-            Op::SearchUsers => &users::search,
+            Op::SearchUsers | Op::ListAdministrators => &users::search,
             Op::ViewUser => &users::detail,
             Op::DisableUser => &users::disable,
             Op::EnableUser => &users::enable,
@@ -537,9 +544,8 @@ impl AdminApplication {
             Op::DeleteResource => &resources::delete,
             Op::ListEvents => &lists::events,
             Op::VerifyAuditChain => &audit::verify,
-            Op::ListAdministrators => &administrators::list,
-            Op::GrantAdministrator => &administrators::grant,
-            Op::RevokeAdministrator => &administrators::revoke,
+            Op::GrantAdministrator => &users::grant_rights,
+            Op::RevokeAdministrator => &users::revoke_rights,
             Op::ApproveRelatedOrigin => &origins::approve,
             Op::RemoveRelatedOrigin => &origins::remove,
             Op::CheckHandles => &handles::check,
@@ -1152,7 +1158,7 @@ impl AdminApplication {
     }
 
     /// Each tab's page, in the sidebar's order.
-    fn tabs(cx: &Cx) -> [(DashboardTab, String); 14] {
+    fn tabs(cx: &Cx) -> [(DashboardTab, String); 13] {
         [
             (
                 DashboardTab::Overview,
@@ -1163,10 +1169,6 @@ impl AdminApplication {
                 href!(analytics::analytics).resolve(cx),
             ),
             (DashboardTab::Users, href!(users::search).resolve(cx)),
-            (
-                DashboardTab::Administrators,
-                href!(administrators::list).resolve(cx),
-            ),
             (
                 DashboardTab::Invitations,
                 href!(invitations::list).resolve(cx),
@@ -1201,7 +1203,7 @@ impl AdminApplication {
     }
 
     /// The page the request's page is under, inside its tab, if any, named and
-    /// linked in the crumb: the account under Users or Administrators, the client
+    /// linked in the crumb: the account under Users, the client
     /// under Clients, or the resource under Resources, which a page such as
     /// `/users/{account}/disable` changes, and which that page names beside its
     /// button. The account's, client's or resource's own page, and a tab's other
@@ -1219,7 +1221,7 @@ impl AdminApplication {
         let (id, _) = below.split_once('/')?;
         let service = &Self::of(cx).service;
         match current {
-            DashboardTab::Users | DashboardTab::Administrators => {
+            DashboardTab::Users => {
                 let id: UserId = id.parse().ok()?;
                 let handle = service.user_handle(&admin.operator, id).await.ok()?;
                 Some(Parent {
