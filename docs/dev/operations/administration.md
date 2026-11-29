@@ -450,13 +450,22 @@ in a queue until a worker sends them.
    auth-service deliveries list --status failed
    ```
 
+   Each row says what was sent, such as `New sign-in email` or `Back-channel
+   logout`, to whom, by handle or by the app's name, and the last error.
+
 2. Fix the cause, such as an app's logout endpoint or the Resend key.
 3. Retry each delivery with `auth-service deliveries retry <id> --reason "…"`,
    or give up on one with `auth-service deliveries cancel <id> --reason "…"`.
 
-On the dashboard, the **Deliveries** page filters them, and offers **Retry**
-and **Cancel delivery**. After 30 days, cleanup deletes a failed or cancelled
-delivery. See
+On the dashboard, the **Deliveries** page lists the newest 100 the same way:
+what each sends, to whom, linking the account and the app, then its status, its
+attempts and its last error. Choose a status and a channel, then select
+**Filter**. A failed or cancelled delivery has a **Retry** icon at the end of
+its row, and a pending or failed one a **Cancel delivery** icon. Hold the
+pointer over a row's first cell to read the delivery's ID and its stored
+destination, such as an app's logout URL.
+
+After 30 days, cleanup deletes a failed or cancelled delivery. See
 [the delivery queue](../architecture/delivery-queue.md), and for email,
 [mail not going out](incidents.md#mail-not-going-out).
 

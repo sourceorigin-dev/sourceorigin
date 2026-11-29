@@ -8,6 +8,7 @@
 
 use crate::{
     AlertId, AnnouncementId, Provider,
+    admin::NotificationKind,
     events::{Actor, DomainEvent, GrantRevocation, RevocationReason, SignInFailure},
 };
 use chrono::{DateTime, Utc};
@@ -411,6 +412,46 @@ pub enum Addressees {
 }
 
 impl Notification {
+    /// Its kind, the `kind` it is stored under, as a list of deliveries names
+    /// the notification an email delivers. Every kind is named, so a new one
+    /// joins [`NotificationKind`].
+    #[must_use]
+    #[deny(clippy::wildcard_enum_match_arm)]
+    pub const fn kind(&self) -> NotificationKind {
+        match self {
+            Self::PrimaryEmailChanged => NotificationKind::PrimaryEmailChanged,
+            Self::EmailRemoved => NotificationKind::EmailRemoved,
+            Self::AccountSecured { .. } => NotificationKind::AccountSecured,
+            Self::Recovered => NotificationKind::Recovered,
+            Self::RecoveryUndone => NotificationKind::RecoveryUndone,
+            Self::HandleChanged => NotificationKind::HandleChanged,
+            Self::DisplayNameChanged => NotificationKind::DisplayNameChanged,
+            Self::PasskeyRenamed => NotificationKind::PasskeyRenamed,
+            Self::PictureRemoved => NotificationKind::PictureRemoved,
+            Self::AccountDisabled => NotificationKind::AccountDisabled,
+            Self::AccountEnabled => NotificationKind::AccountEnabled,
+            Self::DeletionScheduled { .. } => NotificationKind::DeletionScheduled,
+            Self::AccountRestored => NotificationKind::AccountRestored,
+            Self::NewDeviceSignIn => NotificationKind::NewDeviceSignIn,
+            Self::AppAuthorized => NotificationKind::AppAuthorized,
+            Self::DeviceApproved => NotificationKind::DeviceApproved,
+            Self::PasskeyAdded => NotificationKind::PasskeyAdded,
+            Self::PasskeyRemoved => NotificationKind::PasskeyRemoved,
+            Self::IdentityLinked { .. } => NotificationKind::IdentityLinked,
+            Self::IdentityUnlinked { .. } => NotificationKind::IdentityUnlinked,
+            Self::EmailAdded { .. } => NotificationKind::EmailAdded,
+            Self::TokenReused => NotificationKind::TokenReused,
+            Self::RecoveryStarted => NotificationKind::RecoveryStarted,
+            Self::SignedOutBySupport => NotificationKind::SignedOutBySupport,
+            Self::CompromiseReported => NotificationKind::CompromiseReported,
+            Self::PasskeyCopied => NotificationKind::PasskeyCopied,
+            Self::SignInRefused => NotificationKind::SignInRefused,
+            Self::Announcement { .. } => NotificationKind::Announcement,
+            Self::Message { .. } => NotificationKind::Message,
+            Self::AlertRaised { .. } => NotificationKind::AlertRaised,
+        }
+    }
+
     /// Whose inbox it goes to.
     #[must_use]
     #[deny(clippy::wildcard_enum_match_arm)]

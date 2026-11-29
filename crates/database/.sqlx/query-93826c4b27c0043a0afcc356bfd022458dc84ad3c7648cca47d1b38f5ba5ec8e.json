@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO deliveries (id, channel, destination, recipient, payload, status)\n        VALUES ($1, 'email', 'a newer release''s', '{\"account\": 1}', '{\"type\": \"later\"}', 'pending')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "93826c4b27c0043a0afcc356bfd022458dc84ad3c7648cca47d1b38f5ba5ec8e"
+}

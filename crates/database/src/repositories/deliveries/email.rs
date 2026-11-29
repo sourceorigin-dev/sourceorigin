@@ -14,6 +14,7 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use sourceorigin_common::{
     EmailId, Handle, NotificationId, RecoveryId, UserId,
+    admin::DeliveryChannel,
     events::DomainEvent,
     notifications::{Addressees, Notification, NotificationAction},
 };
@@ -167,7 +168,7 @@ impl EmailMessage {
 }
 
 impl Channel for Email {
-    const NAME: &'static str = "email";
+    const NAME: &'static str = DeliveryChannel::Email.as_str();
     type Recipient = UserId;
     type Payload = EmailMessage;
 

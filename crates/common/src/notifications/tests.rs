@@ -96,6 +96,68 @@ fn notifications_serialize_by_kind() {
     assert_eq!(unit, serde_json::json!({ "kind": "email_removed" }));
 }
 
+/// A list of deliveries names the notification an email delivers by the `kind`
+/// it reads from the stored payload: each notification's [`Notification::kind`]
+/// is that stored spelling, and together they are every kind but `Other`.
+#[test]
+fn a_notification_s_kind_is_the_one_it_is_stored_under() {
+    use crate::{AlertId, AnnouncementId, Provider, admin::NotificationKind};
+    let (title, text) = ("Subject".to_owned(), "Text".to_owned());
+    let provider = Provider::GitHub;
+    let every = [
+        Notification::PrimaryEmailChanged,
+        Notification::EmailRemoved,
+        Notification::AccountSecured { kept: false },
+        Notification::Recovered,
+        Notification::RecoveryUndone,
+        Notification::HandleChanged,
+        Notification::DisplayNameChanged,
+        Notification::PasskeyRenamed,
+        Notification::PictureRemoved,
+        Notification::AccountDisabled,
+        Notification::AccountEnabled,
+        Notification::DeletionScheduled {
+            purge_after: chrono::Utc::now(),
+        },
+        Notification::AccountRestored,
+        Notification::NewDeviceSignIn,
+        Notification::AppAuthorized,
+        Notification::DeviceApproved,
+        Notification::PasskeyAdded,
+        Notification::PasskeyRemoved,
+        Notification::IdentityLinked { provider },
+        Notification::IdentityUnlinked { provider },
+        Notification::EmailAdded { provider: None },
+        Notification::TokenReused,
+        Notification::RecoveryStarted,
+        Notification::SignedOutBySupport,
+        Notification::CompromiseReported,
+        Notification::PasskeyCopied,
+        Notification::SignInRefused,
+        Notification::Announcement {
+            announcement_id: AnnouncementId::new(),
+            title: title.clone(),
+            text: text.clone(),
+        },
+        Notification::Message {
+            title: title.clone(),
+            text: text.clone(),
+        },
+        Notification::AlertRaised {
+            alert_id: AlertId::new(),
+            title,
+            text,
+        },
+    ];
+    for notification in &every {
+        let stored = serde_json::to_value(notification).expect("serializes");
+        assert_eq!(stored["kind"], notification.kind().as_str());
+    }
+    let mut kinds: Vec<_> = every.iter().map(Notification::kind).collect();
+    kinds.push(NotificationKind::Other);
+    assert_eq!(kinds, NotificationKind::ALL);
+}
+
 /// Each alerting event, as its actor causes it, with the notification it gives.
 #[expect(
     clippy::too_many_lines,

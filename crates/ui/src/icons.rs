@@ -95,6 +95,8 @@ pub enum Icon {
     Info,
     /// Copying a value to the clipboard.
     Copy,
+    /// Trying again: an arrow turning back on itself.
+    Retry,
 }
 
 impl Icon {
@@ -174,6 +176,7 @@ impl Icon {
             Self::Lock => &["M3.5 7.5h9v6h-9z", "M5.5 7.5v-2a2.5 2.5 0 015 0v2"],
             Self::Info => &["M14 8A6 6 0 112 8a6 6 0 0112 0z", "M8 7.5V11M8 5v.3"],
             Self::Copy => &["M6 6h7.5v7.5H6z", "M10 6V2.5H2.5V10H6"],
+            Self::Retry => &["M13 8a5 5 0 11-1.5-3.5", "M13.5 2v3h-3"],
             Self::At => &[
                 "M10.5 8a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z",
                 "M10.5 8v1a2 2 0 004 0V8a6.5 6.5 0 10-2.5 5.1",
