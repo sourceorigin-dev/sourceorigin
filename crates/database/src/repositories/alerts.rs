@@ -141,8 +141,7 @@ impl AlertRepository<'_> {
     /// Returns [`DatabaseError`] if it cannot be serialized or written, such as
     /// while an alert of its kind is current.
     pub async fn raise(&mut self, alert: &Alert) -> Result<AlertId, DatabaseError> {
-        let payload = serde_json::to_value(alert)
-            .map_err(|error| DatabaseError::Operation(Box::new(error)))?;
+        let payload = serde_json::to_value(alert).map_err(DatabaseError::operation)?;
         let id = AlertId::new();
         run!(
             self,

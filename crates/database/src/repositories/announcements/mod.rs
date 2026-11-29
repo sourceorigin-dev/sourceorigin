@@ -243,8 +243,7 @@ impl AnnouncementRepository<'_> {
             title: sent.subject,
             text: sent.body,
         };
-        let payload = serde_json::to_value(&notification)
-            .map_err(|error| DatabaseError::Operation(Box::new(error)))?;
+        let payload = serde_json::to_value(&notification).map_err(DatabaseError::operation)?;
         run!(
             self,
             execute,

@@ -369,7 +369,7 @@ impl EventRepository<'_> {
         subject: Option<UserId>,
         event: &DomainEvent,
     ) -> Result<EventId, DatabaseError> {
-        let serialization = |error| DatabaseError::Operation(Box::new(error));
+        let serialization = DatabaseError::operation;
         let TaggedEvent { kind, mut data } =
             serde_json::from_value(serde_json::to_value(event).map_err(serialization)?)
                 .map_err(serialization)?;

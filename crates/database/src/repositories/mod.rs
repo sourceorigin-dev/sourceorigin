@@ -442,7 +442,7 @@ impl Unsigned {
     /// Returns [`DatabaseError::Operation`](DatabaseError::Operation) for a
     /// value above `i64::MAX`, which no stored value reaches.
     fn bind(value: u64) -> Result<i64, DatabaseError> {
-        i64::try_from(value).map_err(|error| DatabaseError::Operation(Box::new(error)))
+        i64::try_from(value).map_err(DatabaseError::operation)
     }
 }
 

@@ -206,12 +206,12 @@ async fn oauth_failures_preserve_sources_and_statuses() {
     use crate::security::Explanation;
     use axum::response::IntoResponse;
     use std::error::Error;
-    let error = OAuthError::from(sourceorigin_repository::DatabaseError::Operation(Box::new(
-        std::io::Error::other("internal diagnostic"),
-    )));
+    let error = OAuthError::from(sourceorigin_repository::DatabaseError::operation(
+        u8::try_from(-1_i32).expect_err("out of range"),
+    ));
     assert_eq!(
         error.source().expect("internal source").to_string(),
-        "internal diagnostic"
+        "number too small to fit in target type"
     );
     let response = error.into_response();
     assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);

@@ -25,7 +25,7 @@ mod transaction;
 
 pub use connection::{Database, DatabaseConfig, RuntimeRole};
 pub(crate) use connection::{Limit, Scope};
-pub use error::{DatabaseConnectionError, DatabaseError, DecodeFailure};
+pub use error::{DatabaseConnectionError, DatabaseError, DecodeFailure, OperationError};
 pub use exclusive::{ExclusiveConnection, LockKey};
 pub use inventory::{Holds, Table};
 #[cfg(any(test, feature = "test-util"))]
