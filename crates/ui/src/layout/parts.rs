@@ -20,12 +20,6 @@ pub(crate) trait Label: Copy + PartialEq + Send + Sync + 'static {
 
     /// The link's text.
     fn label(self) -> &'static str;
-
-    /// Whether its page needs the dashboard's passkey confirmation, which it
-    /// asks for on auth's handoff page before it shows.
-    fn confirms_first(self) -> bool {
-        false
-    }
 }
 
 /// Where a list's page stands, and the links to the pages before and after it.
@@ -318,8 +312,7 @@ pub(crate) async fn private_address<'a>(
 }
 
 /// The navigation named `label`, of `class`, linking each of `links` to its URL,
-/// `current` among them, whose link is marked [`Label::CURRENT`], and marked
-/// `data-confirm-first` when [`Label::confirms_first`].
+/// `current` among them, whose link is marked [`Label::CURRENT`].
 #[component]
 pub(crate) async fn navigation<'a, T: Label>(
     /// What the navigation is named for assistive technology.
@@ -334,7 +327,7 @@ pub(crate) async fn navigation<'a, T: Label>(
     Ok(view! {
         <nav class=(class) aria-label=(label)>
             for (link, href) in links {
-                <a href=(*href) aria-current=((*link == current).then_some(T::CURRENT)) data-confirm-first=(link.confirms_first())>(link.label())</a>
+                <a href=(*href) aria-current=((*link == current).then_some(T::CURRENT))>(link.label())</a>
             }
         </nav>
     })

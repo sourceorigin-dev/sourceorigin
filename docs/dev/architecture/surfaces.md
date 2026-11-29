@@ -260,13 +260,15 @@ owner is an `AccountService` operation: a change takes a `Subject`, the account 
 who acts on it, and a read a `Viewer`, the account and who reads it. The owner's
 settings pages run them as the owner of the session cookie, the only way to act as
 an owner. The `auth-service account <user> …`
-command runs them as the operator at the terminal, and the dashboard's display
-name, sign-in methods, profile picture, email addresses, connected apps,
-security history and notifications pages call them in-process as an
-administrator, rendering the owner's own settings sections without what adds a
-way in, and asking for a reason with each change. The account page's **Revoke**
-and **Revoke all** sign its sessions out the same way, through the
-dashboard's own reason page. All run the same safety
+command runs them as the operator at the terminal, and the dashboard's page of
+an account calls them in-process as an administrator: it renders the owner's
+own settings sections for the profile, passkeys, social sign-in, email
+addresses and connected apps, without what adds a way in, and each row's change
+asks for a reason. Showing the page, or a row's form, needs no passkey
+confirmation; posting a change does. The account's security history and
+notifications are pages of their own, which the account's page links. The
+account page's **Revoke** and **Revoke all** sign its sessions out the same
+way, through the dashboard's own reason page. All run the same safety
 rules: for example, one active passkey always remains, whoever removes the
 others.
 
@@ -390,8 +392,8 @@ a circle, as apps show it, to drag and zoom; the form sends the square under the
 circle in the image's upright pixels (`crop_x`, `crop_y`, `crop_size`), and
 without the script auth keeps the centred square. Administrators
 may view and remove it, with a reason, such as one that impersonates someone,
-but never set one; their Profile tab links the dashboard's own pages for the
-name and the handle.
+but never set one; the account's page on the dashboard shows the same card,
+whose pencils link the dashboard's own pages for the name and the handle.
 
 - **One upload at a time.** Each replica has one turn to take an upload and
   decode it (`DecodeTurn`), which an upload takes before auth reads any of it:

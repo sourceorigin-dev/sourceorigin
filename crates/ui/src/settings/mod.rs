@@ -42,13 +42,9 @@ pub use timeline::{HistoryChange, HistoryPage, HistoryRow, HistoryState, Holding
 use crate::{
     form::Query,
     icons::Icon,
-    layout::{Destination, Label, Searchable, Spot, navigation},
+    layout::{Destination, Label, Searchable, Spot},
 };
 use sourceorigin_common::events::{Browser, Platform, UserAgentFamily};
-use topcoat::{
-    Result,
-    view::{View, component, view},
-};
 
 /// Whom a settings section serves, which decides what it offers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -69,6 +65,9 @@ pub enum Audience<'a> {
         /// row's form shows again; empty otherwise.
         reason: &'a str,
     },
+    /// An administrator reading an account the dashboard may not change,
+    /// another administrator's or their own: nothing is offered.
+    Reader,
 }
 
 impl<'a> Audience<'a> {
@@ -82,8 +81,13 @@ impl<'a> Audience<'a> {
     pub(crate) const fn asks_reason(self) -> Option<&'a str> {
         match self {
             Self::Administrator { reason } => Some(reason),
-            Self::Owner { .. } => None,
+            Self::Owner { .. } | Self::Reader => None,
         }
+    }
+
+    /// Whether a section offers its changes: to everyone but a reader.
+    pub(crate) const fn changes(self) -> bool {
+        !matches!(self, Self::Reader)
     }
 
     /// Whether it is the owner: it may add a way in or an address, and report a
@@ -155,16 +159,6 @@ impl Label for Tab {
     /// [`Tab::label`].
     fn label(self) -> &'static str {
         Self::label(self)
-    }
-
-    /// The tabs an administrator changes, whose pages confirm first: all those
-    /// [`settings_tabs`] shows but the history and the inbox, which they only
-    /// read.
-    fn confirms_first(self) -> bool {
-        matches!(
-            self,
-            Self::SignIn | Self::Profile | Self::Emails | Self::Apps
-        )
     }
 }
 
@@ -375,20 +369,6 @@ impl Part {
             ),
         }
     }
-}
-
-/// The settings pages an administrator changes for an account, as tabs within
-/// the account's page: `current` among them, linking each tab's page in `tabs`.
-#[component]
-pub async fn settings_tabs<'a>(
-    /// The tabs, with where each is.
-    tabs: &'a [(Tab, &'a str)],
-    /// The tab shown.
-    current: Tab,
-) -> Result<impl View> {
-    Ok(view! {
-        navigation(label: "Account settings", class: "tabs", links: tabs, current: current)
-    })
 }
 
 /// A device's name, from the browser and platform it signed in with, e.g.

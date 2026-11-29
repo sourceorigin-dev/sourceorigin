@@ -158,25 +158,31 @@ Then:
 
 ## 6. Add it to the dashboard
 
-The account's dashboard pages are in `apps/auth-service/src/web/admin/settings.rs`,
-one per settings tab. Each renders the owner's own `sourceorigin-ui` section with
-`Audience::Administrator`, and posts the owner's change with a reason:
+The dashboard shows an account on one page, `user_page` in
+`crates/ui/src/admin/users.rs`, which renders the owner's own `sourceorigin-ui`
+sections with `Audience::Administrator`, or `Audience::Reader` for an
+administrator's account. Each section has an address under the account's, in
+`apps/auth-service/src/web/admin/settings.rs`: its `GET` shows the account's page
+with the row its query opens, and its `POST` makes the owner's change with a
+reason:
 
 ```rust
-let (admin, user) = App::settings(cx).await?;
+let (admin, user) = App::section(cx).await?;
 let form = App::posted::<Administered<ConnectedAppChange>>(cx, body).await?;
-let refused = App::submit(cx, form, App::here(cx), |posted| async move {
-    let subject = App::subject(user, admin, posted.reason)?;
+let done = App::account(cx, user);
+let refused = App::submit_reason(cx, form, done, |change, reason| async move {
+    let subject = App::subject(user, admin, reason);
     // Call the service with `subject`, mapping its error with `Refusal::from`.
 })
 .await?;
 ```
 
-Reads take `App::viewer(user, admin)`, and the page ends with
-`App::settings_page`. A new tab is mounted with `.route(settings::…)` in
-`AdminApplication::routes` (`web/admin/mod.rs`), and linked from
-the tab list in `App::settings_page` and from the account's page in
-`web/admin/users.rs`.
+It ends with `App::account_page` (`web/admin/users.rs`), which reads what the
+page shows, with the section's open row in its `AccountRows`. A new section is
+mounted with `.route(settings::…)` in `AdminApplication::routes`
+(`web/admin/mod.rs`), gets its address in `AccountLinks`, and is added to
+`user_page`. A page that only reads, as the security history does, takes
+`App::viewer(user, admin)` and ends with `App::reading`.
 
 ## 7. Add it to the data export
 

@@ -67,8 +67,8 @@ pub use recoveries::{RecoveryKey, RecoveryRow, recovery_list};
 pub use resources::{AdminResourceRow, ResourcePage, resource_list, resource_page};
 pub use traces::{Millis, TraceCut, TraceLog, TracePage, TraceReport, TraceSpan, admin_trace};
 pub use users::{
-    AccountPages, MessageIntent, MessagePreview, MessageUser, SessionRow, UserRow, UserSearch,
-    message_page, user_page, user_search,
+    AccountLinks, AccountPages, AccountRows, AccountView, MessageIntent, MessagePreview,
+    MessageUser, SessionRow, UserRow, UserSearch, message_page, user_page, user_search,
 };
 
 use crate::{
@@ -79,7 +79,6 @@ use crate::{
         Crumb, Destination, Health, Label, NavGroup, NavItem, Policies, Preferences, Search,
         SearchPage, Searchable, Shell, Shortcut, Spot, Who, alert_notice, page_head, shell,
     },
-    settings::{Tab as SettingsTab, settings_tabs},
 };
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -1243,37 +1242,29 @@ pub(crate) async fn confirm<'a>(
     })
 }
 
-/// An account's settings tab, as an administrator changes them: headed by the
-/// `account` it belongs to, if found, and the tab, with the account's ID below,
-/// then the `tabs`, `current` among them, why the change just posted was
-/// refused, if it was, and the tab's section as `child`.
+/// A page of its own under an account, which an administrator only reads, its
+/// security history or its inbox: headed by the `account` it belongs to, if
+/// found, and what the page is, its `title`, with the account's ID below, then
+/// the page as `child`.
 #[component]
 pub async fn account_settings<'a>(
     #[into]
     #[default]
-    /// The account the tab belongs to, if it was found.
+    /// The account the page belongs to, if it was found.
     account: Option<Target<'a>>,
-    /// The settings tabs, with where each is.
-    tabs: &'a [(SettingsTab, &'a str)],
-    /// The tab shown.
-    current: SettingsTab,
-    #[into]
-    #[default]
-    /// Why the last attempt was refused, if it was.
-    refusal: Option<&'a str>,
-    /// The tab's content.
+    /// What the page is.
+    title: &'a str,
+    /// The page's content.
     child: Child<'_>,
 ) -> Result<impl View> {
     Ok(view! {
         page_head(
             title: account.map_or_else(
-                || current.label().to_owned(),
-                |account| format!("{} · {}", account.name, current.label()),
+                || title.to_owned(),
+                |account| format!("{} · {title}", account.name),
             ),
             lead: account.and_then(|account| account.id).map(str::to_owned),
         )
-        settings_tabs(tabs: tabs, current: current)
-        alert_notice(message: refusal)
         (child)
     })
 }

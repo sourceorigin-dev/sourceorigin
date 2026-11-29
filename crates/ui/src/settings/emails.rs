@@ -50,9 +50,9 @@ pub struct EmailsState {
     /// that dialog.
     #[serde(skip)]
     pub adding: Option<String>,
-    /// The address a refused change of the primary asked for, whose form alone
-    /// keeps the reason typed.
-    #[serde(skip)]
+    /// The address about to become the primary one, whose row an administrator
+    /// opens to say why.
+    #[serde(rename = "primary")]
     pub making_primary: Option<EmailId>,
 }
 
@@ -124,7 +124,10 @@ pub async fn addresses<'a>(
         }
         <section class="card" aria-labelledby=(Part::Addresses.id())>
             <header>
-                <h2 id=(Part::Addresses.id())>"Your addresses " <span class="count">(emails.len().to_string())</span></h2>
+                <h2 id=(Part::Addresses.id())>
+                    (if audience.owns() { "Your addresses " } else { "Email addresses " })
+                    <span class="count">(emails.len().to_string())</span>
+                </h2>
                 if audience.owns() && sends {
                     dialog_button(id: ADD_DIALOG, kind: Icon::Plus, name: "Add an address", class: "tip-end")
                 } else if audience.owns() {
@@ -146,7 +149,9 @@ pub async fn addresses<'a>(
                 }
             </ul>
             if emails.is_empty() {
-                <p class="empty">"Add an address so SourceOrigin can tell you about changes to your account."</p>
+                <p class="empty">
+                    (if audience.owns() { "Add an address so SourceOrigin can tell you about changes to your account." } else { "No email address." })
+                </p>
             }
         </section>
         if audience.owns() && sends {
@@ -177,7 +182,9 @@ pub async fn addresses<'a>(
 /// One address of [`addresses`]: its status and changes, and its removal row when
 /// `state` opens it, which takes the focus. The primary address can be removed only
 /// while no other verified one is `replaceable` with it, and an unverified one sent
-/// a new link only when SourceOrigin `sends` email.
+/// a new link only when SourceOrigin `sends` email. The owner makes a verified
+/// address primary from its row; an administrator opens the row first, to say
+/// why. A reader gets no change.
 #[component]
 async fn address_row<'a>(
     /// Where the page is, which its changes post to.
@@ -196,13 +203,18 @@ async fn address_row<'a>(
     let id = email.id;
     let address = email.address;
     let blocked = email.primary && replaceable;
+    let promotable = email.verified && !email.primary;
     Ok(view! {
-        if state.removing == Some(id) {
+        if state.removing == Some(id) && audience.changes() {
             <li class="open">
                 <p tabindex="-1" autofocus="">
                     (format!("Remove {address}?"))
                     if email.primary {
-                        " SourceOrigin will no longer be able to email you security notices."
+                        (if audience.owns() {
+                            " SourceOrigin will no longer be able to email you security notices."
+                        } else {
+                            " SourceOrigin will no longer be able to email the owner security notices."
+                        })
                     }
                 </p>
                 change_form(
@@ -212,6 +224,17 @@ async fn address_row<'a>(
                     class: "danger",
                     confirm: audience.confirms(),
                     reason: audience.asks_reason(),
+                    cancel: page.to_owned(),
+                )
+            </li>
+        } else if let Some(reason) = audience.asks_reason().filter(|_| state.making_primary == Some(id) && promotable) {
+            <li class="open">
+                <p tabindex="-1" autofocus="">(format!("Make {address} the primary address? Security notices go to it, and apps receive it."))</p>
+                change_form(
+                    action: page,
+                    change: EmailChange::Primary { id },
+                    label: "Make primary",
+                    reason: reason,
                     cancel: page.to_owned(),
                 )
             </li>
@@ -229,10 +252,10 @@ async fn address_row<'a>(
                     if email.primary {
                         <small>"Receives security notices"</small>
                     } else if !email.verified {
-                        <small>"Open the link we sent to confirm it"</small>
+                        <small>(if audience.owns() { "Open the link we sent to confirm it" } else { "Its confirmation link was not opened yet" })</small>
                     }
                 </div>
-                if email.verified && !email.primary {
+                if promotable && audience.owns() {
                     change_form(
                         action: page,
                         change: EmailChange::Primary { id },
@@ -240,11 +263,14 @@ async fn address_row<'a>(
                         class: "secondary small",
                         aria_label: format!("Make primary {address}"),
                         confirm: audience.confirms(),
-                        reason: if state.making_primary == Some(id) {
-                            audience.asks_reason()
-                        } else {
-                            audience.asks_reason().map(|_| "")
-                        },
+                    )
+                } else if promotable && audience.changes() {
+                    open(
+                        page: page,
+                        opens: EmailsState { making_primary: Some(id), ..EmailsState::default() },
+                        label: "Make primary",
+                        aria_label: format!("Make primary {address}"),
+                        secondary: true,
                     )
                 }
                 if sends && !email.verified && audience.owns() {
@@ -257,16 +283,18 @@ async fn address_row<'a>(
                         confirm: audience.confirms(),
                     )
                 }
-                open(
-                    page: page,
-                    opens: EmailsState { removing: Some(id), ..EmailsState::default() },
-                    label: "Remove",
-                    glyph: Icon::Trash,
-                    tip: blocked.then_some("Make another address primary to remove it"),
-                    aria_label: format!("Remove {address}"),
-                    disabled: blocked,
-                    danger: true,
-                )
+                if audience.changes() {
+                    open(
+                        page: page,
+                        opens: EmailsState { removing: Some(id), ..EmailsState::default() },
+                        label: "Remove",
+                        glyph: Icon::Trash,
+                        tip: blocked.then_some("Make another address primary to remove it"),
+                        aria_label: format!("Remove {address}"),
+                        disabled: blocked,
+                        danger: true,
+                    )
+                }
             </li>
         }
     })

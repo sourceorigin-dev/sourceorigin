@@ -194,15 +194,23 @@ auth-service account alice apps remove <client-id> --reason "Impersonating app"
 auth-service account alice picture remove --reason "Impersonates someone"
 ```
 
-On the dashboard, open the account's pages for its display name, sign-in
-methods, profile picture, email addresses, connected apps, security history and
-notifications.
+On the dashboard, open the account. One page shows its profile, passkeys,
+social sign-in, email addresses, sessions, known browsers and connected apps,
+and you change each from its own row:
+
+1. Select the pencil or the bin at the end of the row, or **Make primary**,
+   **Unlink** or **Remove access**.
+2. Give the reason, and confirm with your passkey if the dashboard asks.
+
+Looking never asks for a passkey; a change asks when you make it. **Security
+history** and **Notifications**, above the account's recent events, open its
+history and its inbox as the owner sees them.
 
 Every change needs a reason, which the owner sees in their security history.
 You can view, change and remove, but never add a way to sign in or an address:
 see [what is shared](../architecture/surfaces.md#changing-an-account-on-its-owners-behalf).
 The dashboard never changes an administrator's account, while the command line
-may.
+may: it shows the account, yours included, to read only.
 
 ## Recover an account
 
@@ -279,7 +287,8 @@ or the account is disabled:
    auth-service user undo-recovery alice --reason "Owner confirmed by phone"
    ```
 
-   On the dashboard, open the account, select **Undo recovery**, and select
+   On the dashboard, open the account, select **Undo recovery**, which shows
+   only while a recovery can be undone, and select
    **Undo the recovery**.
 
 In probation, this removes the recovery's passkey, even the last one, withdraws
