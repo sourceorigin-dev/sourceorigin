@@ -192,12 +192,14 @@ impl AnnouncementRepository<'_> {
     ///
     /// # Errors
     ///
-    /// Returns [`DatabaseError`] if a statement fails.
+    /// Returns [`DatabaseError::OutsideTransaction`] outside a transaction, or
+    /// another [`DatabaseError`] if a statement fails.
     pub async fn send(
         &mut self,
         id: AnnouncementId,
         revision: u64,
     ) -> Result<Option<SentAnnouncement>, DatabaseError> {
+        self.executor.require_transaction()?;
         let sent = run!(
             self,
             fetch_optional,
@@ -380,11 +382,13 @@ impl AnnouncementRepository<'_> {
     ///
     /// # Errors
     ///
-    /// Returns [`DatabaseError`] if the query fails or a row is invalid.
+    /// Returns [`DatabaseError::OutsideTransaction`] outside a transaction, or
+    /// another [`DatabaseError`] if the query fails or a row is invalid.
     pub async fn mail_recipients(
         &mut self,
         id: AnnouncementId,
     ) -> Result<Vec<UserId>, DatabaseError> {
+        self.executor.require_transaction()?;
         run!(
             self,
             fetch_all,

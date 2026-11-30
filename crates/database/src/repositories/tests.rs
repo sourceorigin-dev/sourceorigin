@@ -4,7 +4,7 @@ use crate::{
     CodeRedemptionError, Database, DatabaseError, LockKey,
     repositories::{SessionRepository, UserRepository},
 };
-use sourceorigin_common::{ClientId, Handle, SessionId, TokenId, UserId};
+use sourceorigin_common::{AnnouncementId, ClientId, Handle, SessionId, TokenId, UserId};
 use sqlx::PgPool;
 
 /// A non-`UUIDv7` ID and JSON outside its record's type both fail decoding as
@@ -90,6 +90,7 @@ async fn row_locks_need_a_transaction() {
         pool: PgPool::connect_lazy("postgres://127.0.0.1:1/none").expect("lazy pool"),
     };
     let (user, session, token) = (UserId::new(), SessionId::new(), TokenId::new());
+    let announcement = AnnouncementId::new();
     let client: ClientId = "guard-test".parse().expect("client ID");
     macro_rules! refused {
         ($($operation:expr),+ $(,)?) => {$(
@@ -102,6 +103,9 @@ async fn row_locks_need_a_transaction() {
     }
     refused!(
         database.administrators().contains_for_share(user),
+        database.administrators().active(),
+        database.announcements().send(announcement, 1),
+        database.announcements().mail_recipients(announcement),
         database.audit().unsealed(1),
         database.deletions().purge(user),
         database.oidc().lock_client(&client),
