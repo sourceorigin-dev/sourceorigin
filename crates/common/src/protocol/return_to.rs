@@ -3,7 +3,7 @@
 //! `tests/sdk-vectors/return-to` pins it for every SDK.
 
 use super::constants::MAX_RETURN_TO_BYTES;
-use std::str::FromStr;
+use std::{borrow::Cow, str::FromStr};
 use thiserror::Error;
 
 /// A `return_to` path: same-origin and relative. It starts with one `/` (not `//`
@@ -24,7 +24,7 @@ use thiserror::Error;
 /// # Ok::<(), InvalidReturnTo>(())
 /// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ReturnTo(String);
+pub struct ReturnTo(Cow<'static, str>);
 
 /// Why a `return_to` is refused. Each message names the rule it breaks, as auth
 /// answers it. A path breaking several rules is refused for the first in this
@@ -54,10 +54,62 @@ pub enum InvalidReturnTo {
 }
 
 impl ReturnTo {
+    /// The site root, `/`.
+    pub const ROOT: Self = Self(Cow::Borrowed("/"));
+
+    /// A fixed `path`, if [`FromStr`] accepts it, checked in a `const`, so the
+    /// build fails on a path the code names that it refuses:
+    ///
+    /// ```
+    /// use sourceorigin_common::protocol::return_to::ReturnTo;
+    ///
+    /// const NOTES: ReturnTo = ReturnTo::from_static("/notes").expect("/notes is a path");
+    /// assert_eq!(NOTES.as_str(), "/notes");
+    /// assert!(ReturnTo::from_static("//evil.example").is_none());
+    /// ```
+    #[must_use]
+    pub const fn from_static(path: &'static str) -> Option<Self> {
+        match Self::check(path) {
+            Ok(()) => Some(Self(Cow::Borrowed(path))),
+            Err(_) => None,
+        }
+    }
+
     /// The path.
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
+    }
+
+    /// Returns the first rule `path` breaks, in the order [`InvalidReturnTo`] gives.
+    const fn check(path: &str) -> Result<(), InvalidReturnTo> {
+        let bytes = path.as_bytes();
+        if bytes.len() > MAX_RETURN_TO_BYTES {
+            return Err(InvalidReturnTo::TooLong(bytes.len()));
+        }
+        let (mut backslash, mut fragment, mut unprintable) = (false, false, false);
+        let mut index = 0;
+        while index < bytes.len() {
+            let byte = bytes[index];
+            backslash |= byte == b'\\';
+            fragment |= byte == b'#';
+            unprintable |= !byte.is_ascii_graphic();
+            index += 1;
+        }
+        if backslash {
+            return Err(InvalidReturnTo::Backslash);
+        }
+        if fragment {
+            return Err(InvalidReturnTo::Fragment);
+        }
+        if unprintable {
+            return Err(InvalidReturnTo::NotPrintableAscii);
+        }
+        match bytes {
+            [b'/', b'/', ..] => Err(InvalidReturnTo::ProtocolRelative),
+            [b'/', ..] => Ok(()),
+            _ => Err(InvalidReturnTo::NotAPath),
+        }
     }
 }
 
@@ -66,32 +118,15 @@ impl FromStr for ReturnTo {
     /// Accepts only same-origin relative paths, checking the rules in the order
     /// [`InvalidReturnTo`] gives.
     fn from_str(path: &str) -> Result<Self, Self::Err> {
-        if path.len() > MAX_RETURN_TO_BYTES {
-            return Err(InvalidReturnTo::TooLong(path.len()));
-        }
-        if path.contains('\\') {
-            return Err(InvalidReturnTo::Backslash);
-        }
-        if path.contains('#') {
-            return Err(InvalidReturnTo::Fragment);
-        }
-        if !path.bytes().all(|byte| byte.is_ascii_graphic()) {
-            return Err(InvalidReturnTo::NotPrintableAscii);
-        }
-        if path.starts_with("//") {
-            return Err(InvalidReturnTo::ProtocolRelative);
-        }
-        if !path.starts_with('/') {
-            return Err(InvalidReturnTo::NotAPath);
-        }
-        Ok(Self(path.to_owned()))
+        Self::check(path)?;
+        Ok(Self(Cow::Owned(path.to_owned())))
     }
 }
 
 impl From<ReturnTo> for String {
     /// The path.
     fn from(path: ReturnTo) -> Self {
-        path.0
+        path.0.into_owned()
     }
 }
 

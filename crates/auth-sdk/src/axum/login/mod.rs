@@ -93,7 +93,7 @@ impl CookieNames {
 /// ```
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
-pub struct ReturnTo(String);
+pub struct ReturnTo(return_to::ReturnTo);
 
 /// A `return_to` that is not a same-origin relative path. Its source names the
 /// rule the path breaks.
@@ -105,13 +105,13 @@ impl ReturnTo {
     /// The site root.
     #[must_use]
     pub fn root() -> Self {
-        Self("/".into())
+        Self(return_to::ReturnTo::ROOT)
     }
 
     /// The path.
     #[must_use]
     pub fn as_str(&self) -> &str {
-        &self.0
+        self.0.as_str()
     }
 }
 
@@ -119,9 +119,7 @@ impl FromStr for ReturnTo {
     type Err = InvalidReturnTo;
     /// Accepts only same-origin relative paths, by the rule auth shares.
     fn from_str(path: &str) -> Result<Self, Self::Err> {
-        path.parse::<return_to::ReturnTo>()
-            .map(|path| Self(path.into()))
-            .map_err(InvalidReturnTo)
+        path.parse().map(Self).map_err(InvalidReturnTo)
     }
 }
 
@@ -136,7 +134,7 @@ impl TryFrom<String> for ReturnTo {
 impl From<ReturnTo> for String {
     /// The path.
     fn from(path: ReturnTo) -> Self {
-        path.0
+        path.0.into()
     }
 }
 
@@ -189,10 +187,10 @@ impl FromStr for MountPath {
         let path: ReturnTo = path
             .parse()
             .map_err(|source| InvalidMountPath(Some(source)))?;
-        if path.0.contains(['?', '{', '}']) {
+        if path.as_str().contains(['?', '{', '}']) {
             return Err(InvalidMountPath(None));
         }
-        Ok(Self(path.0))
+        Ok(Self(path.into()))
     }
 }
 
