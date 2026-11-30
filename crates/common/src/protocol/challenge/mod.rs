@@ -135,14 +135,16 @@ impl AuthScheme {
 pub enum BearerCredentials<'a> {
     /// No bearer token: no header, or one of another scheme.
     Missing,
-    /// `Bearer` without a token, more than one header, or one that isn't UTF-8.
+    /// `Bearer` without a token, more than one header, or one holding a byte
+    /// other than visible ASCII, space or tab.
     Malformed,
     /// The token, to validate.
     Token(&'a str),
 }
 
 impl<'a> BearerCredentials<'a> {
-    /// Reads the bytes of every `Authorization` header a request sent.
+    /// Reads the bytes of every `Authorization` header a request sent. Spaces and
+    /// tabs around the token are dropped (RFC 9110 §5.6.3).
     pub fn read(values: impl IntoIterator<Item = &'a [u8]>) -> Self {
         let mut values = values.into_iter();
         let value = match (values.next(), values.next()) {
@@ -150,11 +152,18 @@ impl<'a> BearerCredentials<'a> {
             (Some(_), Some(_)) => return Self::Malformed,
             (Some(value), None) => value,
         };
-        let Ok(value) = std::str::from_utf8(value) else {
+        let visible = |byte| byte == b'\t' || (b' '..=b'~').contains(&byte);
+        let Some(value) = std::str::from_utf8(value)
+            .ok()
+            .filter(|value| value.bytes().all(visible))
+        else {
             return Self::Malformed;
         };
         let (scheme, token) = value.split_once(' ').unwrap_or((value, ""));
-        match (AuthScheme::Bearer.matches(scheme), token.trim()) {
+        match (
+            AuthScheme::Bearer.matches(scheme),
+            token.trim_matches([' ', '\t']),
+        ) {
             (false, _) => Self::Missing,
             (true, "") => Self::Malformed,
             (true, token) => Self::Token(token),

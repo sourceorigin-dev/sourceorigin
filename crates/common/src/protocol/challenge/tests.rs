@@ -79,3 +79,21 @@ fn authentication_schemes_allow_several_spaces() {
     assert_eq!(AuthScheme::Bearer.credentials("Bearer   a.B"), Some("a.B"));
     assert_eq!(AuthScheme::Basic.credentials("Basic  Zm9v"), Some("Zm9v"));
 }
+
+/// Reads only visible ASCII, spaces and tabs, as `HeaderValue::to_str` does, and
+/// trims only spaces and tabs around the token (RFC 9110 §5.6.3).
+#[test]
+fn bearer_credentials_refuse_bytes_outside_visible_ascii() {
+    let read = |value: &'static [u8]| BearerCredentials::read([value]);
+    assert_eq!(read(b"Bearer \ta.B\t "), BearerCredentials::Token("a.B"));
+    for value in [
+        "Bearer \u{a0}a.B\u{a0}".as_bytes(),
+        "Bearer \u{2003}a.B".as_bytes(),
+        "Basic \u{e9}".as_bytes(),
+        "B\u{e9}arer a.B".as_bytes(),
+        b"Bearer a.\xff",
+        b"Bearer a.B\x0b",
+    ] {
+        assert_eq!(read(value), BearerCredentials::Malformed, "{value:?}");
+    }
+}
