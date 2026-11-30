@@ -180,8 +180,9 @@ pub(super) async fn reserve(
   text: strings, IDs, `Checkbox` and text enums do, but numbers, and `Option`s
   that read an empty value as `None`, don't. A form with one declares its own
   `#[serde(default)] reason` instead, as the administrator grant's
-  `GrantForm` does. So do `CreateInvitation` and `ApproveOrigin`
-  (`sourceorigin_common::admin`) and `OperatorDraft`
+  `GrantForm` does. So do `CreateInvitation`
+  (`apps/auth-service/src/web/admin/invitations.rs`), `ApproveOrigin`
+  (`apps/auth-service/src/web/admin/origins.rs`) and `OperatorDraft`
   (`crates/ui/src/admin/clients.rs`), and the alert update's `UpdateForm`
   posts its reason as `note`.
 - `App::submit` makes the change, goes back to `back` once it is made, and
