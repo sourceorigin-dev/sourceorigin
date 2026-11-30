@@ -1848,7 +1848,7 @@ Options:
 Commands:
 
 - [`auth-service account apps list`](#auth-service-account-apps-list): List the apps, by name.
-- [`auth-service account apps remove`](#auth-service-account-apps-remove): Remove an app's access: its refresh grants end, the devices signed in to it with a code are signed out, and it asks for consent again. The account's other sessions stay signed in.
+- [`auth-service account apps remove`](#auth-service-account-apps-remove): Remove an app's access: its refresh grants end, the devices signed in to it with a code are signed out, and an untrusted app asks for consent again. The account's other sessions stay signed in.
 
 ## `auth-service account apps list`
 
@@ -1865,7 +1865,7 @@ Options:
 
 ## `auth-service account apps remove`
 
-Remove an app's access: its refresh grants end, the devices signed in to it with a code are signed out, and it asks for consent again. The account's other sessions stay signed in.
+Remove an app's access: its refresh grants end, the devices signed in to it with a code are signed out, and an untrusted app asks for consent again. The account's other sessions stay signed in.
 
 ```text
 auth-service account <USER> apps remove [OPTIONS] --reason <REASON> <CLIENT>

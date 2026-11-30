@@ -269,7 +269,7 @@ impl KeySet {
     /// kept, and fails with [`KeyError::UnusableKey`] when a token names it.
     ///
     /// # Errors
-    /// Fails when the document is not a key set, or two usable keys share a `kid`.
+    /// Fails when the document is not a key set, or two keys it keeps share a `kid`.
     pub fn parse(document: &[u8]) -> Result<Self, KeyError> {
         let set: JwkSet<serde_json::Value> =
             serde_json::from_slice(document).map_err(KeyError::InvalidDocument)?;

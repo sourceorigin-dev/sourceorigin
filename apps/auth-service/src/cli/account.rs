@@ -116,7 +116,7 @@ enum Name {
     /// refresh the profile.
     Set {
         /// The new name.
-        #[arg(help = format!("The new name: 1 to {MAX_NAME_CHARS} characters, without control characters."))]
+        #[arg(help = format!("The new name: 1 to {MAX_NAME_CHARS} characters, without control characters"))]
         name: String,
         /// Why.
         #[command(flatten)]
@@ -231,8 +231,8 @@ enum Apps {
     /// List the apps, by name.
     List,
     /// Remove an app's access: its refresh grants end, the devices signed in to
-    /// it with a code are signed out, and it asks for consent again. The
-    /// account's other sessions stay signed in.
+    /// it with a code are signed out, and an untrusted app asks for consent
+    /// again. The account's other sessions stay signed in.
     Remove {
         /// The app's client ID, as `list` shows it.
         client: ClientId,
