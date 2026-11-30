@@ -18,7 +18,9 @@ use sourceorigin_common::protocol::{
 pub use sourceorigin_crypto::KeyDefect;
 use sourceorigin_crypto::{Compact, Rs256VerifyingKey, VerifyError};
 use std::{
+    convert::Infallible,
     fmt,
+    str::FromStr,
     sync::{Arc, Mutex, MutexGuard, PoisonError},
 };
 use thiserror::Error;
@@ -38,6 +40,24 @@ pub struct JwsHeader {
     /// even as `null`.
     #[serde(default, deserialize_with = "JwsHeader::present")]
     crit: Option<serde_json::Value>,
+}
+
+/// A JWS `typ` as it is compared: in lower case and without the `application/`
+/// prefix (RFC 7515 §4.1.9).
+#[derive(Debug, PartialEq, Eq)]
+struct MediaType(String);
+
+impl FromStr for MediaType {
+    type Err = Infallible;
+
+    /// Reads any `typ`, dropping the prefix when it has one.
+    fn from_str(typ: &str) -> Result<Self, Infallible> {
+        let typ = typ.to_ascii_lowercase();
+        Ok(Self(
+            typ.strip_prefix(MEDIA_TYPE_PREFIX)
+                .map_or_else(|| typ.clone(), str::to_owned),
+        ))
+    }
 }
 
 impl JwsHeader {
@@ -132,13 +152,8 @@ impl<'a> Jws<'a> {
     /// [`TokenError::WrongType`] otherwise.
     pub fn require_type(&self, expected: TokenType) -> Result<(), TokenError> {
         let found = self.header.typ.as_deref();
-        let matches = found.is_some_and(|typ| {
-            let typ = typ
-                .get(..MEDIA_TYPE_PREFIX.len())
-                .filter(|prefix| prefix.eq_ignore_ascii_case(MEDIA_TYPE_PREFIX))
-                .map_or(typ, |_| &typ[MEDIA_TYPE_PREFIX.len()..]);
-            typ.eq_ignore_ascii_case(expected.as_str())
-        });
+        let matches =
+            found.is_some_and(|typ| typ.parse::<MediaType>() == expected.as_str().parse());
         if matches {
             Ok(())
         } else {

@@ -171,7 +171,7 @@ impl<'a> Release<'a> {
                 .git(&["log", "--first-parent", "--reverse", "--format=%s", &range])?;
         let mut sections = Section::ALL.map(|section| (section, String::new()));
         for subject in log.lines() {
-            let (section, line) = Section::of(subject);
+            let (section, line) = Section::parse_subject(subject);
             writeln!(sections[section as usize].1, "- {line}")?;
         }
         for (section, lines) in sections.iter().filter(|(_, lines)| !lines.is_empty()) {
@@ -262,7 +262,7 @@ impl Section {
     /// The section a pull request's title goes in, and its line there: the title
     /// without its type, led by its scope in bold, such as
     /// `**sdk:** cookie keys accept hex (#502)`.
-    fn of(subject: &str) -> (Self, String) {
+    fn parse_subject(subject: &str) -> (Self, String) {
         let parsed = subject.split_once(": ").and_then(|(head, description)| {
             let (head, breaking) = head
                 .strip_suffix('!')
@@ -312,7 +312,7 @@ mod tests {
             ("add AGENTS.md", "Other changes", "add AGENTS.md"),
             ("Merge: things", "Other changes", "Merge: things"),
         ] {
-            let (section, written) = Section::of(subject);
+            let (section, written) = Section::parse_subject(subject);
             let grouped = (section.title(), written.as_str());
             assert_eq!(grouped, (title, line), "{subject}");
         }
