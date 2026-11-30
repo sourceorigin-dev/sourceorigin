@@ -42,7 +42,30 @@ impl Channel for Invitation {
                     payload: (),
                 }]
             }
-            _ => Vec::new(),
+            DomainEvent::Account(_)
+            | DomainEvent::Session(_)
+            | DomainEvent::Passkey(_)
+            | DomainEvent::Identity(_)
+            | DomainEvent::Email(_)
+            | DomainEvent::Grant(_)
+            | DomainEvent::Invitation(
+                InvitationEvent::Created { .. }
+                | InvitationEvent::Redeemed { .. }
+                | InvitationEvent::Revoked { .. },
+            )
+            | DomainEvent::Administrator(_)
+            | DomainEvent::Profile(_)
+            | DomainEvent::Handle(_)
+            | DomainEvent::Client(_)
+            | DomainEvent::Resource(_)
+            | DomainEvent::Recovery(_)
+            | DomainEvent::Delivery(_)
+            | DomainEvent::RelatedOrigin(_)
+            | DomainEvent::Audit(_)
+            | DomainEvent::Messaging(_)
+            | DomainEvent::Alert(_)
+            | DomainEvent::NotificationPreference(_)
+            | DomainEvent::SigningKey(_) => Vec::new(),
         };
         std::future::ready(Ok(deliveries))
     }
