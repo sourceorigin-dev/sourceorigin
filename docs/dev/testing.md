@@ -9,10 +9,11 @@ to write for a change, and what CI checks for you.
 just validate
 ```
 
-`just` alone runs the same recipe. It formats the code, runs Clippy and ESLint,
-looks for unused code and dependencies, type-checks Rust and TypeScript, runs the
-Rust unit tests and the TypeScript SDK's tests, builds the Rust docs, runs the doc
-tests and audits the dependencies. It needs no database and no browser.
+`just` alone runs the same recipe. It formats the code, runs Clippy, the
+standard's Dylint lints and ESLint, looks for unused code and dependencies,
+type-checks Rust and TypeScript, runs the Rust unit tests and the TypeScript
+SDK's tests, builds the Rust docs, runs the doc tests and audits the
+dependencies. It needs no database and no browser.
 
 Then run the layers your change can affect: `just db test` when it touches SQL,
 migrations or code that reads and writes the database, and the browser suite when
@@ -233,7 +234,7 @@ expressions included.
 | Formatting, lints, the engineering standard's rules, unused code, type checks, unit tests, Rust docs, doc tests and audits | `just validate` |
 | CI's quick checks, for only what changed since the merge base with `origin/main` | `just check-changed` |
 | Format, or check formatting | `just fmt` / `just fmt-check` |
-| Clippy and ESLint with warnings denied, and `publint` and `attw` on the built TypeScript SDK | `just lint` (`just rust lint` / `just web lint`) |
+| Clippy, the standard's Dylint lints and ESLint with warnings denied, and `publint` and `attw` on the built TypeScript SDK | `just lint` (`just rust lint` / `just web lint`) |
 | The engineering standard's rules, from the `sourceorigin-standard` crate; `cargo xtask standard --fix` makes their mechanical fixes | `just standard` |
 | Unused Rust dependencies (cargo-machete), and unused web files, exports and dependencies (knip) | `just unused` (`just rust unused` / `just web unused`) |
 | Type-check Rust, and TypeScript with the pages' scripts | `just check` (`just rust check` / `just web check`) |
@@ -308,9 +309,9 @@ merge queue start from, since GitHub lets every branch read `main`'s caches:
 - The jobs that restore a Rust cache build only when no cache is saved under
   their current key, as after a dependency or toolchain change, or after GitHub
   evicts an unused cache. Then they build without testing. `package` and
-  `msrv` run as usual, since they only build. `rust-lint` runs Clippy and
-  rustdoc, and compiles the doc tests without running them. `rust` runs
-  `just coverage-build` and `just db check`, `e2e` builds the binaries without
+  `msrv` run as usual, since they only build. `rust-lint` runs Clippy, the
+  Dylint lints and rustdoc, and compiles the doc tests without running them.
+  `rust` runs `just coverage-build` and `just db check`, `e2e` builds the binaries without
   starting the browser suite, and `infra` installs piquelctl without checking
   the manifests. `rust` and `e2e` start no Postgres, ClickHouse or Mailpit.
 

@@ -7,7 +7,9 @@ your changes on a preview.
 
 - [rustup](https://rustup.rs). It installs Rust stable, which
   `rust-toolchain.toml` selects, with rustfmt and Clippy, the first time you
-  build. CI and the deployment images build with stable too.
+  build. CI and the deployment images build with stable too. The standard's
+  Dylint lints, which `just lint` runs, build with the nightly their library
+  pins, which rustup installs the first time they run.
 - [just](https://just.systems) 1.42 or later. Every task runs through it.
 - Node 24 or later and pnpm, for the web tools and the TypeScript SDK. The
   workspace pins pnpm's version.
@@ -23,7 +25,7 @@ Then install the rest:
 
 ```console
 just install         # Prettier, ESLint, tsc, knip and Playwright
-just install-tools   # cargo-nextest, cargo-llvm-cov, cargo-deny, cargo-machete, cargo-semver-checks, sqlx-cli, mdBook and lychee
+just install-tools   # cargo-nextest, cargo-llvm-cov, cargo-deny, cargo-machete, cargo-semver-checks, cargo-dylint, dylint-link, sqlx-cli, mdBook and lychee
 ```
 
 Recipes are grouped into the `rust`, `web`, `db`, `auth`, `infra` and `docs`
