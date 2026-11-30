@@ -63,7 +63,8 @@ fn secrets_are_redacted() {
 /// Missing variables and parse failures name the setting without exposing its value.
 #[test]
 fn variable_errors_name_the_setting() {
-    let variable = Variable::new("SOURCEORIGIN_COMMON_TEST_ABSENT_5A3C");
+    let variable_name = "SOURCEORIGIN_COMMON_TEST_ABSENT_5A3C";
+    let variable = Variable::new(variable_name);
     assert_eq!(variable.optional().expect("optional"), None);
     assert!(!variable.flag(false).expect("default"));
     assert_eq!(variable.parse_or::<u32>("42").expect("default"), 42);
@@ -76,11 +77,17 @@ fn variable_errors_name_the_setting() {
     );
     let error = variable
         .secret_reference_from("hunter2")
-        .expect_err("not a reference")
-        .to_string();
-    assert!(error.contains(variable.name()), "{error}");
-    assert!(error.contains("env://NAME or file://PATH"), "{error}");
-    assert!(!error.contains("hunter2"), "{error}");
+        .expect_err("not a reference");
+    assert!(
+        matches!(error, ConfigurationError::MalformedReference { variable } if variable == variable_name),
+        "{error:?}"
+    );
+    assert_eq!(
+        error.to_string(),
+        "SOURCEORIGIN_COMMON_TEST_ABSENT_5A3C must be a secret reference, env://NAME or \
+         file://PATH without spaces, not the secret itself"
+    );
+    assert!(StdError::source(&error).is_none());
     let source = "not-an-integer".parse::<u32>().expect_err("integer");
     let error = variable.error("must be an integer", source);
     assert!(StdError::source(&error).is_some());
