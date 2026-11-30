@@ -115,8 +115,14 @@ with, and `authorization_steps`, how far each app's sign-ins get: `requested`,
 each time auth sends the browser to the `sign_in` or `consent` page (a reload
 of the page counts nothing), then `authorized` or `denied`, for the redirect
 flow and sign-ins on an app's own page alike. A device's sign-in with a code
-(the device authorization grant) counts no step, and a silent `prompt=none`
-check involves no person and counts nothing.
+(the device authorization grant, `oidc/device.rs`) counts the same steps:
+`requested` when the device asks for its codes, `consent` when the device page
+shows its person what it asks, each time the code is looked up, then the
+decision. Its `requested` takes its consent from the device's own request,
+which names no account, so a person who left usage statistics or whose browser
+sends Global Privacy Control still counts that one. It never counts `sign_in`,
+since the device page asks its person to sign in before it knows the app. A
+silent `prompt=none` check involves no person and counts nothing.
 
 It implements `Product` instead of `Signal`, and its `record` takes a
 `Consent`, so a product row can't be recorded without one. A `Consent` comes

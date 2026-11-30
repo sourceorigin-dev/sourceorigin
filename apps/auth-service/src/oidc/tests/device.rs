@@ -228,6 +228,74 @@ async fn a_refused_or_expired_device_code_says_so() {
     assert_eq!(page.status(), StatusCode::NOT_FOUND);
 }
 
+/// A device's sign-in counts its app's steps, as a browser's does, naming no
+/// account: its code requested, the request shown, then the decision.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn each_step_of_a_device_sign_in_is_counted() {
+    let analytics = sourceorigin_telemetry::analytics::AnalyticsCapture::start();
+    let flow = device_flow(false).await;
+    for decision in ["approve", "deny"] {
+        let started = flow.device_authorization(Scope::OpenId.as_str()).await;
+        let user_code = started["user_code"].as_str().expect("user code");
+        flow.device_page(user_code, None).await;
+        flow.device_page(user_code, Some(decision)).await;
+    }
+    let rows = analytics.rows("authorization_steps");
+    let steps: Vec<&str> = rows
+        .iter()
+        .map(|row| row["step"].as_str().expect("a step"))
+        .collect();
+    assert_eq!(
+        steps,
+        [
+            "requested",
+            "consent",
+            "authorized",
+            "requested",
+            "consent",
+            "denied"
+        ]
+    );
+    for row in &rows {
+        assert_eq!(row["client"], flow.client.id.as_str());
+        let columns: Vec<_> = row.as_object().expect("a row").keys().collect();
+        assert_eq!(columns, ["client", "step"]);
+    }
+}
+
+/// An account that left usage statistics counts only its device's request for
+/// a code, which comes from the device and names nobody.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn an_account_that_left_usage_statistics_counts_only_its_devices_request() {
+    let analytics = sourceorigin_telemetry::analytics::AnalyticsCapture::start();
+    let flow = device_flow(false).await;
+    let left = flow
+        .app
+        .database
+        .users()
+        .set_analytics_included(flow.user_id, false)
+        .await;
+    assert!(left.expect("left"));
+    let started = flow.device_authorization(Scope::OpenId.as_str()).await;
+    let user_code = started["user_code"].as_str().expect("user code");
+    for decision in [None, Some("approve")] {
+        let page = flow.device_page(user_code, decision).await;
+        assert_eq!(page.status(), StatusCode::OK);
+    }
+    let polled = flow
+        .poll(started["device_code"].as_str().expect("device code"))
+        .await;
+    assert_eq!(polled.status(), StatusCode::OK);
+    let rows = analytics.rows("authorization_steps");
+    let steps: Vec<&str> = rows
+        .iter()
+        .map(|row| row["step"].as_str().expect("a step"))
+        .collect();
+    assert_eq!(steps, ["requested"]);
+}
+
 /// Only a client registered for the device grant starts a device authorization,
 /// and only the client that started one polls it.
 #[tokio::test]

@@ -109,16 +109,19 @@ pub(crate) struct AuthorizationView {
 }
 
 sourceorigin_telemetry::signal! {
-    /// A step an authorization request passed, each time it did: how often
-    /// each app's sign-ins reach each step, so where people stop shows, never
-    /// whose. A silent `prompt=none` check involves no person and counts none.
+    /// A step an authorization request, or a device's, passed, each time it
+    /// did: how often each app's sign-ins reach each step, so where people stop
+    /// shows, never whose. A silent `prompt=none` check involves no person and
+    /// counts none; a device's sign-in counts no `sign_in`, since the device
+    /// page asks its person to sign in before it knows the app.
     pub(crate) product struct AuthorizationStep in "authorization_steps", kept 390 days, ordered by (client, step) {
         /// The app.
         pub(crate) client: ClientId,
-        /// An `AuthorizationStepKind`: `requested`, the app sent the browser here
-        /// or started a sign-in on its own page; `sign_in` and `consent`, auth
-        /// sent the browser to the sign-in or the consent page; `authorized`, the
-        /// app got its code; or `denied`, the person declined.
+        /// An `AuthorizationStepKind`: `requested`, the app sent the browser here,
+        /// started a sign-in on its own page, or a device of it asked for a code;
+        /// `sign_in` and `consent`, auth sent the browser to the sign-in or the
+        /// consent page, or showed what a device asks; `authorized`, the app got
+        /// its code or its device was approved; or `denied`, the person declined.
         pub(crate) step: &'static str,
     }
 }

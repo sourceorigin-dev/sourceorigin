@@ -110,10 +110,13 @@ impl Noise {
 pub(crate) struct DayOfTokens {
     /// The day's start, in seconds since the epoch.
     pub(crate) day: i64,
-    /// Those exchanging a sign-in's code.
-    pub(crate) exchanged: u32,
+    /// Those for a sign-in: a browser's code exchanged, or a device's code
+    /// redeemed.
+    pub(crate) signed_in: u32,
     /// Those refreshing a sign-in.
     pub(crate) refreshed: u32,
+    /// Those the app got for itself, with its own credentials.
+    pub(crate) own: u32,
 }
 
 period!(DayOfTokens, day, DAY, 30);
@@ -171,8 +174,9 @@ impl OwnedClient {
             analytics
                 .query(
                     "SELECT toInt64(toUnixTimestamp(toStartOfDay(time, 'UTC'))) AS day,
-                        toUInt32(countIf(grant_type = {exchange:String})) AS exchanged,
-                        toUInt32(countIf(grant_type = {refresh:String})) AS refreshed
+                        toUInt32(countIf(grant_type IN ({exchange:String}, {device:String}))) AS signed_in,
+                        toUInt32(countIf(grant_type = {refresh:String})) AS refreshed,
+                        toUInt32(countIf(grant_type = {own:String})) AS own
                     FROM tokens_issued
                     WHERE client = {client:String} AND time >= toDateTime({since:Int64}, 'UTC')
                         AND time < toDateTime({until:Int64}, 'UTC')
@@ -182,7 +186,9 @@ impl OwnedClient {
                 .param("since", since)
                 .param("until", until)
                 .param("exchange", GrantType::AuthorizationCode.as_str())
+                .param("device", GrantType::DeviceCode.as_str())
                 .param("refresh", GrantType::RefreshToken.as_str())
+                .param("own", GrantType::ClientCredentials.as_str())
                 .rows(),
         )?;
         Ok(AppInsights {
