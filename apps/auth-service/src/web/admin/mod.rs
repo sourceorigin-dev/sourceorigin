@@ -407,9 +407,9 @@ impl AdminApplication {
     }
 
     /// The change the top bar's search finds for `operation`, if it is one: one
-    /// that acts on no account or client, so its page is one. Every other
-    /// operation runs from the page of what it acts on, or is a tab's page,
-    /// which search finds instead.
+    /// whose page names nothing it acts on, so it is a page of its own. Every
+    /// other operation runs from the page of what it acts on, is a tab's page,
+    /// which search finds instead, or has no page.
     const fn search_action(operation: AdminOperation) -> Option<SearchAction> {
         type Op = AdminOperation;
         Some(match operation {

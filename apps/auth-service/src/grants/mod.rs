@@ -72,10 +72,10 @@ impl AccountService {
     /// lock: revokes its refresh grants, withdraws the consent, so it asks again before its next
     /// sign-in, expires its outstanding codes and the device codes approved for it that no device
     /// collected yet, and signs out the devices that signed in to it with a code, whose sessions
-    /// are its alone. Recorded as one `ConsentRevoked`, with the
-    /// reason of an administrator or operator who removes it. The owner needs no passkey
-    /// confirmation, since it only takes access away; access tokens already issued expire within
-    /// minutes.
+    /// are its alone. Recorded as one `SessionRevoked` per device signed out and one
+    /// `ConsentRevoked`, with the reason of an administrator or operator who removes it. The
+    /// owner needs no passkey confirmation, since it only takes access away; access tokens
+    /// already issued expire within minutes.
     pub(crate) async fn remove_app(
         &self,
         subject: &Subject,

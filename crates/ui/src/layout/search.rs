@@ -3,7 +3,8 @@
 //!
 //! The page holds every page and setting of its area as a result, which the
 //! search script ranks as the user types, with no request; it fetches the rest
-//! from the search's `suggest` URL, per keystroke, as groups of results that
+//! from the search's `suggest` URL once typing pauses, for a query of at least
+//! two characters it has no answer to yet, as groups of results that
 //! [`search_results`] renders on both sides. Without the script, the form goes to
 //! its `action` by `GET`, if it has one, and is hidden otherwise: the sidebar
 //! still reaches every page.

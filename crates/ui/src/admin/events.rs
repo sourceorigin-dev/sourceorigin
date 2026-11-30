@@ -568,14 +568,14 @@ impl EventRow<'_> {
 const UUID_PATTERN: &str =
     "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
 
-/// Domain events, newest first: the filter form posting `user` and `kind` back to
+/// Domain events, newest first: the filter form sending `user` and `kind` back to
 /// `action` by `GET`, keeping whether administrators' `views` of accounts are
 /// shown, a link to the same list with the views shown or hidden the other way,
 /// `toggle_views`, offered only when no kind is chosen (a kind decides the views
 /// by itself), the events, and the `pages` through them.
 #[component]
 pub async fn event_list<'a>(
-    /// Where the filter form posts.
+    /// Where the filter form sends its choice.
     action: &'a str,
     #[into]
     #[default]
