@@ -37,7 +37,7 @@ pub(super) enum ClientCommand {
     },
     /// Change a client's registration; what is not given keeps its value.
     Update(UpdateClient),
-    /// Stop a client from authorizing, exchanging codes and refreshing tokens.
+    /// Stop a client from authorizing and from getting tokens with any grant.
     Disable {
         /// The client's ID.
         id: ClientId,

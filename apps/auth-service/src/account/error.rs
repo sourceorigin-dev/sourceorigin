@@ -24,13 +24,13 @@ use sourceorigin_repository::DatabaseError;
 /// The owner's routes answer each failure as its module always has.
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum AccountError {
-    /// A passkey could not be renamed or removed.
+    /// A passkey could not be added, renamed or removed.
     #[error(transparent)]
     Passkey(#[from] PasskeyError),
-    /// A linked identity could not be unlinked.
+    /// An identity could not be linked or unlinked.
     #[error(transparent)]
     Identity(#[from] FederationError),
-    /// An email address could not be changed or removed.
+    /// An email address could not be added, verified, changed or removed.
     #[error(transparent)]
     Email(#[from] EmailError),
     /// A session could not be signed out.

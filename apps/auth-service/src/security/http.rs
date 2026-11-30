@@ -396,12 +396,12 @@ impl HttpSecurity {
     }
 
     /// Determines whether an exact browser origin may access this endpoint family:
-    /// any origin reads discovery, the audit checkpoints and the directory, and auth's own pages
-    /// reach every endpoint. The
-    /// back-channel and `UserInfo` endpoints also serve the redirect origins of
-    /// enabled public clients, and related sign-in the approved origins of trusted
-    /// clients. Those are looked up per request, so registration changes apply at
-    /// once; same-origin requests skip the query.
+    /// any origin reads discovery, the audit checkpoints, profile pictures and the
+    /// directory, and auth's own pages reach every endpoint. The back-channel and
+    /// `UserInfo` endpoints also serve the redirect origins of enabled public
+    /// clients, and related sign-in the approved origins of trusted clients. Those
+    /// are looked up per request, so registration changes apply at once;
+    /// same-origin requests skip the query.
     async fn allowed_origin(
         &self,
         endpoint: Endpoint,
@@ -444,7 +444,8 @@ impl HttpSecurity {
     /// and the handler under one deadline, then adds the cache, isolation and CORS
     /// headers to every response, errors included. A navigation's failure becomes
     /// its page ([`ErrorPages`]).
-    /// Discovery's errors and preflights get the public grant from their endpoint.
+    /// The errors and preflights of the endpoints any origin reads get the public
+    /// grant from their endpoint.
     pub(crate) async fn protect(
         State(policy): State<Self>,
         request: Request,

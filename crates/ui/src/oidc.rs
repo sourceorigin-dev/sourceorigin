@@ -1,5 +1,5 @@
-//! The pages of OAuth and `OpenID` Connect flows: consent, logout, and why one
-//! cannot go on.
+//! The pages of OAuth and `OpenID` Connect flows: consent, a device's sign-in,
+//! logout, the link a flow goes on by, and why one cannot go on.
 
 use crate::{
     form::{Precision, Query, time},

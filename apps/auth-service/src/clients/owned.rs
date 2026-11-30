@@ -4,8 +4,8 @@
 //! never chooses a client's ID, which auth generates, or its trust, so its
 //! clients always show the consent screen, scopes are limited to the standard
 //! [`Scope`]s, and names to those without a reserved brand. [`OperatorSettings`]
-//! validate the same settings for an operator, who also chooses any scope, any
-//! name and a client's trust.
+//! validate the same settings for an operator, who also chooses any name and a
+//! client's trust.
 
 use super::{ClientRegistry, ClientRegistryError, MAX_DAILY_REGISTRATIONS, MAX_OWNED_CLIENTS};
 use crate::{
@@ -101,7 +101,7 @@ pub(crate) struct OwnedClient {
 }
 
 /// One of an owner's clients as its owner sees it: its settings, status and last
-/// use, never its trust, audiences or owner, which only operators manage.
+/// use, never its trust or owner, which only operators manage.
 #[derive(Debug, PartialEq, Eq, Serialize)]
 pub(crate) struct OwnedClientView {
     /// Client identifier.

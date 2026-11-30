@@ -21,11 +21,11 @@ super::sdk_constants! {
     pub const OPENID_CONFIGURATION_PATH: &str = "/.well-known/openid-configuration";
 }
 
-/// The metadata Origin Auth publishes. Every field it sends is required, except the
-/// PKCE methods, so a client parsing it learns of a missing capability at once. Lists
-/// keep only the values this version knows, so a newer auth advertising more does not
-/// break older clients. Later capabilities add fields
-/// here, optional ones skipped when `None`.
+/// The metadata Origin Auth publishes. A field without a default is required, so a
+/// client parsing it learns of a missing capability at once; the others, such as the
+/// PKCE methods, may be absent. Lists keep only the values this version knows, so a
+/// newer auth advertising more does not break older clients. Later capabilities add
+/// fields here, optional ones skipped when `None`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(optional_fields))]
 #[expect(
@@ -38,7 +38,8 @@ pub struct ServerMetadata {
     pub issuer: String,
     /// Where clients send authorization requests.
     pub authorization_endpoint: Url,
-    /// Where clients redeem codes and refresh tokens.
+    /// Where clients redeem codes, device codes and refresh tokens, or present their
+    /// own credentials, for tokens.
     pub token_endpoint: Url,
     /// Where clients revoke refresh tokens (RFC 7009).
     pub revocation_endpoint: Url,

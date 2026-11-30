@@ -104,8 +104,9 @@ operations! {
 /// all, and the `account` command the shared ones. An operation only the owner may
 /// run takes the [`Owner`] it acts as, a shared change the [`Subject`] it acts on,
 /// and a read the [`Viewer`] it shows. Each operation lives with its setting in the
-/// passkey, federation, emails, sessions, history, grants, clients or pictures
-/// module; the profile's live here.
+/// passkey, federation, emails, handles, sessions, history, notifications, grants,
+/// clients, resources, pictures, deletion or recovery module; the profile's live
+/// here.
 #[derive(Clone)]
 pub(crate) struct AccountService {
     /// Accounts, their settings and events.

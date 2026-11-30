@@ -164,8 +164,8 @@ impl Alert {
 }
 
 crate::str_enum! {
-    /// Where the handling of an alert stands, as the update an administrator
-    /// posted says.
+    /// Where the handling of an alert stands, as the update an administrator or
+    /// operator posted says.
     pub enum AlertStatus {
         /// Someone is finding out what happened.
         Investigating = "investigating",
@@ -187,14 +187,16 @@ pub enum AlertAuthor {
     },
     /// An operator at the terminal.
     Operator {
-        /// The operating system user.
+        /// Who the operator is: the name `--operator` or `AUTH_OPERATOR` gave, or
+        /// else the operating system user.
         os_user: String,
         /// The machine's host name.
         host: String,
     },
 }
 
-/// An update an administrator posted on an alert: where its handling stands.
+/// An update an administrator or operator posted on an alert: where its handling
+/// stands.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct AlertUpdate {
     /// Where its handling stands.
@@ -208,8 +210,8 @@ pub struct AlertUpdate {
     pub posted_at: DateTime<Utc>,
 }
 
-/// An alert, with the updates administrators posted on it, oldest first, as the
-/// dashboard and the CLI show it.
+/// An alert, with the updates administrators and operators posted on it, oldest
+/// first, as the dashboard and the CLI show it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct AlertDetail {
     /// The alert.
@@ -232,7 +234,8 @@ pub struct StoredAlert {
     pub raised_at: DateTime<Utc>,
     /// When auth last found its condition holding.
     pub seen_at: DateTime<Utc>,
-    /// When an administrator posted its first update, which acknowledges it.
+    /// When an administrator or operator posted its first update, which
+    /// acknowledges it.
     pub acknowledged_at: Option<DateTime<Utc>>,
     /// When its condition stopped holding, or changed, if it did.
     pub cleared_at: Option<DateTime<Utc>>,
@@ -252,7 +255,8 @@ pub enum AlertsShown {
 pub enum AlertState {
     /// It needs an administrator's attention: nobody posted an update yet.
     Open,
-    /// An administrator posted an update, and its condition still holds.
+    /// An administrator or operator posted an update, and its condition still
+    /// holds.
     Acknowledged,
     /// Its condition no longer holds as it says.
     Cleared,

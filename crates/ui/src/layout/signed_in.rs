@@ -240,8 +240,8 @@ pub(crate) struct Shell<'a> {
 }
 
 /// The shell of a signed-in page: the sidebar, the top bar with its crumb, the
-/// page as `child`, and the status bar. The browser's `preferences` pick the
-/// theme switch shown.
+/// page as `child`, and the status bar. The `frame`'s `preferences` pick which
+/// way the sidebar's width toggle turns.
 #[component]
 pub async fn shell<'a>(
     /// What the shell shows around the page.

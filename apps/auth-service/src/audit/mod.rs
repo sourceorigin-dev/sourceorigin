@@ -68,7 +68,8 @@ pub(crate) enum AuditError {
     /// The cryptographic provider failed while checking a signature.
     #[error("could not check a checkpoint signature")]
     Verifying(#[source] CryptoError),
-    /// The chain is broken at or before the position pruning would remove.
+    /// The chain is broken: `audit verify` found it so, or it breaks at or
+    /// before the position pruning would remove.
     #[error("the audit chain is broken at position {}: {}", .0.position, .0.problem)]
     Broken(ChainBreak),
     /// The chain was already pruned through this position or a later one.

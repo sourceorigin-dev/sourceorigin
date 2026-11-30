@@ -19,7 +19,8 @@ use crate::{
 };
 use clap::{Args, Subcommand};
 use sourceorigin_common::{
-    ClientId, EmailId, EventId, NotificationId, PasskeyId, Provider, SessionId, UserId,
+    ClientId, EmailId, EventId, MAX_NAME_CHARS, NotificationId, PasskeyId, Provider, SessionId,
+    UserId,
     admin::KnownDevice,
     events::HistoryActor,
     notifications::NotificationPreference,
@@ -114,7 +115,8 @@ enum Name {
     /// Change the display name, which applications receive as `name` once they
     /// refresh the profile.
     Set {
-        /// The new name: 1 to 80 characters, without control characters.
+        /// The new name.
+        #[arg(help = format!("The new name: 1 to {MAX_NAME_CHARS} characters, without control characters."))]
         name: String,
         /// Why.
         #[command(flatten)]
@@ -228,8 +230,9 @@ enum Sessions {
 enum Apps {
     /// List the apps, by name.
     List,
-    /// Remove an app's access: its refresh grants end and it asks for consent
-    /// again. The account's sessions stay signed in.
+    /// Remove an app's access: its refresh grants end, the devices signed in to
+    /// it with a code are signed out, and it asks for consent again. The
+    /// account's other sessions stay signed in.
     Remove {
         /// The app's client ID, as `list` shows it.
         client: ClientId,

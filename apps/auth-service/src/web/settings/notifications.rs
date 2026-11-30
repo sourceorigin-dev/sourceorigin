@@ -164,9 +164,10 @@ impl AccountPage for NotificationPage {
     type Row = NotificationState;
     no_change!();
 
-    /// Marks the notification read once opened from auth's own pages, unless to
-    /// report its event, which marks it read once made, then shows it, with its history entry, the recovery's undo page while it can
-    /// still be undone, and the dashboard's alerts for an alert's.
+    /// Marks the notification read once opened from auth's own pages or by the
+    /// browser itself, unless to report its event, which marks it read once made,
+    /// then shows it, with its history entry, the recovery's undo page while it
+    /// can still be undone, and the dashboard's alerts for an alert's.
     async fn render(
         web: &WebApplication,
         cx: &Cx,

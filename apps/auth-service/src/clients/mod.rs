@@ -2,9 +2,10 @@
 //! related origins. Each change happens in the caller's transaction, with the event
 //! that records it, so the caller can check inside the same transaction that its
 //! user still may make it.
-//! `AdminService` uses it for the `client` command and the deployment job that
-//! registers the admin dashboard, and `AccountService` for the clients accounts
-//! own ([`owned`]); dynamic registration (#44) will too.
+//! `AdminService` uses it for the `client` command and the admin dashboard's
+//! **Clients** page, `AccountService` for the clients accounts own ([`owned`]),
+//! and an account's purge to delete the clients it owns; dynamic registration
+//! (#44) will too.
 //!
 //! Nothing is cached: every request reads the registration it needs from the
 //! database, so a change applies to the next request on every replica.

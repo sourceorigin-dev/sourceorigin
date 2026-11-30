@@ -363,7 +363,7 @@ pub async fn sign_in<'a>(
     login: &'a str,
     /// Where signing up is.
     register: &'a str,
-    /// The policies the status bar links.
+    /// The policies creating an account agrees to.
     policies: Policies<'a>,
     /// Why the last attempt failed, if it did.
     #[default]
@@ -487,9 +487,9 @@ async fn step_forms<'a>(
 }
 
 /// The forms of [`Step::SignIn`], posting to `action`: signing in with a passkey,
-/// opening `page` with `query` to ask for a handle, unless the application asks
-/// for a passkey, signing in at one of the `providers`, and, when the browser is
-/// `signed_in`, signing it out first.
+/// opening `page` with `query` to ask for a handle, signing in at one of the
+/// `providers` unless the application asks for a passkey, and, when the browser
+/// is `signed_in`, signing it out first.
 #[component]
 async fn sign_in_forms<'a>(
     /// Where the forms post.

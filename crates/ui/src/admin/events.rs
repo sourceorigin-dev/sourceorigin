@@ -113,7 +113,7 @@ impl EventRow<'_> {
     }
 
     /// Where its request came from, as the owner's history says it, or that
-    /// retention or a purge erased it with the reason.
+    /// retention or a purge erased it.
     fn request(&self) -> Vec<(&'static str, String)> {
         if self.event.erased {
             return vec![("personal data", "erased".to_owned())];

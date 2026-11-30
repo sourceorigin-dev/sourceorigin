@@ -17,7 +17,7 @@ use std::{io::Read, path::PathBuf};
 /// `announcement send`, so its text can be checked with `announcement show` first.
 #[derive(Subcommand)]
 pub(super) enum AnnouncementCommand {
-    /// List announcements, drafts and sent ones, newest first.
+    /// List the latest 100 announcements, drafts and sent ones, newest first.
     List,
     /// Show an announcement: its text, whom it goes to, how many of them its
     /// email reaches, and once sent, how its emails fared.
@@ -41,7 +41,8 @@ pub(super) enum AnnouncementCommand {
         id: AnnouncementId,
     },
     /// Send a draft: email it to each recipient with a primary verified address,
-    /// and put it in every recipient's inbox. It cannot be taken back.
+    /// unless they turned announcement emails off and it is not essential, and
+    /// put it in every recipient's inbox. It cannot be taken back.
     Send {
         /// The draft's ID.
         id: AnnouncementId,

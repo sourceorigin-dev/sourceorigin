@@ -343,7 +343,7 @@ impl AdminApplication {
     }
 
     /// The dashboard's routes: its pages, mounted on each of their prefixes and
-    /// every path below, and its stylesheet.
+    /// every path below, and its stylesheet, typefaces and scripts.
     pub(crate) fn routes(self) -> axum::Router {
         let pages = Router::builder()
             .app_context(self)
@@ -806,11 +806,12 @@ impl AdminApplication {
     }
 }
 
-/// The page a change's page is under: the account or client it changes.
+/// The page a change's page is under: the account, client or resource it
+/// changes.
 #[derive(Clone)]
 struct Parent {
-    /// Its name, as the crumb shows it: the account's handle, or the client's
-    /// name.
+    /// Its name, as the crumb shows it: the account's handle, or the client's or
+    /// resource's name.
     name: String,
     /// Its page.
     href: String,
@@ -1051,12 +1052,13 @@ impl AdminApplication {
     }
 
     /// The page the request's page is under, inside its tab, if any, named and
-    /// linked in the crumb: the account under Users or Administrators, or the
-    /// client under Clients, which a page such as `/users/{account}/disable`
-    /// changes, and which that page names beside its button. The account's or
-    /// client's own page, and a tab's other pages, have none. A parent that cannot
-    /// be read, such as on the error page of an account that does not exist, is
-    /// left out: the page itself says what went wrong. Read once per request.
+    /// linked in the crumb: the account under Users or Administrators, the client
+    /// under Clients, or the resource under Resources, which a page such as
+    /// `/users/{account}/disable` changes, and which that page names beside its
+    /// button. The account's, client's or resource's own page, and a tab's other
+    /// pages, have none. A parent that cannot be read, such as on the error page
+    /// of an account that does not exist, is left out: the page itself says what
+    /// went wrong. Read once per request.
     #[memoize]
     async fn parent(cx: &Cx) -> Option<Parent> {
         let admin = Self::admin(cx).await.ok()?;
@@ -1104,9 +1106,9 @@ impl AdminApplication {
         }
     }
 
-    /// What the request's page acts on, as [`Self::parent`] finds it: the account
-    /// or client, which a change's page names beside its button, and an account's
-    /// settings page in its heading.
+    /// What the request's page acts on, as [`Self::parent`] finds it: the account,
+    /// client or resource, which a change's page names beside its button, and an
+    /// account's settings page in its heading.
     async fn target(cx: &Cx) -> Option<Target<'_>> {
         Self::parent(cx).await.as_ref().map(Parent::target)
     }

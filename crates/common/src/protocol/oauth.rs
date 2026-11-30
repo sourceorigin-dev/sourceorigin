@@ -333,7 +333,8 @@ crate::open_str_enum! {
         InvalidGrant = "invalid_grant",
         /// Requested scopes exceed the grant or the client's policy.
         InvalidScope = "invalid_scope",
-        /// The requested audience is not registered for the client.
+        /// The requested `resource` is invalid, is not one the client has access
+        /// to, or is not the one its grant was issued for (RFC 8707 §2).
         InvalidTarget = "invalid_target",
         /// Bearer or browser authentication failed.
         InvalidToken = "invalid_token",

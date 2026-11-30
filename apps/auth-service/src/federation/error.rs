@@ -32,7 +32,8 @@ pub(crate) enum FederationError {
     /// The account linked to the provider identity is inactive or has no active passkey.
     #[error("linked account is inactive or has no passkey")]
     LinkedAccountUnavailable,
-    /// The callback's `state` is missing or malformed.
+    /// The callback's `state` is missing, malformed, or names no unexpired flow
+    /// started in this browser.
     #[error("sign-in attempt is invalid or expired")]
     InvalidAttempt,
     /// The linking callback arrived in a different session than the one that started it.
@@ -65,7 +66,8 @@ pub(crate) enum FederationError {
     /// The provider being unlinked has no active identity on this account.
     #[error("provider is not linked to this account")]
     IdentityNotLinked,
-    /// A built-in provider authorization URL is invalid.
+    /// A built-in provider authorization URL, or the sign-in page's URL on the
+    /// auth origin, is invalid.
     #[error("provider authorization URL is invalid")]
     Url(#[from] url::ParseError),
     /// The sign-in page's address could not be written.
@@ -80,7 +82,7 @@ pub(crate) enum FederationError {
     /// Shared browser-session policy rejected the request.
     #[error(transparent)]
     Session(#[from] SessionError),
-    /// Random flow secrets or the PKCE challenge could not be generated.
+    /// Random flow secrets could not be generated.
     #[error(transparent)]
     Crypto(#[from] CryptoError),
     /// A generated cookie is not a valid HTTP header value.

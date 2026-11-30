@@ -61,7 +61,8 @@ crate::str_enum! {
         /// It authenticates with PKCE alone, and its redirect origins may call the
         /// token and `UserInfo` endpoints from a browser.
         Public = "public",
-        /// Runs on a server. It authenticates with a secret auth generates.
+        /// Runs on a server. It authenticates with a secret, which auth generates
+        /// or its deployment supplies (`client apply`).
         Confidential = "confidential",
     }
 }
@@ -141,8 +142,8 @@ pub enum InvalidGrantTypes {
 /// Who manages a client, fixed when it is registered.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ClientOwner {
-    /// An operator, with the `client` command. No account manages it, and no
-    /// account's own client list shows it.
+    /// An operator, with the `client` command, or an administrator, on the
+    /// dashboard. No account manages it, and no account's own client list shows it.
     Operator,
     /// The account that registered it, which alone may change it as its owner.
     Account(UserId),
@@ -151,7 +152,8 @@ pub enum ClientOwner {
 crate::str_enum! {
     /// How a client was registered, stored beside its owner.
     pub enum CreatedVia {
-        /// By an operator, with the `client` command.
+        /// By an operator, with the `client` command, or an administrator, on the
+        /// dashboard.
         Cli = "cli",
         /// By its owner, signed in to auth.
         Account = "account",
@@ -167,13 +169,13 @@ pub enum ClientStatus {
         /// When.
         at: DateTime<Utc>,
     },
-    /// An operator suspended it, and it stays disabled until they lift that: its
-    /// owner cannot enable it.
+    /// An administrator or operator suspended it, and it stays disabled until one
+    /// lifts that: its owner cannot enable it.
     Suspended {
         /// When.
         at: DateTime<Utc>,
     },
-    /// Its owner or an operator disabled it.
+    /// Its owner, an administrator or an operator disabled it.
     Disabled,
     /// It signs users in.
     Enabled,

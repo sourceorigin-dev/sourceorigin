@@ -28,7 +28,7 @@ Commands:
 - [`auth-service serve`](#auth-service-serve): Serve the authentication service.
 - [`auth-service migrate`](#auth-service-migrate): Apply database migrations. Connected as the schema owner, also create or reset the role other commands connect as.
 - [`auth-service keys`](#auth-service-keys): Inspect, rotate, revoke and rewrap signing keys, check token digest keys, and print the audit key's verifier key. Every replica picks up a signing key change within a minute.
-- [`auth-service user`](#auth-service-user): Search, show, disable, reactivate and recover accounts.
+- [`auth-service user`](#auth-service-user): Search, show, disable, reactivate, recover, delete and restore accounts.
 - [`auth-service invite`](#auth-service-invite): Create, list, resend and revoke signup invitations.
 - [`auth-service client`](#auth-service-client): Register, inspect and change OIDC clients. Changes apply to the next request.
 - [`auth-service resource`](#auth-service-resource): Register, inspect and change the APIs access tokens are issued for, their scopes and the clients they admit. Changes apply to the next request.
@@ -82,7 +82,7 @@ Options:
 Commands:
 
 - [`auth-service keys list`](#auth-service-keys-list): List signing keys with their state and dates, oldest first.
-- [`auth-service keys rotate`](#auth-service-keys-rotate): Publish a new signing key, which signs after 24 hours. Prints its ID.
+- [`auth-service keys rotate`](#auth-service-keys-rotate): Publish a new signing key, which signs after 24 hours, or keep the one already waiting. Prints its ID.
 - [`auth-service keys revoke`](#auth-service-keys-revoke): Delete a signing key at once, e.g. a compromised one. When it was the active key, the `next` and `retiring` keys go with it, since their private keys were stored alongside, and a new one signs at once. Apps verifying with the SDKs keep accepting it for up to 90 minutes.
 - [`auth-service keys rewrap`](#auth-service-keys-rewrap): Seal every stored signing key again under `AUTH_KEY_ENCRYPTION_KEY`, after a change of key-encryption key, so `AUTH_KEY_ENCRYPTION_KEY_ACCEPTED` can be removed. Refuses, changing nothing, if a key opens under neither.
 - [`auth-service keys digest-usage`](#auth-service-keys-digest-usage): Count stored token digests per token digest key, to tell when `AUTH_TOKEN_DIGEST_KEY_ACCEPTED` can be removed.
@@ -103,7 +103,7 @@ Options:
 
 ## `auth-service keys rotate`
 
-Publish a new signing key, which signs after 24 hours. Prints its ID.
+Publish a new signing key, which signs after 24 hours, or keep the one already waiting. Prints its ID.
 
 ```text
 auth-service keys rotate [OPTIONS] --reason <REASON>
@@ -179,7 +179,7 @@ Options:
 
 ## `auth-service user`
 
-Search, show, disable, reactivate and recover accounts.
+Search, show, disable, reactivate, recover, delete and restore accounts.
 
 ```text
 auth-service user [OPTIONS] <COMMAND>
@@ -192,7 +192,7 @@ Options:
 
 Commands:
 
-- [`auth-service user search`](#auth-service-user-search): Search accounts by ID, or by part of a handle, display name or email, ignoring case. Lists 50 at a time, by handle.
+- [`auth-service user search`](#auth-service-user-search): Search accounts by ID, or by part of a handle, display name or email, ignoring case. Lists 50 at a time, the closest matches first, then by handle.
 - [`auth-service user show`](#auth-service-user-show): Show an account's profile, status, emails, passkeys, linked identities, sessions, known browsers and consents. Recorded, since it shows personal data.
 - [`auth-service user disable`](#auth-service-user-disable): Disable an account and end its sessions and refresh tokens. Never the last active administrator's.
 - [`auth-service user enable`](#auth-service-user-enable): Let a disabled account sign in again.
@@ -203,7 +203,7 @@ Commands:
 
 ## `auth-service user search`
 
-Search accounts by ID, or by part of a handle, display name or email, ignoring case. Lists 50 at a time, by handle.
+Search accounts by ID, or by part of a handle, display name or email, ignoring case. Lists 50 at a time, the closest matches first, then by handle.
 
 ```text
 auth-service user search [OPTIONS] [QUERY]
@@ -460,7 +460,7 @@ Commands:
 - [`auth-service client list`](#auth-service-client-list): List every client, deleted ones included.
 - [`auth-service client show`](#auth-service-client-show): Show a client's registration and its secrets' lifetimes.
 - [`auth-service client update`](#auth-service-client-update): Change a client's registration; what is not given keeps its value.
-- [`auth-service client disable`](#auth-service-client-disable): Stop a client from authorizing, exchanging codes and refreshing tokens.
+- [`auth-service client disable`](#auth-service-client-disable): Stop a client from authorizing and from getting tokens with any grant.
 - [`auth-service client delete`](#auth-service-client-delete): Delete a client: it stops working at once, its refresh tokens, secrets and consents go, and its ID can never be registered again.
 - [`auth-service client enable`](#auth-service-client-enable): Let a disabled client work again.
 - [`auth-service client suspend`](#auth-service-client-suspend): Block a client: it is disabled, and its owner cannot enable it again until `unsuspend`.
@@ -587,7 +587,7 @@ Options:
 
 ## `auth-service client disable`
 
-Stop a client from authorizing, exchanging codes and refreshing tokens.
+Stop a client from authorizing and from getting tokens with any grant.
 
 ```text
 auth-service client disable [OPTIONS] --reason <REASON> <ID>
@@ -1336,16 +1336,16 @@ Options:
 
 Commands:
 
-- [`auth-service announcement list`](#auth-service-announcement-list): List announcements, drafts and sent ones, newest first.
+- [`auth-service announcement list`](#auth-service-announcement-list): List the latest 100 announcements, drafts and sent ones, newest first.
 - [`auth-service announcement show`](#auth-service-announcement-show): Show an announcement: its text, whom it goes to, how many of them its email reaches, and once sent, how its emails fared.
 - [`auth-service announcement draft`](#auth-service-announcement-draft): Draft an announcement, and print its ID. Nothing is sent yet.
 - [`auth-service announcement edit`](#auth-service-announcement-edit): Replace a draft's subject, text and recipients.
 - [`auth-service announcement discard`](#auth-service-announcement-discard): Delete a draft.
-- [`auth-service announcement send`](#auth-service-announcement-send): Send a draft: email it to each recipient with a primary verified address, and put it in every recipient's inbox. It cannot be taken back.
+- [`auth-service announcement send`](#auth-service-announcement-send): Send a draft: email it to each recipient with a primary verified address, unless they turned announcement emails off and it is not essential, and put it in every recipient's inbox. It cannot be taken back.
 
 ## `auth-service announcement list`
 
-List announcements, drafts and sent ones, newest first.
+List the latest 100 announcements, drafts and sent ones, newest first.
 
 ```text
 auth-service announcement list [OPTIONS]
@@ -1432,7 +1432,7 @@ Options:
 
 ## `auth-service announcement send`
 
-Send a draft: email it to each recipient with a primary verified address, and put it in every recipient's inbox. It cannot be taken back.
+Send a draft: email it to each recipient with a primary verified address, unless they turned announcement emails off and it is not essential, and put it in every recipient's inbox. It cannot be taken back.
 
 ```text
 auth-service announcement send [OPTIONS] --revision <REVISION> <ID>
@@ -1848,7 +1848,7 @@ Options:
 Commands:
 
 - [`auth-service account apps list`](#auth-service-account-apps-list): List the apps, by name.
-- [`auth-service account apps remove`](#auth-service-account-apps-remove): Remove an app's access: its refresh grants end and it asks for consent again. The account's sessions stay signed in.
+- [`auth-service account apps remove`](#auth-service-account-apps-remove): Remove an app's access: its refresh grants end, the devices signed in to it with a code are signed out, and it asks for consent again. The account's other sessions stay signed in.
 
 ## `auth-service account apps list`
 
@@ -1865,7 +1865,7 @@ Options:
 
 ## `auth-service account apps remove`
 
-Remove an app's access: its refresh grants end and it asks for consent again. The account's sessions stay signed in.
+Remove an app's access: its refresh grants end, the devices signed in to it with a code are signed out, and it asks for consent again. The account's other sessions stay signed in.
 
 ```text
 auth-service account <USER> apps remove [OPTIONS] --reason <REASON> <CLIENT>

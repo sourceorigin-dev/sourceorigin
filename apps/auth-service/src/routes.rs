@@ -190,7 +190,8 @@ pub(crate) mod oidc {
     pub(crate) const AUTHORIZE_RESUME: &str = "/oauth/authorize/resume";
     /// Starts a device authorization (RFC 8628), from the device's back channel.
     pub(crate) const DEVICE_AUTHORIZATION: &str = "/oauth/device_authorization";
-    /// Exchanges codes, refresh tokens and device codes.
+    /// Exchanges codes, refresh tokens and device codes, and gives confidential
+    /// clients tokens for themselves (client credentials).
     pub(crate) const TOKEN: &str = "/oauth/token";
     /// Revokes refresh tokens.
     pub(crate) const REVOKE: &str = "/oauth/revoke";

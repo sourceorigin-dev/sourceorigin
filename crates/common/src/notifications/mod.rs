@@ -107,9 +107,9 @@ pub enum Notification {
     /// refused: the account is disabled, cannot sign in that way any more, or is
     /// scheduled for deletion and a recovery's passkey tried to restore it.
     SignInRefused,
-    /// Administrators sent an announcement to every account, or to chosen ones
-    /// among them this one. Sending writes it, as no event about the account
-    /// does.
+    /// Administrators or operators sent an announcement to every account, or to
+    /// chosen ones among them this one. Sending writes it, as no event about the
+    /// account does.
     Announcement {
         /// The announcement.
         announcement_id: AnnouncementId,
@@ -119,8 +119,8 @@ pub enum Notification {
         /// Its text, as they wrote it, which becomes the notification's `body`.
         text: String,
     },
-    /// Administrators sent this account a message, such as why it was disabled
-    /// or what support needs from its owner. It and its queued email hold the
+    /// Administrators or operators sent this account a message, such as why it
+    /// was disabled or what support needs from its owner. It and its queued email hold the
     /// message's only copies, which purging the account deletes:
     /// [`DomainEvent::MessageSent`] records who sent it, not what it says.
     Message {
