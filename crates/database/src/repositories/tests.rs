@@ -107,7 +107,9 @@ async fn row_locks_need_a_transaction() {
         database.oidc().lock_client(&client),
         database.oidc().share_client(&client),
         database.oidc().lock_code(token, &[]),
-        database.passkeys().find_active_by_credential_id_for_update(&[]),
+        database
+            .passkeys()
+            .find_active_by_credential_id_for_update(&[]),
         database.sessions().find_active_by_id_for_update(session),
         database.tokens().lock_family(token),
         database
@@ -118,6 +120,8 @@ async fn row_locks_need_a_transaction() {
     );
     assert!(matches!(
         database.oidc().consume_code(token, &[], &client).await,
-        Err(CodeRedemptionError::Database(DatabaseError::OutsideTransaction))
+        Err(CodeRedemptionError::Database(
+            DatabaseError::OutsideTransaction
+        ))
     ));
 }
