@@ -151,7 +151,7 @@ impl From<ReturnTo> for String {
 /// assert!("/{tenant}/auth".parse::<MountPath>().is_err());
 /// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct MountPath(String);
+pub struct MountPath(return_to::ReturnTo);
 
 /// A mount path that is not a fixed path on this app, with why it is not a path on
 /// the app when [`ReturnTo`] refused it.
@@ -160,23 +160,27 @@ pub struct MountPath(String);
 pub struct InvalidMountPath(#[source] Option<InvalidReturnTo>);
 
 impl MountPath {
+    /// `/auth`, checked when the SDK is built.
+    const DEFAULT: Self =
+        Self(return_to::ReturnTo::from_static("/auth").expect("/auth is a path on the app"));
+
     /// The path, without a trailing `/`, so the root is empty and a route appends
     /// its own `/`.
     fn prefix(&self) -> &str {
-        self.0.trim_end_matches('/')
+        self.as_str().trim_end_matches('/')
     }
 
     /// The path.
     #[must_use]
     pub fn as_str(&self) -> &str {
-        &self.0
+        self.0.as_str()
     }
 }
 
 impl Default for MountPath {
     /// `/auth`.
     fn default() -> Self {
-        Self("/auth".into())
+        Self::DEFAULT
     }
 }
 
@@ -190,7 +194,7 @@ impl FromStr for MountPath {
         if path.as_str().contains(['?', '{', '}']) {
             return Err(InvalidMountPath(None));
         }
-        Ok(Self(path.into()))
+        Ok(Self(path.0))
     }
 }
 
