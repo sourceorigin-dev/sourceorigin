@@ -26,7 +26,9 @@ operations! {
         ScheduleDeletion,
         /// Restore an account scheduled for deletion.
         RestoreUser,
-        /// Delete an account at once, without a grace period.
+        /// Delete an account at once, without a grace period. Only the CLI runs
+        /// it: a purge can't be undone, so the dashboard schedules deletions
+        /// instead.
         PurgeUser,
         /// Send one account a message: it lands in the account's inbox, and is
         /// emailed to its primary verified address.
@@ -46,7 +48,10 @@ operations! {
         ViewClient,
         /// Register a client operators manage.
         CreateClient,
-        /// Register or update a client a deployment manages.
+        /// Register or update a client a deployment manages. Only the CLI runs
+        /// it: it takes the secret the deployment generated, and only the
+        /// terminal takes a secret. The dashboard registers clients with
+        /// `CreateClient`, and Origin Auth makes their secrets.
         ApplyClient,
         /// Change a client's registration.
         UpdateClient,
@@ -119,7 +124,9 @@ operations! {
         RewrapSigningKeys,
         /// Recompute the audit chain and check its checkpoints.
         VerifyAuditChain,
-        /// Delete the audit history through a checkpoint.
+        /// Delete the audit history through a checkpoint. Only the CLI runs it:
+        /// pruning needs the schema owner, which auth never holds, so the audit
+        /// page shows the command instead.
         PruneAuditChain,
         /// List announcements, drafts and sent ones.
         ListAnnouncements,

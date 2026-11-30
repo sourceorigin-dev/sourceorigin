@@ -92,7 +92,8 @@ Every admin operation is an `AdminOperation`: `AdminApplication::page()`
 (`apps/auth-service/src/web/admin/mod.rs`) fails to compile until it maps it to
 a dashboard page or `None`, and the CLI's `every_operation_has_its_command` test
 fails until a command names it. An operation may stay CLI-only (`None`) only
-with a documented reason next to its arm, as `PurgeUser`, `ApplyClient` and
+with a documented reason in its `AdminOperation` variant's doc comment
+(`apps/auth-service/src/admin/operation.rs`), as `PurgeUser`, `ApplyClient` and
 `PruneAuditChain` have.
 
 ## Guidelines
