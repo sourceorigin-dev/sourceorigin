@@ -634,7 +634,7 @@ async fn insights_report(
         <section class="card" aria-labelledby="funnel-heading">
             <header><h2 id="funnel-heading">"How far sign-ins get"</h2></header>
             <div class="body">
-                if requested.is_none() {
+                if report.steps.iter().all(|(_, count)| count.is_none()) {
                     <p class="empty">(format!("Nothing to show yet: counts appear from about {floor}."))</p>
                 }
                 bar_chart(caption: "Sign-ins to this app, by step", points: &steps)

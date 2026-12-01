@@ -586,9 +586,9 @@ pub async fn figures<'a>(
 }
 
 /// A line per series over `labels`, labelling every `every`th on the axis,
-/// with a legend when a plot holds several and nothing else keys them, a marker at each line's end, and
-/// `strip`'s columns in a plot of their own below, on their own scale. Hovering
-/// a time shows its values.
+/// with a legend when a plot holds several and nothing else keys them, a
+/// marker at each line's end, and `strip`'s columns in a plot of their own
+/// below, on their own scale. Hovering a time shows its values.
 #[component]
 pub async fn line_chart<'a>(
     /// What the chart shows, for screen readers and the table.
