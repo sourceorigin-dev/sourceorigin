@@ -610,6 +610,7 @@ form:has(input[name='audience'][value='everyone']:checked) .chosen-accounts {
 .chart {
   margin: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
 }
 .chart-frame {

@@ -759,11 +759,11 @@ pub async fn bar_chart<'a>(
                 labels: points.iter().map(|point| point.label.as_str()).collect(),
                 columns: if share_room > 0.0 {
                     vec![
-                        (caption, points.iter().map(|point| point.shown.clone()).collect()),
+                        ("Count", points.iter().map(|point| point.shown.clone()).collect()),
                         ("Share", points.iter().map(|point| point.share.clone().unwrap_or_default()).collect()),
                     ]
                 } else {
-                    vec![(caption, points.iter().map(|point| point.shown.clone()).collect())]
+                    vec![("Count", points.iter().map(|point| point.shown.clone()).collect())]
                 },
             )
         </figure>
@@ -914,27 +914,29 @@ async fn chart_table<'a>(
     Ok(view! {
         <details class="chart-table">
             <summary>"Show as a table"<span class="visually-hidden">(format!(": {caption}"))</span></summary>
-            <table>
-                <caption class="visually-hidden">(caption)</caption>
-                <thead>
-                    <tr>
-                        <td></td>
-                        for (name, _) in &columns {
-                            <th scope="col">(*name)</th>
-                        }
-                    </tr>
-                </thead>
-                <tbody>
-                    for (i, label) in labels.iter().enumerate() {
+            <div class="table-wrap">
+                <table>
+                    <caption class="visually-hidden">(caption)</caption>
+                    <thead>
                         <tr>
-                            <th scope="row">(*label)</th>
-                            for (_, cells) in &columns {
-                                <td>(cells.get(i).map_or("", String::as_str))</td>
+                            <td></td>
+                            for (name, _) in &columns {
+                                <th scope="col">(*name)</th>
                             }
                         </tr>
-                    }
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody>
+                        for (i, label) in labels.iter().enumerate() {
+                            <tr>
+                                <th scope="row">(*label)</th>
+                                for (_, cells) in &columns {
+                                    <td>(cells.get(i).map_or("", String::as_str))</td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
         </details>
     })
 }
