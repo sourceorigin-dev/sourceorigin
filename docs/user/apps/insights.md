@@ -65,7 +65,8 @@ itself** card, charting those per day. It stays while the 30 days hold any,
 after you turn **Client credentials** off.
 
 Your app receives these itself, so they are exact, and they count everyone.
-**Show as a table**, below each chart, lists each day's numbers.
+Hovering a day on a chart shows its numbers, and **Show as a table**, below
+each chart, lists every day's.
 
 ## When counts change
 

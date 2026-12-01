@@ -23,27 +23,37 @@ drops the rows it can't send.
 ## Read it on the admin dashboard
 
 The dashboard's **Analytics** page charts what ClickHouse counts, for any
-administrator:
+administrator. **Last 24 hours** comes first:
 
-- requests per hour over the last 24 hours, to every server: auth, its
-  dashboard and sourceorigin.dev's web server, and how many were server
-  errors;
-- sign-ins and failed sign-ins over the last 30 days, per day;
-- how far sign-ins to apps got, step by step, and which kinds of passkeys
-  people used, over the last 30 days;
-- the slowest routes of the last 24 hours, by their 95th percentile, each with
-  its method and the server that answered;
-- **Page speed, 24 hours**: up to 8 of auth's pages, slowest first, with how
-  many views reported, and the 75th percentile of their largest contentful
-  paint (LCP), their longest interaction (INP) and their layout shift (CLS),
-  as browsers [report them](../architecture/analytics.md#what-auths-pages-report).
-  A dash means no view measured it, such as INP for a page nobody clicked on;
-- **Browser errors, 24 hours**: the errors auth's pages hit that no script
-  caught, by kind, such as `TypeError`, and by script, such as `passkey`, most
-  frequent first;
-- how many rows each table holds, and the disk they take.
+- **Requests per hour**, to every server: auth, its dashboard and
+  sourceorigin.dev's web server, with their total, and the server errors among
+  them as columns in a strip of their own below, on their own scale, with their
+  share of the requests;
+- **Slowest routes**, by their 95th percentile, each with its method and the
+  server that answered, and a bar against the slowest;
+- **Page speed**: up to 8 of auth's pages, slowest first, with how many views
+  reported, and the 75th percentile of their largest contentful paint (LCP),
+  their longest interaction (INP) and their layout shift (CLS), as browsers
+  [report them](../architecture/analytics.md#what-auths-pages-report), each
+  rated good, needs improvement or poor by the Core Web Vitals' thresholds. A
+  dash means no view measured it, such as INP for a page nobody clicked on;
+- **Browser errors**: the errors auth's pages hit that no script caught, by
+  kind, such as `TypeError`, and by script, such as `passkey`, most frequent
+  first.
 
-Times are UTC, and **Show as a table**, below each chart, lists its values.
+Then **Last 30 days**:
+
+- **Sign-ins per day**, with the failed sign-ins as columns below, and their
+  share of the attempts;
+- how far sign-ins to apps got, step by step, each step's share of the
+  requests beside it, and which kinds of passkeys people used, with each
+  kind's share.
+
+Last, **Storage**: how many rows each table holds, and the disk they take.
+
+Times are UTC. Hovering a time on a chart shows every value there; focusing
+the chart shows the latest. **Show as a table**, below each chart, lists them
+all.
 The page reads ClickHouse as `sourceorigin_reader` (see
 [users and secrets](#users-and-secrets)), which may only read, and only within
 limits on each query. Without `ANALYTICS_READER_URL`, it says analytics are off.

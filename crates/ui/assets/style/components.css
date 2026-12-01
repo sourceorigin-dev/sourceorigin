@@ -641,44 +641,133 @@ form:has(input[name='audience'][value='everyone']:checked) .chosen-accounts {
 }
 .chart .axis,
 .chart .label,
-.chart .value {
+.chart .value,
+.chart .share,
+.chart .panel-title {
   font-size: 13px;
   fill: var(--muted);
+}
+.chart .panel-title {
+  font-size: 12px;
 }
 .chart .label,
 .chart .value {
   fill: var(--fg);
 }
-.chart .mark.s1 {
-  fill: var(--series-1);
+.chart .share {
+  font-variant-numeric: tabular-nums;
+}
+.chart .s1 {
+  --hue: var(--series-1);
+}
+.chart .s2 {
+  --hue: var(--series-2);
+}
+.chart .s3 {
+  --hue: var(--series-3);
+}
+.chart .mark,
+.chart .col,
+.chart .marker {
+  fill: var(--hue);
 }
 .chart .mark.failed {
   fill: var(--danger);
 }
+.chart .area {
+  fill: var(--hue);
+  fill-opacity: 0.12;
+}
 .chart .line {
   fill: none;
+  stroke: var(--hue);
   stroke-width: 2;
   stroke-linejoin: round;
   stroke-linecap: round;
   vector-effect: non-scaling-stroke;
 }
-.chart .line.s1 {
-  stroke: var(--series-1);
-}
 .chart .line.s2 {
-  stroke: var(--series-2);
   stroke-dasharray: 6 4;
 }
 .chart .marker {
   stroke: var(--surface);
   stroke-width: 2;
 }
-.chart .marker.s1 {
-  fill: var(--series-1);
+
+/* A time's readout, on hovering it, or the latest's while the chart's frame
+   has the keyboard's focus: a crosshair through every plot, a dot on each
+   line, and a box of every series' value there. Readouts ignore the pointer,
+   so one over a neighbour's time never takes its hover. */
+.chart .hit {
+  fill: none;
+  pointer-events: all;
 }
-.chart .marker.s2 {
-  fill: var(--series-2);
+.chart .tip {
+  visibility: hidden;
+  pointer-events: none;
 }
+.chart .slot:hover .tip,
+.chart-frame:focus-visible svg:not(:has(.slot:hover)) .slot:last-child .tip {
+  visibility: visible;
+}
+.chart .slots:has(.slot:hover) .slot:not(:hover) .col {
+  opacity: 0.45;
+}
+.chart .crosshair {
+  stroke: var(--muted);
+  stroke-opacity: 0.6;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.chart .tip-box {
+  fill: var(--surface);
+  stroke: var(--line);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.chart .tip-head,
+.chart .tip-name {
+  font-size: 12px;
+  fill: var(--muted);
+}
+.chart .tip-name {
+  font-size: 13px;
+}
+.chart .tip-value {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+.chart .tip-key {
+  stroke: var(--hue);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.chart .tip-key.s2 {
+  stroke-dasharray: 4 3;
+}
+.chart .tip-key.col {
+  fill: var(--hue);
+  stroke: none;
+}
+
+/* A bar chart's row, on hovering it: washed, its value bold, the others'
+   bars dimmed. */
+.chart .wash {
+  fill: none;
+  pointer-events: all;
+}
+.chart .row:hover .wash {
+  fill: var(--surface-2);
+}
+.chart .row:hover .value {
+  font-weight: 600;
+}
+.chart .bars:has(.row:hover) .row:not(:hover) .mark {
+  opacity: 0.45;
+}
+
 .legend {
   display: flex;
   flex-wrap: wrap;
@@ -694,16 +783,24 @@ form:has(input[name='audience'][value='everyone']:checked) .chosen-accounts {
   align-items: center;
   gap: 0.4rem;
 }
-.legend .key {
+.key {
   width: 14px;
   height: 3px;
   border-radius: 2px;
 }
-.legend .key.s1 {
+.key.s1 {
   background: var(--series-1);
 }
-.legend .key.s2 {
+.key.s2 {
   background: repeating-linear-gradient(90deg, var(--series-2) 0 6px, transparent 6px 9px);
+}
+.key.col {
+  width: 6px;
+  height: 10px;
+  border-radius: 1px;
+}
+.key.col.s2 {
+  background: var(--series-2);
 }
 .chart-table summary {
   font-size: 0.86rem;
@@ -715,6 +812,126 @@ form:has(input[name='audience'][value='everyone']:checked) .chosen-accounts {
 }
 td.number {
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* A chart card's totals, which key its series: the first, what it counts,
+   largest; the rest beside it with what share they are. */
+.figures {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 0.6rem 2.5rem;
+  margin: 0;
+}
+.figures dt {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.figures dd {
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 2.3rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.figures div + div dd {
+  padding-top: 0.2rem;
+}
+.figures div:first-child dd {
+  font-size: 1.9rem;
+}
+.figures dd small {
+  font-size: 0.82rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+
+/* The Analytics page's groups, by the time they cover. */
+h2.group {
+  margin: 1rem 0 0.25rem;
+  font-size: 1.2rem;
+  letter-spacing: -0.015em;
+}
+.page-head + h2.group {
+  margin-top: 0.25rem;
+}
+/* A row of a lead card and a lesser one: the lead takes three fifths. */
+.two.lead-first {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+}
+@media (max-width: 760px) {
+  .two.lead-first {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* A ranked table's rows: washed on hovering, each with a meter against the
+   largest. */
+table.ranked tbody tr:hover {
+  background: var(--surface-2);
+}
+.meter-cell {
+  width: 112px;
+  min-width: 48px;
+  padding-left: 0;
+}
+svg.meter {
+  display: block;
+  width: 100%;
+  max-width: 96px;
+  height: 6px;
+}
+svg.meter rect {
+  fill: var(--series-1);
+}
+svg.meter.s2 rect {
+  fill: var(--series-2);
+}
+@media (max-width: 760px) {
+  .meter-cell {
+    display: none;
+  }
+}
+
+/* A Core Web Vital's rating: its shape and status color, and its name for
+   screen readers. */
+.rating {
+  display: inline-block;
+  width: 0.55rem;
+  height: 0.55rem;
+  margin-right: 0.4rem;
+  background: var(--ok);
+  border-radius: 50%;
+}
+.rating.fair {
+  background: var(--warning);
+  border-radius: 0;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.rating.poor {
+  background: var(--danger);
+  border-radius: 1px;
+}
+.rating-key {
+  padding: 0.5rem 0.9rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.rating-key .rated {
+  margin-left: 0.6rem;
+  white-space: nowrap;
+}
+@media (forced-colors: active) {
+  .rating {
+    background: CanvasText;
+  }
 }
 
 /* A span's or a log line's fields, on the trace page: each name beside its

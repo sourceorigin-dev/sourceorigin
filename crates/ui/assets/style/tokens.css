@@ -32,6 +32,7 @@
   /* Chart series, checked for color-blind readers against this surface. */
   --series-1: #2a78d6;
   --series-2: #eb6834;
+  --series-3: #0f9e8a;
   --radius: 7px;
   --sans: 'DM Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: 'DM Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -65,6 +66,7 @@
     --focus: #9fb0ff;
     --series-1: #3987e5;
     --series-2: #d95926;
+    --series-3: #00a888;
     color-scheme: dark;
   }
 }
@@ -92,6 +94,7 @@
   --focus: #9fb0ff;
   --series-1: #3987e5;
   --series-2: #d95926;
+  --series-3: #00a888;
   color-scheme: dark;
 }
 /* The admin dashboard: the brand marks turn red, so no page is mistaken for

@@ -93,7 +93,7 @@ pub use admin::{
     user_page, user_search,
 };
 pub use asset::{Asset, FONTS, STYLESHEET};
-pub use charts::{Bar, Charted, Interval, Point, Series, compact};
+pub use charts::{Bar, Charted, Hue, Interval, Point, Series, compact};
 pub use clients::{
     ClientDraft, ClientRow, Connection, FieldError, Grace, GrantChoice, Revealed, ScopeChoice,
     SecretRow,
