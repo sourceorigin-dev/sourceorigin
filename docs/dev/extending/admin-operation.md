@@ -16,7 +16,8 @@ checks its operator itself and both surfaces run the same rules.
 - An `AdminService` method that authorizes its operator and records what it
   changed as a domain event, in the audit history.
 - A CLI command, which a test checks runs the operation.
-- A dashboard page, or a documented reason why only the CLI runs it.
+- A dashboard page, or a reason, in its variant's doc comment, why only the CLI
+  runs it.
 - The owner told, when the operation changes their account.
 
 ## Before you start
@@ -220,8 +221,8 @@ comment in `AdminOperation` says why, as `PurgeUser` and `PruneAuditChain` do:
 
 ```rust
 /// Delete the audit history through a checkpoint. Only the CLI runs it:
-/// pruning needs the schema owner, which auth never holds, so the audit
-/// page shows the command instead.
+/// pruning needs the schema owner, which auth never holds, so the
+/// dashboard's audit page shows the command instead.
 PruneAuditChain,
 ```
 

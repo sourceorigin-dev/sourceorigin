@@ -6,7 +6,8 @@ use crate::operations::operations;
 operations! {
     /// Every operation [`AdminService`](super::AdminService) performs, which each
     /// new operation must join. The dashboard maps each to the page running it,
-    /// or to none when only the CLI may run it. Every CLI command names the
+    /// or to none when only the CLI may run it, which that variant's doc
+    /// comment explains. Every CLI command names the
     /// operation it runs, and a CLI test checks that each operation has a command
     /// naming it: the terminal can do whatever the dashboard does.
     pub(crate) enum AdminOperation {
@@ -49,9 +50,10 @@ operations! {
         /// Register a client operators manage.
         CreateClient,
         /// Register or update a client a deployment manages. Only the CLI runs
-        /// it: it takes the secret the deployment generated, and only the
-        /// terminal takes a secret. The dashboard registers clients with
-        /// `CreateClient`, and Origin Auth makes their secrets.
+        /// it: a deployment applies its own clients, with the secret it
+        /// generated for a confidential one, and only the terminal takes a
+        /// secret. The dashboard registers clients with `CreateClient`, and
+        /// Origin Auth makes their secrets.
         ApplyClient,
         /// Change a client's registration.
         UpdateClient,
@@ -125,8 +127,8 @@ operations! {
         /// Recompute the audit chain and check its checkpoints.
         VerifyAuditChain,
         /// Delete the audit history through a checkpoint. Only the CLI runs it:
-        /// pruning needs the schema owner, which auth never holds, so the audit
-        /// page shows the command instead.
+        /// pruning needs the schema owner, which auth never holds, so the
+        /// dashboard's audit page shows the command instead.
         PruneAuditChain,
         /// List announcements, drafts and sent ones.
         ListAnnouncements,
