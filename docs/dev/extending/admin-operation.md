@@ -76,7 +76,7 @@ pub(crate) async fn reserve_handle(
     if !tx.handles().reserve(&handle, reason.as_str()).await? {
         return Err(AdminError::HandleReserved);
     }
-    let reserved = DomainEvent::HandleReserved { handle };
+    let reserved = DomainEvent::Handle(HandleEvent::Reserved { handle });
     Self::finish(tx, operator, &reason, None, vec![reserved]).await
 }
 ```
@@ -96,13 +96,16 @@ its message says what to fix, its `reason()` names it, and its arm in
 
 ## 3. Record its event
 
-Add the event to `DomainEvent` in `crates/common/src/events/mod.rs`, with the
-name it is stored under in its `#[serde(rename = "…")]`. That name never
-changes, and `DomainEvent::kind` returns it. The event holds only typed IDs,
-enums and timestamps; anything that identifies a person is `Personal<T>`. The
+Add the event to its group in `DomainEvent`, in `crates/common/src/events/mod.rs`:
+`HandleEvent` for a handle, `ClientEvent` for a client. Give it the name it is
+stored under in its `#[serde(rename = "…")]`. That name never changes, and
+`DomainEvent::kind` returns it. An event that fits no group gets a group of its
+own, declared beside the others. The event holds only typed IDs, enums and
+timestamps; anything that identifies a person is `Personal<T>`. The
 compiler then asks for its arms:
 
-- `client_id` and `session_id`, the IDs stored in columns of their own;
+- its group's `columns`: the client and the session it concerns, the IDs
+  stored in columns of their own;
 - `DomainEvent::history_entry` (`crates/common/src/events/history.rs`): whether
   the owner sees it in their security history. An entry also needs its
   `HistoryEntry` variant and its text in `crates/ui/src/settings/timeline.rs`;

@@ -2,7 +2,10 @@
 //! without deadlocking.
 use super::*;
 use crate::tests::{refresh_grant, sign_out};
-use sourceorigin_common::{TokenId, events::Actor};
+use sourceorigin_common::{
+    TokenId,
+    events::{Actor, ClientEvent},
+};
 use sourceorigin_repository::{RefreshRedemption, RefreshRedemptionError};
 use tokio::task::JoinHandle;
 
@@ -114,9 +117,9 @@ async fn deleted_clients_stay_deleted() {
     assert_eq!(
         (history[0].event.known(), history[0].actor.known()),
         (
-            Some(&DomainEvent::ClientDeleted {
+            Some(&DomainEvent::Client(ClientEvent::Deleted {
                 client_id: client_id.clone()
-            }),
+            })),
             Some(&Actor::User {
                 user_id: alice.user_id,
                 session_id: Some(alice.session_id),

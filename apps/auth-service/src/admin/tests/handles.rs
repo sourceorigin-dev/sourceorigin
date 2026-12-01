@@ -2,7 +2,10 @@
 
 use super::*;
 use crate::handles::HandlesError;
-use sourceorigin_common::HandleError;
+use sourceorigin_common::{
+    HandleError,
+    events::{HandleEvent, ProfileEvent},
+};
 
 /// Operators rename without the cooldown, but not to a taken, retired, look-alike,
 /// reserved or unchanged handle, and the rename records their reason, as personal
@@ -58,10 +61,10 @@ async fn operators_rename_and_release_handles() {
     assert_eq!(latest.reason.as_deref(), Some("Renamed"));
     assert_eq!(
         latest.event.known(),
-        Some(&DomainEvent::HandleChanged {
+        Some(&DomainEvent::Profile(ProfileEvent::HandleChanged {
             old: Personal::Value(handle("second").to_string()),
             new: Personal::Value(handle("renamed")),
-        })
+        }))
     );
     assert!(matches!(
         refused(rename(first, handle("second"), false).await),
@@ -82,9 +85,9 @@ async fn operators_rename_and_release_handles() {
         .expect("release");
     assert_eq!(
         harness.events(second).await[..1],
-        [DomainEvent::HandleReleased {
+        [DomainEvent::Handle(HandleEvent::Released {
             handle: Personal::Value(handle("renamed")),
-        }]
+        })]
     );
     rename(first, handle("renamed"), false)
         .await

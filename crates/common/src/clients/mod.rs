@@ -245,9 +245,9 @@ impl ClientOwner {
 
 crate::open_str_enum! {
     /// A setting of a [`ClientRegistration`], named as its field is. Errors name
-    /// the field they reject, and `ClientUpdated` events the fields that changed.
-    /// Open, since a newer release adds settings (branding, #45) to events this
-    /// release still reads.
+    /// the field they reject, and `ClientEvent::Updated` events the fields that
+    /// changed. Open, since a newer release adds settings (branding, #45) to events
+    /// this release still reads.
     pub enum ClientField {
         /// [`ClientRegistration::display_name`].
         DisplayName = "display_name",

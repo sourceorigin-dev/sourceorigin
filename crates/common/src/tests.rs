@@ -121,8 +121,11 @@ fn trace_ids_are_lower_case_hex() {
 fn one_event_per_kind() -> Vec<events::DomainEvent> {
     use email::NormalizedEmail;
     use events::{
-        CodeRedemptionFailure, DomainEvent, GrantRevocation, RevocationReason, SignInFailure,
-        SigningKeyChange,
+        AccountEvent, AdministratorEvent, AlertEvent, AuditEvent, ClientEvent,
+        CodeRedemptionFailure, DeliveryEvent, DomainEvent, EmailEvent, GrantEvent, GrantRevocation,
+        HandleEvent, IdentityEvent, InvitationEvent, MessagingEvent, NotificationPreferenceEvent,
+        PasskeyEvent, ProfileEvent, RecoveryEvent, RelatedOriginEvent, ResourceEvent,
+        RevocationReason, SessionEvent, SignInFailure, SigningKeyChange, SigningKeyEvent,
     };
 
     let session_id = SessionId::new();
@@ -134,216 +137,216 @@ fn one_event_per_kind() -> Vec<events::DomainEvent> {
         problem: admin::ChainProblem::EventChanged,
     });
     vec![
-        DomainEvent::AccountCreated {
+        DomainEvent::Account(AccountEvent::Created {
             method: AuthenticationMethod::Passkey,
             invited: false,
-        },
-        DomainEvent::SignedIn {
+        }),
+        DomainEvent::Session(SessionEvent::SignedIn {
             session_id,
             method: AuthenticationMethod::Federation,
             inline: None,
             new_device: true,
-        },
-        DomainEvent::SignInFailed {
+        }),
+        DomainEvent::Session(SessionEvent::SignInFailed {
             method: AuthenticationMethod::Passkey,
             reason: SignInFailure::UnknownAccount,
-        },
-        DomainEvent::SessionRevoked {
+        }),
+        DomainEvent::Session(SessionEvent::Revoked {
             session_id,
             reason: RevocationReason::Logout,
-        },
-        DomainEvent::PasskeyConfirmed { session_id },
-        DomainEvent::PasskeyAdded { passkey_id },
-        DomainEvent::PasskeyRenamed { passkey_id },
-        DomainEvent::PasskeyRemoved { passkey_id },
-        DomainEvent::IdentityLinked {
+        }),
+        DomainEvent::Passkey(PasskeyEvent::Confirmed { session_id }),
+        DomainEvent::Passkey(PasskeyEvent::Added { passkey_id }),
+        DomainEvent::Passkey(PasskeyEvent::Renamed { passkey_id }),
+        DomainEvent::Passkey(PasskeyEvent::Removed { passkey_id }),
+        DomainEvent::Identity(IdentityEvent::Linked {
             provider: Provider::GitHub,
             subject: Personal::Value("1".into()),
-        },
-        DomainEvent::IdentityUnlinked {
+        }),
+        DomainEvent::Identity(IdentityEvent::Unlinked {
             provider: Provider::Google,
-        },
-        DomainEvent::ConsentGranted {
+        }),
+        DomainEvent::Grant(GrantEvent::ConsentGranted {
             client_id: client_id.clone(),
             scopes: vec![],
-        },
-        DomainEvent::ResourceRegistered {
+        }),
+        DomainEvent::Resource(ResourceEvent::Registered {
             resource_id: ResourceId::new(),
-        },
-        DomainEvent::ResourceUpdated {
+        }),
+        DomainEvent::Resource(ResourceEvent::Updated {
             resource_id: ResourceId::new(),
-        },
-        DomainEvent::ResourceDeleted {
+        }),
+        DomainEvent::Resource(ResourceEvent::Deleted {
             resource_id: ResourceId::new(),
-        },
-        DomainEvent::ResourceAccessGranted {
+        }),
+        DomainEvent::Resource(ResourceEvent::AccessGranted {
             resource_id: ResourceId::new(),
             client_id: client_id.clone(),
             scopes: vec![],
-        },
-        DomainEvent::ResourceAccessRevoked {
+        }),
+        DomainEvent::Resource(ResourceEvent::AccessRevoked {
             resource_id: ResourceId::new(),
             client_id: client_id.clone(),
-        },
-        DomainEvent::DeviceAuthorized {
+        }),
+        DomainEvent::Grant(GrantEvent::DeviceAuthorized {
             client_id: client_id.clone(),
             session_id: SessionId::new(),
-        },
-        DomainEvent::ConsentRevoked {
+        }),
+        DomainEvent::Grant(GrantEvent::ConsentRevoked {
             client_id: client_id.clone(),
-        },
-        DomainEvent::GrantIssued {
+        }),
+        DomainEvent::Grant(GrantEvent::Issued {
             client_id: client_id.clone(),
             family_id: None,
             scopes: vec![],
-        },
-        DomainEvent::GrantRevoked {
+        }),
+        DomainEvent::Grant(GrantEvent::Revoked {
             client_id: client_id.clone(),
             family_id: TokenId::new(),
             reason: GrantRevocation::RefreshReplay,
-        },
-        DomainEvent::CodeReplayed {
+        }),
+        DomainEvent::Grant(GrantEvent::CodeReplayed {
             client_id: client_id.clone(),
-        },
-        DomainEvent::CodeRedemptionFailed {
+        }),
+        DomainEvent::Grant(GrantEvent::CodeRedemptionFailed {
             client_id: client_id.clone(),
             reason: CodeRedemptionFailure::InvalidVerifier,
-        },
-        DomainEvent::InvitationCreated {
+        }),
+        DomainEvent::Invitation(InvitationEvent::Created {
             invitation_id: Some(TokenId::new()),
             expires_at: chrono::Utc::now(),
-        },
-        DomainEvent::InvitationMailed {
+        }),
+        DomainEvent::Invitation(InvitationEvent::Mailed {
             invitation_id: TokenId::new(),
             recipient: Personal::Value(
                 NormalizedEmail::parse("jane@example.com").expect("address"),
             ),
-        },
-        DomainEvent::InvitationRedeemed {
+        }),
+        DomainEvent::Invitation(InvitationEvent::Redeemed {
             invitation_id: TokenId::new(),
-        },
-        DomainEvent::InvitationRevoked {
+        }),
+        DomainEvent::Invitation(InvitationEvent::Revoked {
             invitation_id: TokenId::new(),
-        },
-        DomainEvent::AccountDisabled {
+        }),
+        DomainEvent::Account(AccountEvent::Disabled {
             reason: Personal::Erased,
-        },
-        DomainEvent::AccountEnabled {},
-        DomainEvent::AccountViewed {},
-        DomainEvent::AdministratorGranted {},
-        DomainEvent::AdministratorRevoked {},
-        DomainEvent::DashboardSignedIn { session_id },
-        DomainEvent::DashboardSignedOut { session_id },
-        DomainEvent::HandleChanged {
+        }),
+        DomainEvent::Account(AccountEvent::Enabled {}),
+        DomainEvent::Account(AccountEvent::Viewed {}),
+        DomainEvent::Administrator(AdministratorEvent::Granted {}),
+        DomainEvent::Administrator(AdministratorEvent::Revoked {}),
+        DomainEvent::Session(SessionEvent::DashboardSignedIn { session_id }),
+        DomainEvent::Session(SessionEvent::DashboardSignedOut { session_id }),
+        DomainEvent::Profile(ProfileEvent::HandleChanged {
             old: Personal::Value("a_b".into()),
             new: Personal::Value(Handle::parse("a-b").expect("handle")),
-        },
-        DomainEvent::DisplayNameChanged {
+        }),
+        DomainEvent::Profile(ProfileEvent::DisplayNameChanged {
             old: Personal::Value("A B".into()),
             new: Personal::Value("A. B.".into()),
-        },
-        DomainEvent::HandleReleased {
+        }),
+        DomainEvent::Handle(HandleEvent::Released {
             handle: Personal::Value(Handle::parse("a-b").expect("handle")),
-        },
-        DomainEvent::HandleReserved {
+        }),
+        DomainEvent::Handle(HandleEvent::Reserved {
             handle: Handle::parse("a-b").expect("handle"),
-        },
-        DomainEvent::HandleUnreserved {
+        }),
+        DomainEvent::Handle(HandleEvent::Unreserved {
             handle: Handle::parse("a-b").expect("handle"),
-        },
-        DomainEvent::ClientRegistered {
+        }),
+        DomainEvent::Client(ClientEvent::Registered {
             client_id: client_id.clone(),
             kind: clients::ClientKind::Public,
-        },
-        DomainEvent::ClientUpdated {
+        }),
+        DomainEvent::Client(ClientEvent::Updated {
             client_id: client_id.clone(),
             changed: vec![clients::ClientField::DisplayName],
-        },
-        DomainEvent::ClientEnabled {
+        }),
+        DomainEvent::Client(ClientEvent::Enabled {
             client_id: client_id.clone(),
-        },
-        DomainEvent::ClientDisabled {
+        }),
+        DomainEvent::Client(ClientEvent::Disabled {
             client_id: client_id.clone(),
-        },
-        DomainEvent::ClientSuspended {
+        }),
+        DomainEvent::Client(ClientEvent::Suspended {
             client_id: client_id.clone(),
-        },
-        DomainEvent::ClientSuspensionLifted {
+        }),
+        DomainEvent::Client(ClientEvent::SuspensionLifted {
             client_id: client_id.clone(),
-        },
-        DomainEvent::ClientDeleted {
+        }),
+        DomainEvent::Client(ClientEvent::Deleted {
             client_id: client_id.clone(),
-        },
-        DomainEvent::ClientSecretRotated {
+        }),
+        DomainEvent::Client(ClientEvent::SecretRotated {
             client_id: client_id.clone(),
             previous_expire_at: chrono::Utc::now(),
-        },
-        DomainEvent::RelatedOriginApproved {
+        }),
+        DomainEvent::RelatedOrigin(RelatedOriginEvent::Approved {
             client_id: client_id.clone(),
             origin: origin.clone().into(),
-        },
-        DomainEvent::RelatedOriginRemoved {
+        }),
+        DomainEvent::RelatedOrigin(RelatedOriginEvent::Removed {
             client_id,
             origin: origin.into(),
-        },
-        DomainEvent::CompromiseReported {
+        }),
+        DomainEvent::Account(AccountEvent::CompromiseReported {
             event_id: EventId::new(),
-        },
-        DomainEvent::RecoveryStarted {
+        }),
+        DomainEvent::Recovery(RecoveryEvent::Started {
             recovery_id: RecoveryId::new(),
             expires_at: chrono::Utc::now(),
             revoke: None,
-        },
-        DomainEvent::RecoveryCompleted {
+        }),
+        DomainEvent::Recovery(RecoveryEvent::Completed {
             recovery_id: RecoveryId::new(),
             passkey_id,
-        },
-        DomainEvent::RecoveryUndone {
+        }),
+        DomainEvent::Recovery(RecoveryEvent::Undone {
             recovery_id: RecoveryId::new(),
-        },
-        DomainEvent::EmailAdded {
+        }),
+        DomainEvent::Email(EmailEvent::Added {
             email_id: EmailId::new(),
             address: Personal::Value(NormalizedEmail::parse("a@example.com").expect("email")),
             provider: None,
-        },
-        DomainEvent::EmailVerified {
+        }),
+        DomainEvent::Email(EmailEvent::Verified {
             email_id: EmailId::new(),
-        },
-        DomainEvent::PrimaryEmailChanged {
+        }),
+        DomainEvent::Email(EmailEvent::PrimaryChanged {
             email_id: EmailId::new(),
             previous_email_id: None,
-        },
-        DomainEvent::EmailRemoved {
+        }),
+        DomainEvent::Email(EmailEvent::Removed {
             email_id: EmailId::new(),
-        },
-        DomainEvent::PictureChanged {
+        }),
+        DomainEvent::Profile(ProfileEvent::PictureChanged {
             picture_id: PictureId::new(),
-        },
-        DomainEvent::PictureRemoved {},
-        DomainEvent::DeliveryRetried {
+        }),
+        DomainEvent::Profile(ProfileEvent::PictureRemoved {}),
+        DomainEvent::Delivery(DeliveryEvent::Retried {
             delivery_id: DeliveryId::new(),
-        },
-        DomainEvent::DeliveryCancelled {
+        }),
+        DomainEvent::Delivery(DeliveryEvent::Cancelled {
             delivery_id: DeliveryId::new(),
-        },
-        DomainEvent::SigningKeyChanged {
+        }),
+        DomainEvent::SigningKey(SigningKeyEvent::Changed {
             key_id: "key".parse().expect("key ID"),
             change: SigningKeyChange::Generated,
-        },
-        DomainEvent::AccountExported {},
-        DomainEvent::SignedOutEverywhere {
+        }),
+        DomainEvent::Account(AccountEvent::Exported {}),
+        DomainEvent::Session(SessionEvent::SignedOutEverywhere {
             notification_id: NotificationId::new(),
-        },
-        DomainEvent::AccountDeletionScheduled {
+        }),
+        DomainEvent::Account(AccountEvent::DeletionScheduled {
             purge_after: chrono::Utc::now(),
-        },
-        DomainEvent::AccountRestored {},
-        DomainEvent::AccountPurged {},
-        DomainEvent::AuditHistoryPruned {
+        }),
+        DomainEvent::Account(AccountEvent::Restored {}),
+        DomainEvent::Account(AccountEvent::Purged {}),
+        DomainEvent::Audit(AuditEvent::HistoryPruned {
             through: 1,
             deleted: 1,
-        },
-        DomainEvent::AuditChainVerified(admin::AuditVerification {
+        }),
+        DomainEvent::Audit(AuditEvent::ChainVerified(admin::AuditVerification {
             broken: None,
             events_checked: 0,
             checkpoints_checked: 0,
@@ -352,31 +355,33 @@ fn one_event_per_kind() -> Vec<events::DomainEvent> {
             newest: None,
             latest_checkpoint: None,
             keys: admin::VerificationKeys::Committed,
-        }),
-        DomainEvent::AnnouncementSent {
+        })),
+        DomainEvent::Messaging(MessagingEvent::AnnouncementSent {
             announcement_id: AnnouncementId::new(),
             recipients: 2,
             essential: true,
-        },
-        DomainEvent::MessageSent {},
-        DomainEvent::AlertRaised {
+        }),
+        DomainEvent::Messaging(MessagingEvent::MessageSent {}),
+        DomainEvent::Alert(AlertEvent::Raised {
             alert_id: AlertId::new(),
             alert: alert.clone(),
-        },
-        DomainEvent::AlertUpdated {
+        }),
+        DomainEvent::Alert(AlertEvent::Updated {
             alert_id: AlertId::new(),
             alert: alert.clone(),
             status: alerts::AlertStatus::Fixing,
-        },
-        DomainEvent::AlertCleared {
+        }),
+        DomainEvent::Alert(AlertEvent::Cleared {
             alert_id: AlertId::new(),
             alert,
-        },
-        DomainEvent::NotificationPreferenceChanged(notifications::NotificationPreference {
-            category: notifications::EmailCategory::Announcements,
-            email: false,
         }),
-        DomainEvent::UsageStatisticsChanged { included: false },
+        DomainEvent::NotificationPreference(NotificationPreferenceEvent::Changed(
+            notifications::NotificationPreference {
+                category: notifications::EmailCategory::Announcements,
+                email: false,
+            },
+        )),
+        DomainEvent::Account(AccountEvent::UsageStatisticsChanged { included: false }),
     ]
 }
 
@@ -449,10 +454,10 @@ fn invitations_created_before_their_id_still_decode() {
     let event: events::DomainEvent = serde_json::from_value(stored).expect("decode");
     assert!(matches!(
         event,
-        events::DomainEvent::InvitationCreated {
+        events::DomainEvent::Invitation(events::InvitationEvent::Created {
             invitation_id: None,
             ..
-        }
+        })
     ));
 }
 
@@ -689,4 +694,57 @@ fn tls_clients_offer_the_hybrid_key_exchange_first() {
         provider.kx_groups.first().map(|group| group.name()),
         Some(rustls::NamedGroup::X25519MLKEM768)
     );
+}
+
+/// One event of each group of `DomainEvent`, as `main` stored it before events
+/// were grouped.
+#[cfg(feature = "events")]
+const STORED_EVENTS: [&str; 20] = [
+    r#"{"kind":"account_disabled","data":{"reason":{"$personal":"spam"}}}"#,
+    r#"{"kind":"signed_in","data":{"session_id":"0198f7a2-6a4b-7c3d-8e9f-0a1b2c3d4e5f","method":"passkey","inline":{"client_id":"client","origin":{"$personal":"https://app.example"}},"new_device":true}}"#,
+    r#"{"kind":"passkey_added","data":{"passkey_id":"0198f7a2-6a4b-7c3d-8e9f-0a1b2c3d4e5f"}}"#,
+    r#"{"kind":"identity_linked","data":{"provider":"github","subject":{"$personal":"1"}}}"#,
+    r#"{"kind":"email_added","data":{"email_id":"0198f7a2-6a4b-7c3d-8e9f-0a1b2c3d4e5f","address":{"$personal":"a@example.com"}}}"#,
+    r#"{"kind":"grant_issued","data":{"client_id":"client","family_id":"0198f7a2-6a4b-7c3d-8e9f-0a1b2c3d4e5f","scopes":["openid"]}}"#,
+    r#"{"kind":"invitation_created","data":{"expires_at":"2026-11-01T00:00:00Z"}}"#,
+    r#"{"kind":"administrator_granted","data":{}}"#,
+    r#"{"kind":"handle_changed","data":{"old":{"$personal":"a_b"},"new":{"$personal":"a-b"}}}"#,
+    r#"{"kind":"handle_reserved","data":{"handle":"a-b"}}"#,
+    r#"{"kind":"client_updated","data":{"client_id":"client","changed":["display_name"]}}"#,
+    r#"{"kind":"resource_access_granted","data":{"resource_id":"0198f7a2-6a4b-7c3d-8e9f-0a1b2c3d4e5f","client_id":"client","scopes":["read"]}}"#,
+    r#"{"kind":"recovery_started","data":{"recovery_id":"0198f7a2-6a4b-7c3d-8e9f-0a1b2c3d4e5f","expires_at":"2026-11-01T00:00:00Z"}}"#,
+    r#"{"kind":"delivery_retried","data":{"delivery_id":"0198f7a2-6a4b-7c3d-8e9f-0a1b2c3d4e5f"}}"#,
+    r#"{"kind":"related_origin_approved","data":{"client_id":"client","origin":{"$personal":"https://app.example"}}}"#,
+    r#"{"kind":"audit_chain_verified","data":{"broken":null,"events_checked":3,"checkpoints_checked":1,"unsealed":0,"anchor":null,"newest":null,"latest_checkpoint":null,"keys":"committed"}}"#,
+    r#"{"kind":"announcement_sent","data":{"announcement_id":"0198f7a2-6a4b-7c3d-8e9f-0a1b2c3d4e5f","recipients":2,"essential":true}}"#,
+    r#"{"kind":"alert_raised","data":{"alert_id":"0198f7a2-6a4b-7c3d-8e9f-0a1b2c3d4e5f","alert":{"kind":"audit_chain_broken","position":1,"problem":"event_changed"}}}"#,
+    r#"{"kind":"notification_preference_changed","data":{"category":"announcements","email":false}}"#,
+    r#"{"kind":"signing_key_changed","data":{"key_id":"key","change":"rewrapped"}}"#,
+];
+
+/// Each group's event reads the JSON stored before events were grouped and
+/// writes it back byte for byte, so stored payloads and the audit chain's hashes
+/// still match.
+#[cfg(feature = "events")]
+#[test]
+fn grouped_events_keep_their_stored_json() {
+    for json in STORED_EVENTS {
+        let event: events::DomainEvent = serde_json::from_str(json).expect(json);
+        assert_eq!(serde_json::to_string(&event).expect("serialize"), json);
+    }
+}
+
+/// A stored event of an unknown kind, or with a field its kind lacks, fails to
+/// read with an error that names the kind or the field.
+#[cfg(feature = "events")]
+#[test]
+fn event_decoding_errors_name_the_kind_or_field() {
+    let read = |json| serde_json::from_str::<events::DomainEvent>(json).expect_err(json);
+    let unknown = read(r#"{"kind":"from_a_newer_release","data":{}}"#).to_string();
+    assert!(
+        unknown.contains("unknown variant `from_a_newer_release`"),
+        "{unknown}"
+    );
+    let field = read(r#"{"kind":"passkey_added","data":{"passkey":"x"}}"#).to_string();
+    assert!(field.contains("missing field `passkey_id`"), "{field}");
 }

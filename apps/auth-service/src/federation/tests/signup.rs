@@ -1,7 +1,7 @@
 //! Signup from pending provider evidence, committed only with a first passkey.
 
 use super::*;
-use sourceorigin_common::events::{Actor, DomainEvent};
+use sourceorigin_common::events::{Actor, DomainEvent, EmailEvent};
 
 impl TestApp {
     /// Attaches the pending signup `pending` names, found by the browser's `headers`,
@@ -132,7 +132,7 @@ async fn signup_imports_the_provider_address_verified_only_where_the_provider_is
         assert!(
             history.iter().any(|event| matches!(
                 event,
-                DomainEvent::EmailAdded { email_id, provider: Some(Provider::Google), .. }
+                DomainEvent::Email(EmailEvent::Added { email_id, provider: Some(Provider::Google), .. })
                     if *email_id == email.id
             )),
             "{history:?}"

@@ -44,7 +44,7 @@ use serde::Deserialize;
 use sourceorigin_common::{
     ClientId, EmailId, Handle, NotificationId, PasskeyId, Personal, PictureId, SessionId,
     admin::KnownDevice,
-    events::DomainEvent,
+    events::{DomainEvent, ProfileEvent},
     notifications::NotificationPreference,
     protocol::api::{Identity, Passkey},
 };
@@ -160,10 +160,10 @@ impl AccountService {
             tx.record(
                 &subject.context(),
                 Some(subject.user()),
-                DomainEvent::DisplayNameChanged {
+                DomainEvent::Profile(ProfileEvent::DisplayNameChanged {
                     old: Personal::Value(old),
                     new: Personal::Value(name.into()),
-                },
+                }),
             )
             .await?;
         }

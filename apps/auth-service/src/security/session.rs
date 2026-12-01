@@ -10,7 +10,7 @@ use axum::{
 use chrono::{Duration, Utc};
 use sourceorigin_common::{
     AuthenticationMethod, PasskeyId, SessionId, UserId,
-    events::{DomainEvent, EventContext, InlineSignIn, RevocationReason},
+    events::{DomainEvent, EventContext, InlineSignIn, RevocationReason, SessionEvent},
     protocol::{api::ErrorCode, step_up::StepUpRequirement},
 };
 use sourceorigin_crypto::{CryptoError, Secret};
@@ -306,12 +306,12 @@ impl Session {
                 tx.record(
                     &context.user(&current),
                     Some(user_id),
-                    DomainEvent::SignedIn {
+                    DomainEvent::Session(SessionEvent::SignedIn {
                         session_id: current.id,
                         method: credential.method(),
                         inline: None,
                         new_device,
-                    },
+                    }),
                 )
                 .await?;
                 session
@@ -510,12 +510,12 @@ impl Session {
         tx.record(
             &context.user(&session),
             Some(user_id),
-            DomainEvent::SignedIn {
+            DomainEvent::Session(SessionEvent::SignedIn {
                 session_id: session.id,
                 method,
                 inline,
                 new_device,
-            },
+            }),
         )
         .await?;
         Ok(session)

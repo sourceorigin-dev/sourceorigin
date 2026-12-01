@@ -67,7 +67,9 @@ async fn the_owner_leaves_usage_statistics_and_comes_back() {
         .expect("history")
         .into_iter()
         .filter_map(|stored| match stored.event.known() {
-            Some(DomainEvent::UsageStatisticsChanged { included }) => Some(*included),
+            Some(DomainEvent::Account(AccountEvent::UsageStatisticsChanged { included })) => {
+                Some(*included)
+            }
             _ => None,
         })
         .collect();

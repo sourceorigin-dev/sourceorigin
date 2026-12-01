@@ -5,7 +5,7 @@ use super::*;
 use crate::config::PolicyLinks;
 use sourceorigin_common::AccountStatus;
 use sourceorigin_common::clients::{AllowedScopes, GrantTypes};
-use sourceorigin_common::events::GrantRevocation;
+use sourceorigin_common::events::{GrantEvent, GrantRevocation, SessionEvent};
 use sourceorigin_repository::SessionScope;
 
 /// Checks refresh narrowing, that a confidential client keeps its token, client
@@ -150,10 +150,10 @@ async fn confidential_refresh_keeps_its_token_logout_and_client_binding() {
     assert!(
         matches!(
             &events[0],
-            DomainEvent::SessionRevoked {
+            DomainEvent::Session(SessionEvent::Revoked {
                 reason: RevocationReason::RelyingPartyLogout { client_id },
                 ..
-            } if *client_id == flow.client.id
+            }) if *client_id == flow.client.id
         ),
         "{events:?}"
     );
@@ -210,16 +210,16 @@ async fn code_replay_revokes_its_refresh_family() {
     );
     let events = flow.events().await;
     let [
-        DomainEvent::GrantRevoked {
+        DomainEvent::Grant(GrantEvent::Revoked {
             family_id: revoked,
             reason: GrantRevocation::CodeReplay,
             ..
-        },
-        DomainEvent::CodeReplayed { .. },
-        DomainEvent::GrantIssued {
+        }),
+        DomainEvent::Grant(GrantEvent::CodeReplayed { .. }),
+        DomainEvent::Grant(GrantEvent::Issued {
             family_id: Some(issued),
             ..
-        },
+        }),
         ..,
     ] = events.as_slice()
     else {
@@ -241,11 +241,11 @@ async fn a_disabled_accounts_code_replay_is_recorded() {
     Flow::assert_invalid_grant(flow.exchange(&code, Flow::verifier(), None).await).await;
     let events = flow.events().await;
     let [
-        DomainEvent::GrantRevoked {
+        DomainEvent::Grant(GrantEvent::Revoked {
             reason: GrantRevocation::CodeReplay,
             ..
-        },
-        DomainEvent::CodeReplayed { .. },
+        }),
+        DomainEvent::Grant(GrantEvent::CodeReplayed { .. }),
         ..,
     ] = events.as_slice()
     else {
@@ -333,10 +333,10 @@ async fn concurrent_refreshes_across_replicas() {
         );
         assert!(flow.events().await.iter().any(|event| matches!(
             event,
-            DomainEvent::GrantRevoked {
+            DomainEvent::Grant(GrantEvent::Revoked {
                 reason: GrantRevocation::RefreshReplay,
                 ..
-            }
+            })
         )));
     }
 }

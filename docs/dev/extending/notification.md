@@ -50,7 +50,7 @@ In `DomainEvent::notification`, in the same file, move the event out of the
 event cannot be added without deciding:
 
 ```rust
-Self::PictureRemoved {} if by_support => Notification::PictureRemoved,
+Self::Profile(ProfileEvent::PictureRemoved {}) if by_support => Notification::PictureRemoved,
 ```
 
 `by_support` is true when an administrator or an operator at the CLI acted. Guard

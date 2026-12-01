@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::tests::pending_sign_in;
+use sourceorigin_common::events::InvitationEvent;
 use sourceorigin_repository::InsertInvitation;
 
 impl Fixture {
@@ -111,7 +112,7 @@ async fn a_mailed_invitation_starts_the_account_with_its_address() {
     assert_eq!(email.normalized_email, address);
     assert!(email.is_primary && email.verified_at.is_some(), "{email:?}");
     let history = database.events().history_for_user(user.id, 100).await;
-    let redeemed = DomainEvent::InvitationRedeemed { invitation_id: id };
+    let redeemed = DomainEvent::Invitation(InvitationEvent::Redeemed { invitation_id: id });
     assert!(
         history
             .expect("history")

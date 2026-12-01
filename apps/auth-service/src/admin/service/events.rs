@@ -10,7 +10,7 @@ use crate::{
 use sourceorigin_common::{
     DeliveryId, Handle, Personal, UserId,
     admin::{Event, EventPage, EventSearch, Paging},
-    events::{Actor, DomainEvent, RequestOrigin},
+    events::{AccountEvent, Actor, AuditEvent, DeliveryEvent, DomainEvent, RequestOrigin},
 };
 use sourceorigin_repository::{DeliveryStatus, DeliverySummary, EventFilter, StoredEvent};
 use std::collections::HashMap;
@@ -26,7 +26,7 @@ impl AdminService {
         search: EventSearch,
     ) -> Result<EventPage, AdminError> {
         operator.authorize_read(&self.database).await?;
-        let viewed = DomainEvent::AccountViewed {}.kind();
+        let viewed = DomainEvent::Account(AccountEvent::Viewed {}).kind();
         let mut filter = EventFilter {
             subject: search.user,
             except_kind: (!search.views && search.kind.is_none()).then(|| viewed.to_owned()),
@@ -135,7 +135,7 @@ impl AdminService {
             .await?;
         let mut tx = self.database.begin().await?;
         let deleted = tx.prune_audit_chain(through).await?;
-        let pruned = DomainEvent::AuditHistoryPruned { through, deleted };
+        let pruned = DomainEvent::Audit(AuditEvent::HistoryPruned { through, deleted });
         Self::finish(tx, operator, &reason, None, vec![pruned]).await?;
         Ok(deleted)
     }
@@ -169,7 +169,7 @@ impl AdminService {
             .retry(id)
             .await
             .map_err(AdminError::delivery(id, "failed or cancelled"))?;
-        let retried = DomainEvent::DeliveryRetried { delivery_id: id };
+        let retried = DomainEvent::Delivery(DeliveryEvent::Retried { delivery_id: id });
         Self::finish(tx, operator, &reason, None, vec![retried]).await
     }
 
@@ -185,7 +185,7 @@ impl AdminService {
             .cancel(id)
             .await
             .map_err(AdminError::delivery(id, "pending or failed"))?;
-        let cancelled = DomainEvent::DeliveryCancelled { delivery_id: id };
+        let cancelled = DomainEvent::Delivery(DeliveryEvent::Cancelled { delivery_id: id });
         Self::finish(tx, operator, &reason, None, vec![cancelled]).await
     }
 }

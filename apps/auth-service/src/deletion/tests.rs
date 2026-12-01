@@ -19,7 +19,10 @@ use sourceorigin_common::{
     AnnouncementId, AuthenticationMethod, PictureId, Provider, RecoveryId, TokenId,
     admin::EventSearch,
     clients::{ClientKind, ClientOwner},
-    events::{Actor, JobName, Platform, RequestOrigin, SignInFailure, UserAgentFamily},
+    events::{
+        AccountEvent, Actor, JobName, Platform, RequestOrigin, SessionEvent, SignInFailure,
+        UserAgentFamily,
+    },
     notifications::{EmailCategory, Notification, NotificationPreference},
 };
 use sourceorigin_repository::{
@@ -306,17 +309,17 @@ impl Fixture {
             .await
             .expect("send")
             .expect("sent");
-        let hidden = DomainEvent::SignInFailed {
+        let hidden = DomainEvent::Session(SessionEvent::SignInFailed {
             method: AuthenticationMethod::Passkey,
             reason: SignInFailure::AccountUnavailable,
-        };
+        });
         let admin = Actor::Admin {
             user_id,
             session_id: browser.session_id,
         };
         for (actor, event) in [
             (Actor::Anonymous, hidden),
-            (admin, DomainEvent::AccountViewed {}),
+            (admin, DomainEvent::Account(AccountEvent::Viewed {})),
         ] {
             let context = EventContext {
                 actor,
@@ -505,7 +508,10 @@ async fn exports_hold_every_category_and_no_secret() {
     assert!(!text.contains(&serde_json::to_string(&digest).expect("digest")));
     assert_eq!(
         fixture.events(browser.user_id).await[0],
-        (DomainEvent::AccountExported {}, user(&browser))
+        (
+            DomainEvent::Account(AccountEvent::Exported {}),
+            user(&browser)
+        )
     );
 }
 
@@ -660,10 +666,10 @@ async fn deleting_ends_every_session_and_grant() {
     let events = fixture.events(browser.user_id).await;
     let revoked = |signed_in: &Browser| {
         (
-            DomainEvent::SessionRevoked {
+            DomainEvent::Session(SessionEvent::Revoked {
                 session_id: signed_in.session_id,
                 reason: RevocationReason::AccountDeletion,
-            },
+            }),
             user(&browser),
         )
     };
@@ -676,9 +682,9 @@ async fn deleting_ends_every_session_and_grant() {
     assert_eq!(
         events[3],
         (
-            DomainEvent::AccountDeletionScheduled {
+            DomainEvent::Account(AccountEvent::DeletionScheduled {
                 purge_after: deleted.purge_after
-            },
+            }),
             user(&browser)
         )
     );
@@ -920,7 +926,10 @@ async fn the_cli_purges_disabled_accounts_at_once() {
     assert_eq!(fixture.status(disabled.user_id).await, None);
     assert_eq!(
         fixture.events(disabled.user_id).await[0],
-        (DomainEvent::AccountPurged {}, operator().reading().actor)
+        (
+            DomainEvent::Account(AccountEvent::Purged {}),
+            operator().reading().actor
+        )
     );
     let stored = fixture
         .database

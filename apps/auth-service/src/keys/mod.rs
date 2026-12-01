@@ -14,7 +14,7 @@ use crate::{
 use chrono::{DateTime, TimeDelta, Utc};
 use sourceorigin_common::{
     ErrorChain,
-    events::{DomainEvent, EventContext, JobName, SigningKeyChange},
+    events::{DomainEvent, EventContext, JobName, SigningKeyChange, SigningKeyEvent},
     protocol::jwt::KeyId,
 };
 use sourceorigin_crypto::{CryptoError, Digest, PublicKey, Rs256Key, Secret, SigningKeySet};
@@ -513,10 +513,10 @@ impl<'t, 'c> Change<'t, 'c> {
             .record(
                 &self.context,
                 None,
-                DomainEvent::SigningKeyChanged {
+                DomainEvent::SigningKey(SigningKeyEvent::Changed {
                     key_id: id.clone(),
                     change,
-                },
+                }),
             )
             .await?;
         Ok(())

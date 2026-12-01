@@ -13,7 +13,7 @@ use crate::{
 };
 use sourceorigin_common::{
     UserId,
-    events::DomainEvent,
+    events::{DomainEvent, NotificationPreferenceEvent},
     notifications::{EmailCategory, NotificationPreference},
 };
 use sourceorigin_repository::DatabaseTransaction;
@@ -76,7 +76,9 @@ impl AccountService {
         preference: NotificationPreference,
     ) -> Result<(), AccountError> {
         if tx.notifications().set_preference(user, preference).await? {
-            let event = DomainEvent::NotificationPreferenceChanged(preference);
+            let event = DomainEvent::NotificationPreference(NotificationPreferenceEvent::Changed(
+                preference,
+            ));
             tx.record(&context, Some(user), event).await?;
         }
         Ok(())

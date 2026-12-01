@@ -1,6 +1,7 @@
 //! Signature counters: concurrent assertions and lagging copies of a passkey.
 
 use super::*;
+use sourceorigin_common::events::SessionEvent;
 
 /// Checks counter ordering under concurrent ceremony snapshots, records the
 /// regression and prevents replay.
@@ -73,14 +74,14 @@ async fn overlapping_assertions_reject_old_counter_after_new_counter_commits() {
         matches!(
             events.as_slice(),
             [
-                DomainEvent::SignInFailed {
+                DomainEvent::Session(SessionEvent::SignInFailed {
                     method: AuthenticationMethod::Passkey,
                     reason: SignInFailure::CounterRegression,
-                },
-                DomainEvent::SignedIn {
+                }),
+                DomainEvent::Session(SessionEvent::SignedIn {
                     method: AuthenticationMethod::Passkey,
                     ..
-                },
+                }),
             ]
         ),
         "the regression outlives its rolled-back authentication transaction; the replay is not recorded: {events:?}"
@@ -128,9 +129,9 @@ async fn lagging_counter_copy_is_rejected_and_recorded() {
     assert!(response.headers().get(header::SET_COOKIE).is_none());
     assert_eq!(
         fixture.events().await,
-        [DomainEvent::SignInFailed {
+        [DomainEvent::Session(SessionEvent::SignInFailed {
             method: AuthenticationMethod::Passkey,
             reason: SignInFailure::CounterRegression,
-        }]
+        })]
     );
 }

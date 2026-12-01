@@ -11,7 +11,10 @@
 
 use super::{Channel, NewDelivery};
 use crate::{DatabaseError, DatabaseTransaction, Notified};
-use sourceorigin_common::{TokenId, UserId, events::DomainEvent};
+use sourceorigin_common::{
+    TokenId, UserId,
+    events::{DomainEvent, InvitationEvent},
+};
 
 /// Invitations' emails, sent over SMTP by auth-service.
 pub struct Invitation;
@@ -32,11 +35,13 @@ impl Channel for Invitation {
         _: &mut DatabaseTransaction<'_>,
     ) -> impl Future<Output = Result<Vec<NewDelivery<Self>>, DatabaseError>> + Send {
         let deliveries = match event {
-            DomainEvent::InvitationMailed { invitation_id, .. } => vec![NewDelivery {
-                destination: format!("invitation {invitation_id}"),
-                recipient: *invitation_id,
-                payload: (),
-            }],
+            DomainEvent::Invitation(InvitationEvent::Mailed { invitation_id, .. }) => {
+                vec![NewDelivery {
+                    destination: format!("invitation {invitation_id}"),
+                    recipient: *invitation_id,
+                    payload: (),
+                }]
+            }
             _ => Vec::new(),
         };
         std::future::ready(Ok(deliveries))

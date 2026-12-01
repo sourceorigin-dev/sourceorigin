@@ -14,7 +14,7 @@ use sourceorigin_common::{
     admin::Event,
     clients::ClientKind,
     config::ConfigurationError,
-    events::{Actor, DomainEvent, RevocationReason},
+    events::{AccountEvent, Actor, DomainEvent, GrantEvent, RevocationReason, SessionEvent},
 };
 use sourceorigin_repository::StoredEvent;
 
@@ -580,14 +580,14 @@ async fn user_disable_runs_the_admin_operation() {
         .expect("account");
     assert_eq!(account.status, AccountStatus::Disabled);
     let disabled = recorded(&database, browser.user_id, |event| {
-        matches!(event, DomainEvent::AccountDisabled { .. })
+        matches!(event, DomainEvent::Account(AccountEvent::Disabled { .. }))
     })
     .await;
     assert!(
         matches!(disabled.actor.known(), Some(Actor::Cli { os_user, .. }) if os_user == "test")
     );
     recorded(&database, browser.user_id, |event| {
-        matches!(event, DomainEvent::SessionRevoked { session_id, .. } if *session_id == browser.session_id)
+        matches!(event, DomainEvent::Session(SessionEvent::Revoked { session_id, .. }) if *session_id == browser.session_id)
     })
     .await;
 }
@@ -614,7 +614,7 @@ async fn account_commands_run_the_shared_operation() {
     .await;
 
     let revoked = recorded(&database, browser.user_id, |event| {
-        matches!(event, DomainEvent::SessionRevoked { session_id, .. } if *session_id == browser.session_id)
+        matches!(event, DomainEvent::Session(SessionEvent::Revoked { session_id, .. }) if *session_id == browser.session_id)
     })
     .await;
     assert!(matches!(revoked.actor.known(), Some(Actor::Cli { os_user, .. }) if os_user == "test"));
@@ -622,10 +622,10 @@ async fn account_commands_run_the_shared_operation() {
     assert!(
         matches!(
             revoked.event.known(),
-            Some(DomainEvent::SessionRevoked {
+            Some(DomainEvent::Session(SessionEvent::Revoked {
                 reason: RevocationReason::Operator,
                 ..
-            })
+            }))
         ),
         "{:?}",
         revoked.event
@@ -674,7 +674,7 @@ async fn account_apps_remove_withdraws_the_consent() {
         .expect("apps");
     assert!(apps.is_empty());
     let removed = recorded(&database, browser.user_id, |event| {
-        matches!(event, DomainEvent::ConsentRevoked { client_id } if *client_id == client.id)
+        matches!(event, DomainEvent::Grant(GrantEvent::ConsentRevoked { client_id }) if *client_id == client.id)
     })
     .await;
     assert!(matches!(removed.actor.known(), Some(Actor::Cli { os_user, .. }) if os_user == "test"));

@@ -72,7 +72,7 @@ pub(crate) async fn remove_picture(&self, subject: &Subject) -> Result<(), Accou
     tx.record(
         &subject.context(),
         Some(subject.user()),
-        DomainEvent::PictureRemoved {},
+        DomainEvent::Profile(ProfileEvent::PictureRemoved {}),
     )
     .await?;
     subject.commit(tx).await

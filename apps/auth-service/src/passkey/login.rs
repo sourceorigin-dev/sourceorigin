@@ -23,7 +23,7 @@ use axum::{
 use sourceorigin_common::{
     AuthenticationMethod, ErrorChain, Handle, UserId,
     email::NormalizedEmail,
-    events::{Actor, DomainEvent, EventContext},
+    events::{AccountEvent, Actor, DomainEvent, EventContext, InvitationEvent},
 };
 use sourceorigin_repository::{DatabaseError, DatabaseTransaction, InsertUser, OpenInvitation};
 use tracing::Instrument;
@@ -136,14 +136,14 @@ impl PasskeyApplication {
         tx.record(
             &actor,
             Some(user_id),
-            DomainEvent::AccountCreated {
+            DomainEvent::Account(AccountEvent::Created {
                 method: if pending.is_some() {
                     AuthenticationMethod::Federation
                 } else {
                     AuthenticationMethod::Passkey
                 },
                 invited: redeemed.is_some(),
-            },
+            }),
         )
         .await?;
         if let Some(redeemed) = redeemed {
@@ -218,7 +218,7 @@ impl PasskeyApplication {
         redeemed: OpenInvitation,
     ) -> Result<(), ApiError> {
         let invitation_id = redeemed.id;
-        let event = DomainEvent::InvitationRedeemed { invitation_id };
+        let event = DomainEvent::Invitation(InvitationEvent::Redeemed { invitation_id });
         tx.record(actor, Some(user_id), event).await?;
         if let Some(email) = redeemed.email {
             let address = NormalizedEmail::parse(&email).map_err(EmailError::Invalid)?;

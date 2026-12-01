@@ -6,7 +6,7 @@
 //! its changes among the account's events.
 
 use super::{AccountError, AccountService, Owner, Viewer};
-use sourceorigin_common::events::DomainEvent;
+use sourceorigin_common::events::{AccountEvent, DomainEvent};
 
 impl AccountService {
     /// Whether the account takes part in usage statistics.
@@ -34,7 +34,7 @@ impl AccountService {
             .set_analytics_included(owner.user(), included)
             .await?
         {
-            let event = DomainEvent::UsageStatisticsChanged { included };
+            let event = DomainEvent::Account(AccountEvent::UsageStatisticsChanged { included });
             tx.record(&owner.context(), Some(owner.user()), event)
                 .await?;
         }

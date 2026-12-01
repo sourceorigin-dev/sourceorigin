@@ -13,7 +13,7 @@
 use sourceorigin_common::{
     ClientId, UserId,
     clients::{ClientField, ClientKind, ClientOwner, ClientRegistration, RelatedOrigin},
-    events::{DomainEvent, EventContext},
+    events::{ClientEvent, DomainEvent, EventContext, RelatedOriginEvent},
 };
 use sourceorigin_crypto::{ClientSecret, CryptoError};
 use sourceorigin_repository::{DatabaseError, DatabaseTransaction, StoredOidcClient};
@@ -225,10 +225,10 @@ impl<'a, 't> ClientRegistry<'a, 't> {
                 Some(secret)
             }
         };
-        self.record(DomainEvent::ClientRegistered {
+        self.record(DomainEvent::Client(ClientEvent::Registered {
             client_id: registration.id.clone(),
             kind: registration.kind,
-        })
+        }))
         .await?;
         Ok(secret)
     }
@@ -333,10 +333,10 @@ impl<'a, 't> ClientRegistry<'a, 't> {
         changed: Vec<ClientField>,
     ) -> Result<(), ClientRegistryError> {
         self.tx.oidc().update_client(registration).await?;
-        self.record(DomainEvent::ClientUpdated {
+        self.record(DomainEvent::Client(ClientEvent::Updated {
             client_id: registration.id.clone(),
             changed,
-        })
+        }))
         .await
     }
 
@@ -364,9 +364,9 @@ impl<'a, 't> ClientRegistry<'a, 't> {
         if changed {
             let client_id = id.clone();
             self.record(if enabled {
-                DomainEvent::ClientEnabled { client_id }
+                DomainEvent::Client(ClientEvent::Enabled { client_id })
             } else {
-                DomainEvent::ClientDisabled { client_id }
+                DomainEvent::Client(ClientEvent::Disabled { client_id })
             })
             .await?;
         }
@@ -389,9 +389,9 @@ impl<'a, 't> ClientRegistry<'a, 't> {
         if self.tx.oidc().set_client_suspended(id, suspended).await? {
             let client_id = id.clone();
             self.record(if suspended {
-                DomainEvent::ClientSuspended { client_id }
+                DomainEvent::Client(ClientEvent::Suspended { client_id })
             } else {
-                DomainEvent::ClientSuspensionLifted { client_id }
+                DomainEvent::Client(ClientEvent::SuspensionLifted { client_id })
             })
             .await?;
         }
@@ -439,9 +439,9 @@ impl<'a, 't> ClientRegistry<'a, 't> {
             .delete_client(id)
             .await
             .map_err(ClientRegistryError::lookup(id))?;
-        self.record(DomainEvent::ClientDeleted {
+        self.record(DomainEvent::Client(ClientEvent::Deleted {
             client_id: id.clone(),
-        })
+        }))
         .await
     }
 
@@ -473,10 +473,10 @@ impl<'a, 't> ClientRegistry<'a, 't> {
             .cap_client_secrets(id, grace.duration(), Some(digest.as_bytes()))
             .await?;
         if added || capped {
-            self.record(DomainEvent::ClientSecretRotated {
+            self.record(DomainEvent::Client(ClientEvent::SecretRotated {
                 client_id: id.clone(),
                 previous_expire_at,
-            })
+            }))
             .await?;
         }
         Ok(added || capped)
@@ -538,10 +538,10 @@ impl<'a, 't> ClientRegistry<'a, 't> {
                 | DatabaseError::Operation(_)
                 | DatabaseError::OutsideTransaction) => error.into(),
             })?;
-        self.record(DomainEvent::RelatedOriginApproved {
+        self.record(DomainEvent::RelatedOrigin(RelatedOriginEvent::Approved {
             client_id: id.clone(),
             origin: origin.clone().into(),
-        })
+        }))
         .await
     }
 
@@ -563,10 +563,10 @@ impl<'a, 't> ClientRegistry<'a, 't> {
                 client: id.clone(),
             });
         }
-        self.record(DomainEvent::RelatedOriginRemoved {
+        self.record(DomainEvent::RelatedOrigin(RelatedOriginEvent::Removed {
             client_id: id.clone(),
             origin: origin.clone().into(),
-        })
+        }))
         .await
     }
 

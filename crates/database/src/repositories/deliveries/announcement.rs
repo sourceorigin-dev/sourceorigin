@@ -12,7 +12,10 @@ use crate::{
     DatabaseError, DatabaseTransaction, Notified,
     repositories::{EmailRepository, RepositoryExecutor},
 };
-use sourceorigin_common::{AnnouncementId, UserId, events::DomainEvent};
+use sourceorigin_common::{
+    AnnouncementId, UserId,
+    events::{DomainEvent, MessagingEvent},
+};
 
 /// Announcements' emails, sent over SMTP by auth-service.
 pub struct Announcement;
@@ -49,9 +52,9 @@ impl Channel for Announcement {
         _: &[Notified],
         tx: &mut DatabaseTransaction<'_>,
     ) -> Result<Vec<NewDelivery<Self>>, DatabaseError> {
-        let DomainEvent::AnnouncementSent {
+        let DomainEvent::Messaging(MessagingEvent::AnnouncementSent {
             announcement_id, ..
-        } = event
+        }) = event
         else {
             return Ok(Vec::new());
         };

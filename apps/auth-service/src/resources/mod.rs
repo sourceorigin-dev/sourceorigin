@@ -15,7 +15,7 @@ use sourceorigin_common::{
         ClientOwner, DisplayName, InvalidDisplayName, InvalidScopeDescription, ReservedDisplayName,
         ScopeDescription,
     },
-    events::{DomainEvent, EventContext},
+    events::{DomainEvent, EventContext, ResourceEvent},
     protocol::resource::{
         InvalidResourceIdentifier, InvalidResourceScope, ResourceIdentifier, ResourceScope,
     },
@@ -228,7 +228,7 @@ impl<'a, 't> ResourceRegistry<'a, 't> {
                 },
                 error => error.into(),
             })?;
-        let registered = DomainEvent::ResourceRegistered { resource_id: id };
+        let registered = DomainEvent::Resource(ResourceEvent::Registered { resource_id: id });
         self.tx.record(&self.context, None, registered).await?;
         Ok(id)
     }
@@ -290,7 +290,9 @@ impl<'a, 't> ResourceRegistry<'a, 't> {
             return Ok(None);
         }
         self.tx.resources().rename(id, name).await?;
-        Ok(Some(DomainEvent::ResourceUpdated { resource_id: id }))
+        Ok(Some(DomainEvent::Resource(ResourceEvent::Updated {
+            resource_id: id,
+        })))
     }
 
     /// Deletes the resource `id` for good: no client gets tokens for it any
@@ -304,7 +306,9 @@ impl<'a, 't> ResourceRegistry<'a, 't> {
         if !self.tx.resources().delete(id).await? {
             return Err(ResourceRegistryError::Unknown);
         }
-        Ok(DomainEvent::ResourceDeleted { resource_id: id })
+        Ok(DomainEvent::Resource(ResourceEvent::Deleted {
+            resource_id: id,
+        }))
     }
 
     /// Defines the scope `name` of the resource `id`, described as `description`,
@@ -326,7 +330,9 @@ impl<'a, 't> ResourceRegistry<'a, 't> {
             return Err(ResourceRegistryError::TooManyScopes);
         }
         self.tx.resources().put_scope(id, name, description).await?;
-        Ok(DomainEvent::ResourceUpdated { resource_id: id })
+        Ok(DomainEvent::Resource(ResourceEvent::Updated {
+            resource_id: id,
+        }))
     }
 
     /// Removes the scope `name` from the resource `id`, and from what every
@@ -346,7 +352,9 @@ impl<'a, 't> ResourceRegistry<'a, 't> {
         if !self.tx.resources().remove_scope(id, name).await? {
             return Err(ResourceRegistryError::UnknownScope(name.to_owned()));
         }
-        Ok(DomainEvent::ResourceUpdated { resource_id: id })
+        Ok(DomainEvent::Resource(ResourceEvent::Updated {
+            resource_id: id,
+        }))
     }
 
     /// Lets `client` ask for tokens for the resource `id` with `scopes`, each of
@@ -380,11 +388,11 @@ impl<'a, 't> ResourceRegistry<'a, 't> {
             return Err(unknown());
         }
         self.tx.resources().grant_access(client, id, scopes).await?;
-        Ok(DomainEvent::ResourceAccessGranted {
+        Ok(DomainEvent::Resource(ResourceEvent::AccessGranted {
             resource_id: id,
             client_id: client.clone(),
             scopes: scopes.iter().map(ResourceScope::to_string).collect(),
-        })
+        }))
     }
 
     /// Ends `client`'s access to the resource `id`: it gets no more tokens for
@@ -408,10 +416,10 @@ impl<'a, 't> ResourceRegistry<'a, 't> {
         if !self.tx.resources().revoke_access(client, id).await? {
             return Err(ResourceRegistryError::NoAccess(client.clone()));
         }
-        Ok(DomainEvent::ResourceAccessRevoked {
+        Ok(DomainEvent::Resource(ResourceEvent::AccessRevoked {
             resource_id: id,
             client_id: client.clone(),
-        })
+        }))
     }
 
     /// Locks the clients the resource `id` admits, as [`Self::lock_clients`] does.

@@ -35,7 +35,7 @@ use encoding::Jpeg;
 use serde::Serialize;
 use sourceorigin_common::{
     PictureId, UserId,
-    events::{DomainEvent, EventContext},
+    events::{DomainEvent, EventContext, ProfileEvent},
 };
 use sourceorigin_repository::{Database, DatabaseError, DatabaseTransaction, StoredPicture};
 use std::time::Duration;
@@ -210,7 +210,7 @@ impl AccountService {
     ) -> Result<StoredPicture, DatabaseError> {
         let id = PictureId::new();
         let picture = tx.pictures().set(user, id, jpeg.as_bytes()).await?;
-        let changed = DomainEvent::PictureChanged { picture_id: id };
+        let changed = DomainEvent::Profile(ProfileEvent::PictureChanged { picture_id: id });
         tx.record(context, Some(user), changed).await?;
         Ok(picture)
     }
@@ -236,7 +236,7 @@ impl AccountService {
         tx.record(
             &subject.context(),
             Some(subject.user()),
-            DomainEvent::PictureRemoved {},
+            DomainEvent::Profile(ProfileEvent::PictureRemoved {}),
         )
         .await?;
         subject.commit(tx).await

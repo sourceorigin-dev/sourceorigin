@@ -8,7 +8,13 @@
 
 use crate::{
     AlertId, AnnouncementId, Provider,
-    events::{Actor, DomainEvent, GrantRevocation, RevocationReason, SignInFailure},
+    events::{
+        AccountEvent, Actor, AdministratorEvent, AlertEvent, AuditEvent, ClientEvent,
+        DeliveryEvent, DomainEvent, EmailEvent, GrantEvent, GrantRevocation, HandleEvent,
+        IdentityEvent, InvitationEvent, MessagingEvent, NotificationPreferenceEvent, PasskeyEvent,
+        ProfileEvent, RecoveryEvent, RelatedOriginEvent, ResourceEvent, RevocationReason,
+        SessionEvent, SignInFailure, SigningKeyEvent,
+    },
 };
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -122,7 +128,7 @@ pub enum Notification {
     /// Administrators or operators sent this account a message, such as why it
     /// was disabled or what support needs from its owner. It and its queued email hold the
     /// message's only copies, which purging the account deletes:
-    /// [`DomainEvent::MessageSent`] records who sent it, not what it says.
+    /// [`MessagingEvent::MessageSent`] records who sent it, not what it says.
     Message {
         /// Its subject, as they wrote it, which becomes the notification's
         /// `subject`.
@@ -171,134 +177,175 @@ impl DomainEvent {
                 }
         );
         Some(match self {
-            Self::PrimaryEmailChanged {
+            Self::Email(EmailEvent::PrimaryChanged {
                 previous_email_id: Some(_),
                 ..
-            } => Notification::PrimaryEmailChanged,
-            Self::EmailRemoved { .. } => Notification::EmailRemoved,
-            Self::RecoveryStarted {
+            }) => Notification::PrimaryEmailChanged,
+            Self::Email(EmailEvent::Removed { .. }) => Notification::EmailRemoved,
+            Self::Recovery(RecoveryEvent::Started {
                 revoke: Some(revocation),
                 ..
-            } => Notification::AccountSecured {
+            }) => Notification::AccountSecured {
                 kept: !revocation.kept.is_empty(),
             },
-            Self::RecoveryCompleted { .. } => Notification::Recovered,
-            Self::RecoveryUndone { .. } => Notification::RecoveryUndone,
-            Self::HandleChanged { .. } if by_support => Notification::HandleChanged,
-            Self::DisplayNameChanged { .. } if by_support => Notification::DisplayNameChanged,
-            Self::PasskeyRenamed { .. } if by_support => Notification::PasskeyRenamed,
-            Self::PictureRemoved {} if by_support => Notification::PictureRemoved,
-            Self::AccountDisabled { .. } => Notification::AccountDisabled,
-            Self::AccountEnabled {} => Notification::AccountEnabled,
-            Self::AccountDeletionScheduled { purge_after } => Notification::DeletionScheduled {
-                purge_after: *purge_after,
-            },
-            Self::AccountRestored {} => Notification::AccountRestored,
-            Self::SignedIn {
+            Self::Recovery(RecoveryEvent::Completed { .. }) => Notification::Recovered,
+            Self::Recovery(RecoveryEvent::Undone { .. }) => Notification::RecoveryUndone,
+            Self::Profile(ProfileEvent::HandleChanged { .. }) if by_support => {
+                Notification::HandleChanged
+            }
+            Self::Profile(ProfileEvent::DisplayNameChanged { .. }) if by_support => {
+                Notification::DisplayNameChanged
+            }
+            Self::Passkey(PasskeyEvent::Renamed { .. }) if by_support => {
+                Notification::PasskeyRenamed
+            }
+            Self::Profile(ProfileEvent::PictureRemoved {}) if by_support => {
+                Notification::PictureRemoved
+            }
+            Self::Account(AccountEvent::Disabled { .. }) => Notification::AccountDisabled,
+            Self::Account(AccountEvent::Enabled {}) => Notification::AccountEnabled,
+            Self::Account(AccountEvent::DeletionScheduled { purge_after }) => {
+                Notification::DeletionScheduled {
+                    purge_after: *purge_after,
+                }
+            }
+            Self::Account(AccountEvent::Restored {}) => Notification::AccountRestored,
+            Self::Session(SessionEvent::SignedIn {
                 new_device: true, ..
-            } => Notification::NewDeviceSignIn,
-            Self::ConsentGranted { .. } => Notification::AppAuthorized,
-            Self::DeviceAuthorized { .. } => Notification::DeviceApproved,
-            Self::PasskeyAdded { .. } if !sessionless => Notification::PasskeyAdded,
-            Self::PasskeyRemoved { .. } if !sessionless => Notification::PasskeyRemoved,
-            Self::IdentityLinked { provider, .. } if !sessionless => Notification::IdentityLinked {
-                provider: *provider,
-            },
-            Self::IdentityUnlinked { provider } if !sessionless => Notification::IdentityUnlinked {
-                provider: *provider,
-            },
-            Self::EmailAdded { provider, .. } if !sessionless => Notification::EmailAdded {
-                provider: *provider,
-            },
-            Self::GrantRevoked {
+            }) => Notification::NewDeviceSignIn,
+            Self::Grant(GrantEvent::ConsentGranted { .. }) => Notification::AppAuthorized,
+            Self::Grant(GrantEvent::DeviceAuthorized { .. }) => Notification::DeviceApproved,
+            Self::Passkey(PasskeyEvent::Added { .. }) if !sessionless => Notification::PasskeyAdded,
+            Self::Passkey(PasskeyEvent::Removed { .. }) if !sessionless => {
+                Notification::PasskeyRemoved
+            }
+            Self::Identity(IdentityEvent::Linked { provider, .. }) if !sessionless => {
+                Notification::IdentityLinked {
+                    provider: *provider,
+                }
+            }
+            Self::Identity(IdentityEvent::Unlinked { provider }) if !sessionless => {
+                Notification::IdentityUnlinked {
+                    provider: *provider,
+                }
+            }
+            Self::Email(EmailEvent::Added { provider, .. }) if !sessionless => {
+                Notification::EmailAdded {
+                    provider: *provider,
+                }
+            }
+            Self::Grant(GrantEvent::Revoked {
                 reason: GrantRevocation::RefreshReplay,
                 ..
-            } => Notification::TokenReused,
-            Self::RecoveryStarted { revoke: None, .. } => Notification::RecoveryStarted,
-            Self::SessionRevoked {
+            }) => Notification::TokenReused,
+            Self::Recovery(RecoveryEvent::Started { revoke: None, .. }) => {
+                Notification::RecoveryStarted
+            }
+            Self::Session(SessionEvent::Revoked {
                 reason: RevocationReason::Admin | RevocationReason::Operator,
                 ..
-            } => Notification::SignedOutBySupport,
-            Self::CompromiseReported { .. } => Notification::CompromiseReported,
-            Self::SignInFailed {
+            }) => Notification::SignedOutBySupport,
+            Self::Account(AccountEvent::CompromiseReported { .. }) => {
+                Notification::CompromiseReported
+            }
+            Self::Session(SessionEvent::SignInFailed {
                 reason: SignInFailure::CounterRegression,
                 ..
-            } => Notification::PasskeyCopied,
-            Self::SignInFailed {
+            }) => Notification::PasskeyCopied,
+            Self::Session(SessionEvent::SignInFailed {
                 reason: SignInFailure::AccountUnavailable,
                 ..
-            } => Notification::SignInRefused,
-            Self::AlertRaised { alert_id, alert } => Notification::AlertRaised {
+            }) => Notification::SignInRefused,
+            Self::Alert(AlertEvent::Raised { alert_id, alert }) => Notification::AlertRaised {
                 alert_id: *alert_id,
                 title: format!("Alert: {}", alert.subject()),
                 text: alert.body(),
             },
-            Self::HandleChanged { .. }
-            | Self::NotificationPreferenceChanged(_)
-            | Self::UsageStatisticsChanged { .. }
-            | Self::DisplayNameChanged { .. }
-            | Self::PasskeyRenamed { .. }
-            | Self::PictureRemoved {}
-            | Self::PictureChanged { .. }
-            | Self::PrimaryEmailChanged {
-                previous_email_id: None,
-                ..
-            }
-            | Self::PasskeyAdded { .. }
-            | Self::PasskeyRemoved { .. }
-            | Self::IdentityLinked { .. }
-            | Self::IdentityUnlinked { .. }
-            | Self::EmailAdded { .. }
-            | Self::AccountCreated { .. }
-            | Self::SignedIn { .. }
-            | Self::SignInFailed { .. }
-            | Self::SessionRevoked { .. }
-            | Self::PasskeyConfirmed { .. }
-            | Self::EmailVerified { .. }
-            | Self::ConsentRevoked { .. }
-            | Self::GrantIssued { .. }
-            | Self::GrantRevoked { .. }
-            | Self::CodeReplayed { .. }
-            | Self::CodeRedemptionFailed { .. }
-            | Self::AccountExported {}
-            | Self::SignedOutEverywhere { .. }
-            | Self::AdministratorGranted {}
-            | Self::AdministratorRevoked {}
-            | Self::DashboardSignedIn { .. }
-            | Self::DashboardSignedOut { .. }
-            | Self::AccountViewed {}
-            | Self::AccountPurged {}
-            | Self::InvitationCreated { .. }
-            | Self::InvitationMailed { .. }
-            | Self::InvitationRedeemed { .. }
-            | Self::InvitationRevoked { .. }
-            | Self::HandleReleased { .. }
-            | Self::HandleReserved { .. }
-            | Self::HandleUnreserved { .. }
-            | Self::ResourceRegistered { .. }
-            | Self::ResourceUpdated { .. }
-            | Self::ResourceDeleted { .. }
-            | Self::ResourceAccessGranted { .. }
-            | Self::ResourceAccessRevoked { .. }
-            | Self::ClientRegistered { .. }
-            | Self::ClientUpdated { .. }
-            | Self::ClientEnabled { .. }
-            | Self::ClientDisabled { .. }
-            | Self::ClientSuspended { .. }
-            | Self::ClientSuspensionLifted { .. }
-            | Self::ClientDeleted { .. }
-            | Self::ClientSecretRotated { .. }
-            | Self::RelatedOriginApproved { .. }
-            | Self::RelatedOriginRemoved { .. }
-            | Self::DeliveryRetried { .. }
-            | Self::DeliveryCancelled { .. }
-            | Self::SigningKeyChanged { .. }
-            | Self::AuditHistoryPruned { .. }
-            | Self::AuditChainVerified(_)
-            | Self::AnnouncementSent { .. }
-            | Self::MessageSent {}
-            | Self::AlertUpdated { .. }
-            | Self::AlertCleared { .. } => return None,
+            Self::Profile(
+                ProfileEvent::HandleChanged { .. }
+                | ProfileEvent::DisplayNameChanged { .. }
+                | ProfileEvent::PictureRemoved {}
+                | ProfileEvent::PictureChanged { .. },
+            )
+            | Self::NotificationPreference(NotificationPreferenceEvent::Changed(_))
+            | Self::Passkey(
+                PasskeyEvent::Renamed { .. }
+                | PasskeyEvent::Added { .. }
+                | PasskeyEvent::Removed { .. }
+                | PasskeyEvent::Confirmed { .. },
+            )
+            | Self::Email(
+                EmailEvent::PrimaryChanged {
+                    previous_email_id: None,
+                    ..
+                }
+                | EmailEvent::Added { .. }
+                | EmailEvent::Verified { .. },
+            )
+            | Self::Identity(IdentityEvent::Linked { .. } | IdentityEvent::Unlinked { .. })
+            | Self::Account(
+                AccountEvent::Created { .. }
+                | AccountEvent::Exported {}
+                | AccountEvent::UsageStatisticsChanged { .. }
+                | AccountEvent::Viewed {}
+                | AccountEvent::Purged {},
+            )
+            | Self::Session(
+                SessionEvent::SignedIn { .. }
+                | SessionEvent::SignInFailed { .. }
+                | SessionEvent::Revoked { .. }
+                | SessionEvent::SignedOutEverywhere { .. }
+                | SessionEvent::DashboardSignedIn { .. }
+                | SessionEvent::DashboardSignedOut { .. },
+            )
+            | Self::Grant(
+                GrantEvent::ConsentRevoked { .. }
+                | GrantEvent::Issued { .. }
+                | GrantEvent::Revoked { .. }
+                | GrantEvent::CodeReplayed { .. }
+                | GrantEvent::CodeRedemptionFailed { .. },
+            )
+            | Self::Administrator(
+                AdministratorEvent::Granted {} | AdministratorEvent::Revoked {},
+            )
+            | Self::Invitation(
+                InvitationEvent::Created { .. }
+                | InvitationEvent::Mailed { .. }
+                | InvitationEvent::Redeemed { .. }
+                | InvitationEvent::Revoked { .. },
+            )
+            | Self::Handle(
+                HandleEvent::Released { .. }
+                | HandleEvent::Reserved { .. }
+                | HandleEvent::Unreserved { .. },
+            )
+            | Self::Resource(
+                ResourceEvent::Registered { .. }
+                | ResourceEvent::Updated { .. }
+                | ResourceEvent::Deleted { .. }
+                | ResourceEvent::AccessGranted { .. }
+                | ResourceEvent::AccessRevoked { .. },
+            )
+            | Self::Client(
+                ClientEvent::Registered { .. }
+                | ClientEvent::Updated { .. }
+                | ClientEvent::Enabled { .. }
+                | ClientEvent::Disabled { .. }
+                | ClientEvent::Suspended { .. }
+                | ClientEvent::SuspensionLifted { .. }
+                | ClientEvent::Deleted { .. }
+                | ClientEvent::SecretRotated { .. },
+            )
+            | Self::RelatedOrigin(
+                RelatedOriginEvent::Approved { .. } | RelatedOriginEvent::Removed { .. },
+            )
+            | Self::Delivery(DeliveryEvent::Retried { .. } | DeliveryEvent::Cancelled { .. })
+            | Self::SigningKey(SigningKeyEvent::Changed { .. })
+            | Self::Audit(AuditEvent::HistoryPruned { .. } | AuditEvent::ChainVerified(_))
+            | Self::Messaging(
+                MessagingEvent::AnnouncementSent { .. } | MessagingEvent::MessageSent {},
+            )
+            | Self::Alert(AlertEvent::Updated { .. } | AlertEvent::Cleared { .. }) => return None,
         })
     }
 }

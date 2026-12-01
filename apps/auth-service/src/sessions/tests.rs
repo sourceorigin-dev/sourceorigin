@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 use sourceorigin_common::{
     TokenId,
     clients::ClientKind,
-    events::{Actor, DomainEvent, RevocationReason},
+    events::{Actor, DomainEvent, RevocationReason, SessionEvent},
 };
 use sourceorigin_repository::{Database, InsertSession};
 
@@ -147,10 +147,10 @@ async fn signing_out_one_session_ends_only_that_one() {
     );
     assert_eq!(
         latest.event.known(),
-        Some(&DomainEvent::SessionRevoked {
+        Some(&DomainEvent::Session(SessionEvent::Revoked {
             session_id: phone.session_id,
             reason: RevocationReason::UserRevoked,
-        })
+        }))
     );
 }
 

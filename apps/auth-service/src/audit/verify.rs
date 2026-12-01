@@ -8,8 +8,10 @@ use super::{
     VerificationKeys,
 };
 use crate::alerts::Alerts;
-use sourceorigin_common::alerts::{Alert, AlertKind};
-use sourceorigin_common::events::{DomainEvent, EventContext};
+use sourceorigin_common::{
+    alerts::{Alert, AlertKind},
+    events::{AuditEvent, DomainEvent, EventContext},
+};
 use sourceorigin_crypto::CryptoError;
 use sourceorigin_repository::{
     AuditRepository, ChainLink, ChainedEvent, Checkpoint, DatabaseTransaction, RecordedEvent,
@@ -175,7 +177,7 @@ impl AuditChain {
         context: &EventContext,
         verification: &AuditVerification,
     ) -> Result<(), AuditError> {
-        let verified = DomainEvent::AuditChainVerified(verification.clone());
+        let verified = DomainEvent::Audit(AuditEvent::ChainVerified(verification.clone()));
         tx.record(context, None, verified).await?;
         if verification.keys != VerificationKeys::Given {
             let mut alerts = Alerts::new(&mut tx, context);
@@ -212,12 +214,12 @@ impl AuditChain {
             .newest_audit_verification(Verifications::Any)
             .await?
             .and_then(|stored| match stored.event {
-                RecordedEvent::Known(DomainEvent::AuditChainVerified(verification)) => {
-                    Some(RecordedVerification {
-                        at: stored.occurred_at,
-                        verification,
-                    })
-                }
+                RecordedEvent::Known(DomainEvent::Audit(AuditEvent::ChainVerified(
+                    verification,
+                ))) => Some(RecordedVerification {
+                    at: stored.occurred_at,
+                    verification,
+                }),
                 RecordedEvent::Known(_) | RecordedEvent::Unknown { .. } => None,
             });
         let after =

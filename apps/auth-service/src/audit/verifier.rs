@@ -6,7 +6,7 @@ use crate::jobs::{ExclusiveJob, JobCounted, Shutdown, Streak};
 use chrono::{TimeDelta, Utc};
 use sourceorigin_common::{
     alerts::Alert,
-    events::{DomainEvent, EventContext, JobName},
+    events::{AuditEvent, DomainEvent, EventContext, JobName},
 };
 use sourceorigin_repository::{ExclusiveConnection, LockKey, RecordedEvent, Verifications};
 use sourceorigin_telemetry::analytics::Signal;
@@ -72,8 +72,9 @@ impl Verifier {
         if let Some(newest) = newest
             && Utc::now() - newest.occurred_at < Self::VERIFY_EVERY
         {
-            if let RecordedEvent::Known(DomainEvent::AuditChainVerified(verification)) =
-                newest.event
+            if let RecordedEvent::Known(DomainEvent::Audit(AuditEvent::ChainVerified(
+                verification,
+            ))) = newest.event
             {
                 Self::count(&verification);
             }

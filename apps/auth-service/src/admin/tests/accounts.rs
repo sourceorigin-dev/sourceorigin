@@ -4,7 +4,7 @@ use super::*;
 use crate::account::{AccountService, Subject};
 use axum::http::{Method, StatusCode};
 use serde_json::json;
-use sourceorigin_common::events::RevocationReason;
+use sourceorigin_common::events::{AccountEvent, RevocationReason, SessionEvent};
 
 /// The event list shows changes: an administrator's views of an account only
 /// when asked for.
@@ -96,14 +96,14 @@ async fn disabling_ends_sessions_and_is_recorded() {
     assert_eq!(
         harness.events(user.user_id).await[..3],
         [
-            DomainEvent::AccountEnabled {},
-            DomainEvent::SessionRevoked {
+            DomainEvent::Account(AccountEvent::Enabled {}),
+            DomainEvent::Session(SessionEvent::Revoked {
                 session_id: user.session_id,
                 reason: RevocationReason::AccountDisabled,
-            },
-            DomainEvent::AccountDisabled {
+            }),
+            DomainEvent::Account(AccountEvent::Disabled {
                 reason: Personal::Value("Spam".into()),
-            },
+            }),
         ]
     );
     let page = service

@@ -19,7 +19,10 @@ use serde::{Deserialize, de::DeserializeOwned};
 use sourceorigin_common::{
     ClientId, SessionId, TokenId, UserId,
     admin::ClientResource,
-    events::{CodeRedemptionFailure, DomainEvent, EventContext, GrantRevocation, RevocationReason},
+    events::{
+        CodeRedemptionFailure, DomainEvent, EventContext, GrantEvent, GrantRevocation,
+        RevocationReason,
+    },
     protocol::{
         challenge::{BearerChallenge, BearerCredentials, BearerError},
         claims::{
@@ -463,10 +466,10 @@ impl OidcApplication {
             && let Err((reason, error)) = request.redeems(&code, client_id)
         {
             tx.oidc().expire_code(code.id).await?;
-            let failed = DomainEvent::CodeRedemptionFailed {
+            let failed = DomainEvent::Grant(GrantEvent::CodeRedemptionFailed {
                 client_id: client_id.clone(),
                 reason,
-            };
+            });
             return Err(Self::commit_rejection(tx, context, code.user_id, [failed], error).await);
         }
         let code = match tx.oidc().consume_code(opaque.id, &digests, client_id).await {
@@ -526,11 +529,11 @@ impl OidcApplication {
         tx.record(
             context,
             Some(user.id),
-            DomainEvent::GrantIssued {
+            DomainEvent::Grant(GrantEvent::Issued {
                 client_id: client.id.clone(),
                 family_id,
                 scopes: scopes.into_stored(),
-            },
+            }),
         )
         .await?;
         tx.commit().await?;
@@ -763,11 +766,11 @@ impl OidcApplication {
                 .await?
             {
                 let context = context.client(&client.id);
-                let revoked = DomainEvent::GrantRevoked {
+                let revoked = DomainEvent::Grant(GrantEvent::Revoked {
                     client_id: client.id.clone(),
                     family_id: family.id,
                     reason: GrantRevocation::ClientRevoked,
-                };
+                });
                 tx.record(&context, Some(family.user_id), revoked).await?;
                 let session = tx.sessions().find_by_id(family.session_id).await?;
                 if session.is_some_and(|session| session.client_id.as_ref() == Some(&client.id)) {
@@ -879,11 +882,11 @@ impl OidcApplication {
                 "refresh token replay rejected"
             );
         }
-        let revoked = DomainEvent::GrantRevoked {
+        let revoked = DomainEvent::Grant(GrantEvent::Revoked {
             client_id: client_id.clone(),
             family_id,
             reason,
-        };
+        });
         Self::commit_rejection(tx, context, user_id, [revoked], error).await
     }
 
@@ -913,18 +916,16 @@ impl OidcApplication {
             "authorization code replay rejected"
         );
         let client_id = client_id.clone();
-        let events: Vec<_> = std::iter::once(DomainEvent::CodeReplayed {
+        let events: Vec<_> = std::iter::once(DomainEvent::Grant(GrantEvent::CodeReplayed {
             client_id: client_id.clone(),
-        })
-        .chain(
-            revoked_families
-                .iter()
-                .map(|&family_id| DomainEvent::GrantRevoked {
-                    client_id: client_id.clone(),
-                    family_id,
-                    reason: GrantRevocation::CodeReplay,
-                }),
-        )
+        }))
+        .chain(revoked_families.iter().map(|&family_id| {
+            DomainEvent::Grant(GrantEvent::Revoked {
+                client_id: client_id.clone(),
+                family_id,
+                reason: GrantRevocation::CodeReplay,
+            })
+        }))
         .collect();
         Self::commit_rejection(tx, context, user_id, events, error).await
     }

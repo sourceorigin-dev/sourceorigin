@@ -5,7 +5,7 @@ use crate::admin::{AdminError, Operator, Reason};
 use sourceorigin_common::{
     AlertId,
     alerts::{AlertDetail, AlertStatus, AlertUpdate, AlertsShown, StoredAlert},
-    events::DomainEvent,
+    events::{AlertEvent, DomainEvent},
 };
 use sourceorigin_repository::{DatabaseError, DatabaseTransaction};
 use std::collections::HashMap;
@@ -46,11 +46,11 @@ impl AdminService {
         else {
             return Err(AdminError::AlertNotFound);
         };
-        let updated = DomainEvent::AlertUpdated {
+        let updated = DomainEvent::Alert(AlertEvent::Updated {
             alert_id: id,
             alert,
             status,
-        };
+        });
         let event = tx.record(&context, None, updated).await?;
         tx.alerts()
             .add_update(id, event, status, &context.actor)

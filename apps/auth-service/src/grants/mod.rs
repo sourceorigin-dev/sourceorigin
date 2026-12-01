@@ -5,7 +5,10 @@
 use crate::account::{AccountError, AccountService, Subject, Viewer};
 use serde::Serialize;
 use sourceorigin_common::{
-    ClientId, admin::GrantedResource, events::DomainEvent, protocol::oauth::Scope,
+    ClientId,
+    admin::GrantedResource,
+    events::{DomainEvent, GrantEvent},
+    protocol::oauth::Scope,
 };
 use sourceorigin_repository::{SessionScope, StoredApp};
 
@@ -101,9 +104,9 @@ impl AccountService {
         if revoked == 0 && withdrawn.is_empty() {
             return Err(GrantError::NotFound.into());
         }
-        let removed = DomainEvent::ConsentRevoked {
+        let removed = DomainEvent::Grant(GrantEvent::ConsentRevoked {
             client_id: client.clone(),
-        };
+        });
         tx.record(&subject.context(), Some(user), removed).await?;
         subject.commit(tx).await
     }

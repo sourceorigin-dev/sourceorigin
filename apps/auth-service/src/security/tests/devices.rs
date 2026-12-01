@@ -3,7 +3,10 @@
 use super::*;
 use crate::tests::Browser;
 use axum::http::HeaderValue;
-use sourceorigin_common::{events::DomainEvent, notifications::Notification};
+use sourceorigin_common::{
+    events::{DomainEvent, SessionEvent},
+    notifications::Notification,
+};
 
 /// The `new_device` flags of `user_id`'s sign-ins, oldest first, and the
 /// notifications they wrote.
@@ -17,7 +20,9 @@ async fn sign_ins(database: &Database, user_id: UserId) -> (Vec<bool>, Vec<Notif
         .iter()
         .rev()
         .filter_map(|stored| match stored.event.known() {
-            Some(DomainEvent::SignedIn { new_device, .. }) => Some(*new_device),
+            Some(DomainEvent::Session(SessionEvent::SignedIn { new_device, .. })) => {
+                Some(*new_device)
+            }
             _ => None,
         })
         .collect();

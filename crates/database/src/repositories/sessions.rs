@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use sourceorigin_common::{
     AuthenticationMethod, ClientId, PasskeyId, SessionId, UserId,
     admin::{KnownDevice, Session},
-    events::{DomainEvent, EventContext, RevocationReason, UserAgentFamily},
+    events::{DomainEvent, EventContext, RevocationReason, SessionEvent, UserAgentFamily},
     protocol::claims::{Acr, Amr},
 };
 use sqlx::{
@@ -854,7 +854,7 @@ impl SessionRepository<'_> {
 impl DatabaseTransaction<'_> {
     /// Ends the `scope` sessions of `user_id` early, with the refresh token families
     /// issued from them, those of expired ones included, and records one
-    /// [`DomainEvent::SessionRevoked`] each, caused as `context` says. Recording the event queues the logout tokens of the
+    /// [`SessionEvent::Revoked`] each, caused as `context` says. Recording the event queues the logout tokens of the
     /// session's clients, so this is the only way sessions end early: none can end
     /// without its clients being told. Returns the revoked sessions.
     ///
@@ -870,10 +870,10 @@ impl DatabaseTransaction<'_> {
     ) -> Result<Vec<SessionId>, DatabaseError> {
         let revoked = self.sessions().revoke(user_id, scope).await?;
         for &session_id in &revoked {
-            let event = DomainEvent::SessionRevoked {
+            let event = DomainEvent::Session(SessionEvent::Revoked {
                 session_id,
                 reason: reason.clone(),
-            };
+            });
             self.record(context, Some(user_id), event).await?;
         }
         Ok(revoked)

@@ -12,6 +12,7 @@ use axum::{
 use base64::Engine;
 use sourceorigin_common::{
     clients::{AllowedScopes, GrantTypes},
+    events::ClientEvent,
     protocol::oauth::GrantType,
 };
 use sourceorigin_crypto::Secret;
@@ -119,20 +120,20 @@ async fn changes_apply_to_the_next_request_on_every_replica() {
             .map(|stored| stored.event.known().cloned().expect("a known event"))
             .collect::<Vec<_>>(),
         [
-            DomainEvent::ClientEnabled {
+            DomainEvent::Client(ClientEvent::Enabled {
                 client_id: client_id.clone()
-            },
-            DomainEvent::ClientDisabled {
+            }),
+            DomainEvent::Client(ClientEvent::Disabled {
                 client_id: client_id.clone()
-            },
-            DomainEvent::ClientUpdated {
+            }),
+            DomainEvent::Client(ClientEvent::Updated {
                 client_id: client_id.clone(),
                 changed: vec![ClientField::RedirectUris],
-            },
-            DomainEvent::ClientRegistered {
+            }),
+            DomainEvent::Client(ClientEvent::Registered {
                 client_id,
                 kind: ClientKind::Public
-            },
+            }),
         ]
     );
 }
@@ -305,11 +306,11 @@ async fn apply_changes_only_what_differs() {
             .map(|stored| stored.event.known().expect("a known event"))
             .collect::<Vec<_>>()[..],
         [
-            DomainEvent::ClientSecretRotated { .. },
-            DomainEvent::ClientSecretRotated { .. },
-            DomainEvent::ClientSecretRotated { .. },
-            DomainEvent::ClientUpdated { .. },
-            DomainEvent::ClientRegistered { .. },
+            DomainEvent::Client(ClientEvent::SecretRotated { .. }),
+            DomainEvent::Client(ClientEvent::SecretRotated { .. }),
+            DomainEvent::Client(ClientEvent::SecretRotated { .. }),
+            DomainEvent::Client(ClientEvent::Updated { .. }),
+            DomainEvent::Client(ClientEvent::Registered { .. }),
         ]
     ));
 }

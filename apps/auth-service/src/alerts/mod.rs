@@ -4,7 +4,7 @@
 
 use sourceorigin_common::{
     alerts::{Alert, AlertKind, StoredAlert},
-    events::{DomainEvent, EventContext},
+    events::{AlertEvent, DomainEvent, EventContext},
 };
 use sourceorigin_repository::{DatabaseError, DatabaseTransaction};
 
@@ -38,7 +38,7 @@ impl<'t, 'c> Alerts<'t, 'c> {
             None => {}
         }
         let alert_id = self.tx.alerts().raise(&alert).await?;
-        let raised = DomainEvent::AlertRaised { alert_id, alert };
+        let raised = DomainEvent::Alert(AlertEvent::Raised { alert_id, alert });
         self.tx.record(self.context, None, raised).await?;
         Ok(())
     }
@@ -72,10 +72,10 @@ impl<'t, 'c> Alerts<'t, 'c> {
         let Some(alert) = current.alert else {
             return Ok(());
         };
-        let cleared = DomainEvent::AlertCleared {
+        let cleared = DomainEvent::Alert(AlertEvent::Cleared {
             alert_id: current.id,
             alert,
-        };
+        });
         self.tx.record(self.context, None, cleared).await?;
         Ok(())
     }

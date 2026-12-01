@@ -16,7 +16,7 @@ use serde::Deserialize;
 use sourceorigin_common::{
     Handle, UserId,
     admin::{AuthorizationStepKind, GrantedResource},
-    events::DomainEvent,
+    events::{DomainEvent, GrantEvent},
 };
 use sourceorigin_repository::{
     DatabaseTransaction, InsertAuthorizationCode, SessionAuthentication,
@@ -189,10 +189,10 @@ impl OidcApplication {
                         .record(
                             &context.user(&session),
                             Some(session.user_id),
-                            DomainEvent::ConsentGranted {
+                            DomainEvent::Grant(GrantEvent::ConsentGranted {
                                 client_id: request.client_id.clone(),
                                 scopes: request.scopes.clone(),
-                            },
+                            }),
                         )
                         .await?;
                 }

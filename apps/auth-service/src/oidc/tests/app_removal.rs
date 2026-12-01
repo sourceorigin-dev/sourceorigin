@@ -1,6 +1,7 @@
 //! Removing an app from an account ends its grants, codes and consent.
 
 use super::*;
+use sourceorigin_common::events::GrantEvent;
 
 /// An administrator removes an account's app with the owner's own operation, which
 /// `removing_an_app_ends_its_access` covers: the removal is recorded as the
@@ -31,9 +32,9 @@ async fn an_administrator_removes_an_app_with_a_reason() {
         .history_for_user(flow.user_id, 100)
         .await
         .expect("history");
-    let removed = DomainEvent::ConsentRevoked {
+    let removed = DomainEvent::Grant(GrantEvent::ConsentRevoked {
         client_id: flow.client.id.clone(),
-    };
+    });
     let stored = history
         .iter()
         .find(|stored| stored.event.known() == Some(&removed))
@@ -73,9 +74,9 @@ async fn removing_an_app_ends_its_access() {
     assert!(service.apps(&viewer).await.expect("apps").is_empty());
     assert_eq!(
         flow.events().await[0],
-        DomainEvent::ConsentRevoked {
+        DomainEvent::Grant(GrantEvent::ConsentRevoked {
             client_id: flow.client.id.clone()
-        }
+        })
     );
     Flow::assert_invalid_grant(flow.refresh(refresh).await).await;
     Flow::assert_invalid_grant(flow.exchange(&outstanding, Flow::verifier(), None).await).await;

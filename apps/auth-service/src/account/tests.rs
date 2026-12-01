@@ -26,7 +26,10 @@ use chrono::{Duration, Utc};
 use sourceorigin_common::{
     AuthenticationMethod, ClientId, EmailId, Provider, TokenId, UserId,
     clients::{ClientKind, ClientOwner},
-    events::{Actor, DomainEvent, RevocationReason},
+    events::{
+        AccountEvent, Actor, DomainEvent, IdentityEvent, PasskeyEvent, ProfileEvent,
+        RevocationReason, SessionEvent,
+    },
     protocol::step_up::StepUpRequirement,
 };
 use sourceorigin_crypto::Secret;
@@ -168,19 +171,19 @@ async fn administrators_change_another_account_on_its_behalf() {
         session_id: fixture.admin.session_id,
     };
     for expected in [
-        DomainEvent::PasskeyRenamed {
+        DomainEvent::Passkey(PasskeyEvent::Renamed {
             passkey_id: passkeys[0],
-        },
-        DomainEvent::PasskeyRemoved {
+        }),
+        DomainEvent::Passkey(PasskeyEvent::Removed {
             passkey_id: passkeys[1],
-        },
-        DomainEvent::IdentityUnlinked {
+        }),
+        DomainEvent::Identity(IdentityEvent::Unlinked {
             provider: Provider::GitHub,
-        },
-        DomainEvent::SessionRevoked {
+        }),
+        DomainEvent::Session(SessionEvent::Revoked {
             session_id: target.session_id,
             reason: RevocationReason::CredentialRemoved,
-        },
+        }),
     ] {
         let stored = history
             .iter()
@@ -275,7 +278,7 @@ async fn owners_and_administrators_change_the_display_name() {
     let recorded: Vec<_> = history
         .iter()
         .filter_map(|stored| match stored.event.known() {
-            Some(DomainEvent::DisplayNameChanged { old, new }) => Some((
+            Some(DomainEvent::Profile(ProfileEvent::DisplayNameChanged { old, new })) => Some((
                 old.clone(),
                 new.clone(),
                 stored.actor.known().cloned().expect("known actor"),
@@ -381,7 +384,8 @@ async fn every_settings_read_checks_its_administrator() {
     assert!(
         history
             .iter()
-            .all(|stored| stored.event.known() != Some(&DomainEvent::AccountViewed {})),
+            .all(|stored| stored.event.known()
+                != Some(&DomainEvent::Account(AccountEvent::Viewed {}))),
         "no view recorded"
     );
 }
@@ -419,7 +423,9 @@ async fn administrators_reads_are_recorded_as_views() {
         .expect("history");
     let views: Vec<_> = history
         .iter()
-        .filter(|stored| stored.event.known() == Some(&DomainEvent::AccountViewed {}))
+        .filter(|stored| {
+            stored.event.known() == Some(&DomainEvent::Account(AccountEvent::Viewed {}))
+        })
         .collect();
     let [other, view] = views.as_slice() else {
         panic!("one view per administrator: {views:?}");
@@ -535,9 +541,9 @@ async fn changes_check_the_administrator_again_after_waiting() {
     );
 
     assert_eq!(fixture.names(user).await, ["Key 0"], "nothing changed");
-    let renamed = DomainEvent::PasskeyRenamed {
+    let renamed = DomainEvent::Passkey(PasskeyEvent::Renamed {
         passkey_id: passkeys[0],
-    };
+    });
     let history = database
         .events()
         .history_for_user(user, 20)

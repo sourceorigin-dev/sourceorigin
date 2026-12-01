@@ -4,7 +4,7 @@ use super::*;
 use crate::{Database, DatabaseTransaction};
 use sourceorigin_common::{
     Personal, SessionId,
-    events::{Actor, DomainEvent, EventContext, RequestOrigin},
+    events::{Actor, DomainEvent, EventContext, ProfileEvent, RequestOrigin},
 };
 use sqlx::PgPool;
 use std::collections::HashSet;
@@ -27,10 +27,10 @@ fn by(actor: Actor) -> EventContext {
 
 /// The display name changing.
 fn renamed() -> DomainEvent {
-    DomainEvent::DisplayNameChanged {
+    DomainEvent::Profile(ProfileEvent::DisplayNameChanged {
         old: Personal::Value("Old".to_owned()),
         new: Personal::Value("New".to_owned()),
-    }
+    })
 }
 
 /// Every notification of `user`'s, newest first.

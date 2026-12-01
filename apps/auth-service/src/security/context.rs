@@ -9,7 +9,10 @@ use axum::{
 };
 use sourceorigin_common::{
     AuthenticationMethod, ClientId, UserId,
-    events::{Actor, DomainEvent, EventContext, RequestOrigin, SignInFailure, UserAgentFamily},
+    events::{
+        Actor, DomainEvent, EventContext, RequestOrigin, SessionEvent, SignInFailure,
+        UserAgentFamily,
+    },
 };
 use sourceorigin_crypto::Digest;
 use sourceorigin_repository::{Database, DatabaseError, DatabaseTransaction, StoredSession};
@@ -180,7 +183,7 @@ impl RequestContext {
         tx.record(
             &self.actor(actor),
             subject,
-            DomainEvent::SignInFailed { method, reason },
+            DomainEvent::Session(SessionEvent::SignInFailed { method, reason }),
         )
         .await?;
         tx.commit().await

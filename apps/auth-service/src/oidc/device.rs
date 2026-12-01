@@ -24,7 +24,7 @@ use serde::Deserialize;
 use sourceorigin_common::{
     ClientId, Handle, SessionId, TokenId, UserId,
     admin::{AuthorizationStepKind, GrantedResource},
-    events::DomainEvent,
+    events::{DomainEvent, GrantEvent},
     protocol::oauth::{DeviceAuthorization, TokenResponse},
 };
 use sourceorigin_crypto::{CryptoError, Secret};
@@ -419,15 +419,15 @@ impl OidcApplication {
             .approve_device_authorization(pending.id, session.user_id, device.id)
             .await?;
         let (context, subject) = (context.user(session), Some(session.user_id));
-        let consent = DomainEvent::ConsentGranted {
+        let consent = DomainEvent::Grant(GrantEvent::ConsentGranted {
             client_id: client.clone(),
             scopes: pending.scopes.clone(),
-        };
+        });
         tx.record_quietly(&context, subject, consent).await?;
-        let approval = DomainEvent::DeviceAuthorized {
+        let approval = DomainEvent::Grant(GrantEvent::DeviceAuthorized {
             client_id: client.clone(),
             session_id: device.id,
-        };
+        });
         tx.record(&context, subject, approval).await?;
         Ok(())
     }
@@ -569,11 +569,11 @@ impl OidcApplication {
         tx.record(
             &context.client(&client.id),
             Some(user.id),
-            DomainEvent::GrantIssued {
+            DomainEvent::Grant(GrantEvent::Issued {
                 client_id: client.id.clone(),
                 family_id,
                 scopes: scopes.into_stored(),
-            },
+            }),
         )
         .await?;
         tx.commit().await?;

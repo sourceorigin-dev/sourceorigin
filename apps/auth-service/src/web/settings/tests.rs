@@ -13,7 +13,10 @@ use crate::{
 use axum::http::{StatusCode, header};
 use sourceorigin_common::{
     AuthenticationMethod, EmailId, EventId, Provider, RecoveryId, TokenId,
-    events::{Actor, DomainEvent, EventContext, RequestOrigin},
+    events::{
+        AccountEvent, Actor, DomainEvent, EmailEvent, EventContext, PasskeyEvent, RecoveryEvent,
+        RequestOrigin,
+    },
     notifications::EmailCategory,
 };
 use sourceorigin_crypto::Secret;
@@ -448,9 +451,9 @@ async fn notifications_are_read_by_opening_them() {
         origin: RequestOrigin::default(),
         reason: None,
     };
-    let removed = DomainEvent::EmailRemoved {
+    let removed = DomainEvent::Email(EmailEvent::Removed {
         email_id: EmailId::new(),
-    };
+    });
     let mut tx = database.begin().await.expect("transaction");
     tx.record(&context, Some(browser.user_id), removed)
         .await
@@ -549,11 +552,11 @@ async fn a_started_recoverys_notification_offers_to_undo_it() {
         origin: RequestOrigin::default(),
         reason: None,
     };
-    let started = DomainEvent::RecoveryStarted {
+    let started = DomainEvent::Recovery(RecoveryEvent::Started {
         recovery_id,
         expires_at,
         revoke: None,
-    };
+    });
     let mut tx = database.begin().await.expect("transaction");
     tx.record(&context, Some(browser.user_id), started)
         .await
@@ -596,9 +599,9 @@ async fn the_bell_counts_unread_notifications_and_a_report_reads_one() {
         reason: None,
     };
     let add = async || {
-        let added = DomainEvent::PasskeyAdded {
+        let added = DomainEvent::Passkey(PasskeyEvent::Added {
             passkey_id: sourceorigin_common::PasskeyId::new(),
-        };
+        });
         let mut tx = database.begin().await.expect("transaction");
         let event = tx
             .record(&context, Some(browser.user_id), added)
@@ -685,7 +688,7 @@ async fn the_sign_out_link_signs_every_device_out() {
     tx.record(
         &context,
         Some(browser.user_id),
-        DomainEvent::AccountEnabled {},
+        DomainEvent::Account(AccountEvent::Enabled {}),
     )
     .await
     .expect("record");
@@ -828,10 +831,10 @@ async fn history_reports_need_confirmation_and_cannot_be_forged() {
         origin: RequestOrigin::default(),
         reason: None,
     };
-    let created = DomainEvent::AccountCreated {
+    let created = DomainEvent::Account(AccountEvent::Created {
         method: AuthenticationMethod::Passkey,
         invited: false,
-    };
+    });
     let mut tx = database.begin().await.expect("transaction");
     tx.record(&context, Some(browser.user_id), created)
         .await

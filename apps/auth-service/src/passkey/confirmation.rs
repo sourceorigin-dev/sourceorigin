@@ -18,7 +18,7 @@ use axum::{
 };
 use sourceorigin_common::{
     SessionId, UserId,
-    events::{Actor, DomainEvent},
+    events::{Actor, DomainEvent, PasskeyEvent},
 };
 use url::Url;
 
@@ -86,7 +86,7 @@ impl PasskeyApplication {
         tx.record(
             &context.user(&session),
             Some(user_id),
-            DomainEvent::PasskeyConfirmed { session_id },
+            DomainEvent::Passkey(PasskeyEvent::Confirmed { session_id }),
         )
         .await?;
         tx.commit().await?;
@@ -237,7 +237,7 @@ impl PasskeyApplication {
         tx.record(
             &context.actor(actor),
             Some(user_id),
-            DomainEvent::PasskeyConfirmed { session_id },
+            DomainEvent::Passkey(PasskeyEvent::Confirmed { session_id }),
         )
         .await?;
         tx.commit().await.map_err(PasskeyError::from)?;
