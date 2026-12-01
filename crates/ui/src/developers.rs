@@ -8,7 +8,7 @@
 //! page's own address, so reloading gets the page without it.
 
 use crate::{
-    charts::{Bar, Charted, Series, bar_chart, compact, line_chart},
+    charts::{Bar, Charted, Figure, Hue, Series, bar_chart, compact, figures, line_chart},
     clients::{
         ClientDraft, ClientRow, Connection, FieldError, Grace, Revealed, SecretRow, client_facts,
         client_form, client_status, copy, secret_panel, secrets_list, step_bar,
@@ -572,7 +572,9 @@ pub async fn app_insights(
     })
 }
 
-/// The charts of `report`.
+/// The charts of `report`: how far sign-ins get, each step with its share of
+/// those requested, then the tokens issued, opening with their totals, with
+/// the app's own below them when it has any.
 #[component]
 async fn insights_report(
     /// The app's insights.
@@ -580,38 +582,76 @@ async fn insights_report(
     /// What counts of steps round to multiples of.
     floor: u32,
 ) -> Result<impl View> {
+    let count = |kind| {
+        report
+            .steps
+            .iter()
+            .find_map(|(step, count)| (*step == kind).then_some(*count).flatten())
+    };
+    let requested = count(AuthorizationStepKind::Requested);
+    let about = |count: Option<f64>| {
+        count.map_or_else(
+            || "Too few to show".to_owned(),
+            |count| format!("About {}", compact(count)),
+        )
+    };
     let steps: Vec<Bar> = report
         .steps
         .iter()
         .map(|(step, count)| Bar {
-            shown: count.map_or_else(
-                || "Too few to show".to_owned(),
-                |count| format!("About {}", compact(count)),
-            ),
-            ..step_bar(*step, count.unwrap_or(0.0))
+            shown: about(*count),
+            ..step_bar(*step, count.unwrap_or(0.0), count.and(requested))
         })
         .collect();
-    let none = report.steps.iter().all(|(_, count)| count.is_none());
+    let total = |values: &[f64]| values.iter().sum::<f64>();
+    let mut token_figures = vec![
+        Figure {
+            name: "Sign-ins",
+            hue: Hue::First,
+            column: false,
+            value: compact(total(&report.signed_in)),
+            detail: None,
+        },
+        Figure {
+            name: "Refreshes",
+            hue: Hue::Second,
+            column: false,
+            value: compact(total(&report.refreshed)),
+            detail: None,
+        },
+    ];
+    if let Some(own) = &report.own {
+        token_figures.push(Figure {
+            name: "For your app itself",
+            hue: Hue::Third,
+            column: true,
+            value: compact(total(own)),
+            detail: None,
+        });
+    }
     Ok(view! {
         <p class="help">"Your app's last 30 whole days, in UTC. A day's counts show by 02:00 UTC the next day."</p>
         <section class="card" aria-labelledby="funnel-heading">
             <header><h2 id="funnel-heading">"How far sign-ins get"</h2></header>
             <div class="body">
-                <p class="help">
-                    "Each time your app sent someone to sign in, they were sent on to the sign-in or consent page, and the sign-in ended. A device running your app counts each code it asks for, then the consent page each time its person looks the code up, and never the sign-in page, since its person signs in before typing the code. "
-                    (format!("Counts are of steps, not people, and approximate: each day's is moved by a small secret amount, then rounded down to a multiple of {floor}, so a day's few sign-ins don't show exactly. "))
-                    "Sign-ins from a browser that sends Global Privacy Control aren't counted, beyond a device's request for a code. People who left usage statistics count only until they sign in, so some sign-ins that seem to stop at the sign-in page, or a device's at its request, went on."
-                </p>
-                if none {
+                if requested.is_none() {
                     <p class="empty">(format!("Nothing to show yet: counts appear from about {floor}."))</p>
                 }
                 bar_chart(caption: "Sign-ins to this app, by step", points: &steps)
+                <details class="fine-print">
+                    <summary>"How steps are counted"</summary>
+                    <p>
+                        "Each time your app sent someone to sign in, they were sent on to the sign-in or consent page, and the sign-in ended. A device running your app counts each code it asks for, then the consent page each time its person looks the code up, and never the sign-in page, since its person signs in before typing the code. "
+                        (format!("Counts are of steps, not people, and approximate: each day's is moved by a small secret amount, then rounded down to a multiple of {floor}, so a day's few sign-ins don't show exactly. "))
+                        "Sign-ins from a browser that sends Global Privacy Control aren't counted, beyond a device's request for a code. People who left usage statistics count only until they sign in, so some sign-ins that seem to stop at the sign-in page, or a device's at its request, went on."
+                    </p>
+                </details>
             </div>
         </section>
         <section class="card" aria-labelledby="tokens-heading">
             <header><h2 id="tokens-heading">"Tokens issued"</h2></header>
             <div class="body">
-                <p class="help">"Each token response your app received for a sign-in, when it exchanged a code or a device redeemed its own, or for a refresh, exactly, as your app receives them itself."</p>
+                figures(totals: token_figures)
                 line_chart(
                     caption: "Tokens issued per day",
                     labels: &report.days,
@@ -619,24 +659,18 @@ async fn insights_report(
                         Series { name: "Sign-ins", values: report.signed_in.clone() },
                         Series { name: "Refreshes", values: report.refreshed.clone() },
                     ],
+                    strip: report.own.clone().map(|values| Series { name: "For your app itself", values }),
+                    keyed: true,
                     every: 7,
                 )
+                <p class="help">
+                    "Exact counts of the token responses your app received. A sign-in is a code your app exchanged, or a device's code redeemed; a refresh is a refresh token used."
+                    if report.own.is_some() {
+                        " For your app itself counts the tokens it got with its own credentials, rather than for someone signed in."
+                    }
+                </p>
             </div>
         </section>
-        if let Some(own) = &report.own {
-            <section class="card" aria-labelledby="own-tokens-heading">
-                <header><h2 id="own-tokens-heading">"Tokens for your app itself"</h2></header>
-                <div class="body">
-                    <p class="help">"Each token your app got with its own credentials, for itself rather than for someone signed in, exactly."</p>
-                    line_chart(
-                        caption: "Tokens your app got for itself per day",
-                        labels: &report.days,
-                        series: vec![Series { name: "Own tokens", values: own.clone() }],
-                        every: 7,
-                    )
-                </div>
-            </section>
-        }
     })
 }
 

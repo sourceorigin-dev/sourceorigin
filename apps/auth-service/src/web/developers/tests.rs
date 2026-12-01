@@ -749,7 +749,7 @@ async fn insights_chart_an_apps_own_analytics_floored() {
     }
     let tokens = format!(r#"<th scope="row">{day}</th><td>3</td><td>0</td>"#);
     assert!(page.contains(&tokens), "{tokens} in {page}");
-    assert!(!page.contains("Tokens for your app itself"), "{page}");
+    assert!(!page.contains("For your app itself"), "{page}");
     assert!(
         !page.contains("About 50") && !page.contains("About 55"),
         "{page}"
@@ -796,18 +796,12 @@ async fn insights_count_device_tokens_as_sign_ins_and_own_tokens_apart() {
         return;
     }
     let day = noon.format("%b %-d");
-    assert!(page.contains("Tokens for your app itself"), "{page}");
-    for row in [
-        format!(r#"<th scope="row">{day}</th><td>5</td><td>0</td></tr>"#),
-        format!(r#"<th scope="row">{day}</th><td>4</td></tr>"#),
-    ] {
-        assert!(page.contains(&row), "{row} in {page}");
-    }
+    let row = format!(r#"<th scope="row">{day}</th><td>5</td><td>0</td><td>4</td></tr>"#);
+    assert!(page.contains(&row), "{row} in {page}");
     for (app, count) in [(former, 1), (fresh, 0)] {
         let insights = developers::of(APP_INSIGHTS, &app);
         let page = html(browser.visit(&replicas.a, &insights).await).await;
-        let own = format!(r#"<th scope="row">{day}</th><td>{count}</td></tr>"#);
-        assert!(page.contains("Tokens for your app itself"), "{page}");
+        let own = format!(r#"<th scope="row">{day}</th><td>0</td><td>0</td><td>{count}</td></tr>"#);
         assert!(page.contains(&own), "{own} in {page}");
     }
 }

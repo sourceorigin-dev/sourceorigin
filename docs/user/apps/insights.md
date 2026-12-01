@@ -26,8 +26,9 @@ whole days. Use it to see where people stop, such as at the consent page.
 | **Authorized** | The sign-in ended with your app getting its code, or someone approved a device. |
 | **Denied** | The person declined. |
 
-Fewer **Authorized** than **Requested** means people stopped on the way, or
-left usage statistics (below): the **Sign-in page** and **Consent page** counts
+Each step after **Requested** shows its share of it. Fewer **Authorized**
+than **Requested** means people stopped on the way, or left usage statistics
+(below): the **Sign-in page** and **Consent page** counts
 show where. A device that signs in with a code, through the
 [device authorization grant](device-sign-in.md), never counts **Sign-in page**:
 its person signs in before typing the code, when Origin Auth doesn't know the
@@ -37,7 +38,7 @@ Control, or who left usage statistics: the device's request for a code is
 counted from the device, which names nobody.
 
 The counts are of steps, not people: one person can reach a step more than
-once. They are also approximate, so that a day's few sign-ins don't show
+once. **How steps are counted**, below the chart, sums up what follows. They are also approximate, so that a day's few sign-ins don't show
 exactly: each day's count is moved by a small secret amount, then rounded down
 to a multiple of 5, and the days are added up, shown as **About 25**. A step
 whose every day rounded down to none shows as **Too few to show**. A day's
@@ -57,12 +58,13 @@ looks like one that stopped at the sign-in page.
 
 **Tokens issued** charts, per day, the token responses your app received for a
 person: **Sign-ins**, when it exchanged a sign-in's code or a device running it
-redeemed its device code, and **Refreshes**, with a refresh token.
+redeemed its device code, and **Refreshes**, with a refresh token. The card
+opens with each one's total over the 30 days.
 
 An app that gets tokens for itself, with
-[client credentials](service-tokens.md), also has a **Tokens for your app
-itself** card, charting those per day. It stays while the 30 days hold any,
-after you turn **Client credentials** off.
+[client credentials](service-tokens.md), also has **For your app itself**
+below them, charting those per day as columns, on a scale of their own. It
+stays while the 30 days hold any, after you turn **Client credentials** off.
 
 Your app receives these itself, so they are exact, and they count everyone.
 Hovering a day on a chart shows its numbers, and **Show as a table**, below

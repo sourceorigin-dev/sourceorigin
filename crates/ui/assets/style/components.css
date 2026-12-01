@@ -627,7 +627,7 @@ form:has(input[name='audience'][value='everyone']:checked) .chosen-accounts {
   min-width: 320px;
   /* Drawn for a card half the page wide; wider, its text would outgrow the
      page's. */
-  max-width: 560px;
+  max-width: 480px;
 }
 .chart .grid {
   stroke: var(--line);
@@ -803,7 +803,21 @@ form:has(input[name='audience'][value='everyone']:checked) .chosen-accounts {
 .key.col.s2 {
   background: var(--series-2);
 }
-.chart-table summary {
+.key.col.s3 {
+  background: var(--series-3);
+}
+/* A chart card's fine print: how it counts, folded below the chart. */
+.fine-print summary {
+  width: fit-content;
+}
+.fine-print p {
+  max-width: 68ch;
+  margin: 0.5rem 0 0;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+.chart-table summary,
+.fine-print summary {
   font-size: 0.86rem;
   color: var(--muted);
   cursor: pointer;
