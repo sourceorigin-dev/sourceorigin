@@ -25,6 +25,8 @@ pub(crate) struct Span {
     pub(crate) service: String,
     /// Its name, such as `GET /login`.
     pub(crate) name: String,
+    /// `server`, `client`, `internal`, `producer` or `consumer`.
+    pub(crate) kind: String,
     /// `error` when it failed, else `unset` or `ok`.
     pub(crate) status: String,
     /// How long it took, in microseconds.
@@ -38,6 +40,8 @@ pub(crate) struct Span {
 pub(crate) struct LogLine {
     /// When it was logged, in microseconds since the epoch.
     pub(crate) at_us: i64,
+    /// The ID of the span it was logged in, or zeros.
+    pub(crate) span: String,
     /// `ERROR`, `WARN`, `INFO`, `DEBUG` or `TRACE`.
     pub(crate) level: String,
     /// The module that logged it.
@@ -115,7 +119,7 @@ impl AdminService {
             reader
                 .query(
                     "SELECT toUnixTimestamp64Micro(time) AS start_us, toString(span) AS id, parent,
-                        service, name, status, duration_us, attributes
+                        service, name, kind, status, duration_us, attributes
                     FROM spans WHERE trace = {trace:FixedString(32)}
                     ORDER BY time LIMIT {read:UInt32}",
                 )
@@ -124,7 +128,8 @@ impl AdminService {
                 .rows(),
             reader
                 .query(
-                    "SELECT toUnixTimestamp64Micro(time) AS at_us, level, target, body, attributes
+                    "SELECT toUnixTimestamp64Micro(time) AS at_us, toString(span) AS span, level, target,
+                        body, attributes
                     FROM logs WHERE trace = {trace:FixedString(32)}
                     ORDER BY time LIMIT {read:UInt32}",
                 )

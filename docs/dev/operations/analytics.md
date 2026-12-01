@@ -145,10 +145,13 @@ A trace ID names one request. You find it:
   as **its trace**.
 
 On the dashboard, open `/traces/<trace ID>`, or select **its trace** beside an
-event. The page draws the trace's spans on one time axis, each under the span
-that started it, marks those that failed, and lists their attributes and the
-trace's log lines with their fields. Its times are milliseconds from the
-trace's first span or log line. It shows the first 1,000 spans and log lines,
+event. The page opens with how long the trace took and how many spans failed.
+It draws the spans on one time axis, each under the span that started it and
+beside what it did, such as a query's SQL or an outbound request's host. Calls
+to another system are colored apart from the service's own work, and failed
+spans are marked. Select a span for its attributes. Below, each log line shows
+its fields and links the span it was logged in. Times count from the trace's
+first span or log line. The page shows the first 1,000 spans and log lines,
 and says when a trace has more. Without a reader, or when ClickHouse doesn't
 answer, it says so, as the Analytics page does.
 
