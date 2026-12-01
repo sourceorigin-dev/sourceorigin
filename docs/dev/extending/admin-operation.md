@@ -16,7 +16,8 @@ checks its operator itself and both surfaces run the same rules.
 - An `AdminService` method that authorizes its operator and records what it
   changed as a domain event, in the audit history.
 - A CLI command, which a test checks runs the operation.
-- A dashboard page, or a documented reason why only the CLI runs it.
+- A dashboard page, or a reason, in its variant's doc comment, why only the CLI
+  runs it.
 - The owner told, when the operation changes their account.
 
 ## Before you start
@@ -208,20 +209,21 @@ finds the operation, and the compiler asks for each new one. A change that acts
 on no account or client, such as reserving a handle, has one page: make it a
 `SearchAction` in `crates/ui/src/admin/mod.rs`, with its name and the other words
 people search for it by, and search links it by its route. Any other
-operation returns `None`, under the comment saying why.
+operation returns `None`.
 
 Map the operation to its page in `AdminApplication::page`
 (`apps/auth-service/src/web/admin/mod.rs`): `Op::ReserveHandle => &handles::reserve`.
 The router mounts every page it maps, under the paths of
 `routes::dashboard::PREFIXES`; a page under a new top-level path adds it there.
 
-An operation that only the CLI may run maps to `None`, with the reason next to its
-arm, as `PurgeUser` and `PruneAuditChain` have:
+An operation that only the CLI may run maps to `None`, and its variant's doc
+comment in `AdminOperation` says why, as `PurgeUser` and `PruneAuditChain` do:
 
 ```rust
-// Pruning needs the schema owner, which auth never holds: the audit page
-// shows the command instead.
-| Op::PruneAuditChain => return None,
+/// Delete the audit history through a checkpoint. Only the CLI runs it:
+/// pruning needs the schema owner, which auth never holds, so the
+/// dashboard's audit page shows the command instead.
+PruneAuditChain,
 ```
 
 ## 6. Tell the owner
@@ -263,5 +265,5 @@ just db test -E 'test(admin)'
    guide.
 
 The CLI is the most complete surface: the
-[surfaces rule](https://github.com/sourceorigin-dev/sourceorigin/blob/main/AGENTS.md#guidelines)
+[surfaces rule](https://github.com/sourceorigin-dev/sourceorigin/blob/main/AGENTS.md#surfaces)
 lets an operation stay CLI-only only with its documented reason.

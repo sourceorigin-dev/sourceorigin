@@ -2,7 +2,7 @@
 //! registering and changing one, enabling, disabling, suspending and deleting it, and rotating
 //! a confidential client's secret. The origins approved for a client's pages have their own
 //! pages, in [`origins`]. Applying a client a deployment manages stays the CLI's: see
-//! [`AdminApplication::page`](super::AdminApplication::page).
+//! [`AdminOperation::ApplyClient`](crate::admin::AdminOperation::ApplyClient).
 //!
 //! Every page of one client sits under its ID, at `/clients/{client}/overview` for the
 //! overview, so none shares a path with the registration page at `/clients/new`.

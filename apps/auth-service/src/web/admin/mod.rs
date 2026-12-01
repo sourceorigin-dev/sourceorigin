@@ -490,7 +490,7 @@ impl AdminApplication {
     }
 
     /// The page running `operation`, or `None` when only the CLI runs it, for the
-    /// reason next to its arm.
+    /// reason its [`AdminOperation`] variant's doc comment gives.
     fn page(operation: AdminOperation) -> Option<&'static dyn Route> {
         type Op = AdminOperation;
         Some(match operation {

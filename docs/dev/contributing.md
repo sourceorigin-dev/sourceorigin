@@ -30,9 +30,11 @@ Every way in needs a way out and a way to see it, on the same surfaces: create
 needs delete, enable needs disable, grant needs revoke, and each state shows
 where people look for it.
 
-An admin operation may stay CLI-only only with a documented reason next to its
-arm in `AdminApplication::page()` (`apps/auth-service/src/web/admin/mod.rs`), as
-`PurgeUser`, `ApplyClient` and `PruneAuditChain` have.
+An admin operation may stay CLI-only, mapped to `None` in
+`AdminApplication::page()`, only with a documented reason in its
+`AdminOperation` variant's doc comment
+(`apps/auth-service/src/admin/operation.rs`), as `PurgeUser`, `ApplyClient` and
+`PruneAuditChain` have.
 
 ## Generated files
 
