@@ -121,8 +121,13 @@ piqueld. Every environment needs HTTPS URLs, a key-encryption key and a token
 digest key.
 
 Declare each environment variable as a `Variable` constant beside its configuration
-section. `ConfigurationError` names the variable, explains how to fix it and retains
-safe underlying sources. Parse configuration into validated types such as `Origin`
+section. `ConfigurationError` names the variable, explains how to fix it and keeps
+the underlying failure as a typed `ConfigurationCause`. auth-service's sections
+return its own `ConfigError`, whose `ConfigCause` holds the failures only auth and
+its dependencies name: its `VariableExt` rejects a value with `refuse` or `because`,
+and `parse_or_with` and `parse_optional_with` parse a type whose error is one of
+them. See [adding a configuration variable](extending/configuration-variable.md).
+Parse configuration into validated types such as `Origin`
 at startup; downstream code uses those values without revalidation.
 Nothing else reads the environment: Clippy bans `std::env::var`, `var_os` and `vars`
 (`clippy.toml`), and `Variable::os` is the one read. A flag or a setting that is not

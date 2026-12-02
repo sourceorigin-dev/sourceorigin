@@ -5,7 +5,7 @@ mod reference;
 
 pub use reference::{Documented, GeneratedFile, Section, Stale};
 use secrecy::zeroize::Zeroizing;
-use std::{env, error::Error as StdError, ffi::OsString, fmt, fs, path::PathBuf, str::FromStr};
+use std::{env, ffi::OsString, fmt, fs, path::PathBuf, str::FromStr};
 use thiserror::Error;
 use url::Url;
 
@@ -27,7 +27,7 @@ pub enum ConfigurationError {
         reason: &'static str,
         /// The underlying parse or resolution failure, when there is one.
         #[source]
-        source: Option<Box<dyn StdError + Send + Sync>>,
+        source: Option<ConfigurationCause>,
     },
     /// A variable that must hold an `env://NAME` or `file://PATH` reference holds
     /// something else, such as the secret itself.
@@ -42,6 +42,31 @@ pub enum ConfigurationError {
     /// Resolved secret bytes are not text.
     #[error("secret must contain UTF-8 text")]
     Utf8(#[from] std::str::Utf8Error),
+}
+
+/// What a setting's value failed on, as the error that reports it keeps it. A
+/// type that parses a setting converts into one, with `From`.
+#[derive(Debug, Error)]
+#[non_exhaustive]
+pub enum ConfigurationCause {
+    /// A URL that does not parse.
+    #[error(transparent)]
+    Url(#[from] url::ParseError),
+    /// An origin that is not acceptable.
+    #[error(transparent)]
+    Origin(#[from] OriginError),
+    /// A number that does not parse.
+    #[error(transparent)]
+    Integer(#[from] std::num::ParseIntError),
+    /// A boolean that is neither `true` nor `false`.
+    #[error(transparent)]
+    Bool(#[from] std::str::ParseBoolError),
+    /// A socket address that does not parse.
+    #[error(transparent)]
+    Address(#[from] std::net::AddrParseError),
+    /// A secret reference that does not resolve.
+    #[error(transparent)]
+    Secret(#[from] SecretError),
 }
 
 /// A named environment variable, declared once beside its configuration section.
@@ -71,12 +96,12 @@ impl Variable {
     pub fn error(
         self,
         reason: &'static str,
-        source: impl StdError + Send + Sync + 'static,
+        source: impl Into<ConfigurationCause>,
     ) -> ConfigurationError {
         ConfigurationError::Invalid {
             variable: self.0,
             reason,
-            source: Some(Box::new(source)),
+            source: Some(source.into()),
         }
     }
     /// The environment variable `name` as the operating system holds it, if set.
@@ -137,7 +162,7 @@ impl Variable {
     /// Preserves the parsing failure and names the variable.
     pub fn parse<T: FromStr>(self) -> Result<T, ConfigurationError>
     where
-        T::Err: StdError + Send + Sync + 'static,
+        T::Err: Into<ConfigurationCause>,
     {
         self.required()?
             .parse()
@@ -149,7 +174,7 @@ impl Variable {
     /// Preserves the parsing failure and names the variable.
     pub fn parse_or<T: FromStr>(self, default: &str) -> Result<T, ConfigurationError>
     where
-        T::Err: StdError + Send + Sync + 'static,
+        T::Err: Into<ConfigurationCause>,
     {
         self.optional()?
             .as_deref()
@@ -181,7 +206,7 @@ impl Variable {
     /// Preserves the parsing failure and names the variable.
     pub fn parse_optional<T: FromStr>(self) -> Result<Option<T>, ConfigurationError>
     where
-        T::Err: StdError + Send + Sync + 'static,
+        T::Err: Into<ConfigurationCause>,
     {
         self.optional()?
             .map(|value| {

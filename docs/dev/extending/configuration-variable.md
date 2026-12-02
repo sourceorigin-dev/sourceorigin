@@ -69,7 +69,8 @@ as `AuthConfig`, `EmailConfig` or sourceorigin-web's `Web`:
 | --- | --- |
 | `optional()` / `required()` | text, absent or not |
 | `flag(default)` | exactly `true` or `false` |
-| `parse()` / `parse_or(DEFAULT)` / `parse_optional()` | any `FromStr` type, such as `Origin` or `SocketAddr` |
+| `parse()` / `parse_or(DEFAULT)` / `parse_optional()` | a `FromStr` type whose error is a `ConfigurationCause`, such as `Origin` or `SocketAddr` |
+| `parse_or_with(DEFAULT)` / `parse_optional_with()` | in auth-service, a `FromStr` type whose error is a `ConfigCause`, such as `Mailbox` |
 | `secret_reference()` / `secret_reference_from(value)` | a `SecretReference`, from the variable or from a value already read |
 
 ```rust
@@ -84,13 +85,20 @@ malformed one gets the error every secret variable gives. Its bytes stay
 redacted; `SecretBytes::text()` reads them as text, without one trailing line
 ending.
 
-Reject a bad value with `variable.invalid(reason)`, or `variable.error(reason,
-source)` to keep the parser's error as its source. The reason says what the
-operator must change and never repeats the value:
+The reason a value is rejected says what the operator must change and never
+repeats the value. auth-service's sections return its `ConfigError`
+(`apps/auth-service/src/config/error.rs`), and reject a value with
+`VariableExt`'s methods: `variable.refuse(reason)`, or `variable.because(reason,
+source)` to keep the failure as its source, a `ConfigCause`. A failure of a
+new type joins `ConfigCause` as a variant with `#[from]`:
 
 ```rust
-return Err(id.invalid("must contain 1 to 512 characters assigned by the provider"));
+return Err(id.refuse("must contain 1 to 512 characters assigned by the provider"));
 ```
+
+sourceorigin-web and the shared crates return `ConfigurationError`, and reject
+with `variable.invalid(reason)` or `variable.error(reason, source)`, whose
+source is a `ConfigurationCause` of the shared configuration's own failures.
 
 Downstream code takes the validated value, never the variable: only the
 configuration sections read the environment.

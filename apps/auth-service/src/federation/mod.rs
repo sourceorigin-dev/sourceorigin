@@ -1,6 +1,7 @@
 //! Browser-bound social authentication. Email suggests linking; it never authorizes it.
 
 use crate::account::Owner;
+use crate::config::{ConfigError, VariableExt};
 use crate::config::{FederationConfig, ProviderConfig};
 use crate::routes;
 use crate::security::{
@@ -17,7 +18,7 @@ use chrono::{Duration, Utc};
 use serde::Deserialize;
 use sourceorigin_common::{
     AuthenticationMethod, ErrorChain, Provider, SessionId, TokenId, UserId,
-    config::{ConfigurationError, Origin, SecretBytes},
+    config::{Origin, SecretBytes},
     events::{Actor, SignInFailure},
     protocol::{
         oauth::{CodeChallengeMethod, ResponseType},
@@ -100,14 +101,14 @@ struct ResolvedProvider {
 
 impl ProviderConfig {
     /// Resolves secret text with the provider's explicit variable name in diagnostics.
-    fn resolve(&self, provider: Provider) -> Result<ResolvedProvider, ConfigurationError> {
+    fn resolve(&self, provider: Provider) -> Result<ResolvedProvider, ConfigError> {
         let (_, variable) = Self::variables(provider);
         let secret = self.client_secret.resolve().map_err(|source| {
             variable.error("must resolve through env://NAME or file://PATH", source)
         })?;
         secret
             .text()
-            .map_err(|source| variable.error("must contain UTF-8 text", source))?;
+            .map_err(|source| variable.because("must contain UTF-8 text", source))?;
         Ok(ResolvedProvider {
             client_id: self.client_id.clone(),
             client_secret: secret,

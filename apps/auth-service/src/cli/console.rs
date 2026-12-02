@@ -3,12 +3,13 @@
 //! off a whole account, administrator or client.
 
 use super::{CliError, output::Output};
+use crate::config::ConfigError;
 use crate::{
     AdminService, AuthConfig, Operator, Reason, UserRef, account::AccountService,
     admin::OperatorName,
 };
 use clap::Args;
-use sourceorigin_common::{UserId, config::ConfigurationError};
+use sourceorigin_common::UserId;
 use sourceorigin_repository::Database;
 use std::io::{BufRead, IsTerminal};
 
@@ -46,7 +47,7 @@ impl Console {
     /// recorded as an unknown operator's.
     pub(super) fn operator(
         given: Option<OperatorName>,
-        environment: impl FnOnce() -> Result<Option<OperatorName>, ConfigurationError>,
+        environment: impl FnOnce() -> Result<Option<OperatorName>, ConfigError>,
     ) -> Result<Operator, CliError> {
         let name = match given {
             Some(name) => name,

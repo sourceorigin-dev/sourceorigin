@@ -2,6 +2,7 @@
 //! digest keys, the link keys derived from them, and the audit checkpoint key.
 
 use super::SecretVariable;
+use super::{ConfigError, VariableExt};
 use crate::{
     AuditKeys,
     clients::Noise,
@@ -14,7 +15,7 @@ use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use secrecy::zeroize::Zeroizing;
 use sourceorigin_common::{
     TokenId,
-    config::{ConfigurationError, Origin, SecretBytes, Variable},
+    config::{Origin, SecretBytes, Variable},
 };
 use sourceorigin_crypto::{CryptoError, Digest, KeyEncryptionKey, NoteKey, NoteVerifier, Secret};
 use std::sync::Arc;
@@ -103,7 +104,7 @@ impl KeyEncryptionKeys {
     /// # Errors
     /// Names a missing or unreadable reference, or a value that is not 32 bytes
     /// in unpadded base64url.
-    pub(crate) fn from_environment() -> Result<Self, ConfigurationError> {
+    pub(crate) fn from_environment() -> Result<Self, ConfigError> {
         let current = Self::read(KEY_ENCRYPTION_KEY)?;
         let accepted = KEY_ENCRYPTION_KEY_ACCEPTED
             .optional()?
@@ -113,10 +114,11 @@ impl KeyEncryptionKeys {
     }
 
     /// Resolves and parses the key `variable` references.
-    fn read(variable: Variable) -> Result<KeyEncryptionKey, ConfigurationError> {
+    fn read(variable: Variable) -> Result<KeyEncryptionKey, ConfigError> {
         let secret = variable.secret()?;
-        KeyEncryptionKey::parse(variable.secret_text(&secret)?)
-            .map_err(|source| variable.error("must contain 32 bytes in unpadded base64url", source))
+        KeyEncryptionKey::parse(variable.secret_text(&secret)?).map_err(|source| {
+            variable.because("must contain 32 bytes in unpadded base64url", source)
+        })
     }
 
     /// Seals `plaintext` under the current key, as [`KeyEncryptionKey::seal`] does.
@@ -269,7 +271,7 @@ impl TokenDigestKeys {
     ///
     /// # Errors
     /// Names a missing or unreadable key, or one shorter than 32 bytes.
-    pub(crate) fn from_environment() -> Result<Self, ConfigurationError> {
+    pub(crate) fn from_environment() -> Result<Self, ConfigError> {
         let derive = |bytes: SecretBytes| TokenDigestKey::derive(bytes.expose_secret());
         let current = derive(Self::read(TOKEN_DIGEST_KEY)?);
         let accepted = TOKEN_DIGEST_KEY_ACCEPTED
@@ -280,10 +282,10 @@ impl TokenDigestKeys {
     }
 
     /// Resolves the key `variable` references; its raw bytes are the key.
-    fn read(variable: Variable) -> Result<SecretBytes, ConfigurationError> {
+    fn read(variable: Variable) -> Result<SecretBytes, ConfigError> {
         let bytes = variable.secret()?;
         if bytes.expose_secret().len() < MIN_TOKEN_DIGEST_KEY_BYTES {
-            return Err(variable.invalid("must contain at least 32 bytes"));
+            return Err(variable.refuse("must contain at least 32 bytes"));
         }
         Ok(bytes)
     }
@@ -444,7 +446,7 @@ impl AuditConfig {
     /// # Errors
     /// Names the variable when it is missing, does not resolve, or does not hold a
     /// 32-byte seed in hex.
-    pub(crate) fn from_environment(origin: &Origin) -> Result<Self, ConfigurationError> {
+    pub(crate) fn from_environment(origin: &Origin) -> Result<Self, ConfigError> {
         let secret = AUDIT_KEY_PROVIDER
             .secret_reference()?
             .resolve()
@@ -457,13 +459,13 @@ impl AuditConfig {
     /// Decodes the seed: 64 hex characters, with one trailing newline allowed, as
     /// `openssl rand -hex 32` or a piqueld `{ type = "random", bytes = 32, encoding =
     /// "hex" }` secret writes it.
-    pub(crate) fn parse(origin: &Origin, secret: &SecretBytes) -> Result<Self, ConfigurationError> {
+    pub(crate) fn parse(origin: &Origin, secret: &SecretBytes) -> Result<Self, ConfigError> {
         let reason = "must contain a 32-byte Ed25519 seed as 64 hexadecimal characters";
         let hex = secret
             .text()
-            .map_err(|source| AUDIT_KEY_PROVIDER.error(reason, source))?;
+            .map_err(|source| AUDIT_KEY_PROVIDER.because(reason, source))?;
         let key = NoteKey::from_hex_seed(&AuditKeys::name(origin), hex)
-            .map_err(|source| AUDIT_KEY_PROVIDER.error(reason, source))?;
+            .map_err(|source| AUDIT_KEY_PROVIDER.because(reason, source))?;
         Self::new(origin, key)
     }
 
@@ -471,9 +473,9 @@ impl AuditConfig {
     ///
     /// # Errors
     /// Fails only if the committed audit keys, compiled in, are malformed.
-    pub(crate) fn new(origin: &Origin, key: NoteKey) -> Result<Self, ConfigurationError> {
+    pub(crate) fn new(origin: &Origin, key: NoteKey) -> Result<Self, ConfigError> {
         let keys = AuditKeys::for_sealer(origin, key.verifier()).map_err(|source| {
-            AUDIT_KEY_PROVIDER.error("needs well-formed committed audit keys", source)
+            AUDIT_KEY_PROVIDER.because("needs well-formed committed audit keys", source)
         })?;
         Ok(Self {
             key: Arc::new(key),

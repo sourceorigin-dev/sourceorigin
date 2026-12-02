@@ -3,7 +3,7 @@
 
 #[cfg(test)]
 use super::LinkKeys;
-use super::{SecretVariable, TokenDigestKeys};
+use super::{ConfigError, SecretVariable, TokenDigestKeys, VariableExt};
 use crate::{
     emails::VerificationKeys,
     invitations::InvitationLinks,
@@ -15,7 +15,7 @@ use lettre::{
     message::Mailbox,
     transport::smtp::{authentication::Credentials, extension::ClientId},
 };
-use sourceorigin_common::config::{ConfigurationError, Origin};
+use sourceorigin_common::config::Origin;
 use std::{net::IpAddr, time::Duration};
 
 sourceorigin_common::variables! {
@@ -73,17 +73,17 @@ impl EmailConfig {
     pub(super) fn from_environment(
         origin: &Origin,
         digest_keys: &TokenDigestKeys,
-    ) -> Result<Self, ConfigurationError> {
+    ) -> Result<Self, ConfigError> {
         let smtp = match SMTP_URL.optional()? {
             Some(url) => Some(Self::relay(&url, origin)?),
             None if SMTP_PASSWORD.optional()?.is_some() => {
-                return Err(SMTP_PASSWORD.invalid("needs AUTH_SMTP_URL, which is unset"));
+                return Err(SMTP_PASSWORD.refuse("needs AUTH_SMTP_URL, which is unset"));
             }
             None => None,
         };
         Ok(Self {
             smtp,
-            from: EMAIL_FROM.parse_or(DEFAULT_EMAIL_FROM)?,
+            from: EMAIL_FROM.parse_or_with(DEFAULT_EMAIL_FROM)?,
             origin: origin.clone(),
             verification_keys: digest_keys.verification_keys(),
             recovery_links: digest_keys.recovery_links(origin),
@@ -101,11 +101,11 @@ impl EmailConfig {
     fn relay(
         url: &str,
         origin: &Origin,
-    ) -> Result<AsyncSmtpTransport<Tokio1Executor>, ConfigurationError> {
+    ) -> Result<AsyncSmtpTransport<Tokio1Executor>, ConfigError> {
         let usage = "must be smtps://USER@HOST[:PORT] or smtp://USER@HOST[:PORT], \
                      without a password, path, query or fragment";
-        let url = url::Url::parse(url).map_err(|source| SMTP_URL.error(usage, source))?;
-        let host = match url.host().ok_or_else(|| SMTP_URL.invalid(usage))? {
+        let url = url::Url::parse(url).map_err(|source| SMTP_URL.because(usage, source))?;
+        let host = match url.host().ok_or_else(|| SMTP_URL.refuse(usage))? {
             url::Host::Ipv6(ip) => ip.to_string(),
             host => host.to_string(),
         };
@@ -118,18 +118,18 @@ impl EmailConfig {
             || url.query().is_some()
             || url.fragment().is_some()
         {
-            return Err(SMTP_URL.invalid(usage));
+            return Err(SMTP_URL.refuse(usage));
         }
         let builder = match url.scheme() {
             "smtps" => AsyncSmtpTransport::<Tokio1Executor>::relay(&host)
-                .map_err(|source| SMTP_URL.error("could not set up TLS", source))?
+                .map_err(|source| SMTP_URL.because("could not set up TLS", source))?
                 .port(url.port().unwrap_or(SMTPS_PORT)),
             "smtp" if loopback => AsyncSmtpTransport::<Tokio1Executor>::builder_dangerous(&host)
                 .port(url.port().unwrap_or(SUBMISSION_PORT)),
             "smtp" => AsyncSmtpTransport::<Tokio1Executor>::starttls_relay(&host)
-                .map_err(|source| SMTP_URL.error("could not set up TLS", source))?
+                .map_err(|source| SMTP_URL.because("could not set up TLS", source))?
                 .port(url.port().unwrap_or(SUBMISSION_PORT)),
-            _ => return Err(SMTP_URL.invalid(usage)),
+            _ => return Err(SMTP_URL.refuse(usage)),
         };
         let builder = builder
             .timeout(Some(SMTP_TIMEOUT))
@@ -139,16 +139,16 @@ impl EmailConfig {
             ("", None) => builder.build(),
             ("", Some(_)) => {
                 return Err(
-                    SMTP_PASSWORD.invalid("needs a user in AUTH_SMTP_URL, e.g. smtps://USER@HOST")
+                    SMTP_PASSWORD.refuse("needs a user in AUTH_SMTP_URL, e.g. smtps://USER@HOST")
                 );
             }
             (_, None) => {
-                return Err(SMTP_PASSWORD.invalid("is required when AUTH_SMTP_URL names a user"));
+                return Err(SMTP_PASSWORD.refuse("is required when AUTH_SMTP_URL names a user"));
             }
             (user, Some(reference)) => {
                 let user = percent_encoding::percent_decode_str(user)
                     .decode_utf8()
-                    .map_err(|source| SMTP_URL.error("must hold a UTF-8 user", source))?
+                    .map_err(|source| SMTP_URL.because("must hold a UTF-8 user", source))?
                     .into_owned();
                 let password = SMTP_PASSWORD.secret_from(&reference)?;
                 let password = SMTP_PASSWORD.secret_text(&password)?.to_owned();

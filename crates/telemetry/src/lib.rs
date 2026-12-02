@@ -92,9 +92,12 @@ pub enum TelemetryError {
     /// The service's default log filter does not parse.
     #[error("invalid default log filter")]
     Filter(#[from] ParseError),
-    /// `RUST_LOG` is not a valid filter.
+    /// `RUST_LOG` could not be read.
     #[error(transparent)]
     LogFilter(#[from] ConfigurationError),
+    /// `RUST_LOG` is not a valid filter.
+    #[error("RUST_LOG is invalid")]
+    InvalidLogFilter(#[source] ParseError),
     /// Export could not start, and [`Export::Required`] was asked.
     #[error(transparent)]
     Export(#[from] ExportError),
@@ -149,7 +152,11 @@ impl Telemetry {
         default_filter: &str,
         export: Export,
     ) -> Result<Self, TelemetryError> {
-        let logs = LOG_FILTER.parse_optional::<EnvFilter>()?;
+        let logs = LOG_FILTER
+            .optional()?
+            .map(|value| value.parse::<EnvFilter>())
+            .transpose()
+            .map_err(TelemetryError::InvalidLogFilter)?;
         http::SERVICE.set(service).ok();
         let resource = Self::resource(service);
         let attribute = |key: &'static str| {

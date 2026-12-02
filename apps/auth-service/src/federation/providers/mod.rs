@@ -6,8 +6,8 @@ use super::{FederationApplication, FederationConfigError, Provider};
 use axum::http::{StatusCode, header};
 use serde::{Deserialize, de::DeserializeOwned};
 use sourceorigin_common::{
-    ErrorChain, MAX_NAME_CHARS, config::ConfigurationError, email::NormalizedEmail,
-    events::SignInFailure, protocol::oauth::GrantType,
+    ErrorChain, MAX_NAME_CHARS, email::NormalizedEmail, events::SignInFailure,
+    protocol::oauth::GrantType,
 };
 use sourceorigin_telemetry::SendTraced;
 use thiserror::Error;
@@ -38,7 +38,7 @@ pub(super) enum ProviderError {
     NotConfigured,
     /// The client secret is not UTF-8 text (startup checks this, so it should not happen).
     #[error(transparent)]
-    Secret(#[from] ConfigurationError),
+    Secret(#[from] sourceorigin_common::config::ConfigurationError),
     /// A provider request could not be sent or its body could not be read.
     #[error("provider HTTP request failed")]
     Http(#[from] reqwest::Error),

@@ -2,6 +2,7 @@
 //! changes that cut off access, and runs the operations the HTTP APIs run.
 
 use super::*;
+use crate::config::ConfigError;
 use crate::{
     AdminService, Operator, Reason,
     account::{AccountOperation, AccountService},
@@ -13,7 +14,6 @@ use sourceorigin_common::{
     AccountStatus, EventId, Handle, SessionId, UserId,
     admin::Event,
     clients::ClientKind,
-    config::ConfigurationError,
     events::{AccountEvent, Actor, DomainEvent, GrantEvent, RevocationReason, SessionEvent},
 };
 use sourceorigin_repository::StoredEvent;
@@ -388,7 +388,7 @@ fn the_operator_is_named_or_the_command_refused() {
             Actor::Cli { os_user, .. } => os_user,
             actor => panic!("{actor:?}"),
         };
-    let unread = || -> Result<Option<OperatorName>, ConfigurationError> {
+    let unread = || -> Result<Option<OperatorName>, ConfigError> {
         panic!("--operator wins over the environment")
     };
     assert_eq!(recorded(Console::operator(name("alice"), unread)), "alice");

@@ -1,5 +1,6 @@
 //! Failures of startup and administrative commands.
 
+use crate::config::ConfigError;
 use crate::{
     AdminError, ClientRegistryError, KeyError, StartupError, UserRef, account::AccountError,
 };
@@ -8,7 +9,7 @@ use sourceorigin_common::{
         InvalidCount, InvalidDisplayName, InvalidGrantTypes, InvalidRedirectUri,
         InvalidRedirectUris,
     },
-    config::{ConfigurationError, SecretError},
+    config::SecretError,
 };
 use sourceorigin_crypto::CryptoError;
 use sourceorigin_repository::{DatabaseConnectionError, DatabaseError};
@@ -20,7 +21,10 @@ use thiserror::Error;
 pub(super) enum CliError {
     /// A required operator setting is missing or invalid.
     #[error(transparent)]
-    Configuration(#[from] ConfigurationError),
+    Configuration(#[from] ConfigError),
+    /// A shared setting could not be read.
+    #[error(transparent)]
+    Variable(#[from] sourceorigin_common::config::ConfigurationError),
     /// The authentication database could not be connected.
     #[error("could not connect to authentication database")]
     Connection(#[from] DatabaseConnectionError),
