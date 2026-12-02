@@ -55,7 +55,8 @@ security layer throttles or refuses is still traced. Each request gets a root
 span named after its method and route template, an access log line and a
 duration measurement. A 5xx response marks the span failed and carries its trace
 ID in `X-Trace-Id`. The admin listener labels all of it
-`sourceorigin.listener = "admin"`, and the health probes log at debug level only.
+`sourceorigin.listener = "admin"`. The health probes log at debug level only,
+and export no span.
 [Telemetry](telemetry.md) covers the rest.
 
 ## The security layer

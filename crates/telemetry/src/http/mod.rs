@@ -11,7 +11,11 @@ use axum::{
     middleware::Next,
     response::Response,
 };
-use opentelemetry::KeyValue;
+use opentelemetry::{
+    Context, KeyValue,
+    trace::{SpanContext, TraceContextExt, TraceFlags, TraceState},
+};
+use opentelemetry_sdk::trace::{IdGenerator, RandomIdGenerator};
 use sourceorigin_common::TraceId;
 use std::{sync::OnceLock, time::Instant};
 use tracing::{Instrument, field::Empty};
@@ -65,7 +69,7 @@ crate::signal! {
 /// outside any layer that can reject a request, so rejections count too:
 /// `HttpTelemetry::default().quiet(&["/health"]).wrap(router)`.
 ///
-/// Each request gets a root span named after its method and route template, with
+/// Each request but a quiet one gets a root span named after its method and route template, with
 /// the HTTP semantic conventions' `http.request.method`, `http.route` (absent when
 /// no route matched) and `http.response.status_code`. Paths, query strings and
 /// headers are never recorded. A 5xx response marks the span failed and
@@ -86,7 +90,9 @@ impl HttpTelemetry {
 
     /// The trace ID that a response at `status`, answered from within its request,
     /// carries in [`Self::TRACE_ID_HEADER`]: a server error's, and no other. A page
-    /// shows it too, since a browser never shows the header.
+    /// shows it too, since a browser never shows the header. On a
+    /// [quiet](Self::quiet) route, whose trace is never exported, the layer leaves
+    /// the header off, but this still returns the ID: no quiet route shows a page.
     #[must_use]
     pub fn trace_id(status: StatusCode) -> Option<TraceId> {
         status
@@ -95,8 +101,10 @@ impl HttpTelemetry {
             .flatten()
     }
 
-    /// Logs requests to `routes` at debug level only, and records no row of
-    /// them; they are still traced.
+    /// Logs requests to `routes` at debug level only, and records no row or
+    /// span of them, nor of what they run, under the default sampler or any
+    /// `parentbased_*` one. Their log lines keep a trace ID, which a failure's
+    /// response doesn't name, since no span of it is kept.
     #[must_use]
     pub const fn quiet(self, routes: &'static [&'static str]) -> Self {
         Self {
@@ -121,6 +129,23 @@ impl HttpTelemetry {
         router.layer(axum::middleware::from_fn_with_state(self, Self::trace))
     }
 
+    /// Puts `span` in a trace of its own that is never sampled, so neither it
+    /// nor any span under it is exported. Without telemetry, `span` is
+    /// disabled, and stays so.
+    fn unsampled(span: &tracing::Span) {
+        let ids = RandomIdGenerator::default();
+        let parent = SpanContext::new(
+            ids.new_trace_id(),
+            ids.new_span_id(),
+            TraceFlags::default(),
+            true,
+            TraceState::default(),
+        );
+        if let Err(error) = span.set_parent(Context::new().with_remote_span_context(parent)) {
+            tracing::debug!(%error, "a quiet request's span stays as it is");
+        }
+    }
+
     /// Runs the request in its span, then records its outcome.
     async fn trace(State(this): State<Self>, request: Request, next: Next) -> Response {
         let started = Instant::now();
@@ -132,6 +157,9 @@ impl HttpTelemetry {
             .extensions()
             .get::<MatchedPath>()
             .map(Route::matched);
+        let quiet = route
+            .as_ref()
+            .is_some_and(|route| this.quiet.contains(&route.as_str()));
         let span = tracing::info_span!(
             parent: None,
             "http.server",
@@ -140,6 +168,9 @@ impl HttpTelemetry {
             otel.kind = "server",
             otel.status_code = Empty,
         );
+        if quiet {
+            Self::unsampled(&span);
+        }
         let trace_id = Telemetry::trace_id(&span);
         if let Some(trace_id) = trace_id {
             span.record("trace_id", tracing::field::display(trace_id));
@@ -165,16 +196,15 @@ impl HttpTelemetry {
         }
         if response.status().is_server_error() {
             span.record("otel.status_code", "ERROR");
-            if let Some(value) = trace_id.and_then(|id| HeaderValue::try_from(id.to_string()).ok())
+            if let Some(value) = trace_id
+                .filter(|_| !quiet)
+                .and_then(|id| HeaderValue::try_from(id.to_string()).ok())
             {
                 response.headers_mut().insert(Self::TRACE_ID_HEADER, value);
             }
         }
         let elapsed = started.elapsed();
         let duration_ms = elapsed.as_millis();
-        let quiet = route
-            .as_ref()
-            .is_some_and(|route| this.quiet.contains(&route.as_str()));
         span.in_scope(|| {
             let target = route.as_ref().map_or(UNMATCHED, Route::as_str);
             macro_rules! access {

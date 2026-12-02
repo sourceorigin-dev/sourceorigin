@@ -27,7 +27,10 @@ telemetry for free and adds the rest in one line.
   the service, listener, method, route template, status, duration and trace. A
   request that matches no route logs `GET unmatched`, and its row has no route:
   its path is whatever the client sent, so it is never recorded. Health probes
-  log at debug level only, and record no row.
+  log at debug level only, and record no row, and their traces are never
+  sampled, so neither their spans nor their queries' are exported, under the
+  default sampler or any `parentbased_*` one. A failing probe's response names
+  no trace either.
 - **A span per query.** `run!` wraps every query in a trace in a `db.query` span
   with its parameterized SQL (`db.query.text`), never its bind values. Queries
   outside a trace, such as an idle delivery worker's poll every second or a
@@ -139,7 +142,7 @@ span carry its trace ID instead.
 | --- | --- |
 | `OTEL_SERVICE_NAME` | Overrides the default, `auth-service` or `sourceorigin-web` |
 | `OTEL_RESOURCE_ATTRIBUTES` | Only its `service.name` and `service.instance.id` matter: the latter replaces the process's own UUID on spans and logs |
-| `OTEL_TRACES_SAMPLER`, `OTEL_TRACES_SAMPLER_ARG` | Sampling; every trace is kept by default |
+| `OTEL_TRACES_SAMPLER`, `OTEL_TRACES_SAMPLER_ARG` | Sampling; every trace is kept by default. Keep a `parentbased_*` sampler: `always_on` and `traceidratio` export health probes again |
 | `RUST_LOG` | What is logged; spans keep the service's default filter. A value that does not parse stops every command |
 
 When `ANALYTICS_URL` or `ANALYTICS_PASSWORD` is set but invalid, `serve` and the
