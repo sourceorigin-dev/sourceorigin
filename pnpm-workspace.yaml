@@ -4,10 +4,13 @@ packages:
   - packages/*
 auditConfig:
   ignoreGhsas:
-    # minimatch DoS, fixed only in minimatch 11, while eslint and
-    # typescript-eslint, its only dependents, require ^10. They are dev
-    # tools matching globs we write. Remove once they accept minimatch 11.
+    # minimatch DoS, and minimatch.escape() output that matches more or less
+    # than its input, both fixed only in minimatch 11, while eslint and
+    # typescript-eslint, its only dependents, require ^10. They are dev tools
+    # matching globs we write, and neither calls escape(). Remove once they
+    # accept minimatch 11.
     - GHSA-g3hv-75wg-m249
+    - GHSA-c859-jr93-m5j4
 # workerd's install script only fetches its binary when the platform package is
 # missing, which pnpm installs anyway.
 allowBuilds:
