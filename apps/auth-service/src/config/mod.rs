@@ -20,9 +20,7 @@ pub(crate) use keys::{LinkKeys, TokenLink};
 use crate::{invitations::InvitationLinks, recovery::RecoveryLinks};
 use email::SMTP_URL;
 use ipnet::IpNet;
-use sourceorigin_common::config::{
-    ConfigurationError, Origin, SecretBytes, SecretReference, Variable,
-};
+use sourceorigin_common::config::{ConfigurationError, Origin, SecretBytes, Variable};
 use std::{
     net::{IpAddr, SocketAddr},
     sync::Arc,
@@ -318,8 +316,7 @@ const UNRESOLVED: &str = "must resolve through env://NAME or file://PATH";
 /// Reads the secrets that variables reference through `env://NAME` or
 /// `file://PATH`, naming the variable in every error.
 trait SecretVariable: Copy {
-    /// Resolves the reference this required variable holds. A malformed
-    /// reference is invalid, as any value [`Variable::parse`] refuses.
+    /// Resolves the reference this required variable holds.
     fn secret(self) -> Result<SecretBytes, ConfigurationError>;
 
     /// Resolves `reference`, the value of this variable, already read.
@@ -331,15 +328,12 @@ trait SecretVariable: Copy {
 
 impl SecretVariable for Variable {
     fn secret(self) -> Result<SecretBytes, ConfigurationError> {
-        let reference: SecretReference = self.parse()?;
-        reference
-            .resolve()
-            .map_err(|source| self.error(UNRESOLVED, source))
+        self.secret_from(&self.required()?)
     }
 
     fn secret_from(self, reference: &str) -> Result<SecretBytes, ConfigurationError> {
-        SecretReference::parse(reference)
-            .and_then(|reference| reference.resolve())
+        self.secret_reference_from(reference)?
+            .resolve()
             .map_err(|source| self.error(UNRESOLVED, source))
     }
 

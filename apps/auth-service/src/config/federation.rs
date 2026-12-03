@@ -67,13 +67,9 @@ impl ProviderConfig {
         if client_id.len() > MAX_PROVIDER_CLIENT_ID_LENGTH {
             return Err(id.invalid("must contain 1 to 512 characters assigned by the provider"));
         }
-        let client_secret = secret
-            .required()?
-            .parse()
-            .map_err(|source| secret.error("must use env://NAME or file://PATH", source))?;
         Ok(Some(Self {
             client_id,
-            client_secret,
+            client_secret: secret.secret_reference()?,
         }))
     }
 }

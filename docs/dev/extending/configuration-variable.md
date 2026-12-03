@@ -70,6 +70,7 @@ as `AuthConfig`, `EmailConfig` or sourceorigin-web's `Web`:
 | `optional()` / `required()` | text, absent or not |
 | `flag(default)` | exactly `true` or `false` |
 | `parse()` / `parse_or(DEFAULT)` / `parse_optional()` | any `FromStr` type, such as `Origin` or `SocketAddr` |
+| `secret_reference()` / `secret_reference_from(value)` | a `SecretReference`, from the variable or from a value already read |
 
 ```rust
 let budget: std::num::NonZeroU32 =
@@ -77,8 +78,11 @@ let budget: std::num::NonZeroU32 =
 ```
 
 A secret is never set directly. Its variable holds a `SecretReference`, an
-`env://NAME` or `file:///path` that `resolve()` reads. Its bytes stay redacted;
-`SecretBytes::text()` reads them as text, without one trailing line ending.
+`env://NAME` or `file:///path` that `resolve()` reads. Read it with
+`secret_reference()` or `secret_reference_from(value)`, not `parse()`, so a
+malformed one gets the error every secret variable gives. Its bytes stay
+redacted; `SecretBytes::text()` reads them as text, without one trailing line
+ending.
 
 Reject a bad value with `variable.invalid(reason)`, or `variable.error(reason,
 source)` to keep the parser's error as its source. The reason says what the
