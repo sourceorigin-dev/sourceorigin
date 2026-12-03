@@ -1,7 +1,7 @@
 //! Conservative email equality policy; see `docs/dev/security/email-normalization.md`.
 
 use serde::{Deserialize, Serialize};
-use std::fmt;
+use std::{fmt, str::FromStr};
 use thiserror::Error;
 use unicode_normalization::UnicodeNormalization;
 
@@ -159,20 +159,15 @@ impl NormalizedEmail {
     }
 }
 
-impl TryFrom<String> for NormalizedEmail {
-    type Error = InvalidEmail;
-    /// Parses owned text, as stored events hold it.
-    fn try_from(value: String) -> Result<Self, Self::Error> {
-        Self::parse(&value)
+impl FromStr for NormalizedEmail {
+    type Err = InvalidEmail;
+    /// Same as [`NormalizedEmail::parse`].
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        Self::parse(value)
     }
 }
 
-impl From<NormalizedEmail> for String {
-    /// The normalized address.
-    fn from(value: NormalizedEmail) -> Self {
-        value.0
-    }
-}
+text_conversions!(NormalizedEmail);
 
 impl fmt::Display for NormalizedEmail {
     /// Writes the normalized address.
