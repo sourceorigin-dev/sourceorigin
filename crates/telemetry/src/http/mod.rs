@@ -75,7 +75,8 @@ crate::signal! {
 /// `http.request.method`, `http.route` (absent when no route matched) and
 /// `http.response.status_code`, and a [`RequestServed`] row. Paths, query
 /// strings and headers are never recorded. A 5xx response marks the span failed
-/// and carries its trace ID in [`Self::TRACE_ID_HEADER`].
+/// and, on a route that isn't quiet, carries its trace ID in
+/// [`Self::TRACE_ID_HEADER`].
 #[derive(Clone, Copy, Debug, Default)]
 pub struct HttpTelemetry {
     /// Routes whose access log lines are debug output only, such as health probes.

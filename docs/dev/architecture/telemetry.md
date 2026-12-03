@@ -77,7 +77,8 @@ let span = tracing::info_span!("rewrap signing key", key.id = %key.id);
 rewrap(&key).instrument(span).await?;
 ```
 
-On a whole function, give `#[instrument]` `skip_all` and name its fields:
+Or, instead, span a whole function with `#[instrument]`, giving it `skip_all` and
+naming its fields:
 
 ```rust
 #[tracing::instrument(skip_all, fields(key.id = %key.id))]
