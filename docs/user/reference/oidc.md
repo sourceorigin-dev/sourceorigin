@@ -67,9 +67,12 @@ Auth checks `state` is at most 512 bytes before sending any error back with it.
 At the token, revocation, pushed authorization and device authorization
 endpoints, `invalid_client`
 answers `401` with a `WWW-Authenticate: Basic` challenge when the request sent an
-`Authorization` header, and `400` when it sent none. `UserInfo` challenges a
-missing or rejected bearer token at `401`, and a token without the `openid` scope
-with `insufficient_scope` at `403`. Token responses carry
+`Authorization` header, and `400` when it sent none. `UserInfo` reads
+the token from `Authorization: Bearer` only, as the SDKs do. It challenges a
+missing token (no header, or another scheme) at `401` without an error code, a
+malformed header (`Bearer` without a token, or more than one `Authorization`
+header) with `invalid_request` at `400`, a rejected token with `invalid_token` at
+`401`, and a token without the `openid` scope with `insufficient_scope` at `403`. Token responses carry
 `Cache-Control: no-store` and `Pragma: no-cache`.
 
 ## PKCE

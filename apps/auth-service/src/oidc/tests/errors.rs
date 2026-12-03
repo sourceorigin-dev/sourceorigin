@@ -151,6 +151,43 @@ async fn token_endpoint_errors_follow_rfc_6749() {
     }
 }
 
+/// `UserInfo` reads `Authorization` as the SDKs do: `Bearer` without a token is
+/// malformed, 400 `invalid_request`, and another scheme carries no token, 401
+/// with a challenge without `error` (RFC 6750 §3.1).
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn userinfo_answers_a_bare_bearer_header_with_invalid_request() {
+    let flow = Flow::new(false, true).await;
+    for (authorization, status, challenge) in [
+        (
+            "Bearer",
+            StatusCode::BAD_REQUEST,
+            r#"Bearer error="invalid_request""#,
+        ),
+        (
+            "Bearer  ",
+            StatusCode::BAD_REQUEST,
+            r#"Bearer error="invalid_request""#,
+        ),
+        ("Basic Zm9v", StatusCode::UNAUTHORIZED, "Bearer"),
+    ] {
+        let response = flow
+            .request(
+                Method::GET,
+                routes::oidc::USERINFO,
+                &[],
+                Some(authorization),
+            )
+            .await;
+        assert_eq!(response.status(), status, "{authorization}");
+        assert_eq!(
+            response.headers()[header::WWW_AUTHENTICATE],
+            challenge,
+            "{authorization}"
+        );
+    }
+}
+
 /// An access token without the `openid` scope is refused at `UserInfo` with
 /// `insufficient_scope`, at 403, naming the scope it needs. An expired one is
 /// refused with `invalid_token`, and the description names when it expired.

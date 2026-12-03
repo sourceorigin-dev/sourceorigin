@@ -357,8 +357,9 @@ device leaves the user's devices list. It locks the account first, as a refresh
 does. It answers `200` whatever the token, so it reveals nothing.
 Access tokens cannot be revoked; they expire within five minutes.
 
-`/oidc/userinfo` verifies a bearer access token against the current key set and
-issuer, requires the `openid` scope, and answers the profile claims the token
+`/oidc/userinfo` reads `Authorization` with `BearerCredentials`, as the Rust
+SDK's `BearerLayer` does, verifies the bearer access token against the current
+key set and issuer, requires the `openid` scope, and answers the profile claims the token
 itself carries, released by its scopes. It reads nothing from the database.
 
 ## Logout

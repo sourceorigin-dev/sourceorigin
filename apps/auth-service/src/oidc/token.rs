@@ -12,7 +12,7 @@ use crate::{
 use axum::{
     Form, Json,
     extract::{RawForm, State, rejection::RawFormRejection},
-    http::{HeaderMap, HeaderName, StatusCode, header},
+    http::{HeaderMap, HeaderName, HeaderValue, StatusCode, header},
 };
 use chrono::{DateTime, Duration, Utc};
 use serde::{Deserialize, de::DeserializeOwned};
@@ -21,7 +21,7 @@ use sourceorigin_common::{
     admin::ClientResource,
     events::{CodeRedemptionFailure, DomainEvent, EventContext, GrantRevocation, RevocationReason},
     protocol::{
-        challenge::{BearerChallenge, BearerError},
+        challenge::{BearerChallenge, BearerCredentials, BearerError},
         claims::{
             AccessTokenClaims, Audience, AuthenticationClaims, IdTokenClaims, ProfileClaims,
             UserInfo,
@@ -798,35 +798,40 @@ impl OidcApplication {
 
     /// Builds scoped identity claims after synchronous verification of the supplied
     /// bearer token. A missing token is challenged without an error code, a
-    /// rejected one with `invalid_token`, and one without the `openid` scope with
+    /// malformed `Authorization` header with `invalid_request`, a rejected token
+    /// with `invalid_token`, and one without the `openid` scope with
     /// `insufficient_scope` (RFC 6750 §3.1).
     fn userinfo_response(&self, headers: &HeaderMap) -> Result<Json<UserInfo>, OAuthError> {
         let bearer = || format!("send an access token as {} credentials", AuthScheme::Bearer);
-        let Some(authorization) = headers.get(header::AUTHORIZATION) else {
-            return Err(OAuthCode::InvalidToken
-                .reject(bearer())
-                .challenged(Challenge::Bearer(BearerChallenge::default())));
+        let values = headers.get_all(header::AUTHORIZATION);
+        let token = match BearerCredentials::read(values.iter().map(HeaderValue::as_bytes)) {
+            BearerCredentials::Token(token) => token,
+            BearerCredentials::Missing => {
+                return Err(OAuthCode::InvalidToken
+                    .reject(bearer())
+                    .challenged(Challenge::Bearer(BearerChallenge::default())));
+            }
+            BearerCredentials::Malformed => {
+                return Err(OAuthCode::InvalidRequest
+                    .reject(format!(
+                        "the Authorization header is malformed: {}",
+                        bearer()
+                    ))
+                    .challenged(Challenge::Bearer(BearerChallenge::error(
+                        BearerError::InvalidRequest,
+                    ))));
+            }
         };
-        let invalid = |error: OAuthError| {
-            error.challenged(Challenge::Bearer(BearerChallenge::error(
-                BearerError::InvalidToken,
-            )))
-        };
-        let authorization = authorization
-            .to_str()
-            .map_err(|error| invalid(OAuthCode::InvalidToken.reject_with(bearer(), error)))?;
-        let token = AuthScheme::Bearer
-            .credentials(authorization)
-            .ok_or_else(|| invalid(OAuthCode::InvalidToken.reject(bearer())))?;
         let claims: AccessTokenClaims = self
             .keys
             .current()?
             .verify(token, &self.issuer, Utc::now())
             .map_err(|error| {
-                invalid(
-                    OAuthCode::InvalidToken
-                        .reject_with(format!("access token is invalid: {error}"), error),
-                )
+                OAuthCode::InvalidToken
+                    .reject_with(format!("access token is invalid: {error}"), error)
+                    .challenged(Challenge::Bearer(BearerChallenge::error(
+                        BearerError::InvalidToken,
+                    )))
             })?;
         let scopes = Scopes::from_wire(claims.scope);
         if !scopes.contains(Scope::OpenId) {
