@@ -6,8 +6,8 @@ use super::{FederationApplication, FederationConfigError, Provider};
 use axum::http::{StatusCode, header};
 use serde::{Deserialize, de::DeserializeOwned};
 use sourceorigin_common::{
-    MAX_NAME_CHARS, config::ConfigurationError, email::NormalizedEmail, events::SignInFailure,
-    protocol::oauth::GrantType,
+    ErrorChain, MAX_NAME_CHARS, config::ConfigurationError, email::NormalizedEmail,
+    events::SignInFailure, protocol::oauth::GrantType,
 };
 use sourceorigin_telemetry::SendTraced;
 use thiserror::Error;
@@ -263,7 +263,9 @@ impl VerifiedIdentity {
         }
         let email = email.and_then(|email| {
             NormalizedEmail::parse(&email)
-                .inspect_err(|error| tracing::debug!(%error, "ignored provider email"))
+                .inspect_err(|error| {
+                    tracing::debug!(error = %ErrorChain(error), "ignored provider email");
+                })
                 .ok()
                 .map(|email| email.as_str().to_owned())
         });

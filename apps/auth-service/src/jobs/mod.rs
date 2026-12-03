@@ -537,8 +537,7 @@ impl Streak {
         match applied.await {
             Ok(holds) => self.settle(holds),
             Err(error) => {
-                let error = ErrorChain(&error);
-                tracing::error!(%error, ?job, "could not raise the alert of a failing job");
+                tracing::error!(error = %ErrorChain(&error), ?job, "could not raise the alert of a failing job");
             }
         }
     }
