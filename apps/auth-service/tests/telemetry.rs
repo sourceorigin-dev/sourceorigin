@@ -1,7 +1,7 @@
 //! Broken telemetry stops `serve`, and `migrate`, which sets analytics up:
 //! every other command, such as a break-glass repair, warns and runs with logs
 //! on stderr only. `migrate` also refuses analytics users of another database
-//! than the owner's.
+//! than the owner's, and a reader that is the owner or the writer.
 
 use std::process::{Command, Output};
 
@@ -34,12 +34,20 @@ fn run(args: &[&str], variables: &[(&str, &str)]) -> std::io::Result<Output> {
         .output()
 }
 
-/// Asserts that `output` is a failure whose stderr says each of `messages`.
+/// Asserts that `output` is a failure whose stderr says each of `messages`,
+/// naming the one it lacks.
+#[track_caller]
 fn assert_fails(output: &Output, messages: &[&str]) {
     let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(!output.status.success(), "{stderr}");
+    assert!(
+        !output.status.success(),
+        "it succeeded, with stderr:\n{stderr}"
+    );
     for message in messages {
-        assert!(stderr.contains(message), "{stderr}");
+        assert!(
+            stderr.contains(message),
+            "{message:?} not in stderr:\n{stderr}"
+        );
     }
 }
 
@@ -106,14 +114,16 @@ fn migrate_refuses_a_reader_of_another_database() {
     );
 }
 
-/// `migrate` refuses a reader that is the writer, whose rights it would
-/// replace with the reader's.
+/// `migrate` refuses a reader that is the owner or the writer, whose rights it
+/// would replace with the reader's.
 #[test]
-fn migrate_refuses_a_reader_that_is_the_writer() {
-    let output =
-        migrate_with_reader("http://writer@127.0.0.1:9/sourceorigin").expect("auth-service runs");
-    assert_fails(
-        &output,
-        &["Error: ANALYTICS_READER_URL must name a user of its own"],
-    );
+fn migrate_refuses_a_reader_that_is_the_owner_or_the_writer() {
+    for user in ["owner", "writer"] {
+        let url = format!("http://{user}@127.0.0.1:9/sourceorigin");
+        let output = migrate_with_reader(&url).expect("auth-service runs");
+        assert_fails(
+            &output,
+            &["Error: ANALYTICS_READER_URL must name a user of its own"],
+        );
+    }
 }
