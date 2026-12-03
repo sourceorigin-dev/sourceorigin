@@ -448,7 +448,7 @@ async fn support_signing_an_account_out_tells_its_owner_once() {
             &context,
             alice.user_id,
             sourceorigin_repository::SessionScope::All,
-            &RevocationReason::Admin,
+            &RevocationReason::Operator,
         )
         .await
         .expect("revoke");

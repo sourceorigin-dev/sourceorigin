@@ -63,7 +63,7 @@ notices above, these events alert the owner:
 | `EmailAdded` | `EmailAdded`, naming the provider an address imported on linking came from |
 | `GrantRevoked { reason: RefreshReplay }` | `TokenReused` |
 | `RecoveryStarted` without `--revoke` | `RecoveryStarted`, to every verified address, with the undo page |
-| `SessionRevoked { reason: Admin }` | `SignedOutBySupport` |
+| `SessionRevoked { reason: Admin }` or `{ reason: Operator }` | `SignedOutBySupport` |
 | `CompromiseReported` | `CompromiseReported`, confirming the report |
 | `SignInFailed { reason: CounterRegression }` | `PasskeyCopied` |
 | `SignInFailed { reason: AccountUnavailable }` | `SignInRefused`: a credential was proven on an account that can't be signed in to that way, such as a disabled one |

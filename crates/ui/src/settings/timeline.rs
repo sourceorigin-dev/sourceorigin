@@ -256,6 +256,7 @@ impl HistoryRow<'_> {
             RevocationReason::CredentialRemoved => "Signed out after a passkey was removed",
             RevocationReason::IdentityUnlinked => "Signed out after a social sign-in was unlinked",
             RevocationReason::Admin => "Signed out by an administrator",
+            RevocationReason::Operator => "Signed out by an operator",
             RevocationReason::AccountDisabled => "Signed out because the account was disabled",
             RevocationReason::AccountDeletion => "Signed out because the account is being deleted",
             RevocationReason::CompromiseReported => "Signed out after you reported activity",

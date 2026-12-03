@@ -694,6 +694,10 @@ impl DomainEvent {
                 reason: RevocationReason::SignOutLink,
                 ..
             } => 3,
+            Self::SessionRevoked {
+                reason: RevocationReason::Operator,
+                ..
+            } => 4,
             Self::RelatedOriginApproved { origin, .. }
             | Self::RelatedOriginRemoved { origin, .. }
             | Self::SignedIn {

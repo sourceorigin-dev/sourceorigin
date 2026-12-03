@@ -216,7 +216,7 @@ impl DomainEvent {
             } => Notification::TokenReused,
             Self::RecoveryStarted { revoke: None, .. } => Notification::RecoveryStarted,
             Self::SessionRevoked {
-                reason: RevocationReason::Admin,
+                reason: RevocationReason::Admin | RevocationReason::Operator,
                 ..
             } => Notification::SignedOutBySupport,
             Self::CompromiseReported { .. } => Notification::CompromiseReported,

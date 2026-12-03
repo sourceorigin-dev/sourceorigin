@@ -408,7 +408,8 @@ payload or a renamed field, must be written with a new version of that kind only
 `DomainEvent::FIRST_VERSION`, and only the events that use the change get the next
 version, so an older release still reads the others. `SessionRevoked` with
 `RevocationReason::UserRevoked` is version 2, with `RevocationReason::SignOutLink`
-version 3, and every other `SessionRevoked` version 1. A release reads an event as known only if it decodes to an event
+version 3, with `RevocationReason::Operator` version 4, and every other
+`SessionRevoked` version 1. A release reads an event as known only if it decodes to an event
 whose `version()` is the stored one, so a version it does not write reads as
 unknown. Adding a field is not one, since older releases ignore fields they do not
 know, but the field must be an `Option` or `#[serde(default)]`, so that the new

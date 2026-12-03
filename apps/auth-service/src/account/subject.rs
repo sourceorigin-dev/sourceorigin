@@ -240,7 +240,7 @@ impl Subject {
     pub(crate) const fn revocation(&self) -> RevocationReason {
         match &self.by {
             ActingAs::Owner(_) => RevocationReason::UserRevoked,
-            ActingAs::Operator { .. } => RevocationReason::Admin,
+            ActingAs::Operator { operator, .. } => operator.revocation(),
         }
     }
 

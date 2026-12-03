@@ -100,8 +100,11 @@ pub enum RevocationReason {
     CredentialRemoved,
     /// A provider identity was unlinked, which ends the account's other sessions.
     IdentityUnlinked,
-    /// An administrator revoked it.
+    /// An administrator revoked it, on the dashboard.
     Admin,
+    /// An operator revoked it, from the terminal. Added in version 4 of
+    /// `session_revoked`: earlier releases recorded [`Self::Admin`] instead.
+    Operator,
     /// The account was disabled.
     AccountDisabled,
     /// The account is being deleted.

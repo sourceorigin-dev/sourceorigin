@@ -87,6 +87,7 @@ impl DomainEvent {
                 RevocationReason::CredentialRemoved
                 | RevocationReason::IdentityUnlinked
                 | RevocationReason::Admin
+                | RevocationReason::Operator
                 | RevocationReason::AccountDisabled
                 | RevocationReason::AccountDeletion
                 | RevocationReason::CompromiseReported
