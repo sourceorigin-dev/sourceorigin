@@ -218,10 +218,10 @@ impl AuthConfig {
     /// Builds the admin dashboard `dashboard` sets up, for the admin listener
     /// only, under that listener's own security layer: the dashboard's host and
     /// origin only, the same-origin rule for its forms, its own request budget,
-    /// and the public listener's body limit and deadline. Its telemetry is
-    /// labelled `sourceorigin.listener = "admin"`. Its passkey confirmations sign
-    /// nothing, but auth's passkey ceremonies, which they run, are built with
-    /// `keys`.
+    /// its own body limit, [`MAX_DASHBOARD_BODY_BYTES`], and the public
+    /// listener's deadline. Its telemetry is labelled
+    /// `sourceorigin.listener = "admin"`. Its passkey confirmations sign nothing,
+    /// but auth's passkey ceremonies, which they run, are built with `keys`.
     ///
     /// # Errors
     /// Fails when the dashboard's host or policy cannot be sent in a header, or

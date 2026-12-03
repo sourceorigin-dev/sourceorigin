@@ -49,7 +49,7 @@ use url::Url;
 pub(super) trait AccountPage: 'static {
     /// Its section: its frame, and what it asks a browser that is not signed in.
     const SECTION: Section;
-    /// Its route; `{id}` names an app.
+    /// Its route; `{id}` names an app, a resource or a notification.
     const PATH: &'static str;
     /// Its title in the browser when it cannot render, or the browser is not
     /// signed in.
@@ -71,7 +71,7 @@ pub(super) trait AccountPage: 'static {
     }
 
     /// Makes `change` as `owner`, on the page `cx` requests, whose path may name
-    /// an app.
+    /// an app or a resource.
     fn apply(
         web: &WebApplication,
         cx: &Cx,
@@ -375,8 +375,8 @@ impl WebApplication {
     }
 
     /// Renders the account page `P` for `reader`, with `row` open, at the status
-    /// and with the messages of `outcome`. When the account has no app or
-    /// notification by the ID its path names, the page says so instead, at `404`;
+    /// and with the messages of `outcome`. When the account has no app, resource
+    /// or notification by the ID its path names, the page says so instead, at `404`;
     /// a developer page links back to the apps, and the crumb leads back from a
     /// settings page.
     async fn rendered<P: AccountPage>(

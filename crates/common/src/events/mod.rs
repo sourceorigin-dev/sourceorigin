@@ -226,7 +226,8 @@ pub enum DomainEvent {
         /// The client.
         client_id: ClientId,
     },
-    /// A client exchanged an authorization code for tokens.
+    /// A client exchanged an authorization code, or a device code its user
+    /// approved, for tokens.
     #[serde(rename = "grant_issued")]
     GrantIssued {
         /// The client the tokens were issued to.
@@ -360,22 +361,22 @@ pub enum DomainEvent {
     /// The account's profile picture was removed.
     #[serde(rename = "picture_removed")]
     PictureRemoved {},
-    /// An operator deleted a released handle, so anyone may claim it again. Its
-    /// former owner, if not purged, is the subject.
+    /// An administrator or operator deleted a released handle, so anyone may
+    /// claim it again. Its former owner, if not purged, is the subject.
     #[serde(rename = "handle_released")]
     HandleReleased {
         /// The released handle.
         handle: Personal<Handle>,
     },
-    /// An administrator reserved a handle: nobody takes it, or a look-alike, until
-    /// an administrator gives it to an account or removes it. The event's reason
+    /// An administrator or operator reserved a handle: nobody takes it, or a
+    /// look-alike, until one gives it to an account or removes it. The event's reason
     /// says who or what it is kept for.
     #[serde(rename = "handle_reserved")]
     HandleReserved {
         /// The reserved handle.
         handle: Handle,
     },
-    /// An administrator removed a handle from the reserved list.
+    /// An administrator or operator removed a handle from the reserved list.
     #[serde(rename = "handle_unreserved")]
     HandleUnreserved {
         /// The handle.
@@ -427,7 +428,8 @@ pub enum DomainEvent {
         /// Whether it is public or confidential.
         kind: ClientKind,
     },
-    /// A client's name, redirect URIs, scopes, refresh or consent policy changed.
+    /// A client's settings changed, such as its name, redirect URIs, scopes, grants
+    /// or consent policy.
     #[serde(rename = "client_updated")]
     ClientUpdated {
         /// The changed client.
@@ -448,14 +450,15 @@ pub enum DomainEvent {
         /// The disabled client.
         client_id: ClientId,
     },
-    /// An operator suspended a client: it is disabled, and its owner cannot enable
-    /// it until an operator lifts the suspension.
+    /// An administrator or operator suspended a client: it is disabled, and its
+    /// owner cannot enable it until one lifts the suspension.
     #[serde(rename = "client_suspended")]
     ClientSuspended {
         /// The suspended client.
         client_id: ClientId,
     },
-    /// An operator lifted a client's suspension. It stays disabled until enabled.
+    /// An administrator or operator lifted a client's suspension. It stays
+    /// disabled until enabled.
     #[serde(rename = "client_suspension_lifted")]
     ClientSuspensionLifted {
         /// The client.
@@ -477,10 +480,10 @@ pub enum DomainEvent {
         /// When its earlier secrets stop working; now, for an immediate revocation.
         previous_expire_at: DateTime<Utc>,
     },
-    /// An operator started recovering the account: its sessions and refresh
-    /// grants end, its unverified addresses go, and a link that enrolls one new
-    /// passkey is sent to its owner, or only printed when `revoke` is set. Its
-    /// sessions follow as [`Self::SessionRevoked`].
+    /// An administrator or operator started recovering the account: its sessions
+    /// and refresh grants end, its unverified addresses go, and a link that enrolls
+    /// one new passkey is sent to its owner, or only printed when `revoke` is set.
+    /// Its sessions follow as [`Self::SessionRevoked`].
     #[serde(rename = "recovery_started")]
     RecoveryStarted {
         /// The recovery.
@@ -512,14 +515,14 @@ pub enum DomainEvent {
         /// The recovery.
         recovery_id: RecoveryId,
     },
-    /// An operator made a failed or cancelled delivery due again.
+    /// An administrator or operator made a failed or cancelled delivery due again.
     #[serde(rename = "delivery_retried")]
     DeliveryRetried {
         /// The delivery.
         delivery_id: DeliveryId,
     },
-    /// An operator cancelled a pending or failed delivery, such as a notice to a
-    /// user.
+    /// An administrator or operator cancelled a pending or failed delivery, such as
+    /// a notice to a user.
     #[serde(rename = "delivery_cancelled")]
     DeliveryCancelled {
         /// The delivery.
@@ -632,8 +635,8 @@ pub enum DomainEvent {
         /// What it says.
         alert: Alert,
     },
-    /// An administrator posted an update on the current alert `alert_id`,
-    /// saying where its handling stands, with their note as the reason. The
+    /// An administrator or operator posted an update on the current alert
+    /// `alert_id`, saying where its handling stands, with their note as the reason. The
     /// first acknowledges it: it stops counting as a warning, though it stays
     /// current while its condition holds. It concerns no account.
     #[serde(rename = "alert_updated")]

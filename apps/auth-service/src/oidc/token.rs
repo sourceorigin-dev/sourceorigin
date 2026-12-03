@@ -258,7 +258,7 @@ impl AccessGrant<'_> {
 pub(super) struct TokenGrant<'a> {
     /// Client identifier bound into the token claims.
     pub(super) client: &'a ClientId,
-    /// Registered resource audience receiving the access token.
+    /// The client itself, or the resource, the access token is for.
     pub(super) audience: &'a str,
     /// Granted or requested scope set.
     pub(super) scopes: &'a Scopes,
@@ -544,12 +544,11 @@ impl OidcApplication {
     /// revocation before rejecting it. A public client's token rotates: the response
     /// carries its replacement. The same token presented again within seconds of
     /// its rotation, by a second tab or a retry, is answered with that same
-    /// replacement and writes nothing. A confidential client keeps its token, so the
-    /// response carries none and the refresh writes nothing. The new tokens report
+    /// replacement. A confidential client keeps its token, so the response carries
+    /// none. Neither writes anything but the renewal of a device's session, which
+    /// every refresh makes ([`Self::refreshed_session`]). The new tokens report
     /// the grant's original authentication, not the session's current one (OIDC
     /// Core §12.2).
-    ///
-    /// Each refresh renews a device's session ([`Self::refreshed_session`]).
     async fn refresh(
         &self,
         request: Refresh,
@@ -675,7 +674,7 @@ impl OidcApplication {
     }
 
     /// Generates a refresh token of `family_id`, accepted until `expires_at`, the
-    /// end of its browser session. A family's first token is random; the
+    /// end of its session. A family's first token is random; the
     /// successor of a rotated `predecessor` has its secret derived from the
     /// predecessor's, so a retry can be answered with it again
     /// ([`Self::rebuild_successor`]). Returns the row to insert and the encoded

@@ -522,7 +522,8 @@ pub async fn app_settings<'a>(
     page: &'a str,
     /// The app.
     client: ClientRow<'a>,
-    /// What the failed save was given, or what the last attempt said.
+    /// What the failed save was given, and whether the deletion awaits
+    /// confirmation.
     state: &'a AppSettingsState,
     /// Whether a passkey confirmed the change.
     confirmed: bool,
@@ -632,7 +633,7 @@ pub async fn app_secrets<'a>(
     confirmed: bool,
     #[into]
     #[default]
-    /// Why the last attempt was refused, if it was.
+    /// What the reason field holds, if the rotation asks why.
     reason: Option<&'a str>,
 ) -> Result<impl View> {
     let chosen = state.grace.unwrap_or_default();

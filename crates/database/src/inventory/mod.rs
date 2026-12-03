@@ -113,8 +113,8 @@ sourceorigin_common::str_enum! {
 /// account's data export includes it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Holds {
-    /// Nothing that identifies a person: keys, cursors, the audit chain's own
-    /// records, or invitations, which name nobody.
+    /// Nothing that identifies a person: keys, the audit chain's own records,
+    /// or alerts.
     Nothing,
     /// The account's records, which its export includes at this path: a
     /// top-level section, then, through `/`, `*` for any item of an array and

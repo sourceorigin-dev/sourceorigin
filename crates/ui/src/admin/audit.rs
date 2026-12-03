@@ -88,7 +88,8 @@ pub async fn audit_page<'a>(
 async fn chain_card<'a>(
     /// The checkpoints the card summarizes.
     page: &'a AuditPage,
-    /// Whether events are recorded that no checkpoint covers yet.
+    /// Whether no audit key is committed for the environment, so checkpoints are
+    /// checked against the server's own key.
     uncommitted: bool,
 ) -> Result<impl View> {
     let chain = &page.chain;

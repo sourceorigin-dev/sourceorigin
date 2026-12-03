@@ -354,7 +354,7 @@ pub enum HistoryEntry {
     /// The account's profile picture was removed.
     #[serde(rename = "account.picture_removed")]
     PictureRemoved,
-    /// An operator started recovering the account.
+    /// An administrator or operator started recovering the account.
     #[serde(rename = "account.recovery_started")]
     RecoveryStarted,
     /// A recovery link enrolled a new passkey.

@@ -13,8 +13,8 @@
  * - {@link KeyCache} verifies JWS signatures against any JWKS URL, refetching on key
  *   rotation without letting unknown key IDs flood the issuer, or against a pinned
  *   {@link KeySet} with {@link KeyCache.fixed}.
- * - Every failure is an {@link AuthError}, whose `toResponse()` answers with the
- *   canonical `WWW-Authenticate` challenge.
+ * - Every failure of a request or a check is an {@link AuthError}, whose `toResponse()`
+ *   answers with the canonical `WWW-Authenticate` challenge.
  *
  * The wire types are generated from the Rust types auth issues them with, so the
  * two cannot disagree on their shape.

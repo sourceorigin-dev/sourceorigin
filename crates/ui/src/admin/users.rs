@@ -101,9 +101,9 @@ pub struct SessionRow<'a> {
     pub revoke: Option<Action>,
 }
 
-/// The account search: the accounts `q` found, by handle, and the `pages`
-/// through them. The top bar holds the search form; `invite` links the page
-/// inviting someone.
+/// The account search: the accounts `q` found by ID, handle, display name or
+/// email, closest first, and the `pages` through them. The top bar holds the
+/// search form; `invite` links the page inviting someone.
 #[component]
 pub async fn user_search<'a>(
     /// What was searched for.
@@ -293,7 +293,7 @@ async fn session_list<'a>(
     sessions: &'a [SessionRow<'a>],
     /// The pages that end them, or why there are none.
     pages: Result<AccountPages<'a>, &'a str>,
-    /// The account's ID, for the passkey dialog.
+    /// The account's handle and ID, for the passkey dialog.
     account: &'a str,
     /// The account's handle, for the passkey dialog.
     handle: &'a str,

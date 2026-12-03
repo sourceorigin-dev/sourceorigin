@@ -158,7 +158,8 @@ impl Label for Tab {
     }
 
     /// The tabs an administrator changes, whose pages confirm first: all those
-    /// [`settings_tabs`] shows but the history, which they only read.
+    /// [`settings_tabs`] shows but the history and the inbox, which they only
+    /// read.
     fn confirms_first(self) -> bool {
         matches!(
             self,
@@ -191,8 +192,9 @@ impl Searchable for Tab {
 
 impl Tab {
     /// What the top bar's search finds within the settings pages, `tabs` linking
-    /// each: every [`Part`], by the ID its page gives it, and every dialog, by the
-    /// query opening it.
+    /// each: every [`Part`], by the ID its page gives it, and the profile's
+    /// dialogs that have a [`ProfileDialog::spot`] and the inbox's email
+    /// preferences, by the query opening each.
     pub(crate) fn spots<'a>(tabs: &[(Self, &'a str)]) -> Vec<Destination<'a>> {
         let page = |tab: Self| {
             tabs.iter()

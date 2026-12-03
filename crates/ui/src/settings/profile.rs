@@ -160,7 +160,8 @@ pub async fn profile_settings<'a>(
     state: &'a ProfileState,
     /// Whom the page is shown to.
     audience: Audience<'a>,
-    /// Where the pages that change the profile are, if the viewer may change it.
+    /// Where an administrator changes the display name and the handle; the owner
+    /// has none, and changes them in dialogs.
     #[default]
     pages: Option<ProfilePages<'a>>,
     /// Why the last attempt failed, if it did.

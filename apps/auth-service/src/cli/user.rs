@@ -18,7 +18,8 @@ use sourceorigin_common::{
 #[derive(Subcommand)]
 pub(super) enum UserCommand {
     /// Search accounts by ID, or by part of a handle, display name or email,
-    /// ignoring case. Lists 50 at a time, by handle.
+    /// ignoring case. Lists 50 at a time, the closest matches first, then by
+    /// handle.
     Search {
         /// What to look for. Lists every account when empty.
         #[arg(default_value = "")]

@@ -50,9 +50,9 @@ pub async fn account_data<'a>(
     handle: &'a str,
     /// Days the owner has to cancel deletion.
     grace_days: i64,
-    /// What the page is showing of the download and the deletion.
+    /// Whether the deletion row is open.
     state: DataState,
-    /// Whether the deletion form is confirmed.
+    /// Whether the session needs no passkey confirmation for the page's changes.
     confirmed: bool,
 ) -> Result<impl View> {
     Ok(view! {

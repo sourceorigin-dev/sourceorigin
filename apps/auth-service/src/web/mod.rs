@@ -83,7 +83,8 @@ pub(crate) struct WebApplication {
     oidc: OidcApplication,
     /// Social sign-in, which the sign-in pages start and the settings link and list.
     federation: FederationApplication,
-    /// Passkeys, whose proof the handoff to the admin dashboard verifies.
+    /// Passkeys: the invitations the sign-up page looks up, and the proof the
+    /// handoff to the admin dashboard verifies.
     passkeys: PasskeyApplication,
     /// Signing administrators in to the admin dashboard, if auth serves one.
     dashboard: Option<DashboardSignIn>,
@@ -132,9 +133,9 @@ enum Failure {
         /// Where the user may go on from here.
         link: Option<(&'static str, String)>,
     },
-    /// The account has no app by the ID the page's path names: another account's,
-    /// a deleted one or none. The account page rendering says so, at `404`, below
-    /// the account's bar; no other page names an app.
+    /// The account has no app, resource or notification by the ID the page's path
+    /// names: another account's, a deleted one or none. The account page rendering
+    /// says so, at `404`, below the account's bar; no other page names one.
     Missing,
     /// Rendering or another internal step failed. It is logged, and the page says
     /// so, at `500`.

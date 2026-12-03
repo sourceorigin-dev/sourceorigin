@@ -31,8 +31,8 @@ pub(crate) enum EmailError {
         /// The most an account may have.
         max: usize,
     },
-    /// The account or its client IP sent as many verification emails as it may
-    /// this hour.
+    /// The account or its client IP sent, or the address received, as many
+    /// verification emails as it may this hour.
     #[error("verification email limit of {limit} per hour reached")]
     RateLimited {
         /// The limit that was reached.

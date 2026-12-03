@@ -1352,7 +1352,7 @@ pub async fn dashboard_signed_out<'a>(
 pub async fn handoff_proof<'a>(
     /// Where the form posts once the passkey is proved.
     action: &'a str,
-    /// Where the passkey proof is posted.
+    /// Where the passkey script starts the proof's ceremony.
     proof: &'a str,
     /// What the handoff asked for.
     query: &'a HandoffQuery,

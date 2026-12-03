@@ -38,7 +38,8 @@ mod reference;
 mod resource;
 /// Serving the public and admin listeners.
 mod serve;
-/// Finding, showing, disabling and reactivating accounts.
+/// Finding, showing, disabling, reactivating, recovering, deleting and restoring
+/// accounts.
 mod user;
 
 use crate::{
@@ -113,7 +114,7 @@ enum Command {
 /// `$USER`, and the host name.
 #[derive(Subcommand)]
 enum Administration {
-    /// Search, show, disable, reactivate and recover accounts.
+    /// Search, show, disable, reactivate, recover, delete and restore accounts.
     #[command(subcommand)]
     User(UserCommand),
     /// Create, list, resend and revoke signup invitations.

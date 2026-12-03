@@ -58,8 +58,8 @@ impl<'a> From<&'a AdminClientRow<'a>> for Destination<'a> {
     }
 }
 
-/// A client's settings as an operator's form sends them: an owner's, then the
-/// scopes beyond the standard ones and its trust, which only operators choose.
+/// A client's settings as the dashboard's form sends them: an owner's, then its
+/// trust, which only administrators and operators choose, and the reason.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 pub struct OperatorDraft {
     /// What an owner chooses too.
@@ -75,7 +75,7 @@ pub struct OperatorDraft {
 
 impl OperatorDraft {
     /// `client`'s settings as they are, `trusted` or not: its standard scopes
-    /// checked, and the others typed.
+    /// checked.
     #[must_use]
     pub fn of(client: &ClientRow<'_>, trusted: bool) -> Self {
         Self {

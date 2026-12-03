@@ -34,7 +34,7 @@ const fn status_badge(status: DeliveryStatus) -> Badge {
 /// `action` by `GET`.
 #[component]
 pub async fn delivery_list<'a>(
-    /// Where the filter form posts.
+    /// Where the filter form sends its choice.
     action: &'a str,
     #[into]
     #[default]

@@ -74,7 +74,7 @@ impl Sender for BackchannelLogoutSender {
     /// session for the user may outlive auth's until it expires.
     const MAX_AGE: Duration = Duration::from_hours(1);
 
-    /// Posts the token. Any 2xx is success; a 400 or other 4xx is final.
+    /// Posts the token. Any 2xx is success; a 4xx other than 408 and 429 is final.
     async fn send(&self, delivery: &Delivery<BackchannelLogout>) -> Result<(), DeliveryError> {
         let token = self.token(delivery, Utc::now()).map_err(|error| {
             tracing::error!(error = %ErrorChain(&error), id = %delivery.id, "could not sign a logout token");

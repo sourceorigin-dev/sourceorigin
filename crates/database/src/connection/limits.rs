@@ -69,7 +69,7 @@ impl Limit {
     }
 
     /// The query that sets this limit for `scope`, to run like any other, e.g.
-    /// `run!(self, fetch_one, Limit::STATEMENT.at(PURGE).set(Scope::Transaction))`.
+    /// `run!(self, fetch_one, Limit::STATEMENT.at(PRUNE_STATEMENT_TIMEOUT).set(Scope::Transaction))`.
     pub(crate) fn set(self, scope: Scope) -> QueryScalar<'static, Postgres, String, PgArguments> {
         let (setting, value) = self.option();
         sqlx::query_scalar!(

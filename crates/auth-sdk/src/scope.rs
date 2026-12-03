@@ -132,7 +132,7 @@ pub trait Declared: Send + Sync + 'static {
 /// `All`, the [`ScopeSet`] of every scope in the module. Markers have no values: they
 /// name scopes in types such as `AccessToken<notes::Read>`. Scope names are checked
 /// against RFC 6749 §3.3 at compile time, and requiring a scope the module does not
-/// declare fails to compile. `All` is reserved as a scope name.
+/// declare fails to compile. `All` is reserved: no scope's marker may take that name.
 #[macro_export]
 macro_rules! scopes {
     (

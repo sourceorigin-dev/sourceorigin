@@ -36,7 +36,7 @@ pub(in crate::federation) enum GoogleError {
     #[error("Google ID token is {0} bytes; at most {MAX_TOKEN_BYTES} are accepted")]
     TokenTooLong(usize),
     /// The ID token is malformed, not RS256, signed by an unpublished key, or its
-    /// signature does not verify.
+    /// signature does not verify, or Google's signing keys could not be fetched.
     #[error("Google ID token failed verification")]
     Signature(#[from] TokenError),
     /// The ID token's claims are missing or have the wrong type.

@@ -98,8 +98,8 @@ impl<'a> Jws<'a> {
     ///
     /// # Errors
     /// [`TokenError::Malformed`] unless the token is three base64url segments, at most
-    /// 16 KiB, with a JSON header; [`TokenError::UnsupportedCriticalHeader`] if that
-    /// header sets `crit`.
+    /// 16 KiB; [`TokenError::MalformedHeader`] unless its header is a JWS header;
+    /// [`TokenError::UnsupportedCriticalHeader`] if that header sets `crit`.
     pub fn parse(token: &'a str) -> Result<Self, TokenError> {
         let split = Compact::split(token).map_err(TokenError::Malformed)?;
         let header: JwsHeader =
@@ -265,10 +265,11 @@ impl fmt::Debug for KeySet {
 impl KeySet {
     /// Parses a key set. Keys this SDK cannot use are skipped, as RFC 7517 §5 asks: an
     /// unknown `kty` or `alg`, a `use` other than `sig`, `key_ops` without `verify`, no
-    /// `kid`, or invalid material.
+    /// `kid`, or material that is not base64url. A key whose material cannot verify is
+    /// kept, and fails with [`KeyError::UnusableKey`] when a token names it.
     ///
     /// # Errors
-    /// Fails when the document is not a key set, or two usable keys share a `kid`.
+    /// Fails when the document is not a key set, or two keys it keeps share a `kid`.
     pub fn parse(document: &[u8]) -> Result<Self, KeyError> {
         let set: JwkSet<serde_json::Value> =
             serde_json::from_slice(document).map_err(KeyError::InvalidDocument)?;

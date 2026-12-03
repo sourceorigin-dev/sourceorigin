@@ -362,11 +362,11 @@ export const ACR: readonly Acr[] = ["phr", "urn:sourceorigin:acr:social"];
 export const BACKCHANNEL_LOGOUT_EVENT = "http://schemas.openid.net/event/backchannel-logout";
 
 /**
- * The metadata Origin Auth publishes. Every field it sends is required, except the
- * PKCE methods, so a client parsing it learns of a missing capability at once. Lists
- * keep only the values this version knows, so a newer auth advertising more does not
- * break older clients. Later capabilities add fields
- * here, optional ones skipped when `None`.
+ * The metadata Origin Auth publishes. A field without a default is required, so a
+ * client parsing it learns of a missing capability at once; the others, such as the
+ * PKCE methods, may be absent. Lists keep only the values this version knows, so a
+ * newer auth advertising more does not break older clients. Later capabilities add
+ * fields here, optional ones skipped when `None`.
  */
 export type ServerMetadata = {
 /**
@@ -379,7 +379,8 @@ issuer: string,
  */
 authorization_endpoint: string,
 /**
- * Where clients redeem codes and refresh tokens.
+ * Where clients redeem codes, device codes and refresh tokens, or present their
+ * own credentials, for tokens.
  */
 token_endpoint: string,
 /**

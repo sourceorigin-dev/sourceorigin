@@ -100,13 +100,13 @@ pub async fn administrator_list<'a>(
 }
 
 /// The page granting administrator rights: a search of accounts, by handle, name,
-/// email or ID, posting `q` back to the page by `GET`, then the accounts `rows`
+/// email or ID, sending `q` back to the page by `GET`, then the accounts `rows`
 /// found, with the `pages` through them, each with the button granting it rights,
 /// which posts its ID to the page. An account that administers already, or
 /// cannot sign in, gets none. `refusal` says why the last grant was refused.
 #[component]
 pub async fn grant_search<'a>(
-    /// Where the search posts.
+    /// Where the search sends `q`.
     action: &'a str,
     /// What was searched for.
     q: &'a str,
