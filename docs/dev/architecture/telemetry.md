@@ -70,7 +70,8 @@ telemetry for free and adds the rest in one line.
 **A span:** around work that takes time of its own or fails on its own, such as
 a step of a job or a call no other span covers, so a trace shows where a request
 spent its time. Queries through `run!` inside a trace and calls through
-`send_traced` already get one. Name it with a fixed string, and record what it acted on as fields:
+`send_traced` already get one. Name it with a fixed string, and record what it
+acted on as fields:
 
 ```rust
 use tracing::Instrument;
