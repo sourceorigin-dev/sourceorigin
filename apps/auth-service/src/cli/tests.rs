@@ -729,7 +729,7 @@ async fn resource_commands_run_the_admin_operations() {
 #[ignore = "needs TEST_ANALYTICS_URL, a scratch ClickHouse: run `just analytics test`"]
 async fn every_analytics_table_migrates() {
     Store::test()
-        .migrate(ANALYTICS_TABLES, None)
+        .migrate(ANALYTICS_TABLES, None, None)
         .await
         .expect("migrated");
 }

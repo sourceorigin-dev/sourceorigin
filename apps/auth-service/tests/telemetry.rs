@@ -83,3 +83,37 @@ fn migrate_refuses_a_writer_of_another_database() {
         &["Error: ANALYTICS_URL must name ANALYTICS_OWNER_URL's database"],
     );
 }
+
+/// Runs `migrate` with the analytics owner, a writer of its database, and the
+/// reader `url` names.
+fn migrate_with_reader(url: &str) -> std::io::Result<Output> {
+    let users = [
+        ("ANALYTICS_URL", "http://writer@127.0.0.1:9/sourceorigin"),
+        ("ANALYTICS_READER_URL", url),
+        ("ANALYTICS_READER_PASSWORD", "env://PASSWORD"),
+    ];
+    run(&["migrate"], &[OWNER, &users].concat())
+}
+
+/// `migrate` refuses a reader of another database than the owner's, where it
+/// would grant it no table.
+#[test]
+fn migrate_refuses_a_reader_of_another_database() {
+    let output = migrate_with_reader("http://reader@127.0.0.1:9/other").expect("auth-service runs");
+    assert_fails(
+        &output,
+        &["Error: ANALYTICS_READER_URL must name ANALYTICS_OWNER_URL's database"],
+    );
+}
+
+/// `migrate` refuses a reader that is the writer, whose rights it would
+/// replace with the reader's.
+#[test]
+fn migrate_refuses_a_reader_that_is_the_writer() {
+    let output =
+        migrate_with_reader("http://writer@127.0.0.1:9/sourceorigin").expect("auth-service runs");
+    assert_fails(
+        &output,
+        &["Error: ANALYTICS_READER_URL must name a user of its own"],
+    );
+}

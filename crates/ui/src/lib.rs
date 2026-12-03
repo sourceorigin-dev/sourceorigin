@@ -44,6 +44,8 @@ mod admin;
 /// Files pages link, embedded in the executable: the stylesheet and the
 /// typefaces.
 mod asset;
+/// Charts drawn as SVG on the server, which the dashboard and the console show.
+mod charts;
 /// An OIDC client's status, facts, settings form and secrets, which the console
 /// and the admin dashboard show.
 mod clients;
@@ -73,13 +75,14 @@ mod settings;
 
 pub use admin::{
     AccountPages, Action, AdminAnnouncementRow, AdminClientRow, AdminOverview, AdminResourceRow,
-    AdministratorRow, AlertCard, AnnouncementAudience, Change, ClientChanges, ClientPage,
-    Confirmation as DashboardConfirmation, Dashboard, DeliveryRow, DraftActions, DraftAnnouncement,
-    DraftIntent, EventRow, FoundAccount, HandlesPage, HandoffProof, HandoffQuery, InvitationRow,
-    Measure, MessageIntent, MessagePreview, MessageUser, NewClientForm, OperatorDraft, Problem,
-    RecoveryKey, RecoveryRow, Registration, ReleasedRow, ReservationRow, ReservedHolder,
-    ResourcePage, SearchAction, SendAnnouncement, SessionRow, SigningKeyRow, Tab as DashboardTab,
-    Target, UserRow, UserSearch, account_settings, admin_overview, administrator_list, alert_list,
+    AdministratorRow, AlertCard, AnalyticsPage, AnalyticsReport, AnnouncementAudience, Change,
+    ClientChanges, ClientPage, Confirmation as DashboardConfirmation, Dashboard, DeliveryRow,
+    DraftActions, DraftAnnouncement, DraftIntent, EventRow, FoundAccount, HandlesPage,
+    HandoffProof, HandoffQuery, InvitationRow, Measure, MessageIntent, MessagePreview, MessageUser,
+    NewClientForm, OperatorDraft, Problem, RecoveryKey, RecoveryRow, Registration, ReleasedRow,
+    ReservationRow, ReservedHolder, ResourcePage, SearchAction, SendAnnouncement, SessionRow,
+    SigningKeyRow, SlowRoute, StoredTable, Tab as DashboardTab, Target, UserRow, UserSearch,
+    account_settings, admin_analytics, admin_overview, administrator_list, alert_list,
     alert_update_fields, announcement_form, announcement_list, announcement_page, audit_page,
     client_created, client_list, client_page, client_registration, client_secrets,
     dashboard_change, dashboard_failure, dashboard_frame, dashboard_signed_out, delivery_list,
@@ -89,6 +92,7 @@ pub use admin::{
     user_page, user_search,
 };
 pub use asset::{Asset, FONTS, STYLESHEET};
+pub use charts::{Point, Series, compact};
 pub use clients::{
     ClientDraft, ClientRow, Connection, FieldError, Grace, GrantChoice, Revealed, ScopeChoice,
     SecretRow,
