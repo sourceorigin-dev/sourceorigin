@@ -7,8 +7,8 @@ use chrono::{DateTime, Duration, Utc};
 use sourceorigin_common::{
     AuthenticationMethod, ClientId, Personal, SessionId, TokenId, UserId,
     clients::{
-        AllowedScopes, ClientKind, ClientOwner, ClientRegistration, GrantTypes, PostLogoutUris,
-        RedirectUris, RelatedOrigin,
+        AllowedScopes, ClientKind, ClientOwner, ClientRegistration, CreatedVia, GrantTypes,
+        PostLogoutUris, RedirectUris, RelatedOrigin,
     },
     events::{Actor, DomainEvent, EventContext, InlineSignIn, RecordedOrigin, RequestOrigin},
     protocol::oauth::{GrantType, Interaction, Scope},
@@ -270,19 +270,13 @@ async fn clients_record_who_registered_them() {
     let owner = UserRepository::from_pool(&pool).insert_named("owner").await;
     let mut oidc = OidcRepository::from_pool(&pool);
     for (owner, via) in [
-        (ClientOwner::Operator, "cli"),
-        (ClientOwner::Administrator, "dashboard"),
-        (ClientOwner::Account(owner), "account"),
+        (ClientOwner::Operator, CreatedVia::Cli),
+        (ClientOwner::Administrator, CreatedVia::Dashboard),
+        (ClientOwner::Account(owner), CreatedVia::Account),
     ] {
         let client = registration(ClientKind::Public, &origin());
         oidc.create_client(&client, owner).await.expect("create");
-        let stored = sqlx::query_scalar!(
-            "SELECT created_via FROM oidc_clients WHERE id = $1",
-            client.id.as_str()
-        )
-        .fetch_one(&pool)
-        .await
-        .expect("created_via");
+        let stored = oidc.created_via(&client.id).await.expect("created_via");
         assert_eq!(stored, via, "{owner:?}");
     }
 }

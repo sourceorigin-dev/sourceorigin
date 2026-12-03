@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT created_via AS \"created_via: sourceorigin_common::clients::CreatedVia\"\n                FROM oidc_clients WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "created_via: sourceorigin_common::clients::CreatedVia",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "93020c8be3ad52e92a2c267c7c950ec2a8fb14b00dec237c4d86a10bd4336fbf"
+}
