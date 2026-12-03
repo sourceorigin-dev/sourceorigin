@@ -63,25 +63,30 @@ const DEFAULT_RETURN_TO: &str = routes::page::settings::HOME;
 /// A validated `return_to`: a path on the auth origin, the account's settings by
 /// default.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct ReturnTo(String);
+pub(crate) struct ReturnTo(return_to::ReturnTo);
 impl ReturnTo {
+    /// [`DEFAULT_RETURN_TO`], checked when auth is built.
+    const DEFAULT: Self = Self(
+        return_to::ReturnTo::from_static(DEFAULT_RETURN_TO)
+            .expect("the settings are a path on auth"),
+    );
+
     /// Accepts a path that cannot leave the auth origin, by the rule the SDKs share.
     /// Absolute URLs are refused, even auth's own: its pages send paths.
     pub(crate) fn parse(value: Option<&str>) -> Result<Self, InvalidReturnTo> {
-        let path: return_to::ReturnTo = value.unwrap_or(DEFAULT_RETURN_TO).parse()?;
-        Ok(Self(path.into()))
+        value.map_or(Ok(Self::DEFAULT), |path| path.parse().map(Self))
     }
 
     /// The path.
     pub(crate) fn as_str(&self) -> &str {
-        &self.0
+        self.0.as_str()
     }
 }
 
 impl Default for ReturnTo {
     /// The account's settings.
     fn default() -> Self {
-        Self(DEFAULT_RETURN_TO.to_owned())
+        Self::DEFAULT
     }
 }
 
@@ -301,7 +306,7 @@ impl FederationApplication {
                 browser_digest: browser.digest().as_bytes().to_vec(),
                 nonce: nonce.clone(),
                 pkce_verifier: verifier.clone(),
-                return_to: return_to.0,
+                return_to: return_to.0.into(),
                 link_user_id: link.map(|session| session.user_id),
                 link_session_id: link.map(|session| session.id),
                 expires_at: Utc::now() + FLOW_LIFETIME,

@@ -93,7 +93,7 @@ impl CookieNames {
 /// ```
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
-pub struct ReturnTo(String);
+pub struct ReturnTo(return_to::ReturnTo);
 
 /// A `return_to` that is not a same-origin relative path. Its source names the
 /// rule the path breaks.
@@ -105,13 +105,13 @@ impl ReturnTo {
     /// The site root.
     #[must_use]
     pub fn root() -> Self {
-        Self("/".into())
+        Self(return_to::ReturnTo::ROOT)
     }
 
     /// The path.
     #[must_use]
     pub fn as_str(&self) -> &str {
-        &self.0
+        self.0.as_str()
     }
 }
 
@@ -119,9 +119,7 @@ impl FromStr for ReturnTo {
     type Err = InvalidReturnTo;
     /// Accepts only same-origin relative paths, by the rule auth shares.
     fn from_str(path: &str) -> Result<Self, Self::Err> {
-        path.parse::<return_to::ReturnTo>()
-            .map(|path| Self(path.into()))
-            .map_err(InvalidReturnTo)
+        path.parse().map(Self).map_err(InvalidReturnTo)
     }
 }
 
@@ -136,7 +134,7 @@ impl TryFrom<String> for ReturnTo {
 impl From<ReturnTo> for String {
     /// The path.
     fn from(path: ReturnTo) -> Self {
-        path.0
+        path.0.into()
     }
 }
 
@@ -153,7 +151,7 @@ impl From<ReturnTo> for String {
 /// assert!("/{tenant}/auth".parse::<MountPath>().is_err());
 /// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct MountPath(String);
+pub struct MountPath(return_to::ReturnTo);
 
 /// A mount path that is not a fixed path on this app, with why it is not a path on
 /// the app when [`ReturnTo`] refused it.
@@ -162,23 +160,27 @@ pub struct MountPath(String);
 pub struct InvalidMountPath(#[source] Option<InvalidReturnTo>);
 
 impl MountPath {
+    /// `/auth`, checked when the SDK is built.
+    const DEFAULT: Self =
+        Self(return_to::ReturnTo::from_static("/auth").expect("/auth is a path on the app"));
+
     /// The path, without a trailing `/`, so the root is empty and a route appends
     /// its own `/`.
     fn prefix(&self) -> &str {
-        self.0.trim_end_matches('/')
+        self.as_str().trim_end_matches('/')
     }
 
     /// The path.
     #[must_use]
     pub fn as_str(&self) -> &str {
-        &self.0
+        self.0.as_str()
     }
 }
 
 impl Default for MountPath {
     /// `/auth`.
     fn default() -> Self {
-        Self("/auth".into())
+        Self::DEFAULT
     }
 }
 
@@ -189,7 +191,7 @@ impl FromStr for MountPath {
         let path: ReturnTo = path
             .parse()
             .map_err(|source| InvalidMountPath(Some(source)))?;
-        if path.0.contains(['?', '{', '}']) {
+        if path.as_str().contains(['?', '{', '}']) {
             return Err(InvalidMountPath(None));
         }
         Ok(Self(path.0))

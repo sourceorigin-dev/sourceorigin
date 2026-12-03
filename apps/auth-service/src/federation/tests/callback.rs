@@ -10,9 +10,9 @@ use super::*;
 fn return_destinations_and_browser_bindings_are_strict() {
     ReturnTo::parse(Some("https://evil.test")).expect_err("should be rejected");
     let path = "/oauth/authorize?request=abc";
-    assert_eq!(ReturnTo::parse(Some(path)).expect(path).0, path);
+    assert_eq!(ReturnTo::parse(Some(path)).expect(path).as_str(), path);
     assert_eq!(
-        ReturnTo::parse(None).expect("default return").0,
+        ReturnTo::parse(None).expect("default return").as_str(),
         DEFAULT_RETURN_TO
     );
     let secret = Secret::generate().expect("browser secret");
