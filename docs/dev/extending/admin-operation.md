@@ -181,8 +181,9 @@ pub(super) async fn reserve(
   text: strings, IDs, `Checkbox` and text enums do, but numbers, and `Option`s
   that read an empty value as `None`, don't. A form with one declares its own
   `#[serde(default)] reason` instead, as the administrator grant's
-  `GrantForm` does. So do `CreateInvitation` and `ApproveOrigin`
-  (`sourceorigin_common::admin`) and `OperatorDraft`
+  `GrantForm` does. So do `CreateInvitation`
+  (`apps/auth-service/src/web/admin/invitations.rs`), `ApproveOrigin`
+  (`apps/auth-service/src/web/admin/origins.rs`) and `OperatorDraft`
   (`crates/ui/src/admin/clients.rs`), and the alert update's `UpdateForm`
   posts its reason as `note`.
 - `App::submit` makes the change, goes back to `back` once it is made, and
@@ -195,9 +196,8 @@ Declare the form beside the page, as `Reservation` is, when the page's own
 markup writes its fields. A form that a `sourceorigin-ui` component renders,
 such as `DraftAnnouncement`, is declared in ui beside that component, and the
 page converts it into the service's input. `sourceorigin_common::admin` holds
-views and the searches the service takes, never forms. Two of the dashboard's
-page queries, `UserSearch` and `SendAnnouncement`, are still there until they
-move to ui; declare a new page's query in ui.
+views and the searches the service takes, never forms: a page's query is
+declared in ui too, as `UserSearch` is.
 
 The page's words are a `Change` variant in `crates/ui/src/admin/mod.rs`: its
 title, description, button, label, whether it takes something away, and the

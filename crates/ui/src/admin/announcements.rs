@@ -2,8 +2,8 @@
 //! recipients read it, and the form drafting one.
 
 use super::{Action, Change, confirm, data_table, message_fields, moment};
-use crate::Checkbox;
 use crate::icons::{Icon, icon};
+use crate::{Checkbox, Query};
 use crate::{
     clients::choice,
     email::{Mail, email_preview},
@@ -15,6 +15,16 @@ use topcoat::{
     Result,
     view::{View, component, view},
 };
+
+/// The send page's query: the revision of the draft its sender checked, so a
+/// change made meanwhile is not sent unseen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SendAnnouncement {
+    /// The draft's revision, as its page showed it.
+    pub revision: u64,
+}
+
+impl Query for SendAnnouncement {}
 
 /// Whom an announcement goes to, as its form chooses.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

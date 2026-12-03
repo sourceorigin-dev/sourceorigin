@@ -39,7 +39,7 @@ mod users;
 pub use alerts::{AlertCard, alert_list, alert_update_fields, previous_alerts};
 pub use announcements::{
     AdminAnnouncementRow, AnnouncementAudience, DraftActions, DraftAnnouncement, DraftIntent,
-    FoundAccount, announcement_form, announcement_list, announcement_page,
+    FoundAccount, SendAnnouncement, announcement_form, announcement_list, announcement_page,
 };
 pub use audit::audit_page;
 pub use clients::{
@@ -60,8 +60,8 @@ pub use overview::{AdminOverview, Measure, Problem, admin_overview};
 pub use recoveries::{RecoveryKey, RecoveryRow, recovery_list};
 pub use resources::{AdminResourceRow, ResourcePage, resource_list, resource_page};
 pub use users::{
-    AccountPages, MessageIntent, MessagePreview, MessageUser, SessionRow, UserRow, message_page,
-    user_page, user_search,
+    AccountPages, MessageIntent, MessagePreview, MessageUser, SessionRow, UserRow, UserSearch,
+    message_page, user_page, user_search,
 };
 
 use crate::{
@@ -76,10 +76,7 @@ use crate::{
 };
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use sourceorigin_common::{
-    AccountStatus, TraceId,
-    admin::{EventSearch, SendAnnouncement, UserSearch},
-};
+use sourceorigin_common::{AccountStatus, TraceId, admin::EventSearch};
 use topcoat::{
     Result,
     view::{Child, View, class, component, view},
@@ -111,9 +108,7 @@ pub struct HandoffProof {
     pub assertion: String,
 }
 
-impl Query for UserSearch {}
 impl Query for EventSearch {}
-impl Query for SendAnnouncement {}
 
 /// A page of the dashboard, as the sidebar lists them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
