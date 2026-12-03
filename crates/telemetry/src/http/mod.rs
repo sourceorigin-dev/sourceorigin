@@ -65,7 +65,8 @@ crate::signal! {
     }
 }
 
-/// Traces, records and logs every request of a router. Wrap the whole router,
+/// Traces, records and logs a router's requests, and only logs a
+/// [quiet](Self::quiet) route's, at debug level. Wrap the whole router,
 /// outside any layer that can reject a request, so rejections count too:
 /// `HttpTelemetry::default().quiet(&["/health"]).wrap(router)`.
 ///

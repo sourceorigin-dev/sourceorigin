@@ -69,8 +69,8 @@ telemetry for free and adds the rest in one line.
 
 **A span:** around work that takes time of its own or fails on its own, such as
 a step of a job or a call no other span covers, so a trace shows where a request
-spent its time. Queries and outbound HTTP calls already get one. Name it with a
-fixed string, and record what it acted on as fields:
+spent its time. Queries through `run!` and calls through `send_traced` already
+get one. Name it with a fixed string, and record what it acted on as fields:
 
 ```rust
 let span = tracing::info_span!("rewrap signing key", key.id = %key.id);
@@ -86,12 +86,13 @@ async fn rewrap(key: &SigningKey) -> Result<(), KeyError> {
 }
 ```
 
-Without `skip_all`, `#[instrument]` records every argument's `Debug`, which can
-hold a secret its name doesn't show (see
-[what never goes in telemetry](#what-never-goes-in-telemetry)). A span inside a
-request, job run or delivery attempt is a child of its root span. Outside one, a
-span is a trace of its own: start one there only for a unit of work, as jobs do
-with `parent: None`.
+Without `skip_all`, `#[instrument]` records each argument it doesn't skip, which
+can hold a secret its name doesn't show (see
+[what never goes in telemetry](#what-never-goes-in-telemetry)). A span is a child
+of whichever span is current where it starts, such as a request's. Outside any,
+it starts a trace of its own. Give a span `parent: None` only when it is a unit
+of work that is a trace of its own wherever it starts, as each job run and
+delivery attempt is.
 
 **A count derived from an event:** a query over the `events` table, which
 `Committed::publish` in `crates/database/src/telemetry.rs` fills after each
