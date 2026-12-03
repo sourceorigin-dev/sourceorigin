@@ -9,6 +9,8 @@
 
 /// Failures of the account operations.
 mod error;
+/// Whether the account takes part in usage statistics.
+mod statistics;
 /// The account acted on, and who acts on it.
 mod subject;
 
@@ -105,8 +107,8 @@ operations! {
 /// run takes the [`Owner`] it acts as, a shared change the [`Subject`] it acts on,
 /// and a read the [`Viewer`] it shows. Each operation lives with its setting in the
 /// passkey, federation, emails, handles, sessions, history, notifications, grants,
-/// clients, resources, pictures, deletion or recovery module; the profile's live
-/// here.
+/// clients, resources, pictures, deletion or recovery module, and usage statistics
+/// in `account::statistics`; the profile's live here.
 #[derive(Clone)]
 pub(crate) struct AccountService {
     /// Accounts, their settings and events.
