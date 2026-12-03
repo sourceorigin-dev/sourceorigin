@@ -124,7 +124,7 @@ test("the dashboard's pages", async ({ browser }) => {
   await openDashboard(admin, '/events');
   await admin.getByRole('link', { name: 'its trace' }).first().click();
   await expect(admin).toHaveURL(/\/traces\/[0-9a-f]{32}$/);
-  const spans = admin.getByRole('img', { name: 'Spans, by when they started' });
+  const spans = admin.getByRole('list', { name: 'Spans, by when they started' });
   await expect(async () => {
     await admin.reload();
     await expect(spans).toBeVisible({ timeout: 1_000 });

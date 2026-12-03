@@ -672,9 +672,6 @@ form:has(input[name='audience'][value='everyone']:checked) .chosen-accounts {
 .chart .marker {
   fill: var(--hue);
 }
-.chart .mark.failed {
-  fill: var(--danger);
-}
 .chart .area {
   fill: var(--hue);
   fill-opacity: 0.12;
@@ -949,16 +946,284 @@ svg.meter.s2 rect {
   }
 }
 
+/* The trace page's waterfall: a row per span, its name indented by a rail per
+   level, its bar on a track every row shares, and how long it took. The
+   track's hairlines are the axis's quarters. A row opens to its span's
+   attributes; hovering or focusing it shows when it started and dims the
+   other rows' bars. On a phone the track sits below the name. */
+.waterfall {
+  --columns: minmax(0, 5fr) minmax(0, 6fr) 4.5rem;
+  display: grid;
+  gap: 0.5rem;
+}
+.waterfall ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.waterfall .axis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* The track's column of a row: after the name's and the gap. */
+  width: calc((100% - 4.5rem - 1.5rem) * 6 / 11);
+  margin-left: calc((100% - 4.5rem - 1.5rem) * 5 / 11 + 0.75rem);
+  font-size: 0.76rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.waterfall .axis span {
+  padding-left: 0.3rem;
+  border-left: 1px solid var(--line);
+  white-space: nowrap;
+}
+.waterfall summary {
+  display: grid;
+  grid-template-columns: var(--columns);
+  column-gap: 0.75rem;
+  align-items: stretch;
+  min-height: 1.9rem;
+  border-radius: 4px;
+  list-style: none;
+  cursor: pointer;
+}
+.waterfall summary::-webkit-details-marker {
+  display: none;
+}
+.waterfall summary:focus-visible {
+  outline-offset: -2px;
+}
+.waterfall .name {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  padding-left: 0.3rem;
+  font-size: 0.86rem;
+  white-space: nowrap;
+}
+.waterfall .name::before {
+  content: '▸';
+  flex: none;
+  order: 1;
+  width: 0.7rem;
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+.waterfall .name > :not(.rail) {
+  order: 2;
+}
+.waterfall [open] > summary .name::before {
+  content: '▾';
+}
+.waterfall .rail {
+  flex: none;
+  align-self: stretch;
+  width: 0.55rem;
+  border-left: 1px solid var(--line);
+}
+.waterfall .name b {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+.waterfall .name .badge {
+  flex: none;
+}
+.waterfall .detail {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.waterfall .track {
+  position: relative;
+  display: flex;
+  align-items: center;
+  background: linear-gradient(90deg, var(--line) 1px, transparent 1px) 0 0 / 25% 100%;
+}
+.waterfall .track svg {
+  display: block;
+  width: 100%;
+  height: 10px;
+  overflow: visible;
+  fill: var(--hue);
+}
+.waterfall .s1 {
+  --hue: var(--series-1);
+}
+.waterfall .s3 {
+  --hue: var(--series-3);
+}
+.waterfall .failed,
+.key.col.failed {
+  --hue: var(--danger);
+  background: var(--danger);
+}
+.waterfall svg.failed {
+  background: none;
+}
+.waterfall .took {
+  align-self: center;
+  padding-right: 0.3rem;
+  font-size: 0.86rem;
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.waterfall .tip {
+  position: absolute;
+  right: 0.25rem;
+  padding: 0.05rem 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface);
+  font-size: 0.76rem;
+  color: var(--muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  visibility: hidden;
+  pointer-events: none;
+}
+.waterfall .tip:not(.right) {
+  right: auto;
+  left: 0.25rem;
+}
+.waterfall summary:hover,
+.waterfall [open] > summary {
+  background: var(--surface-2);
+}
+.waterfall summary:is(:hover, :focus-visible) .tip {
+  visibility: visible;
+}
+.waterfall summary:is(:hover, :focus-visible) .took {
+  font-weight: 600;
+}
+.waterfall ol:has(summary:hover) summary:not(:hover) svg {
+  opacity: 0.45;
+}
+/* The span a log line links: marked, as the link scrolls to it. */
+.waterfall li:target > details > summary {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 var(--accent);
+}
+.waterfall li {
+  scroll-margin-top: 5rem;
+}
+.waterfall .about {
+  margin: 0 0 0.5rem 0.3rem;
+  padding: 0.5rem 0.75rem;
+  border-left: 2px solid var(--line);
+}
+.waterfall .about p {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+@media (max-width: 760px) {
+  .waterfall {
+    --columns: minmax(0, 1fr) auto;
+  }
+  .waterfall .axis {
+    width: auto;
+    margin-left: 0;
+  }
+  .waterfall summary {
+    padding-top: 0.3rem;
+  }
+  .waterfall .track {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    height: 1.1rem;
+  }
+  .waterfall .rail {
+    width: 0.3rem;
+  }
+}
+@media (forced-colors: active) {
+  .waterfall .track svg {
+    fill: CanvasText;
+  }
+}
+
+/* The trace page's log lines: when each was logged, its level, then what it
+   said, the module that said it, the span it was said in, and its fields. */
+.log {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.log li {
+  display: grid;
+  grid-template-columns: 4.5rem 3.6rem minmax(0, 1fr);
+  gap: 0.2rem 0.75rem;
+  align-items: baseline;
+  padding: 0.55rem 0.9rem;
+  border-bottom: 1px solid var(--line);
+}
+.log li:last-child {
+  border-bottom: 0;
+}
+.log .at {
+  font-size: 0.86rem;
+  color: var(--muted);
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.log .badge {
+  justify-self: start;
+}
+.log p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.log .where {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+@media (max-width: 600px) {
+  .log li {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .log .said {
+    grid-column: 1 / -1;
+  }
+}
+
 /* A span's or a log line's fields, on the trace page: each name beside its
-   value, which wraps anywhere, as IDs and URLs have no spaces. */
+   value, which wraps anywhere, as IDs and URLs have no spaces. A log line's
+   run on, one after the other. */
 dl.attributes {
   display: grid;
   grid-template-columns: max-content 1fr;
   gap: 0.2rem 1rem;
-  margin: 0.5rem 0;
+  margin: 0.5rem 0 0;
   font-size: 0.86rem;
+}
+dl.attributes div {
+  display: contents;
+}
+dl.attributes dt {
+  color: var(--muted);
 }
 dl.attributes dd {
   margin: 0;
   overflow-wrap: anywhere;
+}
+.log dl.attributes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 1rem;
+  margin-top: 0.25rem;
+  font-size: 0.82rem;
+}
+.log dl.attributes div {
+  display: flex;
+  gap: 0.4rem;
+  min-width: 0;
 }

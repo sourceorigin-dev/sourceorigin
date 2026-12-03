@@ -4,7 +4,8 @@
 use super::AdminApplication as App;
 use crate::admin::SHOWN;
 use sourceorigin_common::TraceId;
-use sourceorigin_ui::{Interval, TraceCut, TraceLog, TraceReport, TraceSpan};
+use sourceorigin_ui::{Millis, TraceCut, TraceLog, TraceReport, TraceSpan};
+use std::collections::HashMap;
 use topcoat::{
     Result,
     context::Cx,
@@ -33,10 +34,10 @@ pub(super) async fn trace(cx: &Cx) -> Result<Response> {
 
 /// `us` microseconds as milliseconds: a whole number of them, up to 49
 /// days', and the fraction.
-fn millis(us: i64) -> f64 {
+fn millis(us: i64) -> Millis {
     let whole = u32::try_from(us.div_euclid(1000)).unwrap_or(u32::MAX);
     let fraction = u32::try_from(us.rem_euclid(1000)).unwrap_or(0);
-    f64::from(whole) + f64::from(fraction) / 1000.0
+    Millis(f64::from(whole) + f64::from(fraction) / 1000.0)
 }
 
 /// The page's rows of `read`, its times from its first span or log line.
@@ -48,18 +49,23 @@ fn report(read: crate::admin::Trace) -> TraceReport {
         .chain(read.logs.iter().map(|line| line.at_us))
         .min()
         .unwrap_or(0);
+    let places: HashMap<String, usize> = read
+        .spans
+        .iter()
+        .enumerate()
+        .map(|(place, (_, span))| (span.id.clone(), place))
+        .collect();
     TraceReport {
         spans: read
             .spans
             .into_iter()
             .map(|(depth, span)| TraceSpan {
-                interval: Interval {
-                    label: span.name,
-                    depth,
-                    start: millis(span.start_us - first),
-                    length: millis(i64::try_from(span.duration_us).unwrap_or(i64::MAX)),
-                    failed: span.status == "error",
-                },
+                name: span.name,
+                depth,
+                start: millis(span.start_us - first),
+                length: millis(i64::try_from(span.duration_us).unwrap_or(i64::MAX)),
+                failed: span.status == "error",
+                calls_out: matches!(span.kind.as_str(), "client" | "producer"),
                 service: span.service,
                 attributes: span.attributes,
             })
@@ -68,10 +74,11 @@ fn report(read: crate::admin::Trace) -> TraceReport {
             .logs
             .into_iter()
             .map(|line| TraceLog {
-                at_ms: millis(line.at_us - first),
+                at: millis(line.at_us - first),
                 level: line.level,
                 target: line.target,
                 body: line.body,
+                span: places.get(&line.span).copied(),
                 attributes: line.attributes,
             })
             .collect(),

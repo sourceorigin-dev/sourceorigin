@@ -10,6 +10,7 @@ fn span(span: &str, parent: &str, start_us: i64) -> Span {
         parent: parent.into(),
         service: "auth-service".into(),
         name: span.into(),
+        kind: "internal".into(),
         status: "unset".into(),
         duration_us: 1,
         attributes: BTreeMap::new(),

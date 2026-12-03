@@ -143,8 +143,9 @@ async fn the_dashboard_charts_what_clickhouse_counts() {
 }
 
 /// The trace page shows a trace's spans, nested and marked when they failed,
-/// and its log lines with their fields, and nothing of another trace's; an ID
-/// that isn't one is missing, and without a reader, analytics are off.
+/// and its log lines with their fields and the span each was logged in, and
+/// nothing of another trace's; an ID that isn't one is missing, and without a
+/// reader, analytics are off.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and TEST_ANALYTICS_URL: run `just db test`"]
 async fn the_trace_page_shows_what_a_trace_did_in_analytics() {
@@ -199,8 +200,8 @@ async fn the_trace_page_shows_what_a_trace_did_in_analytics() {
     let page = html(harness.visit(&dashboard, &path).await).await;
     for shown in [
         "GET /login",
-        "charted query (failed)",
-        "event recorded",
+        r#"<b>charted query</b> <span class="badge danger">Failed</span>"#,
+        r##"event recorded</p><p class="where"><code>auth</code> in <a href="#span-0">GET /login</a>"##,
         "event.kind",
         "http.route",
     ] {

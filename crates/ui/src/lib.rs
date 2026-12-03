@@ -79,13 +79,13 @@ pub use admin::{
     BrowserError, Change, ClientChanges, ClientPage, Confirmation as DashboardConfirmation,
     Dashboard, DeliveryRow, DraftActions, DraftAnnouncement, DraftIntent, EventRow, FoundAccount,
     HandlesPage, HandoffProof, HandoffQuery, InvitationRow, Measure, MessageIntent, MessagePreview,
-    MessageUser, NewClientForm, OperatorDraft, Problem, RecoveryKey, RecoveryRow, Registration,
-    ReleasedRow, ReservationRow, ReservedHolder, ResourcePage, SearchAction, SendAnnouncement,
-    SessionRow, SigningKeyRow, SlowPage, SlowRoute, StoredTable, Tab as DashboardTab, Target,
-    TraceCut, TraceLog, TracePage, TraceReport, TraceSpan, UserRow, UserSearch, account_settings,
-    admin_analytics, admin_overview, admin_trace, administrator_list, alert_list,
-    alert_update_fields, announcement_form, announcement_list, announcement_page, audit_page,
-    client_created, client_list, client_page, client_registration, client_secrets,
+    MessageUser, Millis, NewClientForm, OperatorDraft, Problem, RecoveryKey, RecoveryRow,
+    Registration, ReleasedRow, ReservationRow, ReservedHolder, ResourcePage, SearchAction,
+    SendAnnouncement, SessionRow, SigningKeyRow, SlowPage, SlowRoute, StoredTable,
+    Tab as DashboardTab, Target, TraceCut, TraceLog, TracePage, TraceReport, TraceSpan, UserRow,
+    UserSearch, account_settings, admin_analytics, admin_overview, admin_trace, administrator_list,
+    alert_list, alert_update_fields, announcement_form, announcement_list, announcement_page,
+    audit_page, client_created, client_list, client_page, client_registration, client_secrets,
     dashboard_change, dashboard_failure, dashboard_frame, dashboard_signed_out, delivery_list,
     event_list, event_rows, grant_search, handle_list, handoff_proof, invitation_created,
     invitation_list, message_page, no_access, previous_alerts, recovery_list,
@@ -93,7 +93,7 @@ pub use admin::{
     user_page, user_search,
 };
 pub use asset::{Asset, FONTS, STYLESHEET};
-pub use charts::{Bar, Charted, Hue, Interval, Point, Series, compact};
+pub use charts::{Bar, Charted, Hue, Point, Series, compact};
 pub use clients::{
     ClientDraft, ClientRow, Connection, FieldError, Grace, GrantChoice, Revealed, ScopeChoice,
     SecretRow,
