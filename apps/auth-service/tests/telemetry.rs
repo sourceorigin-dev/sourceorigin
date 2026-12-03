@@ -1,11 +1,16 @@
-//! Broken telemetry stops only `serve`: every other command, such as a migration
-//! or a break-glass repair, warns and runs with logs on stderr only. `migrate`
-//! refuses analytics users of another database than the owner's.
+//! Broken telemetry stops `serve`, and `migrate`, which sets analytics up:
+//! every other command, such as a break-glass repair, warns and runs with logs
+//! on stderr only. `migrate` also refuses analytics users of another database
+//! than the owner's.
 
 use std::process::{Command, Output};
 
-/// A malformed OTLP endpoint.
-const BROKEN: &[(&str, &str)] = &[("OTEL_EXPORTER_OTLP_ENDPOINT", "not a url")];
+/// A malformed analytics database URL, which telemetry is exported to.
+const BROKEN: &[(&str, &str)] = &[
+    ("ANALYTICS_URL", "not a url"),
+    ("ANALYTICS_PASSWORD", "env://PASSWORD"),
+    ("PASSWORD", "password"),
+];
 
 /// An analytics owner of the `sourceorigin` database, and the same password for
 /// every analytics user.
@@ -38,25 +43,33 @@ fn assert_fails(output: &Output, messages: &[&str]) {
     }
 }
 
-/// `migrate` warns, then goes on to its own work, which fails only for want of
-/// a database.
+/// `keys list` warns, then goes on to its own work, which fails only for want
+/// of a database.
 #[test]
 fn commands_run_when_export_cannot_start() {
-    let output = run(&["migrate"], BROKEN).expect("auth-service runs");
+    let output = run(&["keys", "list"], BROKEN).expect("auth-service runs");
     assert_fails(
         &output,
         &[
-            "OTLP export could not start; logging to stderr only",
+            "telemetry export could not start; logging to stderr only",
             "Error: AUTH_DATABASE_URL is required",
         ],
     );
+}
+
+/// `migrate` refuses to run without the analytics it sets up, before
+/// touching the database.
+#[test]
+fn migrate_fails_when_analytics_is_malformed() {
+    let output = run(&["migrate"], BROKEN).expect("auth-service runs");
+    assert_fails(&output, &["Error: ANALYTICS_URL must be"]);
 }
 
 /// `serve` refuses to start without the telemetry its alerts read.
 #[test]
 fn serve_fails_when_export_cannot_start() {
     let output = run(&["serve"], BROKEN).expect("auth-service runs");
-    assert_fails(&output, &["Error: could not configure OTLP export"]);
+    assert_fails(&output, &["Error: ANALYTICS_URL must be"]);
 }
 
 /// `migrate` refuses a writer of another database than the owner's, where it
