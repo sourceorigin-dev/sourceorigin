@@ -12,7 +12,7 @@ use sourceorigin_common::{
 };
 use sourceorigin_crypto::CryptoError;
 use sourceorigin_repository::{DatabaseConnectionError, DatabaseError};
-use sourceorigin_telemetry::TelemetryError;
+use sourceorigin_telemetry::{TelemetryError, analytics::StoreError};
 use thiserror::Error;
 
 /// Failures of startup and administrative commands, preserving their original causes.
@@ -119,6 +119,10 @@ pub(super) enum CliError {
     /// Telemetry could not be installed.
     #[error(transparent)]
     Telemetry(#[from] TelemetryError),
+    /// `migrate` could not bring the analytics tables, or its users, to their
+    /// declarations.
+    #[error("analytics not migrated")]
+    AnalyticsMigration(#[source] StoreError),
 }
 
 impl CliError {

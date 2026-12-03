@@ -63,8 +63,11 @@ use keys::KeysCommand;
 use output::Output;
 use resource::{ResourceCommand, ScopeCommand};
 use sourceorigin_common::ErrorChain;
-use sourceorigin_repository::Database;
-use sourceorigin_telemetry::{Export, Telemetry};
+use sourceorigin_repository::{Database, EventRecorded};
+use sourceorigin_telemetry::{
+    Export, Telemetry,
+    analytics::{Signal, Store, Table},
+};
 use std::{process::ExitCode, time::Duration};
 use tracing::Instrument;
 use user::UserCommand;
@@ -96,8 +99,12 @@ pub struct Cli {
 enum Command {
     /// Serve the authentication service.
     Serve,
-    /// Apply database migrations. Connected as the schema owner, also create or
-    /// reset the role other commands connect as.
+    /// Apply database migrations, and create or extend the analytics tables.
+    /// Connected as the schema owner, also create or reset the role other
+    /// commands connect as, and, connected as the analytics owner
+    /// (`ANALYTICS_OWNER_URL`), the analytics writer likewise. It runs
+    /// PostgreSQL's migrations, then analytics', then resets the role, and
+    /// stops, and so stops the deploy, at the first that fails.
     Migrate,
     /// Inspect, rotate, revoke and rewrap signing keys, check token digest keys, and
     /// print the audit key's verifier key. Every replica picks up a signing
@@ -165,6 +172,10 @@ impl Command {
     /// Executes this command, an administrative one as `operator` when given,
     /// printing to `out`, and returns the original startup or operation failure.
     async fn run(self, operator: Option<OperatorName>, out: Output) -> Result<(), CliError> {
+        let analytics = match self {
+            Self::Migrate => Store::migration_from_environment()?,
+            _ => None,
+        };
         let (config, runtime_role) = match self {
             Self::Migrate => AuthConfig::migration_from_environment()?,
             Self::Administration(Administration::Audit(AuditCommand::Prune { .. })) => {
@@ -178,6 +189,12 @@ impl Command {
             Self::Serve => Self::serve(database).await,
             Self::Migrate => {
                 database.run_migrations().await?;
+                if let Some((store, writer)) = analytics {
+                    store
+                        .migrate(ANALYTICS_TABLES, writer.as_ref())
+                        .await
+                        .map_err(CliError::AnalyticsMigration)?;
+                }
                 if let Some(role) = runtime_role {
                     database.provision(&role).await?;
                 }
@@ -323,6 +340,9 @@ impl Administration {
         }
     }
 }
+
+/// Every signal's table, which `migrate` creates.
+const ANALYTICS_TABLES: &[Table] = &[EventRecorded::TABLE];
 
 /// How long telemetry may take to flush once a command ends. With `serve`'s
 /// drain ([`crate::Jobs::SHUTDOWN_GRACE`]), it bounds a stop to 9 seconds,
