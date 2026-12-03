@@ -130,6 +130,7 @@ impl AuthConfig {
             .expect("audit keys"),
             trusted_proxies: vec![],
             requests_per_minute: REQUESTS_PER_MINUTE,
+            analytics: None,
         }
     }
 }

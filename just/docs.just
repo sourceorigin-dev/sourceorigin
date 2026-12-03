@@ -44,6 +44,7 @@ screenshots *args:
     trap 'just preview-delete --slot docs' EXIT
     just preview --slot docs
     url() { piquelctl preview url sourceorigin "$branch" --slot docs --route "$1"; }
-    E2E_AUTH_URL=$(url auth) E2E_ADMIN_URL=$(url admin) \
+    E2E_AUTH_URL=$(url auth) E2E_ADMIN_URL=$(url admin) E2E_ANALYTICS_URL=$(url analytics) \
+        E2E_ANALYTICS_PASSWORD=$(piquelctl preview exec sourceorigin "$branch" --slot docs clickhouse -- cat /run/secrets/analytics-password) \
         E2E_GRANT_ADMIN="piquelctl preview exec sourceorigin $branch --slot docs auth -- auth-service --operator docs-screenshots admin grant" \
         pnpm exec playwright test --project docs --update-snapshots=changed {{ args }}
