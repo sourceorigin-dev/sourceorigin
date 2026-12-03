@@ -2,7 +2,9 @@
 //! charts with their tables.
 
 use crate::{
-    charts::{Bar, Charted, Hue, Series, bar_chart, compact, line_chart, meter, share},
+    charts::{
+        Bar, Charted, Figure, Hue, Series, bar_chart, compact, figures, line_chart, meter, share,
+    },
     clients::step_bar,
     layout::page_head,
 };
@@ -260,43 +262,6 @@ pub(crate) async fn missing_analytics(
     })
 }
 
-/// One total a chart's card opens with, keyed as its series is drawn.
-struct Figure<'a> {
-    /// Its series' name.
-    name: &'a str,
-    /// Its series' color.
-    hue: Hue,
-    /// Whether its series is drawn as columns, rather than a line.
-    column: bool,
-    /// The total.
-    value: String,
-    /// What it is of a whole, such as `0.8% of requests`.
-    detail: Option<String>,
-}
-
-/// A chart card's totals, the first largest: its legend too.
-#[component]
-async fn figures<'a>(
-    /// The totals, the chart's lines' first.
-    totals: Vec<Figure<'a>>,
-) -> Result<impl View> {
-    Ok(view! {
-        <dl class="figures">
-            for figure in &totals {
-                <div>
-                    <dt><span class=(format!("key {}{}", if figure.column { "col " } else { "" }, figure.hue.class()))></span>(figure.name)</dt>
-                    <dd>
-                        (figure.value.as_str())
-                        if let Some(detail) = &figure.detail {
-                            " "<small>(detail.as_str())</small>
-                        }
-                    </dd>
-                </div>
-            }
-        </dl>
-    })
-}
-
 /// The charts and tables of `report`: the last 24 hours, then the last 30
 /// days, then storage.
 #[component]
@@ -426,10 +391,7 @@ async fn usage_cards<'a>(
     let steps: Vec<Bar> = report
         .steps
         .iter()
-        .map(|(step, count)| Bar {
-            share: Some(share(*count, requested)),
-            ..step_bar(*step, *count)
-        })
+        .map(|(step, count)| step_bar(*step, *count, Some(requested)))
         .collect();
     let used: f64 = report.passkeys.iter().map(|(_, _, count)| count).sum();
     let passkeys: Vec<Bar> = report

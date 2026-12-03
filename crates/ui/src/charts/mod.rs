@@ -547,10 +547,48 @@ impl<'a> Drawing<'a> {
     }
 }
 
+/// One total a chart's card opens with, keyed as its series is drawn.
+pub struct Figure<'a> {
+    /// Its series' name.
+    pub name: &'a str,
+    /// Its series' color.
+    pub hue: Hue,
+    /// Whether its series is drawn as columns, rather than a line.
+    pub column: bool,
+    /// The total.
+    pub value: String,
+    /// What it is of a whole, such as `0.8% of requests`.
+    pub detail: Option<String>,
+}
+
+/// A chart card's totals, the first largest: its legend too, so a line
+/// chart below them is `keyed`.
+#[component]
+pub async fn figures<'a>(
+    /// The totals, the chart's lines' first.
+    totals: Vec<Figure<'a>>,
+) -> Result<impl View> {
+    Ok(view! {
+        <dl class="figures">
+            for figure in &totals {
+                <div>
+                    <dt><span class=(format!("key {}{}", if figure.column { "col " } else { "" }, figure.hue.class()))></span>(figure.name)</dt>
+                    <dd>
+                        (figure.value.as_str())
+                        if let Some(detail) = &figure.detail {
+                            " "<small>(detail.as_str())</small>
+                        }
+                    </dd>
+                </div>
+            }
+        </dl>
+    })
+}
+
 /// A line per series over `labels`, labelling every `every`th on the axis,
-/// with a legend when a plot holds several, a marker at each line's end, and
-/// `strip`'s columns in a plot of their own below, on their own scale. Hovering
-/// a time shows its values.
+/// with a legend when a plot holds several and nothing else keys them, a
+/// marker at each line's end, and `strip`'s columns in a plot of their own
+/// below, on their own scale. Hovering a time shows its values.
 #[component]
 pub async fn line_chart<'a>(
     /// What the chart shows, for screen readers and the table.
@@ -563,6 +601,9 @@ pub async fn line_chart<'a>(
     /// what they count, whose scale would flatten them beside the lines.
     #[default]
     strip: Option<Series<'a>>,
+    /// Whether [`figures`] above it key its series, so it needs no legend.
+    #[default]
+    keyed: bool,
     /// How many points apart the axis labels them.
     every: usize,
 ) -> Result<impl View> {
@@ -570,7 +611,7 @@ pub async fn line_chart<'a>(
     let Layout { height, main, .. } = drawing.layout;
     Ok(view! {
         <figure class="chart">
-            if drawing.lines.len() > 1 {
+            if !keyed && drawing.lines.len() > 1 {
                 <ul class="legend">
                     for line in &drawing.lines {
                         <li><span class=(format!("key {}", line.hue.class()))></span>(line.name)</li>

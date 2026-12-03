@@ -3,7 +3,7 @@
 //! shows an account's own apps with these, and the admin dashboard every client.
 
 use crate::{
-    charts::{Bar, Hue},
+    charts::{Bar, Hue, share},
     form::{Checkbox, Fields, Lines, Precision, change_form, time},
     layout::alert_notice,
 };
@@ -929,8 +929,9 @@ pub(crate) async fn secret_panel<'a>(
 
 /// The bar of `step` of signing in to an app, reached `count` times, as the
 /// dashboard and the console chart it: the outcomes set apart from the steps
-/// before them, and a denial in the hue of a loss.
-pub(crate) fn step_bar(step: AuthorizationStepKind, count: f64) -> Bar {
+/// before them, a denial in the hue of a loss, and every step after Requested
+/// with its share of `requested`, when known.
+pub(crate) fn step_bar(step: AuthorizationStepKind, count: f64, requested: Option<f64>) -> Bar {
     let label = match step {
         AuthorizationStepKind::Requested => "Requested",
         AuthorizationStepKind::SignIn => "Sign-in page",
@@ -940,6 +941,9 @@ pub(crate) fn step_bar(step: AuthorizationStepKind, count: f64) -> Bar {
         AuthorizationStepKind::Other => "Other",
     };
     Bar {
+        share: requested
+            .filter(|_| step != AuthorizationStepKind::Requested)
+            .map(|requested| share(count, requested)),
         apart: step == AuthorizationStepKind::Authorized,
         hue: if step == AuthorizationStepKind::Denied {
             Hue::Second
