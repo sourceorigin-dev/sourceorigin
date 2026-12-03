@@ -249,8 +249,8 @@ Administrators change other users' settings with the owner's own operations,
 never by signing in as them. Each setting an administrator may share with the
 owner is an `AccountService` operation: a change takes a `Subject`, the account and
 who acts on it, and a read a `Viewer`, the account and who reads it. The owner's
-settings pages and `/account` routes run them as the owner of the session cookie,
-the only way to act as an owner. The `auth-service account <user> …`
+settings pages run them as the owner of the session cookie, the only way to act as
+an owner. The `auth-service account <user> …`
 command runs them as the operator at the terminal, and the dashboard's display
 name, sign-in methods, profile picture, email addresses, connected apps,
 security history and notifications pages call them in-process as an
