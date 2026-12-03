@@ -162,8 +162,8 @@ struct Refused {
 
 /// `migrate` creates a signal's table, again without error, a writer that may
 /// insert rows but read none, and a reader that may read them, bound to its
-/// parameters, spans included, but insert none; a recorded row reaches the
-/// table once flushed.
+/// parameters, spans included, or by a query of an operator's own, but insert
+/// none; a recorded row reaches the table once flushed.
 #[tokio::test]
 #[ignore = "needs TEST_ANALYTICS_URL, a scratch ClickHouse: run `just analytics test`"]
 async fn migrate_provisions_a_writer_that_only_inserts_and_a_reader_that_only_reads() {
@@ -233,5 +233,33 @@ async fn migrate_provisions_a_writer_that_only_inserts_and_a_reader_that_only_re
     assert!(
         reader.select("SELECT count() FROM spans").await.is_ok(),
         "the reader reads what one request did, for the trace page"
+    );
+    let rows = reader
+        .rows(&format!(
+            "SELECT category, refused FROM throttled WHERE event = '{}';",
+            row.event
+        ))
+        .await
+        .expect("rows");
+    assert_eq!(
+        serde_json::Value::from(rows),
+        serde_json::json!([{"category": "login", "refused": 3}])
+    );
+    for refused in [
+        "SELECT 1 AS x FORMAT TSV",
+        "SELECT 1 AS x FORMAT JSONStringsEachRow",
+        "INSERT INTO throttled (category, refused) VALUES ('login', 1)",
+    ] {
+        let rows = reader.rows(refused).await;
+        assert!(rows.is_err(), "only reads: {refused}");
+    }
+    let waits = reader
+        .rows("SELECT getSetting('http_wait_end_of_query') AS waits;\r\n")
+        .await
+        .expect("the reader's settings");
+    assert_eq!(
+        serde_json::Value::from(waits),
+        serde_json::json!([{"waits": true}]),
+        "the reader waits for a query's end, so a limit is an error, not part of the rows"
     );
 }
