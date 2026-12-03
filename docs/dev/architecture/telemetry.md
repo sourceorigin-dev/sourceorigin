@@ -63,9 +63,35 @@ telemetry for free and adds the rest in one line.
 
 ## Adding telemetry
 
-**A log line or span:** the `tracing` macros. Auth's own targets
+**A log line:** the `tracing` macros. Auth's own targets
 (`auth_service`, `sourceorigin_repository`) are traced and logged at `info`; use
 `debug!` for detail nobody needs in production.
+
+**A span:** around work that takes time of its own or fails on its own, such as
+a step of a job or a call no other span covers, so a trace shows where a request
+spent its time. Queries and outbound HTTP calls already get one. Name it with a
+fixed string, and record what it acted on as fields:
+
+```rust
+let span = tracing::info_span!("rewrap signing key", key.id = %key.id);
+rewrap(&key).instrument(span).await?;
+```
+
+On a whole function, give `#[instrument]` `skip_all` and name its fields:
+
+```rust
+#[tracing::instrument(skip_all, fields(key.id = %key.id))]
+async fn rewrap(key: &SigningKey) -> Result<(), KeyError> {
+    …
+}
+```
+
+Without `skip_all`, `#[instrument]` records every argument's `Debug`, which can
+hold a secret its name doesn't show (see
+[what never goes in telemetry](#what-never-goes-in-telemetry)). A span inside a
+request, job run or delivery attempt is a child of its root span. Outside one, a
+span is a trace of its own: start one there only for a unit of work, as jobs do
+with `parent: None`.
 
 **A count derived from an event:** a query over the `events` table, which
 `Committed::publish` in `crates/database/src/telemetry.rs` fills after each
