@@ -1,7 +1,7 @@
 # Adding a page or route to auth
 
 This guide adds a server-rendered page to auth.sourceorigin.dev, such as a settings
-tab, or a JSON route of the account API. [Rust conventions](../rust-conventions.md#applications-and-routes)
+tab, or a JSON route that one of its scripts calls. [Rust conventions](../rust-conventions.md#applications-and-routes)
 describes how pages and routes work; this page is the order you change them in.
 
 The examples add a hypothetical Recovery codes tab to the settings. The admin
@@ -167,20 +167,19 @@ every caller is `Public`. A response that sets a cookie, or isn't a `200`, stays
 
 ## Adding a JSON route
 
-The account API's routes are axum routes, not pages:
+A page's form makes its changes, so add a JSON route only when a script on one
+of auth's pages must call it, such as the passkey ceremonies `passkey.js` runs
+(see [adding an account setting](account-setting.md#3-give-a-script-its-route-if-one-needs-it)).
+JSON routes are axum routes, not pages:
 
 1. Name the path in its feature's module of `routes.rs`, under `/account/`,
-   which `Endpoint::classify` gives the account API's budget and same-origin
+   which `Endpoint::classify` gives the account's budget and same-origin
    rule. A path anywhere else is `Endpoint::Other` unless you classify it.
 2. Add the handler to its feature's `XApplication`, whose `routes(self)` mounts
-   it. A shared setting is an arm of `AccountApplication::route` instead (see
-   [adding an account setting](account-setting.md#3-serve-it-on-the-account-api)).
-   A new application is merged in `AuthConfig::router`
+   it. A new application is merged in `AuthConfig::router`
    (`apps/auth-service/src/lib.rs`).
-3. Extract who acts: `Viewer` for a read, `Subject` for a shared change, `Owner`
-   for the owner's alone, or `ConfirmedOwner` and `ConfirmedSubject` when the
-   change needs a recent passkey: they answer `step_up_required` before the
-   path or body is read.
+3. Extract who acts: `Owner`, from the session cookie, or `Session` or
+   `Confirmed` when the ceremony needs only the session.
 4. Return the feature's error. Its `From` into `ApiError`, in its `error.rs`,
    sets the status and the message.
 

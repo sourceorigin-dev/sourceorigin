@@ -100,8 +100,8 @@ device's: `SignedIn` records `new_device: true`, which gives the owner a
 `NewDeviceSignIn` security notification (see
 [notifications](notifications.md#security-alerts)). `sign_in_anew` remembers the
 browser without the flag. Maintenance deletes a known device unused for 400
-days, by which time its cookie expired too. `GET /account/devices`,
-`auth-service account <user> sessions known`, the **Devices** settings tab and
+days, by which time its cookie expired too. `auth-service account <user> sessions
+known`, the **Devices** settings tab and
 the dashboard's account page list those seen within 400 days. The data export
 holds every stored one, as it holds every ended record, until maintenance
 deletes it.
@@ -120,7 +120,8 @@ What it may do depends on the credential:
 Every re-authentication replaces the browser secret, so the cookie from before
 stops working, and a copy of it never gains the new authentication.
 
-A settings change that needs a fresh confirmation runs the confirmation ceremony
+A settings change that needs a fresh confirmation has the passkey script run the
+confirmation ceremony
 at `/account/passkeys/confirm/start` and `/finish` (`src/passkey/confirmation.rs`).
 The ceremony is bound to the session that started it, and its finish
 re-authenticates that session with the passkey and records `PasskeyEvent::Confirmed`. A

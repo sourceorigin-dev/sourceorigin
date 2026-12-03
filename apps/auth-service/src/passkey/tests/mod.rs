@@ -10,7 +10,7 @@ use super::{
     types::DisplayName,
 };
 use crate::{
-    account::AccountApplication,
+    account::{AccountError, AccountService, Owner, Subject},
     tests::{AUTH_ORIGIN, Browser, Replicas, json},
 };
 use axum::{
@@ -86,10 +86,7 @@ impl Fixture {
         let (key_id, key) =
             Self::seed_passkey(&app, &origin, user_id, &username, "Original key").await;
         Self {
-            router: app
-                .clone()
-                .routes()
-                .merge(AccountApplication::new(app.database.clone()).routes()),
+            router: app.clone().routes(),
             app,
             key,
             origin,
@@ -278,6 +275,23 @@ impl Fixture {
             .await
             .expect("session lookup")
     }
+    /// The owner of the session the `cookie` pair names, as a settings page
+    /// finds them.
+    pub(crate) async fn owner(&self, cookie: &str) -> Owner {
+        AccountService::new(self.app.database.clone())
+            .owner(RequestContext::TEST, &cookies(cookie))
+            .await
+            .expect("session lookup")
+            .expect("signed in")
+    }
+    /// Removes the passkey `id` as the owner of the session the `cookie` pair
+    /// names, as the sign-in methods page does.
+    pub(crate) async fn revoke(&self, cookie: &str, id: PasskeyId) -> Result<(), AccountError> {
+        let subject = Subject::from(self.owner(cookie).await);
+        AccountService::new(self.app.database.clone())
+            .revoke_passkey(&subject, id)
+            .await
+    }
     /// Signs another browser in to the seeded account with a provider, which
     /// leaves its session unconfirmed.
     pub(crate) async fn social_sign_in(&self) -> Browser {
@@ -326,4 +340,11 @@ impl Fixture {
         };
         (credential, key)
     }
+}
+
+/// Headers carrying the browser's `cookies`.
+fn cookies(cookies: &str) -> HeaderMap {
+    let mut headers = HeaderMap::new();
+    headers.insert(header::COOKIE, cookies.parse().expect("cookies"));
+    headers
 }

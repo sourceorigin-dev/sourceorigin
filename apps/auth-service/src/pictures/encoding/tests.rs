@@ -1,5 +1,5 @@
 //! What an upload becomes, and which uploads are refused.
-use super::{Crop, DecodeTurn, Jpeg, MAX_STORED_BYTES, SIDE};
+use super::{Crop, CropFields, DecodeTurn, Jpeg, MAX_STORED_BYTES, SIDE};
 use crate::pictures::PictureError;
 use image::{
     DynamicImage, GrayImage, ImageEncoder, ImageFormat, Rgb, RgbImage, Rgba, RgbaImage,
@@ -84,6 +84,26 @@ fn a_rotated_photo_comes_out_upright_without_metadata() {
         !jpeg.windows(4).any(|window| window == b"Exif"),
         "EXIF kept"
     );
+}
+
+/// A form names the square to keep with all three of its numbers, or none for the
+/// centred one: naming only some is refused.
+#[test]
+fn a_square_is_named_whole_or_not_at_all() {
+    let fields = |x, y, size| CropFields { x, y, size };
+    assert!(matches!(
+        fields(Some(1), Some(2), Some(3)).crop(),
+        Ok(Some(Crop {
+            x: 1,
+            y: 2,
+            size: 3
+        }))
+    ));
+    assert!(matches!(fields(None, None, None).crop(), Ok(None)));
+    assert!(matches!(
+        fields(Some(0), Some(0), None).crop(),
+        Err(PictureError::PartialCrop)
+    ));
 }
 
 /// The square the owner chose is the one kept, and one that leaves the image is

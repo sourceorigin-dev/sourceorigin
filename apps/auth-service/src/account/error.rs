@@ -1,4 +1,4 @@
-//! Failures of an account operation, from the owner's routes or the CLI.
+//! Failures of an account operation, from a page, a route or the CLI.
 
 use crate::{
     AdminError,
@@ -17,11 +17,10 @@ use crate::{
     security::{ApiError, SessionError},
     sessions::SessionsError,
 };
-use axum::response::{IntoResponse, Response};
 use sourceorigin_repository::DatabaseError;
 
 /// Why an account operation failed: the setting's own failure, or the actor's.
-/// The owner's routes answer each failure as its module always has.
+/// Pages and routes answer each failure as its module always has.
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum AccountError {
     /// A passkey could not be added, renamed or removed.
@@ -95,12 +94,5 @@ impl From<AccountError> for ApiError {
             AccountError::Operator(error) => error.into(),
             AccountError::Database(error) => error.into(),
         }
-    }
-}
-
-impl IntoResponse for AccountError {
-    /// Answers as [`ApiError`] does.
-    fn into_response(self) -> Response {
-        ApiError::from(self).into_response()
     }
 }

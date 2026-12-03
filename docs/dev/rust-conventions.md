@@ -330,17 +330,16 @@ on it:
   `AccountService::holdings` reads the passkeys, addresses and identities a
   page's history names.
 
-Only the extractors and `AccountService::owner`, which pages call, build an owner's
-`Owner`, from the session cookie; their `Subject` and `Viewer` come from it, or
-from the extractors. Only `DashboardSignIn`, from the dashboard's session cookie,
-builds an `Operator::Admin`. Routes whose operation needs a recent confirmation extract
-`ConfirmedOwner` or `ConfirmedSubject` instead, which check it before the path and
-body, so the browser is asked to confirm before any other error. Each operation says what it needs: it locks with `lock`, or
+Only the `Owner` extractor and `AccountService::owner`, which pages call, build an
+owner's `Owner`, from the session cookie; their `Subject` and `Viewer` come from
+it. Only `DashboardSignIn`, from the dashboard's session cookie, builds an
+`Operator::Admin`. A page asks for a recent passkey confirmation before it
+offers a change that needs one. Each operation says what it needs: it locks with `lock`, or
 `lock_confirmed` when the owner must have confirmed with a passkey recently
 (operators confirm their own before committing), records events with `context`,
 and ends a `Subject`'s change with `Subject::commit`, which checks an
-administrator again. The owner's router serves each shared `AccountOperation`, and
-the `account` command has a command for each, under the same exhaustive matches and
+administrator again. The settings pages serve each shared `AccountOperation`, and
+the `account` command has a command for each, under the same exhaustive match and
 test as `AdminOperation`. A new setting either joins `AccountOperation`, if it only
 views, edits or removes, or takes an `Owner`.
 

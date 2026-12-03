@@ -213,7 +213,7 @@ impl Serialize for Instance {
     }
 }
 
-/// A route template of a router, such as `/account/passkeys/{id}`: a column only
+/// A route template of a router, such as `/pictures/{id}`: a column only
 /// [`HttpTelemetry`](crate::HttpTelemetry) builds, from the router's own table,
 /// so it is never a path a client sent.
 #[derive(Clone, Debug, PartialEq, Eq)]

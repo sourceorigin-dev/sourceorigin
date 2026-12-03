@@ -1,5 +1,5 @@
-//! Bodies of auth's first-party JSON API, the account API, for the signed-in
-//! user, which the admin dashboard's views share.
+//! Auth's views of the signed-in user's account, which the admin dashboard's
+//! views share, and the error body of its first-party JSON routes.
 //!
 //! ```
 //! use sourceorigin_common::protocol::api::{ErrorBody, ErrorCode};

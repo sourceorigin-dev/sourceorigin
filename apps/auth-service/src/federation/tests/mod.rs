@@ -10,10 +10,7 @@ use super::{
     providers::{IdentityStrategy, ProviderEndpoints},
     *,
 };
-use crate::{
-    account::AccountApplication,
-    tests::{Browser, pending_sign_in, unusable_passkey},
-};
+use crate::tests::{Browser, pending_sign_in, unusable_passkey};
 use axum::{
     Json,
     body::Body,
@@ -48,13 +45,9 @@ impl Drop for TestApp {
     }
 }
 impl TestApp {
-    /// The federation routes and the shared settings, as the public listener
-    /// serves them.
+    /// The federation routes, as the public listener serves them.
     fn routes(&self) -> Router {
-        self.app
-            .clone()
-            .routes()
-            .merge(AccountApplication::new(self.app.database.clone()).routes())
+        self.app.clone().routes()
     }
     /// Creates a provider fixture with no verified contact address.
     async fn new() -> Self {

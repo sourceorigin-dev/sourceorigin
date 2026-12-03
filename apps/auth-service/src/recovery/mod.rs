@@ -13,14 +13,13 @@ mod error;
 pub(crate) use error::RecoveryError;
 
 use crate::{
-    account::{AccountError, AccountService, Owner, Viewer},
+    account::{AccountError, AccountService, Viewer},
     config::{LinkKeys, TokenLink},
     passkey::VerifiedRecoveryUndo,
     routes,
     security::RequestContext,
 };
 use chrono::{DateTime, Duration, Utc};
-use serde::Serialize;
 use sourceorigin_common::{
     AccountStatus, Handle, PasskeyId, RecoveryId, UserId,
     admin::RecoveryState,
@@ -28,7 +27,6 @@ use sourceorigin_common::{
     events::{
         DomainEvent, EventContext, GrantEvent, PasskeyEvent, RecoveryEvent, RevocationReason,
     },
-    protocol::api::Passkey,
 };
 use sourceorigin_crypto::Secret;
 use sourceorigin_repository::{
@@ -244,76 +242,6 @@ pub(crate) struct EnrolledPasskey {
     pub(crate) created_at: DateTime<Utc>,
 }
 
-/// Where an undoable recovery stands, as `GET /account/recovery` names it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
-enum UndoableState {
-    /// Its link works.
-    Open,
-    /// Its link was used, and it has not settled.
-    Probation,
-}
-
-/// The account's recovery that can still be undone, as `GET /account/recovery`
-/// answers it.
-#[derive(Serialize)]
-pub(crate) struct RecoveryView {
-    /// The recovery, which undoing it names.
-    id: RecoveryId,
-    /// Whether its link works or was used.
-    state: UndoableState,
-    /// When it started.
-    started_at: DateTime<Utc>,
-    /// When its link stops working; `None` once used.
-    expires_at: Option<DateTime<Utc>>,
-    /// When its link enrolled a passkey; `None` while it works.
-    completed_at: Option<DateTime<Utc>>,
-    /// When its probation ends; `None` while its link works.
-    settles_at: Option<DateTime<Utc>>,
-    /// The passkey its link enrolled, while active. Pages name it by ID and
-    /// enrollment time, since a probation session can rename it.
-    passkey: Option<Passkey>,
-    /// The passkeys that may undo it: every active one but its own. None, and
-    /// only support can.
-    undo_with: Vec<Passkey>,
-}
-
-impl RecoveryView {
-    /// `notice`, naming the recovery's passkey `own`, if still active, and the
-    /// passkeys that may undo it, `undo_with`.
-    fn new(
-        notice: RecoveryNotice,
-        own: Option<StoredPasskey>,
-        undo_with: Vec<StoredPasskey>,
-    ) -> Self {
-        let (state, expires_at, completed_at, settles_at) = match notice.stage {
-            RecoveryStage::Open { expires_at } => {
-                (UndoableState::Open, Some(expires_at), None, None)
-            }
-            RecoveryStage::Probation {
-                completed_at,
-                settles_at,
-                ..
-            } => (
-                UndoableState::Probation,
-                None,
-                Some(completed_at),
-                Some(settles_at),
-            ),
-        };
-        Self {
-            id: notice.id,
-            state,
-            started_at: notice.started_at,
-            expires_at,
-            completed_at,
-            settles_at,
-            passkey: own.map(Passkey::from),
-            undo_with: undo_with.into_iter().map(Passkey::from).collect(),
-        }
-    }
-}
-
 impl RecoveryLinks {
     /// Links on `origin`, with tokens derived with `keys`.
     pub(crate) const fn new(origin: Origin, keys: LinkKeys) -> Self {
@@ -400,32 +328,6 @@ impl AccountService {
                 expires_at: recovery.expires_at,
             },
         })
-    }
-
-    /// The account's recovery that can still be undone, if any, and the passkeys
-    /// that may undo it.
-    pub(crate) async fn recovery(
-        &self,
-        owner: &Owner,
-    ) -> Result<Option<RecoveryView>, AccountError> {
-        let mut tx = self.database.begin().await?;
-        let view = match Self::undoable(&mut tx, owner.user()).await? {
-            Some(undoable) => Some(Self::view(&mut tx, &undoable).await?),
-            None => None,
-        };
-        tx.commit().await?;
-        Ok(view)
-    }
-
-    /// `undoable` as `GET /account/recovery` answers it, with the passkeys that may
-    /// undo it.
-    async fn view(
-        tx: &mut DatabaseTransaction<'_>,
-        undoable: &UndoableRecovery,
-    ) -> Result<RecoveryView, DatabaseError> {
-        let (own, undo_with) = Self::split(tx, undoable).await?;
-        let notice = undoable.notice(own.as_ref(), &undo_with);
-        Ok(RecoveryView::new(notice, own, undo_with))
     }
 
     /// The account's recovery that can still be undone, if any, as the account's

@@ -23,12 +23,11 @@ use crate::{
     security::{ApiError, CacheClass, Cached},
 };
 use axum::{
-    Json, Router,
-    body::Bytes,
-    extract::{DefaultBodyLimit, FromRef, FromRequest, Path, Query, Request, State},
+    Router,
+    extract::{Path, State},
     http::{HeaderValue, header},
     response::{IntoResponse, Response},
-    routing::{get, put},
+    routing::get,
 };
 use chrono::{DateTime, Utc};
 use encoding::Jpeg;
@@ -120,7 +119,7 @@ impl From<PictureError> for ApiError {
     }
 }
 
-/// The account's picture, as the account API and the CLI show it.
+/// The account's picture, as the CLI shows it.
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct PictureView {
     /// Its ID.
@@ -243,20 +242,12 @@ impl AccountService {
     }
 }
 
-/// Serves pictures at their URLs, and takes the owner's uploads through the
-/// account API. Viewing and removing the account's picture are shared settings,
-/// which [`AccountService`] serves.
+/// Serves pictures at their URLs. Setting, viewing and removing the account's
+/// picture are settings, which [`AccountService`] serves.
 #[derive(Clone)]
 pub(crate) struct PictureApplication {
     /// Accounts and their pictures.
     database: Database,
-}
-
-impl FromRef<PictureApplication> for Database {
-    /// Shares persistence with the session extractors.
-    fn from_ref(application: &PictureApplication) -> Self {
-        application.database.clone()
-    }
 }
 
 impl PictureApplication {
@@ -265,15 +256,10 @@ impl PictureApplication {
         Self { database }
     }
 
-    /// Returns the picture route and the upload route, with this application as
-    /// state. The upload's body limit is the upload's, not the API's.
+    /// Returns the picture route, with this application as state.
     pub(crate) fn routes(self) -> Router {
         Router::new()
             .route(routes::pictures::IMAGE, get(Self::serve))
-            .route(
-                routes::pictures::OWN,
-                put(Self::upload).layer(DefaultBodyLimit::max(MAX_UPLOAD_BYTES)),
-            )
             .with_state(self)
     }
 
@@ -295,37 +281,5 @@ impl PictureApplication {
             .ok_or_else(missing)?;
         let jpeg = [(header::CONTENT_TYPE, HeaderValue::from_static("image/jpeg"))];
         Ok(Cached(CacheClass::Immutable, (jpeg, image)).into_response())
-    }
-
-    /// Makes the raw body the owner's picture, keeping the square the query names,
-    /// or its centred one, and answers it as stored.
-    async fn upload(
-        State(app): State<Self>,
-        owner: Owner,
-        Query(crop): Query<CropFields>,
-        PictureUpload(turn, body): PictureUpload,
-    ) -> Result<Json<PictureView>, ApiError> {
-        let picture = AccountService::new(app.database.clone())
-            .set_picture(&owner, (turn, body.into()), crop.crop()?)
-            .await?;
-        Ok(Json(picture))
-    }
-}
-
-/// The body of an upload to the account API, read only once it holds the
-/// [`DecodeTurn`], under the route's body limit. Without a free turn, the upload
-/// is refused with `503` and `Retry-After`, its body unread. It is the handler's
-/// last extractor, so a request the owner's session refuses never takes the turn.
-struct PictureUpload(DecodeTurn, Bytes);
-
-impl<S: Send + Sync> FromRequest<S> for PictureUpload {
-    type Rejection = Response;
-
-    async fn from_request(request: Request, state: &S) -> Result<Self, Response> {
-        let turn = DecodeTurn::take().map_err(|error| ApiError::from(error).into_response())?;
-        let body = Bytes::from_request(request, state)
-            .await
-            .map_err(IntoResponse::into_response)?;
-        Ok(Self(turn, body))
     }
 }

@@ -123,7 +123,7 @@ impl SecurityFixture {
         };
         let mut router = Router::new();
         for path in [
-            "/account/passkeys",
+            "/account/passkeys/confirm/start",
             "/webauthn/authenticate/start",
             "/.well-known/openid-configuration",
             "/.well-known/oauth-authorization-server",

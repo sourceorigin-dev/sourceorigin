@@ -147,8 +147,7 @@ an API, it names the API and its identifier, and describes each of its scopes
 as the API's owner did. Users see the apps they consented to, or whose refresh
 grants still work, and remove an app's access, in
 [connected apps](../account/connected-apps.md). Removing it also ends its
-refresh grants and stops its outstanding codes working. The settings API serves
-them too (`GET /account/apps`, `DELETE /account/apps/{client_id}`). An administrator removes
+refresh grants and stops its outstanding codes working. An administrator removes
 one the same way from the account's Connected apps page on the dashboard, and an
 operator with `auth-service account <user> apps remove <client-id>`, each with a
 reason the owner sees in their history.

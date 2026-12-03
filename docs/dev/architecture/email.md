@@ -34,7 +34,7 @@ The schema holds the invariants itself:
 ## Operations
 
 The operations are on `AccountService` (`src/emails/mod.rs`). Adding and
-verifying are owner-only, through `EmailApplication`'s routes; listing, choosing
+verifying are owner-only, on the **Email addresses** settings tab; listing, choosing
 the primary and removing are shared settings that administrators and operators
 also run, with the same notices
 ([changing an account on its owner's behalf](surfaces.md#changing-an-account-on-its-owners-behalf)).

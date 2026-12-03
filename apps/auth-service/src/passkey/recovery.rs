@@ -7,8 +7,8 @@ use super::{
     ceremonies::{Ceremony, RecoveryCeremony, UndoCeremony},
     types::{AuthenticationFinish, RecoveryStart, RecoveryUndo, RegistrationFinish, UndoOutcome},
 };
-use crate::account::{AccountError, AccountService, Owner};
-use crate::recovery::{PROBATION, ProbationPasskey, RecoveryError, RecoveryView};
+use crate::account::{AccountError, AccountService};
+use crate::recovery::{PROBATION, ProbationPasskey, RecoveryError};
 use crate::security::{self, ApiError, Credential, RequestContext};
 use axum::{
     Json,
@@ -95,14 +95,6 @@ impl PasskeyApplication {
         )
         .await?;
         Ok(Self::signed_in(tx, &session).await?)
-    }
-
-    /// Describes the account's recovery that can still be undone, if any.
-    pub(super) async fn recovery(
-        State(app): State<Self>,
-        owner: Owner,
-    ) -> Result<Json<Option<RecoveryView>>, ApiError> {
-        Ok(Json(app.service().recovery(&owner).await?))
     }
 
     /// Starts undoing the recovery the undo page names, challenging every passkey

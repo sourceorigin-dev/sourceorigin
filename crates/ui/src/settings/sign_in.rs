@@ -45,8 +45,8 @@ pub enum SignInChange {
         /// The provider.
         provider: Provider,
     },
-    /// Shows that the passkey script just added a passkey, through the account API:
-    /// this changes nothing.
+    /// Shows that the passkey script just added a passkey, through its enrollment
+    /// ceremony: this changes nothing.
     Enrolled {},
 }
 

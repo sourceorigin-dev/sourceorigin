@@ -1,9 +1,23 @@
 //! Linking pending provider evidence to a confirmed account, and unlinking it.
 
 use super::*;
-use crate::account::{AccountError, AccountService};
+use crate::account::{AccountError, AccountService, Owner, Subject};
 
 impl TestApp {
+    /// The account operations over this fixture's database.
+    fn account(&self) -> AccountService {
+        AccountService::new(self.app.database.clone())
+    }
+
+    /// The owner of the session `cookie` names.
+    async fn owner(&self, cookie: &str) -> Owner {
+        self.account()
+            .owner(RequestContext::TEST, &Self::cookies(cookie))
+            .await
+            .expect("session lookup")
+            .expect("signed in")
+    }
+
     /// Links this browser's pending evidence, its `pending` headers, to the account
     /// of the session `cookie` names, as the sign-in page does.
     async fn link_pending(
@@ -11,25 +25,25 @@ impl TestApp {
         cookie: &str,
         pending: &HeaderMap,
     ) -> Result<String, AccountError> {
-        let account = AccountService::new(self.app.database.clone());
-        let owner = account
-            .owner(RequestContext::TEST, &Self::cookies(cookie))
-            .await
-            .expect("session lookup")
-            .expect("signed in");
-        account
+        let owner = self.owner(cookie).await;
+        self.account()
             .link_identity(&owner, &self.email, pending)
             .await
             .map(|(return_to, _)| return_to)
+    }
+
+    /// Unlinks GitHub from the account of the session `cookie` names, as the
+    /// sign-in methods page does.
+    async fn unlink(&self, cookie: &str) -> Result<(), AccountError> {
+        let subject = Subject::from(self.owner(cookie).await);
+        self.account()
+            .unlink_identity(&subject, Provider::GitHub)
+            .await
     }
 }
 
 /// Linking and unlinking require the intended account’s recent passkey confirmation;
 /// unlink frees the subject and preserves email.
-#[expect(
-    clippy::too_many_lines,
-    reason = "Keep one pending link from rejection through linking and unlinking together."
-)]
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn linking_requires_target_confirmation_and_unlink_releases_subject_without_changing_email() {
@@ -60,18 +74,14 @@ async fn linking_requires_target_confirmation_and_unlink_releases_subject_withou
             "an unconfirmed session cannot link: {refused:?}"
         );
     }
-    let router = test.routes();
-    let response = router
-        .clone()
-        .oneshot(TestApp::request(
-            Method::DELETE,
-            "/account/social-identities/github",
-            Some(&target_cookie),
-            &serde_json::json!({}),
-        ))
-        .await
-        .expect("unconfirmed rejection");
-    security::tests::assert_step_up_required(response).await;
+    let refused = test.unlink(&target_cookie).await;
+    assert!(
+        matches!(
+            refused,
+            Err(AccountError::Owner(SessionError::StepUpRequired { .. }))
+        ),
+        "an unconfirmed session cannot unlink: {refused:?}"
+    );
     test.app
         .database
         .sessions()
@@ -112,16 +122,7 @@ async fn linking_requires_target_confirmation_and_unlink_releases_subject_withou
             .expect("observation")
             .is_none()
     );
-    let response = router
-        .oneshot(TestApp::request(
-            Method::DELETE,
-            "/account/social-identities/github",
-            Some(&target_cookie),
-            &serde_json::json!({}),
-        ))
-        .await
-        .expect("unlink");
-    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+    test.unlink(&target_cookie).await.expect("unlink");
     assert!(
         test.app
             .database

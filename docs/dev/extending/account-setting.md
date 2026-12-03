@@ -2,13 +2,13 @@
 
 This guide adds a setting that an account's owner changes, and that support may
 change on their behalf, such as the display name or the profile picture. One
-`AccountService` operation serves every surface: the owner's settings page and
-account API, the admin dashboard and the `auth-service account` command.
+`AccountService` operation serves every surface: the owner's settings page, the
+admin dashboard and the `auth-service account` command.
 
 ## What you'll have at the end
 
-- An `AccountOperation` variant, which the owner's account API must serve and the
-  CLI must run: a match and a test fail until they do.
+- An `AccountOperation` variant, which the CLI must run: a match and a test fail
+  until it does.
 - An `AccountService` method that runs the same rules whoever acts, and records
   the change, with an administrator's reason, in the account's history.
 - The setting on the owner's settings page, on the account's dashboard page and
@@ -25,10 +25,10 @@ receive the account's email.
 
 - What both may do joins `AccountOperation`, and its method takes a `Viewer` to
   read or a `Subject` to change.
-- What only the owner may do, such as adding a passkey, takes an `Owner`, which
-  only the session cookie builds. It is no `AccountOperation`, so the CLI and the
-  dashboard have nothing to add: give it a route of its feature's application,
-  as setting the profile picture has in `PictureApplication`.
+- What only the owner may do, such as setting the profile picture, takes an
+  `Owner`, which only the session cookie builds. It is no `AccountOperation`, so
+  the CLI and the dashboard have nothing to add: the settings page's form runs
+  it.
 
 New tables or columns come first: [adding a migration](migration.md).
 
@@ -44,7 +44,7 @@ RemovePicture,
 
 The next steps fill in what this breaks:
 
-- the build, until the account API serves it in `AccountApplication::route`;
+- the build, until the `account` command names it in `AccountCommand::operation`;
 - the tests' build, until `AccountOperation::invocation` and
   `AccountOperation::read` name it;
 - the test `every_operation_has_its_command`, until an `account` command runs it.
@@ -89,19 +89,20 @@ into `ApiError`, which sets each refusal's status and message. A new module's
 error joins `AccountError` (`apps/auth-service/src/account/error.rs`) as a
 `#[from]` variant, with its arm in `From<AccountError> for ApiError`.
 
-## 3. Serve it on the account API
+## 3. Give a script its route, if one needs it
 
-Give it a path under `/account/` in `apps/auth-service/src/routes.rs`, then its
-arm in `AccountApplication::route`, and its handler in `impl AccountApplication`:
+The settings page's form runs the change, so a setting needs no JSON route. Add
+one only when a script on one of auth's pages must call it, as `passkey.js` runs
+the passkey ceremonies at `/account/passkeys/confirm/*` and
+`/account/passkeys/enroll/*`:
 
-```rust
-Op::RemovePicture => (pictures::OWN, delete(Self::remove_picture)),
-```
-
-The handler extracts `Viewer`, `Subject`, or `ConfirmedSubject` for a change that
-needs a recent passkey, which then answers `step_up_required` before reading the
-path or body. Methods on one path merge, here and with the owner-only methods of
-the same path.
+1. Name its path under `/account/` in `apps/auth-service/src/routes.rs`. The
+   security layer gives every path under `ACCOUNT_PREFIX` the account's rate
+   budget, and accepts it only from auth's origin with the CSRF header.
+2. Route it in its feature's application, such as `PasskeyApplication::routes`,
+   with a handler that extracts the `Owner` and calls the service method.
+3. Call it from the script with the `x-sourceorigin-csrf: 1` header, as
+   `Passkeys.#post` in `apps/auth-service/assets/passkey.js` does.
 
 ## 4. Add it to the settings page
 

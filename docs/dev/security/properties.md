@@ -36,8 +36,7 @@ detail.
   like other sensitive changes and is refused within 30 days of the last change,
   saying when it may change again. The handle chosen at signup has no cooldown,
   so it can be corrected at once. They change the display name too, which
-  grants nothing, so it needs only ordinary login and no cooldown
-  (`PATCH /account/profile` with `{"display_name": …}`). Either bumps the profile
+  grants nothing, so it needs only ordinary login and no cooldown. Either bumps the profile
   version, so relying parties refresh `preferred_username` or `name`.
   Display names and passkey names are trimmed on every surface, then must be 1–80
   characters with no control characters. A blank display name at signup becomes
