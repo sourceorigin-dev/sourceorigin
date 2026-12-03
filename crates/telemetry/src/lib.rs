@@ -8,7 +8,8 @@
 //!   trace, and each log line inside it carries its trace ID, on stderr and in
 //!   exported logs.
 //! - **HTTP servers:** [`HttpTelemetry`] gives each request of a router one server
-//!   span, an access log line and a `requests` row.
+//!   span, an access log line and a `requests` row, but a quiet route's, such as
+//!   a health probe's, which only logs.
 //! - **HTTP clients:** [`SendTraced::send_traced`] sends a `reqwest` request in a
 //!   client span.
 //! - **Analytics:** a [`signal!`] row, recorded with

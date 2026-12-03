@@ -75,3 +75,36 @@ async fn unmatched_requests_record_no_path() {
             .all(|text| !text.contains("alice") && !text.contains("secret"))
     );
 }
+
+/// A quiet route, such as a health probe, exports no span, neither its own nor
+/// those of what it runs, and no row, and its failure names no trace.
+#[tokio::test]
+async fn quiet_routes_export_no_span() {
+    let capture = Telemetry::capture("info");
+    let analytics = AnalyticsCapture::start();
+    let router = HttpTelemetry::default()
+        .quiet(&["/health"])
+        .wrap(Router::new().route(
+            "/health",
+            get(|| async {
+                tracing::info_span!("probe query").in_scope(|| StatusCode::SERVICE_UNAVAILABLE)
+            }),
+        ));
+    let response = router
+        .oneshot(
+            Request::builder()
+                .uri("/health")
+                .body(Body::empty())
+                .expect("request"),
+        )
+        .await
+        .expect("response");
+    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert!(
+        !response
+            .headers()
+            .contains_key(HttpTelemetry::TRACE_ID_HEADER)
+    );
+    assert!(capture.spans().is_empty(), "{:?}", capture.spans());
+    assert_eq!(analytics.rows("requests"), [] as [serde_json::Value; 0]);
+}
