@@ -212,7 +212,7 @@ For a leaked key, replace it at once instead:
    ```
 2. Deploy production's own release again, as
    [pick up a changed secret](deploying.md#pick-up-a-changed-secret-in-production)
-   describes. For staging, run `piquelctl --timeout 30m env deploy sourceorigin staging`.
+   describes. For staging, run `piquelctl --wait-timeout 30m env deploy sourceorigin staging`.
 
    Every refresh token, code and login in progress under the old key ends, so
    apps sign their users in again. During the rollout, each release refuses what
@@ -307,7 +307,7 @@ reads and changes the accounts and sessions auth stores.
    For `database-runtime-password`, regenerate that one instead.
 4. Deploy production's own release again, as
    [pick up a changed secret](deploying.md#pick-up-a-changed-secret-in-production)
-   describes. For staging, run `piquelctl --timeout 30m env deploy sourceorigin staging`.
+   describes. For staging, run `piquelctl --wait-timeout 30m env deploy sourceorigin staging`.
 
    For the superuser's password, PostgreSQL restarts with the new one before
    `migrate` runs. For the runtime role's, `migrate` sets the new one, and

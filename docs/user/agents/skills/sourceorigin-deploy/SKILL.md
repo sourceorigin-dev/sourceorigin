@@ -134,8 +134,8 @@ could forge its users' sessions.
 ## 4. Deploy
 
 ```console
-piquelctl --timeout 5m env deploy <app> staging
-piquelctl --timeout 5m env deploy <app> production
+piquelctl env deploy <app> staging
+piquelctl env deploy <app> production
 ```
 
 A deployment that mounts a secret with no value fails with `secret_missing`,

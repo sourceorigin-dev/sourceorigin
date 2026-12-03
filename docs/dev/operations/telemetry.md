@@ -73,7 +73,7 @@ Once, after `infra/telemetry.toml` is on `main`:
 1. Save the manifest and deploy it:
 
    ```sh
-   piquelctl --timeout 30m app apply --file infra/telemetry.toml --deploy --yes
+   piquelctl --wait-timeout 30m app apply --file infra/telemetry.toml --deploy --yes
    ```
 
 2. Create its webhook's secret, and print its payload URL:

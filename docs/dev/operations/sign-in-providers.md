@@ -49,7 +49,7 @@ another provider, see
    piquelctl app secret sourceorigin set github-production --stdin --environments production --no-previews
    ```
 
-3. Deploy the environment: `piquelctl --timeout 30m env deploy sourceorigin staging`
+3. Deploy the environment: `piquelctl --wait-timeout 30m env deploy sourceorigin staging`
    for staging, or [production's own release again](deploying.md#pick-up-a-changed-secret-in-production)
    for production. Auth reads and checks the secret at startup only.
 4. Sign in with the provider on the environment, to check the new secret works.

@@ -50,7 +50,7 @@ On failure, the exit code says what happened:
 | --- | --- | --- |
 | 2 | Invalid command or manifest | Fix it; retrying won't help |
 | 3 | Superseded by a newer deployment, or preview limit reached | Wait for the newer one; on the limit, ask the user which preview to delete |
-| 4 | Timed out or daemon unreachable | The deployment continues: `piquelctl --timeout 15m preview wait sourceorigin "$(git branch --show-current)" --ready routes` |
+| 4 | Timed out or daemon unreachable | The deployment continues: `piquelctl preview wait sourceorigin "$(git branch --show-current)" --ready routes` |
 | 5 | Deployment failed | Read the error, then the logs below; fix, deploy again |
 
 Permission errors mean the credentials lack `previews:deploy` or
