@@ -312,8 +312,9 @@ impl<X: Clone + Send + Sync + 'static> Bearer<X> {
     }
 }
 
-/// A validated access token. Rejects with 401 when none was sent, or when it is
-/// invalid.
+/// A validated access token. Rejects with 401 when none was sent or it is
+/// invalid, 400 when `Authorization` is malformed, and 503 when signing keys
+/// cannot be fetched.
 ///
 /// ```no_run
 /// use sourceorigin_auth::axum::Authenticated;
