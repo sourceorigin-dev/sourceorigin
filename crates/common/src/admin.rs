@@ -444,8 +444,8 @@ pub struct Client {
     /// When a token was last issued to it, to within an hour.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_used_at: Option<DateTime<Utc>>,
-    /// When an operator suspended it: it stays disabled, and its owner cannot
-    /// enable it.
+    /// When an administrator or operator suspended it: it stays disabled, and
+    /// its owner cannot enable it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub suspended_at: Option<DateTime<Utc>>,
     /// When it was deleted. It stays listed, disabled, so its ID is never reused.
@@ -808,7 +808,7 @@ pub struct AnnouncementEmails {
     pub succeeded: u64,
     /// Refused for good, or past their retries.
     pub failed: u64,
-    /// Cancelled by an operator.
+    /// Cancelled by an administrator or operator.
     pub cancelled: u64,
 }
 
@@ -1029,12 +1029,13 @@ crate::str_enum! {
         Succeeded = "succeeded",
         /// A permanent error, or retryable errors past the channel's maximum age.
         Failed = "failed",
-        /// An operator cancelled it.
+        /// An administrator or operator cancelled it.
         Cancelled = "cancelled",
     }
 }
 
-/// A delivery as operators list it, without its recipient or payload.
+/// A delivery as the dashboard and the CLI list it, without its recipient or
+/// payload.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DeliverySummary {
     /// Delivery identifier.
@@ -1058,7 +1059,8 @@ pub struct DeliverySummary {
 }
 
 impl DeliverySummary {
-    /// Whether an operator may attempt it again: once it failed or was cancelled.
+    /// Whether an administrator or operator may attempt it again: once it failed
+    /// or was cancelled.
     #[must_use]
     pub const fn retryable(&self) -> bool {
         matches!(
@@ -1067,7 +1069,8 @@ impl DeliverySummary {
         )
     }
 
-    /// Whether an operator may cancel it: while pending or failed.
+    /// Whether an administrator or operator may cancel it: while pending or
+    /// failed.
     #[must_use]
     pub const fn cancellable(&self) -> bool {
         matches!(
@@ -1118,8 +1121,8 @@ pub struct SigningKey {
     pub retired_at: Option<DateTime<Utc>>,
 }
 
-/// A handle an administrator reserved: nobody takes it, or a look-alike, until an
-/// administrator gives it to an account or removes it from the list.
+/// A handle an administrator or operator reserved: nobody takes it, or a
+/// look-alike, until one gives it to an account or removes it from the list.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReservedHandle {
     /// The reserved handle.
@@ -1130,9 +1133,9 @@ pub struct ReservedHandle {
     pub reserved_at: DateTime<Utc>,
 }
 
-/// A handle no account holds, but that is kept from others until an operator
-/// releases it: one an account held before, which only it may claim again, or a
-/// purged account's last one.
+/// A handle no account holds, but that is kept from others until an
+/// administrator or operator releases it: one an account held before, which
+/// only it may claim again, or a purged account's last one.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReleasedHandle {
     /// The handle.
