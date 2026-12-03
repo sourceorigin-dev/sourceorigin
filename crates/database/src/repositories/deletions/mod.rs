@@ -266,8 +266,10 @@ impl AccountDeletionRepository<'_> {
     ///
     /// # Errors
     ///
-    /// Returns [`DatabaseError`] if a statement fails.
+    /// Returns [`DatabaseError::OutsideTransaction`] outside a transaction, or
+    /// another [`DatabaseError`] if a statement fails.
     pub async fn purge(&mut self, user_id: UserId) -> Result<bool, DatabaseError> {
+        self.executor.require_transaction()?;
         let id = user_id.as_uuid();
         macro_rules! delete {
             ($($statement:literal,)+) => {

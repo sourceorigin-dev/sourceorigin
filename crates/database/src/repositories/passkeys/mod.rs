@@ -201,11 +201,13 @@ impl PasskeyRepository<'_> {
     ///
     /// # Errors
     ///
-    /// Returns [`DatabaseError`] if the query fails or the row is invalid.
+    /// Returns [`DatabaseError::OutsideTransaction`] outside a transaction, or
+    /// another [`DatabaseError`] if the query fails or the row is invalid.
     pub async fn find_active_by_credential_id_for_update(
         &mut self,
         credential_id: &[u8],
     ) -> Result<Option<StoredPasskey>, DatabaseError> {
+        self.executor.require_transaction()?;
         run!(
             self,
             fetch_optional,

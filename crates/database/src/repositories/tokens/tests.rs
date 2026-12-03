@@ -5,7 +5,7 @@ use super::{
     InsertRefreshFamily, InsertRefreshToken, RefreshOutcome, RefreshRedemption,
     RefreshRedemptionError, RefreshSuccessor,
 };
-use crate::repositories::{OidcRepository, SessionRepository, TokenRepository, UserRepository};
+use crate::repositories::{SessionRepository, TokenRepository, UserRepository};
 use crate::{
     CodeRedemptionError, DatabaseTransaction, InsertSession, SessionAuthentication, SessionScope,
 };
@@ -573,18 +573,19 @@ async fn code_replay_by_another_client_revokes_nothing() {
     let pool = Database::test_pool().await;
     let client = client(&pool).await;
     let grant = Grant::new(&pool, &client).await;
-    let mut oidc = OidcRepository::from_pool(&pool);
-    oidc.consume_code(
-        grant.code,
-        std::slice::from_ref(&grant.code_digest),
-        &client,
-    )
-    .await
-    .expect("first redemption");
-    let (token, digest) = grant
-        .family(&mut TokenRepository::from_pool(&pool), &client)
-        .await;
-    let result = oidc
+    let mut redemption = DatabaseTransaction::new(pool.begin().await.expect("redemption"));
+    redemption
+        .oidc()
+        .consume_code(
+            grant.code,
+            std::slice::from_ref(&grant.code_digest),
+            &client,
+        )
+        .await
+        .expect("first redemption");
+    let (token, digest) = grant.family(&mut redemption.tokens(), &client).await;
+    let result = redemption
+        .oidc()
         .consume_code(
             grant.code,
             std::slice::from_ref(&grant.code_digest),
@@ -595,6 +596,7 @@ async fn code_replay_by_another_client_revokes_nothing() {
         matches!(result, Err(CodeRedemptionError::Invalid)),
         "{result:?}"
     );
+    redemption.commit().await.expect("commit redemption");
     let mut rotation = pool.begin().await.expect("rotation transaction");
     TokenRepository::from_transaction(&mut rotation)
         .redeem_refresh(

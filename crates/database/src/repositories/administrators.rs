@@ -84,8 +84,10 @@ impl AdministratorRepository<'_> {
     ///
     /// # Errors
     ///
-    /// Returns [`DatabaseError`] if the query fails.
+    /// Returns [`DatabaseError::OutsideTransaction`] outside a transaction, or
+    /// another [`DatabaseError`] if the query fails.
     pub async fn contains_for_share(&mut self, user_id: UserId) -> Result<bool, DatabaseError> {
+        self.executor.require_transaction()?;
         Ok(run!(
             self,
             fetch_optional,
@@ -132,8 +134,10 @@ impl AdministratorRepository<'_> {
     ///
     /// # Errors
     ///
-    /// Returns [`DatabaseError`] if the query fails.
+    /// Returns [`DatabaseError::OutsideTransaction`] outside a transaction, or
+    /// another [`DatabaseError`] if the query fails.
     pub async fn active(&mut self) -> Result<Vec<UserId>, DatabaseError> {
+        self.executor.require_transaction()?;
         run!(
             self,
             fetch_all,

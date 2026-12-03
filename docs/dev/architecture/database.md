@@ -86,6 +86,13 @@ User, session and credential locks serialize security-sensitive changes. Acquire
 account locks before session and credential locks. Credentials are rechecked under lock before authentication
 updates; a ceremony snapshot cannot override newer counters or revocation.
 
+A lock that a later statement relies on lasts only in a transaction. On the
+pool or an `ExclusiveConnection`, each statement commits alone, and its locks
+end with it. So every repository method that takes such a lock, a row lock or a
+transaction-scoped advisory lock, refuses with `DatabaseError::OutsideTransaction`
+before its first query. A statement that takes the row locks it needs and uses
+them itself, such as cleanup's `FOR UPDATE SKIP LOCKED` batches, runs anywhere.
+
 Important invariants:
 
 - Opaque browser tokens and invitation/OAuth lookup secrets are stored as digests.
