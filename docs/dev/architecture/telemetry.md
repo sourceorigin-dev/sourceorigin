@@ -73,6 +73,8 @@ spent its time. Queries through `run!` inside a trace and calls through
 `send_traced` already get one. Name it with a fixed string, and record what it acted on as fields:
 
 ```rust
+use tracing::Instrument;
+
 let span = tracing::info_span!("rewrap signing key", key.id = %key.id);
 rewrap(&key).instrument(span).await?;
 ```
@@ -90,10 +92,11 @@ async fn rewrap(key: &SigningKey) -> Result<(), KeyError> {
 Without `skip_all`, `#[instrument]` records each argument it doesn't skip, which
 can hold a secret its name doesn't show (see
 [what never goes in telemetry](#what-never-goes-in-telemetry)). A span is a child
-of whichever span is current where it starts, such as a request's. Outside any,
-it starts a trace of its own. Give a span `parent: None` only when it is a unit
-of work that is a trace of its own wherever it starts, as each job run and
-delivery attempt is.
+of whichever span is current where it is created, such as a request's. Created
+outside any, it starts a trace of its own. Give a span `parent: None`
+(`parent = None` in `#[instrument]`) only when it is a unit of work that is a
+trace of its own wherever it is created, as each job run and delivery attempt
+is.
 
 **A count derived from an event:** a query over the `events` table, which
 `Committed::publish` in `crates/database/src/telemetry.rs` fills after each
