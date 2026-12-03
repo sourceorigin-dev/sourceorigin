@@ -5,7 +5,8 @@
 //! An approval signs the device in, in a session of its own.
 
 use super::{
-    GrantType, OAuthCode, OAuthError, OidcApplication, OpaqueToken, Reject, Scopes, TokenPrefix,
+    AuthorizationStep, GrantType, OAuthCode, OAuthError, OidcApplication, OpaqueToken, Reject,
+    Scopes, TokenPrefix,
     policy::ClientPolicy,
     token::{ACCOUNT_DISABLED, CONSENT_WITHDRAWN, SESSION_ENDED, TokenGrant},
 };
@@ -22,7 +23,7 @@ use chrono::{DateTime, Duration, Utc};
 use serde::Deserialize;
 use sourceorigin_common::{
     ClientId, Handle, SessionId, TokenId, UserId,
-    admin::GrantedResource,
+    admin::{AuthorizationStepKind, GrantedResource},
     events::DomainEvent,
     protocol::oauth::{DeviceAuthorization, TokenResponse},
 };
@@ -182,6 +183,16 @@ pub(crate) enum DeviceDecision {
     Deny,
 }
 
+impl DeviceDecision {
+    /// The step of signing in to its app this decision counts as.
+    const fn step(self) -> AuthorizationStepKind {
+        match self {
+            Self::Approve => AuthorizationStepKind::Authorized,
+            Self::Deny => AuthorizationStepKind::Denied,
+        }
+    }
+}
+
 /// What looking a user code up found.
 pub(crate) enum DeviceLookup<T> {
     /// The device authorization it names, which waits for a decision.
@@ -206,10 +217,12 @@ impl<T> DeviceLookup<T> {
 
 impl OidcApplication {
     /// Starts a device authorization for an authenticated client registered for
-    /// the device grant: stores it, and answers its two codes, the page where the
-    /// user types theirs and how often the device may poll.
+    /// the device grant: stores it, counts it as `requested`, and answers its
+    /// two codes, the page where the user types theirs and how often the device
+    /// may poll.
     pub(super) async fn authorize_device(
         State(app): State<Self>,
+        context: RequestContext,
         headers: HeaderMap,
         form: Result<Form<DeviceAuthorizationForm>, FormRejection>,
     ) -> Result<Json<DeviceAuthorization>, OAuthError> {
@@ -235,6 +248,12 @@ impl OidcApplication {
             expires_at: Utc::now() + Duration::seconds(DEVICE_CODE_SECONDS.into()),
         };
         let user_code = app.store_device_authorization(&mut authorization).await?;
+        let consent = AuthorizationStep::consent(&app.database, &context, None, false).await;
+        AuthorizationStep::count(
+            consent,
+            &authorization.client_id,
+            AuthorizationStepKind::Requested,
+        );
         let page = DeviceCodeQuery::default();
         let complete = DeviceCodeQuery {
             user_code: Some(user_code.to_string()),
@@ -275,8 +294,9 @@ impl OidcApplication {
     }
 
     /// The device authorization waiting under `code`, as the device page shows it
-    /// to the browser's signed-in account for a decision. The lookup counts in the
-    /// browser's budget, whatever it finds.
+    /// to the browser's signed-in account for a decision, counted as its app's
+    /// `consent` step. The lookup counts in the browser's budget, whatever it
+    /// finds.
     pub(crate) async fn device_request(
         &self,
         context: RequestContext,
@@ -309,6 +329,10 @@ impl OidcApplication {
             .await?
             .ok_or(SessionError::Missing)?;
         let resource = self.granted(&pending.audience, &pending.scopes).await?;
+        let consent =
+            AuthorizationStep::consent(&self.database, &context, Some(session.user_id), false)
+                .await;
+        AuthorizationStep::count(consent, &pending.client_id, AuthorizationStepKind::Consent);
         Ok(DeviceLookup::Found(DeviceRequest {
             client: pending.client_display_name,
             registered_by,
@@ -322,8 +346,9 @@ impl OidcApplication {
     /// Records the decision of the browser's signed-in account on the device
     /// authorization waiting under `code`, and returns its client's name. An
     /// approval saves the consent and creates the device's own session, whose
-    /// tokens the device's next poll collects. The lookup counts in the browser's
-    /// budget, whatever it finds.
+    /// tokens the device's next poll collects. Once it commits, the decision
+    /// counts as its app's `authorized` or `denied` step. The lookup counts in
+    /// the browser's budget, whatever it finds.
     ///
     /// It locks the account and the session first, as the consent page does, so
     /// no decision commits after its session ended. An approval then share-locks
@@ -341,6 +366,9 @@ impl OidcApplication {
             return Ok(DeviceLookup::Throttled);
         }
         let digests = self.digest_keys.accepted(&code.secret());
+        let consent =
+            AuthorizationStep::consent(&self.database, &context, Some(session.user_id), false)
+                .await;
         let mut tx = self.database.begin().await?;
         let session = Session::lock(&mut tx, &session).await?;
         let Some(pending) = tx
@@ -350,6 +378,8 @@ impl OidcApplication {
         else {
             return Ok(DeviceLookup::Unknown);
         };
+        let (client, step) = (pending.client_id.clone(), decision.step());
+        tx.after_commit(move || AuthorizationStep::count(consent, &client, step));
         match decision {
             DeviceDecision::Deny => tx.oidc().deny_device_authorization(pending.id).await?,
             DeviceDecision::Approve => {

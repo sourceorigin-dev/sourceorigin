@@ -2,8 +2,9 @@
 
 use crate::{
     GracePeriod,
+    account::AccountService,
     charted::DAY,
-    clients::{AppInsights, DayOfStep, Floored, Noise},
+    clients::{AppInsights, ClientSettings, DayOfStep, Floored, NewClient, Noise},
     config::AuthConfig,
     routes::page::developers::{
         self, APP, APP_INSIGHTS, APP_SECRETS, APP_SETTINGS, HOME, NEW, RESOURCES,
@@ -23,6 +24,7 @@ use sourceorigin_common::{
     clients::ClientKind,
     protocol::oauth::{GrantType, Scope},
 };
+use sourceorigin_repository::Database;
 use sourceorigin_telemetry::analytics::Store;
 use sourceorigin_ui::{
     AppChange, AppSettingsState, Checkbox, ClientDraft, Grace, Lines, MISSING, NewAppChange, Query,
@@ -747,10 +749,83 @@ async fn insights_chart_an_apps_own_analytics_floored() {
     }
     let tokens = format!(r#"<th scope="row">{day}</th><td>3</td><td>0</td>"#);
     assert!(page.contains(&tokens), "{tokens} in {page}");
+    assert!(!page.contains("Tokens for your app itself"), "{page}");
     assert!(
         !page.contains("About 50") && !page.contains("About 55"),
         "{page}"
     );
+}
+
+/// An app's Insights count a device's tokens as sign-ins, and chart the tokens
+/// an app registered to get them got for itself apart, from its first day, and
+/// as long as the 30 days hold some once it no longer is.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL and TEST_ANALYTICS_URL: run `just db test`"]
+async fn insights_count_device_tokens_as_sign_ins_and_own_tokens_apart() {
+    let owner = Store::test();
+    let reader = owner.as_user("insights_tokens_reader", "reader-password");
+    owner
+        .migrate(crate::cli::ANALYTICS_TABLES, None, Some(&reader))
+        .await
+        .expect("migrated");
+    let mut config = AuthConfig::test(&AUTH_ORIGIN.parse().expect("auth origin"));
+    config.analytics = Some(reader);
+    let database = Replicas::database().await;
+    let browser = Browser::new_account(&database).await;
+    let app = own_tokens_app(&browser, &database).await;
+    let fresh = own_tokens_app(&browser, &database).await;
+    let former = browser
+        .register_app(&database, ClientKind::Public, "https://former.example")
+        .await;
+    let until = AppInsights::until(Utc::now());
+    let noon = chrono::DateTime::from_timestamp(until - DAY / 2, 0).expect("a day");
+    for (client, grant, count) in [
+        (&app, GrantType::AuthorizationCode, 3),
+        (&app, GrantType::DeviceCode, 2),
+        (&app, GrantType::ClientCredentials, 4),
+        (&former, GrantType::ClientCredentials, 1),
+    ] {
+        let row = serde_json::json!({"grant_type": grant.as_str(), "client": client.as_str(),
+            "id_token": false, "refresh_token": false});
+        seed(&owner, noon, "tokens_issued", count, row).await;
+    }
+    let replicas = Replicas::of(&config).await;
+    let insights = developers::of(APP_INSIGHTS, &app);
+    let page = html(browser.visit(&replicas.a, &insights).await).await;
+    if AppInsights::until(Utc::now()) != until {
+        return;
+    }
+    let day = noon.format("%b %-d");
+    assert!(page.contains("Tokens for your app itself"), "{page}");
+    for row in [
+        format!(r#"<th scope="row">{day}</th><td>5</td><td>0</td></tr>"#),
+        format!(r#"<th scope="row">{day}</th><td>4</td></tr>"#),
+    ] {
+        assert!(page.contains(&row), "{row} in {page}");
+    }
+    for (app, count) in [(former, 1), (fresh, 0)] {
+        let insights = developers::of(APP_INSIGHTS, &app);
+        let page = html(browser.visit(&replicas.a, &insights).await).await;
+        let own = format!(r#"<th scope="row">{day}</th><td>{count}</td></tr>"#);
+        assert!(page.contains("Tokens for your app itself"), "{page}");
+        assert!(page.contains(&own), "{own} in {page}");
+    }
+}
+
+/// Registers a confidential app for `browser`'s account that also gets tokens
+/// for itself, and returns its ID.
+async fn own_tokens_app(browser: &Browser, database: &Database) -> ClientId {
+    let mut settings = ClientSettings::test("https://insights.example");
+    settings.grant_types.push(GrantType::ClientCredentials);
+    let new = NewClient {
+        kind: ClientKind::Confidential,
+        settings,
+    };
+    let (app, _) = AccountService::new(database.clone())
+        .create_client(&browser.owner(database).await, new)
+        .await
+        .expect("app registered");
+    app.id
 }
 
 /// When ClickHouse refuses auth's reader, an app's Insights say they couldn't

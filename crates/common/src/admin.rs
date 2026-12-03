@@ -1150,15 +1150,17 @@ crate::str_enum! {
     /// How far a sign-in to an app got, as the `authorization_steps` analytics
     /// table counts it, in the order a sign-in passes the steps.
     pub enum AuthorizationStepKind {
-        /// The app sent the browser here, or started a sign-in on its own page.
+        /// The app sent the browser here, started a sign-in on its own page, or
+        /// a device of it asked for a code.
         Requested = "requested",
         /// Auth sent the browser to the sign-in page.
         SignIn = "sign_in",
-        /// Auth sent the browser to the consent page.
+        /// Auth sent the browser to the consent page, or showed the person what
+        /// a device asks.
         Consent = "consent",
-        /// The app got its code.
+        /// The app got its code, or the person approved its device.
         Authorized = "authorized",
-        /// The person declined.
+        /// The person declined, on the consent page or for a device.
         Denied = "denied",
         /// One a newer or older release counts, which this one doesn't know:
         /// only read, never recorded.

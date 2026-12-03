@@ -537,10 +537,14 @@ pub struct InsightsReport {
     pub steps: Vec<(AuthorizationStepKind, Option<f64>)>,
     /// The days, labelled `Nov 24`.
     pub days: Vec<String>,
-    /// Tokens issued exchanging a sign-in's code, per day.
-    pub exchanged: Vec<f64>,
+    /// Tokens issued for a sign-in, a browser's code exchanged or a device's
+    /// redeemed, per day.
+    pub signed_in: Vec<f64>,
     /// Tokens issued refreshing a sign-in, per day.
     pub refreshed: Vec<f64>,
+    /// Tokens the app got for itself, per day, when it is registered to get
+    /// them or got some in these days.
+    pub own: Option<Vec<f64>>,
 }
 
 /// An app's Insights: how far sign-ins to it got, and the tokens it was issued,
@@ -595,9 +599,9 @@ async fn insights_report(
             <header><h2 id="funnel-heading">"How far sign-ins get"</h2></header>
             <div class="body">
                 <p class="help">
-                    "Each time your app sent someone to sign in, they were sent on to the sign-in or consent page, and the sign-in ended. "
+                    "Each time your app sent someone to sign in, they were sent on to the sign-in or consent page, and the sign-in ended. A device running your app counts each code it asks for, then the consent page each time its person looks the code up, and never the sign-in page, since its person signs in before typing the code. "
                     (format!("Counts are of steps, not people, and approximate: each day's is moved by a small secret amount, then rounded down to a multiple of {floor}, so a day's few sign-ins don't show exactly. "))
-                    "Sign-ins from a browser that sends Global Privacy Control, and devices signing in with a code, aren't counted. People who left usage statistics count only until they sign in, so some sign-ins that seem to stop at the sign-in page went on."
+                    "Sign-ins from a browser that sends Global Privacy Control aren't counted, beyond a device's request for a code. People who left usage statistics count only until they sign in, so some sign-ins that seem to stop at the sign-in page, or a device's at its request, went on."
                 </p>
                 if none {
                     <p class="empty">(format!("Nothing to show yet: counts appear from about {floor}."))</p>
@@ -608,18 +612,32 @@ async fn insights_report(
         <section class="card" aria-labelledby="tokens-heading">
             <header><h2 id="tokens-heading">"Tokens issued"</h2></header>
             <div class="body">
-                <p class="help">"Each token response your app received for a sign-in's code or a refresh, exactly, as your app receives them itself. Tokens for a device's code, or for your app itself, aren't charted."</p>
+                <p class="help">"Each token response your app received for a sign-in, when it exchanged a code or a device redeemed its own, or for a refresh, exactly, as your app receives them itself."</p>
                 line_chart(
                     caption: "Tokens issued per day",
                     labels: &report.days,
                     series: vec![
-                        Series { name: "Code exchanges", values: report.exchanged.clone() },
+                        Series { name: "Sign-ins", values: report.signed_in.clone() },
                         Series { name: "Refreshes", values: report.refreshed.clone() },
                     ],
                     every: 7,
                 )
             </div>
         </section>
+        if let Some(own) = &report.own {
+            <section class="card" aria-labelledby="own-tokens-heading">
+                <header><h2 id="own-tokens-heading">"Tokens for your app itself"</h2></header>
+                <div class="body">
+                    <p class="help">"Each token your app got with its own credentials, for itself rather than for someone signed in, exactly."</p>
+                    line_chart(
+                        caption: "Tokens your app got for itself per day",
+                        labels: &report.days,
+                        series: vec![Series { name: "Own tokens", values: own.clone() }],
+                        every: 7,
+                    )
+                </div>
+            </section>
+        }
     })
 }
 

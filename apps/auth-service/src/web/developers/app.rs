@@ -5,7 +5,7 @@
 use crate::{
     account::{AccountError, Owner},
     charted::Period,
-    clients::{AppInsights, ClientPatch, ClientSettings, FLOOR, Floored},
+    clients::{AppInsights, ClientPatch, ClientSettings, DayOfTokens, FLOOR, Floored},
     routes::{
         oidc::DISCOVERY,
         page::developers::{self, APP, APP_INSIGHTS, APP_SECRETS, APP_SETTINGS, HOME},
@@ -16,7 +16,7 @@ use crate::{
     },
 };
 use chrono::Utc;
-use sourceorigin_common::{ErrorChain, clients::ClientKind};
+use sourceorigin_common::{ErrorChain, clients::ClientKind, protocol::oauth::GrantType};
 use sourceorigin_ui::{
     AppChange, AppSettingsState, AppTab, Charted, Checkbox, ClientRow, Connection, InsightsReport,
     Messages, Notice, Revealed, SecretRow, SecretsChange, SecretsState, Section, Title,
@@ -93,7 +93,14 @@ impl AccountPage for Insights {
         let page = match &web.analytics {
             None => Charted::Off,
             Some(analytics) => match app.insights(analytics, &web.noise).await {
-                Ok(insights) => Charted::Shown(Self::report(insights)),
+                Ok(insights) => {
+                    let own = app
+                        .client()
+                        .grant_types
+                        .contains(&GrantType::ClientCredentials)
+                        || insights.tokens.iter().any(|day| day.own > 0);
+                    Charted::Shown(Self::report(insights, own))
+                }
                 Err(error) => {
                     tracing::warn!(error = %ErrorChain(&error), "an app's insights could not be read");
                     Charted::Unavailable
@@ -114,8 +121,11 @@ impl AccountPage for Insights {
 }
 
 impl Insights {
-    /// The page's rows of `insights`.
-    fn report(insights: AppInsights) -> InsightsReport {
+    /// The page's rows of `insights`, with the tokens the app got for itself
+    /// when `own`: when it is registered to get them, or got some in these
+    /// days.
+    fn report(insights: AppInsights, own: bool) -> InsightsReport {
+        let tokens = &insights.tokens;
         InsightsReport {
             steps: insights
                 .steps
@@ -128,22 +138,16 @@ impl Insights {
                     (step, shown)
                 })
                 .collect(),
-            days: insights
-                .tokens
-                .iter()
-                .map(|tokens| tokens.label("%b %-d"))
-                .collect(),
-            exchanged: insights
-                .tokens
-                .iter()
-                .map(|tokens| f64::from(tokens.exchanged))
-                .collect(),
-            refreshed: insights
-                .tokens
-                .iter()
-                .map(|tokens| f64::from(tokens.refreshed))
-                .collect(),
+            days: tokens.iter().map(|day| day.label("%b %-d")).collect(),
+            signed_in: Self::per_day(tokens, |day| day.signed_in),
+            refreshed: Self::per_day(tokens, |day| day.refreshed),
+            own: own.then(|| Self::per_day(tokens, |day| day.own)),
         }
+    }
+
+    /// Each of `tokens`' days' count that `count` picks.
+    fn per_day(tokens: &[DayOfTokens], count: impl Fn(&DayOfTokens) -> u32) -> Vec<f64> {
+        tokens.iter().map(|day| f64::from(count(day))).collect()
     }
 }
 

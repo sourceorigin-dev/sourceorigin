@@ -204,7 +204,7 @@ struct Line<'a> {
 }
 
 /// A line per series over `labels`, labelling every `every`th on the axis,
-/// with a legend, and a marker at each line's end.
+/// with a legend when there are several, and a marker at each line's end.
 #[component]
 pub async fn line_chart<'a>(
     /// What the chart shows, for screen readers and the table.
@@ -251,11 +251,13 @@ pub async fn line_chart<'a>(
         .collect();
     Ok(view! {
         <figure class="chart">
-            <ul class="legend">
-                for line in &lines {
-                    <li><span class=(format!("key {}", line.class))></span>(line.name)</li>
-                }
-            </ul>
+            if lines.len() > 1 {
+                <ul class="legend">
+                    for line in &lines {
+                        <li><span class=(format!("key {}", line.class))></span>(line.name)</li>
+                    }
+                </ul>
+            }
             <div class="chart-frame" tabindex="0">
                 <svg viewBox=(format!("0 0 {WIDTH} {HEIGHT}")) role="img" aria-label=(caption)>
                     value_axis(scale: &scale)

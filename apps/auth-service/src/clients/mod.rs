@@ -29,7 +29,7 @@ mod insights;
 mod owned;
 #[cfg(test)]
 pub(crate) use insights::DayOfStep;
-pub(crate) use insights::{AppInsights, FLOOR, Floored, Noise};
+pub(crate) use insights::{AppInsights, DayOfTokens, FLOOR, Floored, Noise};
 pub(crate) use owned::{
     ClientPatch, ClientSettings, InvalidSetting, NewClient, OperatorSettings, OwnedClient,
     OwnedClientError, OwnedClientView,

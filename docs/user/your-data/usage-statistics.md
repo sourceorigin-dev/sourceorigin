@@ -16,9 +16,9 @@ who you are. You can leave yours out at any time.
   counted for the app, so its developer can see where people stop, on its
   [Insights](../apps/insights.md) tab, as approximate counts: each day's is
   moved by a small secret amount and rounded down to fives, so a day's few
-  sign-ins don't show exactly. An app checking in the background whether you
-  are still signed in counts nothing, and neither does signing in a device
-  with a code.
+  sign-ins don't show exactly. Signing in a device with a code counts the
+  same way. An app checking in the background whether you are still signed in
+  counts nothing.
 
 Each count holds only that kind, and the day it happened, not the time. It
 doesn't hold your account, your name, your email address or your IP address.
@@ -47,6 +47,9 @@ turned on".
 
 Before you sign in, SourceOrigin can't know it's you, so the first steps of a
 sign-in to an app are counted unless your browser sends Global Privacy Control.
+When you sign in a device with a code, the device's own request for that code
+is counted whatever your settings say, since it comes from the device, not
+from you.
 
 ## Global Privacy Control
 
