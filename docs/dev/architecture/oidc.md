@@ -209,8 +209,9 @@ Tokens are signed with the current key set ([keys](keys.md)). The access token
 (`at+jwt`) is for the request's audience; an ID token is issued when the scopes
 include `openid`, with the request's nonce. Both last five minutes
 (`ACCESS_TOKEN_SECONDS`) and report the code's authentication, not the
-session's current one. `sourceorigin.auth.tokens.issued{grant_type, token_type}` counts
-them once the transaction commits.
+session's current one. Once the transaction commits, each response is a
+`tokens_issued` [analytics](analytics.md) row, with its grant type, its client
+and the tokens it carried.
 
 ### Client credentials
 
@@ -220,9 +221,9 @@ resource's owner may admit a client and so change which would be its only
 one. It gets the scopes of it the
 client was granted. It reads the client again, its row share-locked until the
 token is signed (`ClientPolicy::share`), so a change to the client or to its
-access waits for the token, or is seen by it. Nothing is stored or recorded:
-the grant is the client's access to the resource, which granting it recorded. The counter above counts the tokens, by `grant_type`; a client or a
-resource can't be a label.
+access waits for the token, or is seen by it. Nothing is stored and no event is
+recorded: the grant is the client's access to the resource, which granting it
+recorded. Its response is a `tokens_issued` row, as every grant's is.
 
 `AccessGrant` builds the claims every access token has: client, audience,
 scopes and times, with the subject it is given and no session, authentication

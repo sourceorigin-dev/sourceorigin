@@ -403,7 +403,8 @@ impl OidcApplication {
     }
 
     /// Counts one lookup by user code against the browser's IP address and its
-    /// `session`, and returns whether both budgets still allowed it.
+    /// `session`, and returns whether both budgets still allowed it, recording
+    /// a refusal once.
     async fn spend_lookup(
         &self,
         context: RequestContext,
@@ -411,7 +412,11 @@ impl OidcApplication {
     ) -> Result<bool, OAuthError> {
         let address = LOOKUPS.spend(&self.database, context.client_ip).await?;
         let session = LOOKUPS.spend(&self.database, session.id).await?;
-        Ok(address && session)
+        let allowed = address && session;
+        if !allowed {
+            LOOKUPS.refused();
+        }
+        Ok(allowed)
     }
 
     /// Answers one poll of the authenticated client `client_id`'s device: the

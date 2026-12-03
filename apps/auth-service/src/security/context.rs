@@ -45,6 +45,14 @@ impl Budget {
             .allow_request(bucket.as_bytes(), self.per_minute, RATE_WINDOW)
             .await
     }
+
+    /// Records that this budget refused a request, as a `throttled` row.
+    pub(crate) fn refused(self) {
+        let throttled = super::http::Throttled {
+            category: self.name,
+        };
+        sourceorigin_telemetry::analytics::Signal::record(&throttled);
+    }
 }
 
 /// Where a request came from, attached by

@@ -35,7 +35,7 @@ use sourceorigin_repository::{
     RefreshRedemptionError, RefreshSuccessor, SessionAuthentication, SessionScope,
     StoredOidcClient, StoredSession,
 };
-use sourceorigin_telemetry::{Counter, Label};
+use sourceorigin_telemetry::analytics::Signal;
 
 /// What every token request sends besides its grant's own parameters. It is read
 /// first, since the client is authenticated before its grant is looked at: a
@@ -176,27 +176,20 @@ impl Refresh {
     }
 }
 
-impl OidcApplication {
-    /// Counts each token `grant` issued in `tokens`, once its transaction committed,
-    /// by the response field it is sent in.
-    fn count_issued(grant: GrantType, tokens: &TokenResponse) {
-        let issued = [
-            ("access_token", true),
-            ("id_token", tokens.id_token.is_some()),
-            ("refresh_token", tokens.refresh_token.is_some()),
-        ];
-        for (token, _) in issued.into_iter().filter(|(_, issued)| *issued) {
-            TOKENS_ISSUED.add(1, &[("grant_type", grant.as_str()), ("token_type", token)]);
-        }
+sourceorigin_telemetry::signal! {
+    /// A token response the token endpoint sent, once its grant committed: an
+    /// access token, with the other tokens it carried.
+    pub(crate) struct TokensIssued in "tokens_issued", kept 390 days, ordered by (grant_type, client) {
+        /// The grant, such as `refresh_token`.
+        pub(crate) grant_type: &'static str,
+        /// The client the tokens were issued to.
+        pub(crate) client: ClientId,
+        /// Whether it carried an ID token.
+        pub(crate) id_token: bool,
+        /// Whether it carried a refresh token.
+        pub(crate) refresh_token: bool,
     }
 }
-
-/// Tokens issued by the token endpoint, by grant and token type.
-static TOKENS_ISSUED: Counter<[Label; 2]> = Counter::new(
-    "sourceorigin.auth.tokens.issued",
-    "{token}",
-    "Tokens issued by the token endpoint, by grant type and token type.",
-);
 
 /// What an access token says whoever it is for: its client, its audience, its
 /// scopes and when it was issued. A user's grant adds who the user is
@@ -393,7 +386,13 @@ impl OidcApplication {
                     .await
             }
         }?;
-        Self::count_issued(grant, &tokens);
+        TokensIssued {
+            grant_type: grant.as_str(),
+            client: client.id.clone(),
+            id_token: tokens.id_token.is_some(),
+            refresh_token: tokens.refresh_token.is_some(),
+        }
+        .record();
         if let Err(error) = app.database.oidc().touch_client(&client.id).await {
             ApiError::log_error(&error);
         }
@@ -404,8 +403,9 @@ impl OidcApplication {
     /// §4.4), for a resource it has access to: its subject is the client's ID
     /// (RFC 9068 §2.2), and it carries no session, authentication or profile. It
     /// comes with no refresh token, since the client's credentials get another,
-    /// and no ID token, since nobody signed in. Nothing is stored or recorded:
-    /// the grant is the client's access, which granting it recorded. The
+    /// and no ID token, since nobody signed in. Nothing is stored and no event
+    /// is recorded: the grant is the client's access, which granting it
+    /// recorded; the endpoint's `tokens_issued` row counts it as any grant. The
     /// registration is read again with its row share-locked until the token is
     /// signed, so a change to the client or its access waits, or is seen.
     async fn client_credentials(
