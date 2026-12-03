@@ -70,13 +70,11 @@ crate::signal! {
 /// outside any layer that can reject a request, so rejections count too:
 /// `HttpTelemetry::default().quiet(&["/health"]).wrap(router)`.
 ///
-/// Each request but a [quiet](Self::quiet) one gets a root span named after its
-/// method and route template, with the HTTP semantic conventions'
+/// Each other request gets a [`RequestServed`] row and a root span named after
+/// its method and route template, with the HTTP semantic conventions'
 /// `http.request.method`, `http.route` (absent when no route matched) and
-/// `http.response.status_code`, and a [`RequestServed`] row. Paths, query
-/// strings and headers are never recorded. A 5xx response marks the span failed
-/// and, on a route that isn't quiet, carries its trace ID in
-/// [`Self::TRACE_ID_HEADER`].
+/// `http.response.status_code`, but never a path, query string or header. Its
+/// 5xx response marks the span failed and names it in [`Self::TRACE_ID_HEADER`].
 #[derive(Clone, Copy, Debug, Default)]
 pub struct HttpTelemetry {
     /// Routes whose access log lines are debug output only, such as health probes.
