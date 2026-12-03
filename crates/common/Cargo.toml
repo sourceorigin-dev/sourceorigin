@@ -20,7 +20,9 @@ server = ["dep:ipnet"]
 # The views of administration, for auth and its dashboard.
 admin = ["dep:serde_json", "server"]
 # `SendTraced`: client spans around `reqwest` requests, for auth and the SDK.
-client-spans = ["dep:reqwest", "dep:tracing"]
+# Its rustls is named for `prefer-post-quantum` alone: every TLS client in the
+# build then offers the hybrid X25519MLKEM768 key exchange first, not last.
+client-spans = ["dep:reqwest", "dep:rustls", "dep:tracing"]
 # Environment variables, validated origins and secret references, for servers.
 config = ["dep:secrecy"]
 # Email address normalization, for servers that store or compare addresses.
@@ -37,6 +39,7 @@ sqlx = ["dep:sqlx"]
 chrono.workspace = true
 ipnet = { workspace = true, optional = true }
 reqwest = { workspace = true, optional = true }
+rustls = { workspace = true, optional = true }
 secrecy = { workspace = true, optional = true }
 serde.workspace = true
 serde_json = { workspace = true, optional = true }
