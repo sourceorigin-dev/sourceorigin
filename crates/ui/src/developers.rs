@@ -11,7 +11,7 @@ use crate::{
     charts::{Bar, Charted, Series, bar_chart, compact, line_chart},
     clients::{
         ClientDraft, ClientRow, Connection, FieldError, Grace, Revealed, SecretRow, client_facts,
-        client_form, client_status, copy, secret_panel, secrets_list, step_name,
+        client_form, client_status, copy, secret_panel, secrets_list, step_bar,
     },
     form::{Checkbox, Precision, Query, change_form, open, time},
     icons::Icon,
@@ -584,12 +584,11 @@ async fn insights_report(
         .steps
         .iter()
         .map(|(step, count)| Bar {
-            label: step_name(*step).to_owned(),
-            value: count.unwrap_or(0.0),
             shown: count.map_or_else(
                 || "Too few to show".to_owned(),
                 |count| format!("About {}", compact(count)),
             ),
+            ..step_bar(*step, count.unwrap_or(0.0))
         })
         .collect();
     let none = report.steps.iter().all(|(_, count)| count.is_none());

@@ -310,7 +310,10 @@ row never breaks the page. A column the page only lists, such as
 `script_errors.name`, is read as text and shown as written, which never breaks
 it either.
 To chart a new signal, add its query there, and its chart to
-`crates/ui/src/admin/analytics.rs`, with `crates/ui/src/charts`.
+`crates/ui/src/admin/analytics.rs`, with `crates/ui/src/charts`. A count of
+what went wrong among another's, such as server errors among requests, goes in
+the line chart's `strip`, on a scale of its own, so the other's doesn't flatten
+it.
 
 Each app's **Insights** tab, in the developer console, reads the same way,
 through `OwnedClient::insights` (`apps/auth-service/src/clients/insights`).

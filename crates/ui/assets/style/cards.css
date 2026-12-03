@@ -14,7 +14,7 @@
   padding: 0.65rem 0.9rem;
   border-bottom: 1px solid var(--line);
 }
-.card > header h2 {
+.card > header :is(h2, h3) {
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -305,8 +305,13 @@ tbody tr:last-child td {
   border-bottom: 0;
 }
 td.right,
-th.right {
+th.right,
+td.number {
   text-align: right;
+}
+thead td {
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--line);
 }
 /* A table scrolls sideways in its card rather than wrapping its cells' words. */
 .table-wrap {
