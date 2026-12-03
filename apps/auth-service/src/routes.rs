@@ -226,7 +226,7 @@ pub(crate) mod dashboard {
     pub(crate) const SEARCH: &str = "/search";
     /// Every path the dashboard serves is one of these, or under one: the admin
     /// listener mounts the pages on them, and nowhere else.
-    pub(crate) const PREFIXES: [&str; 20] = [
+    pub(crate) const PREFIXES: [&str; 21] = [
         "/",
         "/analytics",
         SIGN_IN,
@@ -241,6 +241,7 @@ pub(crate) mod dashboard {
         "/clients",
         "/resources",
         "/events",
+        "/traces",
         "/deliveries",
         "/keys",
         "/audit",
