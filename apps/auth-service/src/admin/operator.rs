@@ -6,6 +6,7 @@ use crate::security::{CONFIRMATION_MAX_AGE, RequestContext};
 use chrono::{DateTime, Duration, Utc};
 use sourceorigin_common::{
     SessionId, UserId,
+    clients::ClientOwner,
     config::{ConfigurationError, Variable},
     events::{Actor, DomainEvent, EventContext, RequestOrigin},
     protocol::{claims::Acr, step_up::StepUpRequirement},
@@ -214,6 +215,15 @@ impl Operator {
                 at + Duration::seconds(CONFIRMATION_MAX_AGE.into()) - Utc::now()
             }),
             Self::Cli { .. } => Duration::MAX,
+        }
+    }
+
+    /// Who manages a client or resource this operator registers, recording
+    /// whether the dashboard or the terminal registered it.
+    pub(crate) const fn client_owner(&self) -> ClientOwner {
+        match self {
+            Self::Admin(_) => ClientOwner::Administrator,
+            Self::Cli { .. } => ClientOwner::Operator,
         }
     }
 

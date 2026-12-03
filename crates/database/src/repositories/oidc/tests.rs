@@ -261,6 +261,32 @@ async fn purging_an_owner_needs_its_live_clients_deleted() {
     }
 }
 
+/// A client records who registered it: an operator at the terminal, an
+/// administrator on the dashboard, or the account that manages it.
+#[tokio::test]
+#[ignore = "requires a disposable TEST_DATABASE_URL"]
+async fn clients_record_who_registered_them() {
+    let pool = Database::test_pool().await;
+    let owner = UserRepository::from_pool(&pool).insert_named("owner").await;
+    let mut oidc = OidcRepository::from_pool(&pool);
+    for (owner, via) in [
+        (ClientOwner::Operator, "cli"),
+        (ClientOwner::Administrator, "dashboard"),
+        (ClientOwner::Account(owner), "account"),
+    ] {
+        let client = registration(ClientKind::Public, &origin());
+        oidc.create_client(&client, owner).await.expect("create");
+        let stored = sqlx::query_scalar!(
+            "SELECT created_via FROM oidc_clients WHERE id = $1",
+            client.id.as_str()
+        )
+        .fetch_one(&pool)
+        .await
+        .expect("created_via");
+        assert_eq!(stored, via, "{owner:?}");
+    }
+}
+
 /// Purging an app's owner erases the app's related origins from events that name
 /// neither the owner nor its account: an operator's approval and another person's
 /// inline sign-in. That person's own personal data stays.

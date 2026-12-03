@@ -139,12 +139,16 @@ pub enum InvalidGrantTypes {
     Confidential,
 }
 
-/// Who manages a client, fixed when it is registered.
+/// Who manages a client, and who registered it, fixed when it is registered.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ClientOwner {
-    /// An operator, with the `client` command, or an administrator, on the
-    /// dashboard. No account manages it, and no account's own client list shows it.
+    /// Operators and administrators, after an operator registered it with the
+    /// `client` command. No account manages it, and no account's own client list
+    /// shows it.
     Operator,
+    /// Operators and administrators, as for [`Self::Operator`], after an
+    /// administrator registered it on the dashboard.
+    Administrator,
     /// The account that registered it, which alone may change it as its owner.
     Account(UserId),
 }
@@ -152,9 +156,10 @@ pub enum ClientOwner {
 crate::str_enum! {
     /// How a client was registered, stored beside its owner.
     pub enum CreatedVia {
-        /// By an operator, with the `client` command, or an administrator, on the
-        /// dashboard.
+        /// By an operator, with the `client` command.
         Cli = "cli",
+        /// By an administrator, on the dashboard.
+        Dashboard = "dashboard",
         /// By its owner, signed in to auth.
         Account = "account",
     }
@@ -222,7 +227,7 @@ impl ClientOwner {
     #[must_use]
     pub const fn user_id(self) -> Option<UserId> {
         match self {
-            Self::Operator => None,
+            Self::Operator | Self::Administrator => None,
             Self::Account(user_id) => Some(user_id),
         }
     }
@@ -232,6 +237,7 @@ impl ClientOwner {
     pub const fn created_via(self) -> CreatedVia {
         match self {
             Self::Operator => CreatedVia::Cli,
+            Self::Administrator => CreatedVia::Dashboard,
             Self::Account(_) => CreatedVia::Account,
         }
     }
