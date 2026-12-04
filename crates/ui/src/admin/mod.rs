@@ -340,7 +340,6 @@ impl SearchAction {
             Self::GrantAdministrator => Spot::action(
                 Change::GrantAdministrator.title(),
                 "add admin promote make administrator",
-                false,
             ),
             Self::Invite => Change::Invite.spot("create invitation new signup link email send"),
             Self::ReserveHandle => {
@@ -349,7 +348,6 @@ impl SearchAction {
             Self::RegisterClient => Spot::action(
                 "Register a client",
                 "new client create oidc oauth app application",
-                true,
             ),
             Self::RegisterResource => {
                 Change::RegisterResource.spot("new resource api audience create scopes")
@@ -886,8 +884,8 @@ impl Change {
         }
     }
 
-    /// What it is, acting on `target` if it names one, as its link or form
-    /// names it in `data-confirming`: "Disable this account: alice (0193…)".
+    /// What it is, acting on `target` if it names one, as a row's button is
+    /// named: "Remove this scope: notes:read".
     pub(crate) fn confirming(self, target: Option<&str>) -> String {
         match target {
             Some(target) => format!("{}: {target}", self.title()),
@@ -895,20 +893,9 @@ impl Change {
         }
     }
 
-    /// Whether it needs the dashboard's recent passkey confirmation, which its
-    /// page asks for on auth's handoff page before showing its form. A draft
-    /// announcement's own changes don't: a long text never outlasts one.
-    const fn confirms(self) -> bool {
-        !matches!(
-            self,
-            Self::DraftAnnouncement | Self::EditAnnouncement | Self::DiscardAnnouncement
-        )
-    }
-
-    /// Its page, as the top bar's search finds it, by its title and `terms`,
-    /// confirming first as its page does.
+    /// Its page, as the top bar's search finds it, by its title and `terms`.
     const fn spot(self, terms: &'static str) -> Spot {
-        Spot::action(self.title(), terms, self.confirms())
+        Spot::action(self.title(), terms)
     }
 
     /// Whether it takes something away, which its buttons show.
@@ -1034,16 +1021,6 @@ pub struct Target<'a> {
     pub id: Option<&'a str>,
 }
 
-impl Target<'_> {
-    /// Its name, then its ID in brackets.
-    fn text(self) -> String {
-        match self.id {
-            Some(id) => format!("{} ({id})", self.name),
-            None => self.name.to_owned(),
-        }
-    }
-}
-
 /// The page of one change: what it does, its inputs as `child`, why the last
 /// attempt was refused, if it was, and its button, beside a link back to `back`,
 /// and the `target` it acts on above them. A change that asks why shows its
@@ -1071,13 +1048,11 @@ pub async fn dashboard_change<'a>(
     #[default]
     child: Child<'_>,
 ) -> Result<impl View> {
-    let named = target.map(Target::text);
-    let confirming = change.confirming(named.as_deref());
     Ok(view! {
         page_head(title: change.title(), lead: change.description().to_owned())
         alert_notice(message: refusal)
         <section class="card">
-            <form class="stack" method="post" data-submit-once="" data-confirming=(confirming.as_str())>
+            <form class="stack" method="post" data-submit-once="">
                 (child)
                 reason_field(change: change, value: reason)
                 if let Some(target) = target {
@@ -1168,9 +1143,8 @@ async fn message_fields<'a>(
 /// confirmed a passkey, which the browser opens and closes with no script; a
 /// link to the change's page otherwise. When several rows of a page make the
 /// same change to different things, each names its `subject`, which its dialog
-/// shows and its button is named by. Its `data-confirming` names the `subject`,
-/// or else the `target` the page acts on, such as its account. With a `glyph`,
-/// the button is that icon alone, at the end of its row, named by its tip.
+/// shows and its button is named by. With a `glyph`, the button is that icon
+/// alone, at the end of its row, named by its tip.
 #[component]
 pub(crate) async fn confirm<'a>(
     /// The dashboard action the button belongs to.
@@ -1185,10 +1159,6 @@ pub(crate) async fn confirm<'a>(
     #[default]
     /// What the dialog names as the subject, if any.
     subject: Option<&'a str>,
-    #[into]
-    #[default]
-    /// What the dialog names as the target, if any.
-    target: Option<&'a str>,
     /// The hidden fields posted with the change.
     #[default]
     child: Child<'_>,
@@ -1204,7 +1174,6 @@ pub(crate) async fn confirm<'a>(
     let name = subject
         .map(|subject| change.confirming(Some(subject)))
         .or_else(|| tip.map(str::to_owned));
-    let confirming = change.confirming(subject.or(target));
     Ok(view! {
         let label = view! {
             match glyph {
@@ -1220,7 +1189,7 @@ pub(crate) async fn confirm<'a>(
                     <p><strong>(subject)</strong></p>
                 }
                 <p class="help">(change.description())</p>
-                <form method="post" action=(action.href.as_str()) data-submit-once="" data-confirming=(confirming.as_str())>
+                <form method="post" action=(action.href.as_str()) data-submit-once="">
                     (child)
                     reason_field(change: change)
                     <div class="row actions">
@@ -1230,7 +1199,7 @@ pub(crate) async fn confirm<'a>(
                 </form>
             </div>
         } else {
-            <a data-confirm-first=(change.confirms()) data-confirming=(confirming.as_str()) class=(class) href=(action.href.as_str()) aria-label=(name.as_deref()) data-tip=(tip)>(label)</a>
+            <a class=(class) href=(action.href.as_str()) aria-label=(name.as_deref()) data-tip=(tip)>(label)</a>
         }
     })
 }

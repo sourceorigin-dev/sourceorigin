@@ -217,7 +217,6 @@ pub async fn announcement_page<'a>(
     let unmailed = announcement.recipients.saturating_sub(detail.mailed);
     let emails = detail.emails;
     let revision = announcement.revision.to_string();
-    let named = format!("{} ({})", announcement.subject, announcement.id);
     Ok(view! {
         page_head(
             title: announcement.subject.as_str(),
@@ -278,11 +277,10 @@ pub async fn announcement_page<'a>(
                         confirm(
                             action: &actions.send,
                             change: Change::SendAnnouncement,
-                            target: named.as_str(),
                             <input type="hidden" name="revision" value=(revision.as_str())>
                         )
                         <a class="button secondary small" href=(actions.edit)>"Edit"</a>
-                        confirm(action: &actions.discard, change: Change::DiscardAnnouncement, target: named.as_str())
+                        confirm(action: &actions.discard, change: Change::DiscardAnnouncement)
                     </div>
                 }
             </div>
@@ -345,13 +343,11 @@ pub async fn announcement_form<'a>(
     refusal: Option<&'a str>,
 ) -> Result<impl View> {
     let chosen = form.audience == AnnouncementAudience::Accounts;
-    let subject = Some(form.subject.trim()).filter(|subject| !subject.is_empty());
-    let sending = Change::SendAnnouncement.confirming(subject);
     Ok(view! {
         page_head(title: change.title(), lead: change.description().to_owned())
         alert_notice(message: refusal)
         <section class="card">
-            <form class="stack" method="post" data-submit-once="" data-confirming=(sending.as_str())>
+            <form class="stack" method="post" data-submit-once="">
                 message_fields(subject: form.subject.as_str(), body: form.body.as_str())
                 <fieldset>
                     <legend>"Send it to"</legend>

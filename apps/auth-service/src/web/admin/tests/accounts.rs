@@ -91,7 +91,7 @@ async fn administrators_remove_a_disabled_accounts_picture() {
     let handle = format!("/users/{}/handle", owner.user_id);
     assert!(
         page.contains(&format!(
-            r#"<a data-confirm-first="" class="button icon-button tip-end" href="{handle}""#
+            r#"<a class="button icon-button tip-end" href="{handle}""#
         )),
         "{page}"
     );
@@ -620,8 +620,7 @@ async fn administrators_read_an_accounts_inbox_and_history() {
 }
 
 /// A change's page names the account it changes, by handle and ID, beside its
-/// button, and its form names it in `data-confirming`: two such pages left open
-/// cannot be told apart only by their address.
+/// button: two such pages left open cannot be told apart only by their address.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn a_change_page_names_its_target() {
@@ -635,13 +634,6 @@ async fn a_change_page_names_its_target() {
     assert!(
         page.contains(&format!(
             r#"<p class="target"><strong>{handle}</strong> <code>{}</code></p>"#,
-            user.user_id
-        )),
-        "{page}"
-    );
-    assert!(
-        page.contains(&format!(
-            r#"data-confirming="Disable this account: {handle} ({})""#,
             user.user_id
         )),
         "{page}"
@@ -769,11 +761,6 @@ async fn messages_are_previewed_then_sent_from_the_dashboard() {
         owner.user_id
     );
     assert!(preview.contains(&target), "{preview}");
-    let confirming = format!(
-        r#"data-confirming="Send a message: {handle} ({})""#,
-        owner.user_id
-    );
-    assert!(preview.contains(&confirming), "{preview}");
     let inbox = async || {
         let mut notifications = harness.database.notifications();
         let received = notifications.list(owner.user_id, None, 10).await;
