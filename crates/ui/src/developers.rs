@@ -13,8 +13,8 @@ use crate::{
         ClientDraft, ClientRow, Connection, FieldError, Grace, Revealed, SecretRow, client_facts,
         client_form, client_status, copy, secret_panel, secrets_list, step_bar,
     },
-    form::{Checkbox, Precision, Query, change_form, open, time},
-    icons::Icon,
+    form::{Checkbox, Precision, Query, change_form, icon_link, open, time},
+    icons::{Icon, icon},
     layout::{Destination, Group, Label, Spot, navigation, page_head},
 };
 use chrono::{DateTime, Utc};
@@ -290,8 +290,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {{
 }
 
 /// The console's home: the account's apps, each with its page in `links`, of the
-/// `limit` it may have, a link to register one at `new` while it may, and where
-/// to learn more.
+/// `limit` it may have, the plus in the card's header registering one at `new`
+/// while it may, and where to learn more.
 #[component]
 pub async fn apps<'a>(
     /// The apps, each with its page.
@@ -300,24 +300,21 @@ pub async fn apps<'a>(
     limit: u32,
     /// Where an app is registered.
     new: &'a str,
-    /// The account's resources: the APIs its apps get tokens for.
-    resources: &'a str,
 ) -> Result<impl View> {
     let count = links.len();
     let room = u32::try_from(count).is_ok_and(|count| count < limit);
     Ok(view! {
-        page_head(
-            title: "Your apps",
-            actions: view! {
-                <a class="button secondary" href=(resources)>"Your APIs"</a>
-                if room {
-                    <a class="button" href=(new)>"New app"</a>
-                }
-            },
-        )
+        page_head(title: "Your apps")
         <section class="card" aria-labelledby="apps-heading">
             <header>
                 <h2 id="apps-heading">"Apps " <span class="count">(format!("{count} / {limit}"))</span></h2>
+                if room {
+                    icon_link(href: new, kind: Icon::Plus, name: "Register an app", class: "tip-end")
+                } else {
+                    <button type="button" class="icon-button tip-end" aria-label="Register an app" data-tip="Delete an app to register another" disabled="">
+                        icon(kind: Icon::Plus)
+                    </button>
+                }
             </header>
             <ul class="list">
                 for app in links {
@@ -335,15 +332,11 @@ pub async fn apps<'a>(
                                 }
                             </small>
                         </div>
-                        <a class="button secondary small" href=(app.page.as_str())>"Open"</a>
                     </li>
                 }
             </ul>
             if links.is_empty() {
                 <p class="empty">"You have no apps yet. Register one to get its client ID."</p>
-            }
-            if !room {
-                <p class="help">"Delete an app to register another."</p>
             }
         </section>
         <section class="card" aria-labelledby="docs-heading">
