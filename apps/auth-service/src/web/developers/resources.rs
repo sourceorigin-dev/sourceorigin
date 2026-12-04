@@ -6,13 +6,15 @@
 use crate::{
     account::{AccountError, Owner},
     resources::{NewResource, OwnedResource, OwnedResourceError, ResourceEdit},
-    routes::page::developers::{self, HOME, RESOURCE, RESOURCES},
+    routes::page::developers::{self, RESOURCE, RESOURCES},
     web::{
         Failure, WebApplication,
         account::{AccountPage, Applied, Reader},
     },
 };
-use sourceorigin_ui::{Crumb, Messages, Notice, ResourceChange, ResourcesChange, Section, Title};
+use sourceorigin_ui::{
+    Crumb, Messages, Notice, Reopened, ResourceChange, ResourcesChange, Section, Title,
+};
 use topcoat::{
     context::Cx,
     router::{StatusCode, path_param, response::Response},
@@ -27,9 +29,13 @@ impl AccountPage for Resources {
     const PATH: &'static str = RESOURCES;
     const TITLE: &'static str = Title::Resources.as_str();
     type Change = ResourcesChange;
-    type Row = ();
+    type Row = Reopened<ResourcesChange>;
 
-    fn reopened(_: &ResourcesChange) {}
+    fn reopened(change: &ResourcesChange) -> Self::Row {
+        Reopened {
+            change: Some(change.clone()),
+        }
+    }
 
     /// A registered resource goes on to its page, where its scopes are defined.
     async fn apply(
@@ -40,7 +46,7 @@ impl AccountPage for Resources {
             identifier,
             display_name,
         }: ResourcesChange,
-    ) -> Result<Applied<()>, AccountError> {
+    ) -> Result<Applied<Self::Row>, AccountError> {
         let new =
             NewResource::typed(&identifier, &display_name).map_err(OwnedResourceError::from)?;
         let id = web.account.create_resource(&owner, &new).await?;
@@ -54,9 +60,10 @@ impl AccountPage for Resources {
         web: &WebApplication,
         cx: &Cx,
         reader: &Reader,
-        (): (),
-        outcome: (StatusCode, Messages<'_>),
+        row: Self::Row,
+        (status, messages): (StatusCode, Messages<'_>),
     ) -> Result<Response, Failure> {
+        let (alert, messages) = messages.into_dialog(row.change.is_some());
         let resources = web.account.resources(reader.owner()).await?;
         let rows: Vec<_> = resources
             .iter()
@@ -65,12 +72,14 @@ impl AccountPage for Resources {
         let page = view! { cx =>
             sourceorigin_ui::owned_resources(
                 page: RESOURCES,
-                home: HOME,
                 rows: &rows,
                 confirmed: reader.is_recent(),
+                refused: row.change.as_ref(),
+                alert: alert,
             )
         };
         let head = Child::default();
+        let outcome = (status, messages);
         web.console_page(cx, Self::TITLE, reader, outcome, head, Child::new(page))
             .await
     }
@@ -84,9 +93,13 @@ impl AccountPage for Resource {
     const PATH: &'static str = RESOURCE;
     const TITLE: &'static str = Title::Resource.as_str();
     type Change = ResourceChange;
-    type Row = ();
+    type Row = Reopened<ResourceChange>;
 
-    fn reopened(_: &ResourceChange) {}
+    fn reopened(change: &ResourceChange) -> Self::Row {
+        Reopened {
+            change: Some(change.clone()),
+        }
+    }
 
     /// Every change needs a passkey confirmation, which the service checks under
     /// the account lock. A deleted resource goes back to the resources.
@@ -95,7 +108,7 @@ impl AccountPage for Resource {
         cx: &Cx,
         owner: Owner,
         change: ResourceChange,
-    ) -> Result<Applied<()>, AccountError> {
+    ) -> Result<Applied<Self::Row>, AccountError> {
         let resource = web.resource(cx, owner).await?;
         let edit = match change {
             ResourceChange::Rename { display_name } => ResourceEdit::rename(&display_name),
@@ -124,22 +137,27 @@ impl AccountPage for Resource {
         web: &WebApplication,
         cx: &Cx,
         reader: &Reader,
-        (): (),
-        outcome: (StatusCode, Messages<'_>),
+        row: Self::Row,
+        (status, messages): (StatusCode, Messages<'_>),
     ) -> Result<Response, Failure> {
+        let refused = row.change.as_ref();
+        let (alert, messages) =
+            messages.into_dialog(refused.is_some_and(ResourceChange::in_dialog));
         let resource = web.resource(cx, reader.owner().clone()).await?;
         let detail = resource.detail();
         let here = developers::of(RESOURCE, &detail.resource.id);
         let page = view! { cx =>
             sourceorigin_ui::resource_settings(
                 page: here.as_str(),
-                home: RESOURCES,
                 detail: detail,
                 confirmed: reader.is_recent(),
+                refused: refused,
+                alert: alert,
             )
         };
         let title = Crumb::Name(&detail.resource.display_name);
         let head = Child::default();
+        let outcome = (status, messages);
         web.console_page(cx, title, reader, outcome, head, Child::new(page))
             .await
     }

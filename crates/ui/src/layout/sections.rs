@@ -48,9 +48,9 @@ impl Section {
 }
 
 /// The account's sidebar: each settings tab's page in `tabs`, `current` among
-/// them, if a tab is shown, and the developer console's home at `developers`,
-/// which is current when `section` is it. The top bar's search finds those, the
-/// settings on them and the account's `apps`.
+/// them, if a tab is shown, and the developer console's apps at `developers` and
+/// APIs at `apis`, one of which is current when `section` is the console. The
+/// top bar's search finds those, the settings on them and the account's `apps`.
 #[derive(Clone, Copy, Debug)]
 pub struct AccountNav<'a> {
     /// The section shown.
@@ -63,6 +63,8 @@ pub struct AccountNav<'a> {
     pub developers: &'a str,
     /// Registering an app, in the developer console.
     pub register: &'a str,
+    /// The APIs the account registered, in the developer console.
+    pub apis: &'a str,
     /// The account's apps, in the developer console.
     pub apps: &'a [AppLink<'a>],
     /// The admin dashboard, for an account that administers Origin Auth; a section of
@@ -72,7 +74,30 @@ pub struct AccountNav<'a> {
     pub unread: u64,
 }
 
-impl AccountNav<'_> {
+impl<'a> AccountNav<'a> {
+    /// The developer console's items, the one holding `here` current.
+    fn console(&self, here: &str) -> [NavItem<'a>; 2] {
+        let apis = self.section == Section::Developers && here.starts_with(self.apis);
+        [
+            NavItem {
+                icon: Icon::Client,
+                label: "Your apps",
+                href: self.developers,
+                current: self.section == Section::Developers && !apis,
+                warning: false,
+                count: None,
+            },
+            NavItem {
+                icon: Icon::Code,
+                label: "Your APIs",
+                href: self.apis,
+                current: apis,
+                warning: false,
+                count: None,
+            },
+        ]
+    }
+
     /// The top bar's search, finding `destinations`, which the page holds: it
     /// asks the server nothing, and has no page of its own.
     const fn search<'b>(destinations: &'b [Destination<'b>]) -> Search<'b> {
@@ -92,15 +117,23 @@ impl AccountNav<'_> {
         found.extend(Tab::spots(self.tabs));
         found.push(Destination {
             group: Group::Pages,
-            icon: Icon::Code,
+            icon: Icon::Client,
             title: "Your apps".into(),
             trail: Section::Developers.label().into(),
             terms: "developer console oidc oauth clients applications".into(),
             href: self.developers.into(),
         });
+        found.push(Destination {
+            group: Group::Pages,
+            icon: Icon::Code,
+            title: "Your APIs".into(),
+            trail: Section::Developers.label().into(),
+            terms: "resources apis access tokens audience scopes".into(),
+            href: self.apis.into(),
+        });
         found.push(Destination::spot(
             "Your apps",
-            Icon::Code,
+            Icon::Client,
             self.register.to_owned(),
             Spot::action(
                 "Register an app",
@@ -194,14 +227,7 @@ pub async fn account<'a>(
         })
         .into_iter()
         .collect();
-    let console = [NavItem {
-        icon: Icon::Code,
-        label: "Your apps",
-        href: nav.developers,
-        current: nav.section == Section::Developers,
-        warning: false,
-        count: None,
-    }];
+    let console = nav.console(here);
     let dashboard: Vec<_> = nav
         .dashboard
         .map(|href| NavItem {

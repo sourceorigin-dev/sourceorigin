@@ -488,12 +488,8 @@ impl WebApplication {
         let apps: Vec<_> = clients.iter().map(AppLink::from).collect();
         let session = reader.owner().session_id();
         let confirmed = reader.owner().was_passkey_confirmed();
-        let section_home = match section {
-            Section::Account => page::settings::HOME,
-            Section::Developers => page::developers::HOME,
-        };
         let here = if method(cx) == Method::POST {
-            section_home
+            uri(cx).path()
         } else {
             uri(cx)
                 .path_and_query()
@@ -517,6 +513,7 @@ impl WebApplication {
             current: tab,
             developers: page::developers::HOME,
             register: page::developers::NEW,
+            apis: page::developers::RESOURCES,
             apps: &apps,
             dashboard: dashboard.as_deref(),
             unread,

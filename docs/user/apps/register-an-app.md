@@ -18,8 +18,8 @@ and never appear in the console: see [OIDC clients](../../dev/operations/clients
 
 ## Register an app
 
-1. Open the developer console, at `auth.sourceorigin.dev/developers`, and select
-   **New app**.
+1. Open the developer console, at `auth.sourceorigin.dev/developers`, and
+   beside **Your apps**, select the plus, **Register an app**.
 2. Fill in **App name**. Users see it on the consent screen when they sign in
    to your app.
 3. Answer **Does your app have a backend that can keep a secret?**:
@@ -83,8 +83,8 @@ Back in the console, **Your apps** lists the app with the day it was last used.
   this client may not request".** The app asks for a scope its registration
   doesn't allow, often `offline_access`, which the SDKs' login routes always
   request. Check it under **Scopes** on the app's **Settings** tab.
-- **There's no New app button.** An account can have 10 apps at once. Delete
-  one to register another.
+- **The plus beside Your apps is disabled.** An account can have 10 apps at
+  once. Delete one to register another.
 - **Registering is refused for today.** An account can register 20 apps a day,
   deleted ones included.
 - **An app's page answers `404`.** The app was deleted, or another account
