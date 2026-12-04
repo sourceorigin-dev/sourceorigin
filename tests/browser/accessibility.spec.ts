@@ -1,7 +1,8 @@
 /**
  * An axe pass over auth's pages, signed out and in, the developer console and
  * an app's pages, an error page, and the admin dashboard's pages, an account's settings included:
- * each meets WCAG 2.2 AA as far as axe checks, in the light and the dark theme.
+ * each meets WCAG 2.2 AA as far as axe checks, in the light and the dark theme,
+ * and keeps the shape `docs/dev/extending/page.md` gives a page.
  * The dashboard's pages are skipped without `E2E_ADMIN_URL` and
  * `E2E_GRANT_ADMIN`.
  */
@@ -15,8 +16,53 @@ test.describe.configure({ timeout: 180_000 });
 /** The WCAG levels axe checks against. */
 const levels = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
-/** Expects the page `page` shows, named `name`, to break no rule axe checks, in either theme. */
+/**
+ * What breaks the house style on the page `page` shows, each said with its fix:
+ * a paragraph under the page's title, other than an account's line of what
+ * identifies it; a card's opening help paragraph, unless it links somewhere,
+ * which a tip can't; an icon button without its name and tip; a text button
+ * for a change a row or a card's header makes with an icon, outside a dialog,
+ * the danger zone or a page's toolbar of actions; and a link back the sidebar
+ * and the crumb already make, as `docs/dev/extending/page.md` describes.
+ */
+async function styleBreaks(page: Page): Promise<string[]> {
+  return page.locator('main').evaluate((main) => {
+    const said = (element: Element) =>
+      `<${element.tagName.toLowerCase()}> “${element.textContent.trim().slice(0, 60)}”`;
+    const found = (selector: string, fix: string) =>
+      [...main.querySelectorAll(selector)].map((element) => `${said(element)}: ${fix}`);
+    const changes = new Set(['add', 'edit', 'rename', 'remove', 'revoke', 'delete']);
+    return [
+      ...found('.page-head:not(.account) p:not(.lead.mono)', "say it in page_head's tip"),
+      ...found(
+        '.card > header + p.help:not(:has(a)), .card > header + .body > p.help:first-child:not(:has(a))',
+        "say it in an info tip in the card's header"
+      ),
+      ...found(
+        '.icon-button:not([aria-label]), .icon-button:not([data-tip])',
+        'name it with aria-label and data-tip'
+      ),
+      ...[...main.querySelectorAll('button, a.button')]
+        .filter(
+          (button) =>
+            !button.classList.contains('icon-button') &&
+            changes.has(button.textContent.trim().toLowerCase()) &&
+            !button.closest('dialog, [role="dialog"], [aria-labelledby="danger-heading"], .toolbar')
+        )
+        .map((button) => `${said(button)}: make it an icon button, or a button in its dialog`),
+      ...[...main.querySelectorAll('a')]
+        .filter((link) => link.textContent.trim().startsWith('←'))
+        .map((link) => `${said(link)}: the sidebar and the crumb lead back`)
+    ];
+  });
+}
+
+/**
+ * Expects the page `page` shows, named `name`, to break no rule axe checks, in
+ * either theme, nor the house style.
+ */
 async function expectAccessible(page: Page, name: string): Promise<void> {
+  expect.soft(await styleBreaks(page), `${name}, house style`).toEqual([]);
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
     const { violations } = await new AxeBuilder({ page }).withTags(levels).analyze();

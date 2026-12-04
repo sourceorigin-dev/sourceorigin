@@ -1,7 +1,7 @@
 //! The dashboard's list of invitations, and a new one.
 
 use super::{Action, Badge, Change, badge, confirm, data_table, moment};
-use crate::{clients::copyable, layout::page_head};
+use crate::{clients::copyable, icons::Icon, layout::page_head};
 use chrono::{DateTime, Utc};
 use sourceorigin_common::admin::{Invitation, InvitationSent, InvitationState};
 use topcoat::{
@@ -74,10 +74,10 @@ pub async fn invitation_list<'a>(
                         <td>badge(shown: row.state(now))</td>
                         <td class="right">
                             if let Some(resend) = &row.resend {
-                                confirm(action: resend, change: Change::ResendInvitation)
+                                confirm(action: resend, change: Change::ResendInvitation, glyph: Icon::Send)
                             }
                             if let Some(revoke) = &row.revoke {
-                                confirm(action: revoke, change: Change::RevokeInvitation)
+                                confirm(action: revoke, change: Change::RevokeInvitation, glyph: Icon::Trash)
                             }
                         </td>
                     </tr>
