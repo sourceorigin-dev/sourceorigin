@@ -53,10 +53,15 @@ you can still [undo it](../your-data/undo-a-recovery.md). An alert concerns the
 service rather than your account, so it has no entry, and **See the alerts**
 opens the admin dashboard's **Alerts** tab. A
 message from support has no entry either: your inbox is where you read it.
-Select **Mark as unread** to keep it in mind for later.
+The arrow at its top goes back to the inbox, and the envelope beside its date,
+**Mark as unread**, keeps it in mind for later.
 
-To mark every notification read, select **Mark all as read** in the inbox.
-**Show older notifications** pages back through the rest.
+In the inbox, point at a notification, or move to it with the keyboard, to
+show the envelope at its end: **Mark as read** on an unread one, without
+opening it, and **Mark as unread** on a read one. On a touch screen every
+notification shows it. The double check at the top of the inbox, **Mark all as
+read**, marks every notification read. **Show older notifications** pages back
+through the rest.
 
 ## Emails
 
