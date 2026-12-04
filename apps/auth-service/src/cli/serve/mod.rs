@@ -62,7 +62,7 @@ impl Command {
             Some((listener, dashboard)) => Some((
                 listener,
                 dashboard.listener,
-                config.admin_router(database.clone(), &keys, dashboard)?,
+                config.admin_router(database.clone(), dashboard)?,
             )),
             None => None,
         };

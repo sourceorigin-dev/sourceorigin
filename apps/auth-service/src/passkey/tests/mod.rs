@@ -75,7 +75,7 @@ impl Fixture {
             .await
             .expect("signing keys");
         let oidc = OidcApplication::new(database.clone(), &config.oidc, keys).expect("OIDC app");
-        let app = PasskeyApplication::new(database, &config.passkey, &config.email, None, oidc)
+        let app = PasskeyApplication::new(database, &config.passkey, &config.email, oidc)
             .expect("passkey app");
         let account = InsertUser {
             display_name: "Test user".into(),

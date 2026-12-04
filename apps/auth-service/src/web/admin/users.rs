@@ -224,10 +224,10 @@ enum Composed {
 /// `/users/{account}/message`: writes a message to the account, shows its email
 /// as it will be sent, then sends it and goes on to the account's page. Writing
 /// and previewing it need no confirmation, so a long text never outlasts one;
-/// sending needs the dashboard's recent one, which its script asks for first.
-/// Without the script, a confirmation that ran out goes through auth's handoff
-/// page and back to an empty form. An administrator's account takes one too: a
-/// message changes nothing about it.
+/// sending needs the dashboard's recent one. Sent without one, the message stays
+/// on its page, as typed, while the administrator confirms in another tab, then
+/// sends again. An administrator's account takes one too: a message changes
+/// nothing about it.
 #[route([GET, POST] "/users/{account}/message")]
 pub(super) async fn message(cx: &Cx, form: Option<Form<MessageUser>>) -> Result<Response> {
     let admin = App::admin(cx).await?;

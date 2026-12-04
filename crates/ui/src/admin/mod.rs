@@ -4,10 +4,9 @@
 //! The pages render the views of `sourceorigin_common::admin`, as the service returns
 //! them, with the links their handler resolves. Each change has its own page: a
 //! `GET` shows its form, and only that form's `POST` makes the change, so a link,
-//! even with a query, never changes anything. A passkey confirmation happens in
-//! a dialog on the page, which the dashboard's one script opens, as
-//! [`Confirmation`] says; without the script, the browser confirms on auth's
-//! handoff page, and comes back. Every page works without it.
+//! even with a query, never changes anything. A passkey confirmation happens on
+//! auth's handoff page, [`handoff_proof`], where a page that needs one sends the
+//! browser, and which says what it confirms; then the browser comes back.
 
 /// The alerts administrators are shown.
 mod alerts;
@@ -91,14 +90,18 @@ use topcoat::{
 };
 
 /// What the dashboard asks auth's handoff page for, which always asks for a
-/// passkey: the `state` its cookie binds the handoff to, and the dashboard path
-/// to go on to.
+/// passkey: the `state` its cookie binds the handoff to, the dashboard path to
+/// go on to, and what the passkey confirms.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HandoffQuery {
     /// The state, which only the dashboard's cookie in the asking browser holds.
     pub state: String,
     /// The dashboard path to go on to.
     pub return_to: String,
+    /// What the passkey confirms, a [`Confirming`] the dashboard sealed for this
+    /// state and path: the page says it only once auth has opened it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub confirming: Option<String>,
 }
 
 impl Query for HandoffQuery {}
@@ -107,13 +110,43 @@ impl Query for HandoffQuery {}
 /// handoff, and the proof, which the passkey script fills in.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct HandoffProof {
-    /// The state of the handoff.
-    pub state: String,
-    /// The dashboard path to go on to.
-    pub return_to: String,
+    /// The handoff.
+    #[serde(flatten)]
+    pub handoff: HandoffQuery,
     /// The passkey's assertion, as the passkey script encodes it.
     #[serde(default)]
     pub assertion: String,
+}
+
+/// What a handoff's passkey confirms, as the dashboard names it and auth's
+/// handoff page says it: the change the page it goes on to makes, and what that
+/// acts on.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Confirming {
+    /// The change, as its page titles it, such as "Disable this account".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub change: Option<String>,
+    /// What it acts on, as people call it, such as an account's handle.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// The ID of what it acts on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+}
+
+impl Query for Confirming {}
+
+impl Confirming {
+    /// What confirming `change`, made to `target`, confirms, or `None` when the
+    /// page names neither.
+    #[must_use]
+    pub fn of(change: Option<Change>, target: Option<Target<'_>>) -> Option<Self> {
+        (change.is_some() || target.is_some()).then(|| Self {
+            change: change.map(|change| change.title().to_owned()),
+            name: target.map(|target| target.name.to_owned()),
+            id: target.and_then(|target| target.id).map(str::to_owned),
+        })
+    }
 }
 
 impl Query for EventSearch {}
@@ -393,36 +426,10 @@ pub struct Dashboard<'a> {
     pub shortcuts: &'a [Shortcut<'a>],
     /// The `reference` of a server error's trace, for the user to quote.
     pub reference: Option<TraceId>,
-    /// The signed-in administrator's passkey confirmation, if the browser is
-    /// signed in.
-    pub confirmation: Option<Confirmation<'a>>,
-}
-
-/// The dialog confirming the dashboard with a passkey, which its script opens,
-/// and how long the confirmation lasts, which it reads from the dialog. Once too
-/// little is left, it asks for a passkey there before it follows a link marked
-/// `data-confirm-first`, to a change's page, or posts a form in the page's
-/// `<main>`, a change, unless the form is marked `data-unconfirmed`, as a draft
-/// announcement's changes are; then it goes on. The dialog says what the link's
-/// or form's `data-confirming` names: the change, and what it acts on. Without the script, or a browser that
-/// cannot run the ceremony on the dashboard's origin, the browser goes on at
-/// once, and the page confirms on auth's handoff page instead.
-#[derive(Clone, Copy, Debug)]
-pub struct Confirmation<'a> {
-    /// Where the script starts the passkey ceremony, for the dashboard's
-    /// origin.
-    pub start: &'a str,
-    /// Where it posts the assertion, which confirms the dashboard.
-    pub finish: &'a str,
-    /// The seconds the confirmation still lasts: a change posted later needs a
-    /// new one. Zero or less without one.
-    pub left: i64,
-    /// The seconds a change's page needs left to show its form: a link to one
-    /// followed with less confirms first.
-    pub form_time: i64,
-    /// What the page acts on, such as the account it is under, which the dialog
-    /// names when the link or form that opened it names nothing.
-    pub target: Option<Target<'a>>,
+    /// Where to confirm with a passkey, in another tab, when the change the
+    /// request posted needs a confirmation first: the page then shows the form
+    /// again, as posted, under a notice linking there.
+    pub confirm: Option<&'a str>,
 }
 
 impl<'a> Dashboard<'a> {
@@ -454,7 +461,8 @@ impl<'a> Dashboard<'a> {
 
 /// The document around every dashboard page, in the shell `dashboard` describes:
 /// the sidebar of its tabs, in their groups, the signed-in administrator, the
-/// status bar with the service's health; then the page as `child`.
+/// status bar with the service's health; then the page as `child`, under the
+/// notice that its change needs a passkey confirmation first, if it does.
 #[component]
 pub async fn dashboard_frame<'a>(
     /// The dashboard the page belongs to.
@@ -516,31 +524,20 @@ pub async fn dashboard_frame<'a>(
             policies: dashboard.policies,
             reference: dashboard.reference,
         };
-        if let Some(confirmation) = dashboard.confirmation {
-            <div
-                class="dialog"
-                id="passkey-confirmation"
-                popover=""
-                role="dialog"
-                aria-labelledby="passkey-confirmation-title"
-                aria-describedby="passkey-confirmation-help"
-                data-confirmation-start=(confirmation.start)
-                data-confirmation-finish=(confirmation.finish)
-                data-confirmed-for=(confirmation.left.max(0).to_string())
-                data-form-time=(confirmation.form_time.to_string())
-            >
-                <span class="dialog-mark">icon(kind: Icon::Key)</span>
-                <h2 id="passkey-confirmation-title">"Confirm it's you"</h2>
-                <p class="help" id="passkey-confirmation-help">"This change needs your passkey. It confirms the dashboard only, for five minutes."</p>
-                <p data-confirming="" data-default=(confirmation.target.map(Target::text)) hidden=""><strong></strong></p>
-                alert_notice(passkey: true)
-                <div class="row actions">
-                    <button type="button" data-passkey-confirm="" autofocus="">"Confirm with a passkey"</button>
-                    <button type="button" class="secondary" popovertarget="passkey-confirmation" popovertargetaction="hide">"Cancel"</button>
-                </div>
-            </div>
-        }
-        shell(frame: &frame, (child))
+        shell(
+            frame: &frame,
+            if let Some(href) = dashboard.confirm {
+                <p class="notice warning" role="alert">
+                    icon(kind: Icon::Warning)
+                    <span class="text">
+                        "This needs your passkey again. "
+                        <a href=(href) target="_blank">"Confirm with a passkey"</a>
+                        " in a new tab, then submit this again."
+                    </span>
+                </p>
+            }
+            (child)
+        )
     })
 }
 
@@ -897,8 +894,8 @@ impl Change {
         }
     }
 
-    /// What it is, acting on `target` if it names one, as the passkey dialog
-    /// says it: "Disable this account: alice (0193…)".
+    /// What it is, acting on `target` if it names one, as its link or form
+    /// names it in `data-confirming`: "Disable this account: alice (0193…)".
     pub(crate) fn confirming(self, target: Option<&str>) -> String {
         match target {
             Some(target) => format!("{}: {target}", self.title()),
@@ -906,9 +903,9 @@ impl Change {
         }
     }
 
-    /// Whether it needs the dashboard's recent passkey confirmation, which the
-    /// dashboard's script asks for in a dialog before its link or form goes on. A
-    /// draft announcement's own changes don't: a long text never outlasts one.
+    /// Whether it needs the dashboard's recent passkey confirmation, which its
+    /// page asks for on auth's handoff page before showing its form. A draft
+    /// announcement's own changes don't: a long text never outlasts one.
     const fn confirms(self) -> bool {
         !matches!(
             self,
@@ -1009,8 +1006,8 @@ const OWNER_REASON: &str = "Reason, shown to the owner in their history";
 
 /// A change's button on a row, with where it posts: its page, at `href`. A
 /// dashboard confirmed with a passkey makes the change `inline`, from a dialog
-/// on the row's page; one that is not links the page, which confirms first,
-/// in the frame's dialog where the dashboard's script can open it.
+/// on the row's page; one that is not links the page, which confirms first, on
+/// auth's handoff page.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Action {
     /// The change's page, whose `POST` makes it.
@@ -1033,8 +1030,8 @@ impl Action {
     }
 }
 
-/// What a change acts on, which its page names beside its button and the
-/// passkey dialog names too, so two pages left open cannot be told apart only by
+/// What a change acts on, which its page names beside its button and auth's
+/// handoff page names too, so two pages left open cannot be told apart only by
 /// their address: its `name`, such as an account's handle, and its `id`, if it
 /// has one beside the name.
 #[derive(Clone, Copy, Debug)]
@@ -1088,7 +1085,7 @@ pub async fn dashboard_change<'a>(
         page_head(title: change.title(), lead: change.description().to_owned())
         alert_notice(message: refusal)
         <section class="card">
-            <form class="stack" method="post" data-submit-once="" data-unconfirmed=(!change.confirms()) data-confirming=(confirming.as_str())>
+            <form class="stack" method="post" data-submit-once="" data-confirming=(confirming.as_str())>
                 (child)
                 reason_field(change: change, value: reason)
                 if let Some(target) = target {
@@ -1179,9 +1176,9 @@ async fn message_fields<'a>(
 /// confirmed a passkey, which the browser opens and closes with no script; a
 /// link to the change's page otherwise. When several rows of a page make the
 /// same change to different things, each names its `subject`, which its dialog
-/// shows and its button is named by. The passkey dialog names the `subject`, or
-/// else the `target` the page acts on, such as its account. With a `glyph`, the
-/// button is that icon alone, at the end of its row, named by its tip.
+/// shows and its button is named by. Its `data-confirming` names the `subject`,
+/// or else the `target` the page acts on, such as its account. With a `glyph`,
+/// the button is that icon alone, at the end of its row, named by its tip.
 #[component]
 pub(crate) async fn confirm<'a>(
     /// The dashboard action the button belongs to.
@@ -1231,7 +1228,7 @@ pub(crate) async fn confirm<'a>(
                     <p><strong>(subject)</strong></p>
                 }
                 <p class="help">(change.description())</p>
-                <form method="post" action=(action.href.as_str()) data-submit-once="" data-unconfirmed=(!change.confirms()) data-confirming=(confirming.as_str())>
+                <form method="post" action=(action.href.as_str()) data-submit-once="" data-confirming=(confirming.as_str())>
                     (child)
                     reason_field(change: change)
                     <div class="row actions">
@@ -1438,11 +1435,24 @@ pub async fn dashboard_signed_out<'a>(
     })
 }
 
+/// What the dashboard says once a passkey confirmed it for a change another tab
+/// is waiting to post again.
+#[component]
+pub async fn dashboard_confirmed() -> Result<impl View> {
+    Ok(view! {
+        page_head(
+            title: "Confirmed",
+            lead: "Changes are confirmed for five minutes. Go back to the tab with your change, and submit it again.".to_owned(),
+        )
+    })
+}
+
 /// Auth's page asking an administrator to prove a passkey before going on to the
 /// dashboard, to sign in or make a change: its form posts to `action` once the
 /// passkey script ran the ceremony `proof` starts, for this handoff only. It
-/// posts the handoff `query` asked for, and says why the last proof was refused,
-/// as `alert`, if it was. A session that signed in without a passkey is
+/// posts the handoff `query` asked for, says what the passkey confirms, the
+/// `confirming` the dashboard named, and why the last proof was refused, as
+/// `alert`, if it was. A session that signed in without a passkey is
 /// `unconfirmed`: the page says the proof confirms it too.
 #[component]
 pub async fn handoff_proof<'a>(
@@ -1452,6 +1462,9 @@ pub async fn handoff_proof<'a>(
     proof: &'a str,
     /// What the handoff asked for.
     query: &'a HandoffQuery,
+    /// What the passkey confirms, if the dashboard named it.
+    #[default]
+    confirming: Option<&'a Confirming>,
     /// Whether the proof also confirms the browser's session, one that signed in
     /// without a passkey.
     #[default]
@@ -1461,6 +1474,11 @@ pub async fn handoff_proof<'a>(
     /// Why the last attempt failed, if it did.
     alert: Option<&'a str>,
 ) -> Result<impl View> {
+    let needs = if confirming.is_some() {
+        "The admin dashboard needs your passkey for this change. "
+    } else {
+        "The admin dashboard needs your passkey to sign you in or make a change. "
+    };
     let counts = if unconfirmed {
         "It also confirms your sign-in to Origin Auth."
     } else {
@@ -1470,8 +1488,23 @@ pub async fn handoff_proof<'a>(
         <div class="stack tight">
             <span class="dialog-mark">icon(kind: Icon::Key)</span>
             <h1>"Confirm it's you"</h1>
-            <p class="lead">"The admin dashboard needs your passkey to sign you in or make a change. " (counts)</p>
+            <p class="lead">(needs) (counts)</p>
         </div>
+        if let Some(confirming) = confirming {
+            <p class="confirming">
+                if let Some(change) = &confirming.change {
+                    <strong>(change.as_str())</strong>
+                }
+                if let Some(name) = &confirming.name {
+                    <span>
+                        (name.as_str())
+                        if let Some(id) = &confirming.id {
+                            " " <code>(id.as_str())</code>
+                        }
+                    </span>
+                }
+            </p>
+        }
         alert_notice(message: alert)
         <form
             class="stack"
@@ -1481,6 +1514,9 @@ pub async fn handoff_proof<'a>(
         >
             <input type="hidden" name="state" value=(query.state.as_str())>
             <input type="hidden" name="return_to" value=(query.return_to.as_str())>
+            if let Some(sealed) = &query.confirming {
+                <input type="hidden" name="confirming" value=(sealed.as_str())>
+            }
             <input type="hidden" name="assertion" value="">
             alert_notice(passkey: true)
             <p class="help" data-unavailable="">"Confirming needs a browser that supports passkeys, with scripts allowed."</p>
@@ -1513,6 +1549,7 @@ mod tests {
         let query = HandoffQuery {
             state: "state".to_owned(),
             return_to: "/".to_owned(),
+            confirming: None,
         };
         let cx = Cx::default();
         let page = view! { cx =>

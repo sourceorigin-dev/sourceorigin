@@ -1,6 +1,5 @@
 //! Browser-bound `WebAuthn` ceremonies, passkey management and session confirmation,
-//! passkey sign-in on the pages of approved related origins, and the admin
-//! dashboard's own passkey confirmation, on its origin.
+//! and passkey sign-in on the pages of approved related origins.
 use crate::account::AccountService;
 use crate::config::{EmailConfig, PasskeyConfig};
 use crate::deliveries::OutboundClient;
@@ -32,7 +31,7 @@ use webauthn_rs_proto::ResidentKeyRequirement;
 mod acceptance;
 /// Typed challenge payloads and browser binding.
 mod ceremonies;
-/// Proofs a signed-in session gives: confirmation, the admin dashboard's, and enrollment.
+/// Proofs a signed-in session gives: confirmation, a handoff to the admin dashboard, and enrollment.
 mod confirmation;
 /// Passkey failures and their browser response mapping.
 mod error;
@@ -53,7 +52,7 @@ pub(crate) use error::PasskeyConfigError;
 pub(crate) use error::PasskeyError;
 pub(crate) use recovery::VerifiedRecoveryUndo;
 use types::PasskeyKind;
-pub(crate) use types::{AuthenticationFinish, DisplayName, PasskeyName, Rename};
+pub(crate) use types::{DisplayName, PasskeyName, Rename};
 
 /// Browser passkey ceremonies, passkey management and session confirmation.
 #[derive(Clone)]
@@ -66,9 +65,6 @@ pub struct PasskeyApplication {
     webauthn: Arc<Webauthn>,
     /// Completes the authorization requests of related origins' sign-ins.
     oidc: OidcApplication,
-    /// The admin dashboard's origin, if auth serves one: a related origin whose
-    /// pages confirm the dashboard with a passkey.
-    dashboard: Option<Origin>,
     /// Whether ordinary registration needs an invitation.
     invite_required: bool,
     /// Fetches the picture a social signup's provider reported.
@@ -84,15 +80,12 @@ const ANDROID_USER_AGENT: &str = "Android";
 
 impl PasskeyApplication {
     /// Builds `WebAuthn` from the already validated origin and admission policy.
-    /// `oidc` completes the authorization requests of related origins' sign-ins,
-    /// and the admin dashboard at `dashboard`, if auth serves one, confirms with
-    /// passkeys on its own pages. `email` verifies the addresses social signups
-    /// bring.
+    /// `oidc` completes the authorization requests of related origins' sign-ins.
+    /// `email` verifies the addresses social signups bring.
     pub(crate) fn new(
         database: Database,
         config: &PasskeyConfig,
         email: &EmailConfig,
-        dashboard: Option<&Origin>,
         oidc: OidcApplication,
     ) -> Result<Self, PasskeyConfigError> {
         Ok(Self {
@@ -100,7 +93,6 @@ impl PasskeyApplication {
             webauthn: Arc::new(Self::webauthn(&config.origin, None)?),
             origin: config.origin.clone(),
             oidc,
-            dashboard: dashboard.cloned(),
             invite_required: config.invite_required,
             outbound: OutboundClient::new().map_err(PasskeyConfigError::Outbound)?,
             email: email.clone(),

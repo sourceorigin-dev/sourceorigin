@@ -351,7 +351,7 @@ pub async fn announcement_form<'a>(
         page_head(title: change.title(), lead: change.description().to_owned())
         alert_notice(message: refusal)
         <section class="card">
-            <form class="stack" method="post" data-submit-once="" data-unconfirmed="" data-confirming=(sending.as_str())>
+            <form class="stack" method="post" data-submit-once="" data-confirming=(sending.as_str())>
                 message_fields(subject: form.subject.as_str(), body: form.body.as_str())
                 <fieldset>
                     <legend>"Send it to"</legend>
@@ -383,7 +383,7 @@ pub async fn announcement_form<'a>(
                 )
                 <p class="help">"Send emails it at once, to every account when “Everyone” is chosen, and nobody can take it back. Save it as a draft to check its email first."</p>
                 <div class="row actions">
-                    <button name="intent" value="send" data-confirms="">"Send"</button>
+                    <button name="intent" value="send">"Send"</button>
                     <button class="secondary" name="intent" value="save">"Save draft"</button>
                     <a class="button secondary" href=(back)>"Cancel"</a>
                 </div>

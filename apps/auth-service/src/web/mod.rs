@@ -200,9 +200,10 @@ impl WebApplication {
         passkeys: PasskeyApplication,
     ) -> Self {
         let origin = &config.oidc.origin;
-        let dashboard = config.dashboard.as_ref().map(|dashboard| {
-            DashboardSignIn::new(database.clone(), origin.clone(), dashboard.origin.clone())
-        });
+        let dashboard = config
+            .dashboard
+            .as_ref()
+            .map(|dashboard| DashboardSignIn::new(database.clone(), config, &dashboard.origin));
         Self {
             account: AccountService::new(database),
             oidc,

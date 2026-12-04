@@ -249,8 +249,8 @@ export async function administrator(browser: Browser, handle: string): Promise<P
 
 /**
  * Proves a passkey on auth's handoff page, where the dashboard sends a browser
- * signing in, or confirming a change without the dashboard's dialog: auth asks for
- * one, for the dashboard only, then the dashboard shows its page, confirmed.
+ * signing in, or confirming a change: auth asks for one, for the dashboard
+ * only, then the dashboard shows its page, confirmed.
  */
 export async function confirmThroughAuth(admin: Page): Promise<void> {
   await expect(admin.getByRole('heading', { name: "Confirm it's you" })).toBeVisible();

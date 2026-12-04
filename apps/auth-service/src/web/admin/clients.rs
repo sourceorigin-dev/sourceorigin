@@ -221,7 +221,7 @@ pub(super) async fn rotate(
     let admin = App::admin(cx).await?;
     let rotated = App::revealed(cx, admin).map(Revealed::new);
     if rotated.is_none() {
-        App::confirm(cx, admin)?;
+        App::confirm(cx, admin).await?;
     }
     let service = &App::of(cx).service;
     let found = App::changing(cx, admin).await?;

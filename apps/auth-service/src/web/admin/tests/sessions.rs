@@ -1,5 +1,6 @@
 //! Signing in to the dashboard through auth's handoff page, the dashboard's own
-//! passkey confirmation, and the admin listener's security layer.
+//! passkey confirmation, which the handoff gives, and the admin listener's
+//! security layer.
 
 use super::*;
 
@@ -248,6 +249,7 @@ async fn a_change_needs_a_confirmation_done_for_the_dashboard() {
     let query = HandoffQuery {
         state: state.to_owned(),
         return_to: disable.clone(),
+        confirming: None,
     };
     let other = Browser::sign_in(&harness.database, admin.user_id).await;
     let elsewhere = AdminProof::unverified(other.session_id, Utc::now());
@@ -281,40 +283,89 @@ async fn a_change_needs_a_confirmation_done_for_the_dashboard() {
     assert_eq!(stored.status, AccountStatus::Disabled);
 }
 
-/// The frame's dialog confirms the dashboard on its own page: it says how long
-/// the confirmation lasts, nothing before it and five minutes after, and starts
-/// the passkey ceremony for auth's RP ID, bound to the browser, as auth's own
-/// pages do.
+/// A page that confirms first sends the browser to auth's handoff page, which
+/// says what the passkey confirms: the change, and the account it acts on, as
+/// the dashboard named them for that handoff. A link edited to go elsewhere
+/// says nothing of them.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
-async fn the_dialog_confirms_on_the_page() {
+async fn the_handoff_says_what_the_dashboard_asks_to_confirm() {
     let harness = Harness::new().await;
     let admin = harness.admin().await;
+    let user = Browser::new_account(&harness.database).await;
     let dashboard = harness.sign_in(&admin, "/users").await;
-    let page = html(harness.visit(&dashboard, "/users").await).await;
-    assert!(
-        page.contains(
-            r#"data-confirmation-start="/confirm/start" data-confirmation-finish="/confirm/finish" data-confirmed-for="0" data-form-time="120""#
-        ),
-        "{page}"
+    let disable = format!("/users/{}/disable", user.user_id);
+    let asked = harness.visit(&dashboard, &disable).await;
+    let handoff = location(&asked);
+    assert_eq!(parameter(&handoff, "return_to"), disable);
+    let page = html(harness.to_auth(&admin, &asked).await).await;
+    let handle = format!("browser-{}", &user.user_id.to_string()[24..]);
+    let named = format!(
+        "<strong>Disable this account</strong><span>{handle} <code>{}</code></span>",
+        user.user_id
     );
-    let url = format!("{DASHBOARD}/confirm/start");
-    let started = dashboard
-        .submit(&harness.dashboard, &url, &[], OWN_PAGE)
-        .await;
-    assert_eq!(started.status(), StatusCode::OK);
-    cookie(&started, BrowserCookie::Ceremony);
-    let body: serde_json::Value = serde_json::from_str(&html(started).await).expect("JSON");
-    assert!(body["ceremony_id"].is_string(), "{body}");
-    let host = Url::parse(AUTH_ORIGIN).expect("auth origin");
-    assert_eq!(
-        body["public_key"]["publicKey"]["rpId"],
-        host.host_str().expect("host")
-    );
+    assert!(page.contains(&named), "{page}");
+    assert!(page.contains(r#"<input type="hidden" name="confirming""#));
 
-    let confirmed = harness.confirmed(&admin, "/users", Utc::now()).await;
-    let page = html(harness.visit(&confirmed, "/users").await).await;
-    assert!(!page.contains(r#"data-confirmed-for="0""#), "{page}");
+    let enable = format!("/users/{}/enable", user.user_id);
+    let edited = HandoffQuery {
+        state: parameter(&handoff, "state"),
+        return_to: enable,
+        confirming: Some(parameter(&handoff, "confirming")),
+    };
+    let edited = edited.on(routes::page::ADMIN).expect("link");
+    let page = admin.visit(&harness.auth.a, &edited).await;
+    assert_eq!(page.status(), StatusCode::OK);
+    let page = html(page).await;
+    assert!(!page.contains("Disable this account"), "{page}");
+    assert!(!page.contains(&handle), "{page}");
+}
+
+/// A form posted once the confirmation ran out changes nothing: its page comes
+/// back with what was typed, under a notice to confirm in another tab, whose
+/// page confirms through auth's handoff. Posting the form again, confirmed,
+/// makes the change.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn a_form_posted_unconfirmed_is_kept_to_post_again() {
+    let harness = Harness::new().await;
+    let admin = harness.admin().await;
+    let user = Browser::new_account(&harness.database).await;
+    let disable = format!("/users/{}/disable", user.user_id);
+    let post = async |browser: &Browser| {
+        let url = format!("{DASHBOARD}{disable}");
+        let typed = [("reason", "Asked by the owner")];
+        browser
+            .submit(&harness.dashboard, &url, &typed, OWN_PAGE)
+            .await
+    };
+    let status = async || {
+        let stored = harness.database.users().find_by_id(user.user_id).await;
+        stored.expect("lookup").expect("user").status
+    };
+
+    let unconfirmed = harness.sign_in(&admin, "/users").await;
+    let kept = post(&unconfirmed).await;
+    assert_eq!(kept.status(), StatusCode::FORBIDDEN);
+    let kept = html(kept).await;
+    assert!(kept.contains(r#"value="Asked by the owner""#), "{kept}");
+    assert!(
+        kept.contains(r#"<a href="/confirm" target="_blank">Confirm with a passkey</a>"#),
+        "{kept}"
+    );
+    assert_eq!(status().await, AccountStatus::Active, "nothing changed");
+    let confirming = harness.visit(&unconfirmed, "/confirm").await;
+    let handoff = location(&confirming);
+    assert_eq!(handoff.path(), routes::page::ADMIN);
+    assert_eq!(parameter(&handoff, "return_to"), "/confirm");
+
+    let confirmed = harness.confirmed(&admin, "/confirm", Utc::now()).await;
+    let said = harness.visit(&confirmed, "/confirm").await;
+    assert_eq!(said.status(), StatusCode::OK);
+    assert!(html(said).await.contains("submit it again"));
+    let done = post(&confirmed).await;
+    assert_eq!(redirect(&done), format!("/users/{}", user.user_id));
+    assert_eq!(status().await, AccountStatus::Disabled);
 }
 
 /// Only an administrator is handed off: anyone else is told they have no access,

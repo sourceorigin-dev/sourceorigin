@@ -62,7 +62,12 @@ If you signed in to Origin Auth with GitHub or Google, that one passkey prompt
 is enough: it also confirms your Origin Auth session, as the page says.
 
 Signing in counts as a confirmation for five minutes. A later change asks for a
-passkey again, unless you gave one in the last five minutes. The dashboard signs
+passkey again, unless you gave one in the last five minutes: the dashboard
+sends you to the same Origin Auth page, which names the change and what it
+acts on, then brings you back to the change's form. If a form you already
+filled in is refused because the five minutes ran out, the page keeps what
+you typed: select **Confirm with a passkey** in its notice, which opens a new
+tab, then go back and submit the form again. The dashboard signs
 you out after 30 minutes without a request, and 12 hours after you signed in.
 It also signs you out when you sign out of auth, or when your administrator
 rights are revoked. Your security history lists each sign-in to the dashboard,
@@ -339,8 +344,9 @@ On the dashboard:
 3. Check the email as it will be sent, as a mail app shows it, with its
    **Plain-text version** below, and the address it goes to. Select **Edit**
    to change the text.
-4. Select **Send**. It asks for your passkey, then goes back to the account's
-   page.
+4. Select **Send**, then go back to the account's page. If your passkey
+   confirmation ran out while you wrote, the page keeps the message and asks
+   you to confirm in a new tab first: do so, then select **Send** again.
 
 From the command line:
 
