@@ -76,6 +76,29 @@ so forms and links can send them, and export them from `crates/ui/src/lib.rs`.
 
 ## 3. Render it
 
+Open the page with `page_head`. Its `tip` says what the page is for, in an
+info mark beside the title, and `id` shows the identifier of what it holds,
+such as a client ID. A page has no paragraph under its title:
+
+```rust
+page_head(
+    title: "Your APIs",
+    tip: Some("APIs you registered: apps you give access get access tokens for them."),
+)
+```
+
+Each card follows the same shape:
+
+- Its header holds its title, a `<span class="count">` of its rows when it
+  lists them, an `info` tip saying what the card is for, and the icon that
+  adds to it or changes it. The card doesn't open with a help paragraph.
+- A plus or a pencil in the header opens the form in a dialog: a
+  `dialog_button` and its `dialog`, which reopens with what was refused.
+- Each row changes or removes itself with an icon button, as below.
+- What deletes the whole thing goes in a last card, **Danger zone**, as a text
+  button.
+- Nothing links back: the sidebar and the crumb do.
+
 Write the page as a `#[component]` in the same module. It takes plain rows and
 URLs, never the service's types, and builds each form with `change_form`.
 A settings page's component takes an `Audience`, so the admin dashboard can
@@ -220,6 +243,13 @@ and run with `just db test`.
 Then check the page in Chromium, with the real binary and a virtual
 authenticator: add a test to the spec of its area in `tests/browser/`, such as
 `settings.spec.ts`, and update the spec's top comment if it now covers more.
+Add the page to `accessibility.spec.ts` too. It runs axe on each page, and
+checks that it keeps the shape [Render it](#3-render-it) describes: a page that
+breaks it fails, saying where and what to use instead.
+
+The test `the_pages_write_nothing_unread` fails when a view writes a `data-*`
+attribute that no script or style reads, or the stylesheet styles a class no
+view writes. Remove what the page no longer uses.
 Run `just web test-browser` against running servers, as the
 [browser tests' README](https://github.com/sourceorigin-dev/sourceorigin/blob/main/tests/browser/README.md)
 sets them up. To see the page yourself, deploy the checkout with `just preview`.

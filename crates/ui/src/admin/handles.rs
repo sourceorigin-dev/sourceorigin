@@ -2,7 +2,10 @@
 //! released handles kept from others.
 
 use super::{Action, Change, confirm, moment};
-use crate::{clients::choice, layout::page_head};
+use crate::{
+    clients::choice,
+    layout::{info, page_head},
+};
 use sourceorigin_common::admin::{ReleasedHandle, ReservedHandle};
 use topcoat::{
     Result,
@@ -72,8 +75,10 @@ pub async fn handle_list<'a>(
             actions: view! { <a class="button" href=(page.reserve)>"Reserve a handle"</a> },
         )
         <section class="card" aria-labelledby="reserved-heading">
-            <header><h2 id="reserved-heading">"Reserved"</h2></header>
-            <p class="help">"Nobody can take these, or names that look like them, at signup or in their settings. Give one to an account with Change handle and “Allow a reserved handle”."</p>
+            <header>
+                <h2 id="reserved-heading">"Reserved"</h2>
+                info(text: "Nobody can take these, or names that look like them, at signup or in their settings. Give one to an account with Change handle and “Allow a reserved handle”.")
+            </header>
             if page.reserved.is_empty() {
                 <p class="empty">"No handle reserved yet."</p>
             } else {
@@ -120,8 +125,10 @@ pub async fn handle_list<'a>(
             }
         </section>
         <section class="card" aria-labelledby="released-heading">
-            <header><h2 id="released-heading">"Released"</h2></header>
-            <p class="help">"Handles no account uses anymore. Each stays with the account that held it, which can take it back, until it is released for anyone to claim. A deleted account's handles are released a year after it is purged."</p>
+            <header>
+                <h2 id="released-heading">"Released"</h2>
+                info(text: "Handles no account uses anymore. Each stays with the account that held it, which can take it back, until it is released for anyone to claim. A deleted account's handles are released a year after it is purged.")
+            </header>
             if page.released.is_empty() {
                 <p class="empty">"No released handle."</p>
             } else {
