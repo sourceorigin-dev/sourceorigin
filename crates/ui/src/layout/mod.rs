@@ -28,8 +28,8 @@ pub use sections::{AccountNav, Section, account, signed_out};
 pub use signed_in::{Crumb, PasskeySignal, Shortcut, ShortcutKind, Who, shell};
 
 pub(crate) use parts::{
-    Label, alert_notice, announcement_text, dialog, dialog_button, info, navigation, page_messages,
-    pager, private_address,
+    Label, abbreviation, alert_notice, announcement_text, dialog, dialog_button, info, navigation,
+    page_messages, pager, private_address, refused_button,
 };
 pub(crate) use search::{Searchable, Spot};
 pub(crate) use signed_in::{AvatarSize, avatar};

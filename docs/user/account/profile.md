@@ -44,8 +44,9 @@ else can take it, and you can take it back later.
 If the handle you chose when you signed up isn't right, you can change it
 straight away. After that, each change waits 30 days from the one before,
 including a change support makes for you.
-Until then, the pencil is disabled, and says when you can change it again
-when you point at it.
+Until then, the pencil opens nothing. Point at it or move the keyboard's
+focus to it, and it says when you can change it again; a screen reader reads
+the date with the pencil.
 
 ## Change your display name
 

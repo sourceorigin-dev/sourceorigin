@@ -864,8 +864,9 @@ pub(crate) async fn handle_input<'a>(
 
 /// A button opening `page` with the query `opens`, by a `GET` form: a quiet
 /// text button, a `secondary` one, or a `danger` one for a removal. With a
-/// `glyph`, it is that icon alone, at the end of its row, and `label` is its tip;
-/// a `tip` says something else instead, such as why the button is disabled.
+/// `glyph`, it is that icon alone, at the end of its row, and `label` is its tip.
+/// A change `refused` draws its button as a
+/// [`refused_button`](crate::layout::refused_button) does, saying why.
 #[component]
 pub(crate) async fn open<'a>(
     /// The page opened.
@@ -881,15 +882,12 @@ pub(crate) async fn open<'a>(
     glyph: Option<Icon>,
     #[into]
     #[default]
-    /// What an icon's tip says, if not its label.
-    tip: Option<&'a str>,
-    #[into]
-    #[default]
     /// What the button is named for assistive technology, if not its label.
     aria_label: Option<String>,
-    /// Whether the button is disabled.
+    #[into]
     #[default]
-    disabled: bool,
+    /// Why the change is refused, if it is.
+    refused: Option<&'a str>,
     /// Whether the button is a secondary one.
     #[default]
     secondary: bool,
@@ -908,7 +906,7 @@ pub(crate) async fn open<'a>(
     Ok(view! {
         <form method="get" action=(page)>
             hidden(fields: opens)
-            <button class=(class) aria-label=(named.as_deref()) data-tip=(glyph.map(|_| tip.unwrap_or(label))) disabled=(disabled)>
+            <button type=(refused.map(|_| "button")) class=(class) aria-label=(named.as_deref()) aria-disabled=(refused.map(|_| "true")) aria-description=(refused) data-tip=(refused.or(glyph.map(|_| label)))>
                 match glyph {
                     Some(glyph) => icon(kind: glyph),
                     None => (label),

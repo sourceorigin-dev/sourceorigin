@@ -20,10 +20,14 @@ const levels = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
  * What breaks the house style on the page `page` shows, each said with its fix:
  * a paragraph under the page's title, other than an account's line of what
  * identifies it; a card's opening help paragraph, unless it links somewhere,
- * which a tip can't; an icon button without its name and tip; a text button
- * for a change a row or a card's header makes with an icon, outside a dialog,
- * the danger zone or a page's toolbar of actions; and a link back the sidebar
- * and the crumb already make, as `docs/dev/extending/page.md` describes.
+ * which a tip can't; an icon button without a name and a tip, or with empty
+ * ones; a disabled button whose tip says why, which neither the keyboard nor a
+ * screen reader reaches; an abbreviation spelt out only in its tip; a text
+ * button for a change a row makes with an icon, such as Remove, or, in a card's
+ * header, one that adds or edits, such as "Define a scope", outside a dialog,
+ * the danger zone, a page's toolbar of actions or a form it submits; and a link back, by ←, which
+ * the sidebar and the crumb already make, as `docs/dev/extending/page.md`
+ * describes.
  */
 async function styleBreaks(page: Page): Promise<string[]> {
   return page.locator('main').evaluate((main) => {
@@ -32,6 +36,7 @@ async function styleBreaks(page: Page): Promise<string[]> {
     const found = (selector: string, fix: string) =>
       [...main.querySelectorAll(selector)].map((element) => `${said(element)}: ${fix}`);
     const changes = new Set(['add', 'edit', 'rename', 'remove', 'revoke', 'delete']);
+    const additions = new Set(['add', 'define', 'register', 'create', 'edit', 'rename']);
     return [
       ...found('.page-head:not(.account) p:not(.lead.mono)', "say it in page_head's tip"),
       ...found(
@@ -39,15 +44,25 @@ async function styleBreaks(page: Page): Promise<string[]> {
         "say it in an info tip in the card's header"
       ),
       ...found(
-        '.icon-button:not([aria-label]), .icon-button:not([data-tip])',
+        '.icon-button:is(:not([aria-label]), [aria-label=""], :not([data-tip]), [data-tip=""])',
         'name it with aria-label and data-tip'
       ),
+      ...found('button:disabled[data-tip]', 'make it a refused_button, which says why'),
+      ...found('abbr:not(:has(.visually-hidden))', 'make it an abbreviation, which spells it out'),
       ...[...main.querySelectorAll('button, a.button')]
         .filter(
           (button) =>
             !button.classList.contains('icon-button') &&
-            changes.has(button.textContent.trim().toLowerCase()) &&
-            !button.closest('dialog, [role="dialog"], [aria-labelledby="danger-heading"], .toolbar')
+            (button.closest('.card > header')
+              ? additions.has(button.textContent.trim().split(/\s/)[0].toLowerCase())
+              : changes.has(button.textContent.trim().toLowerCase())) &&
+            !button.closest(
+              'dialog, [role="dialog"], [aria-labelledby="danger-heading"], .toolbar'
+            ) &&
+            !(
+              button instanceof HTMLButtonElement &&
+              button.form?.querySelector('input:not([type="hidden"]), select, textarea')
+            )
         )
         .map((button) => `${said(button)}: make it an icon button, or a button in its dialog`),
       ...[...main.querySelectorAll('a')]

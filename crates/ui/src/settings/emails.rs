@@ -3,8 +3,8 @@
 use super::{Audience, Part};
 use crate::{
     form::{Query, change_form, fragment_form, open},
-    icons::{Icon, icon},
-    layout::{dialog, dialog_button, page_head, private_address},
+    icons::Icon,
+    layout::{dialog, dialog_button, page_head, private_address, refused_button},
 };
 use serde::{Deserialize, Serialize};
 use sourceorigin_common::EmailId;
@@ -129,9 +129,12 @@ pub async fn addresses<'a>(
                 if audience.owns() && sends {
                     dialog_button(id: ADD_DIALOG, kind: Icon::Plus, name: "Add an address", class: "tip-end")
                 } else if audience.owns() {
-                    <button type="button" class="icon-button tip-end" aria-label="Add an address" data-tip="Origin Auth can’t send email right now, so no address can be added" disabled="">
-                        icon(kind: Icon::Plus)
-                    </button>
+                    refused_button(
+                        name: "Add an address",
+                        reason: "Origin Auth can’t send email right now, so no address can be added",
+                        class: "icon-button tip-end",
+                        glyph: Icon::Plus,
+                    )
                 }
             </header>
             <ul class="list">
@@ -287,9 +290,8 @@ async fn address_row<'a>(
                         opens: EmailsState { removing: Some(id), ..EmailsState::default() },
                         label: "Remove",
                         glyph: Icon::Trash,
-                        tip: blocked.then_some("Make another address primary to remove it"),
                         aria_label: format!("Remove {address}"),
-                        disabled: blocked,
+                        refused: blocked.then_some("Make another address primary to remove it"),
                         danger: true,
                     )
                 }

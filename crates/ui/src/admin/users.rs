@@ -12,7 +12,7 @@ use crate::{
     icons::{Icon, icon},
     layout::{
         AvatarSize, Destination, Group, Label, Pager, Who, alert_notice, avatar, info, navigation,
-        page_head, pager, private_address,
+        page_head, pager, private_address, refused_button,
     },
     recovery::{Recovery, RecoveryStage},
     settings::{
@@ -562,7 +562,7 @@ async fn account_actions<'a>(
                 },
                 Rights::Refused(reason) => {
                     <span class="divider"></span>
-                    <button type="button" class="danger small" disabled="" data-tip=(reason)>(Change::RevokeAdministrator.label())</button>
+                    refused_button(name: Change::RevokeAdministrator.label(), reason: reason, class: "danger small")
                 },
                 Rights::Unavailable => {},
             }
