@@ -197,6 +197,13 @@ impl GoogleClaims {
     /// Whether Google is authoritative for `email`, as Google documents: a Gmail
     /// address, or one under the account's Workspace domain. Google verified other
     /// addresses once, and they may have changed owners since.
+    #[cfg_attr(
+        dylint_lib = "standard_lints",
+        expect(
+            string_literal_logic,
+            reason = "an address's domain is free text, and Gmail's is the one Google always hosts"
+        )
+    )]
     pub(in crate::federation) fn authoritative(&self) -> bool {
         let Some((_, domain)) = self
             .email

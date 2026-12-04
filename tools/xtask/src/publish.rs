@@ -34,6 +34,13 @@ impl Publish<'_> {
 
     /// Fails unless every published crate is under [`LICENSE`], and, without
     /// `allow_dirty`, unless the working tree is clean.
+    #[cfg_attr(
+        dylint_lib = "standard_lints",
+        expect(
+            string_literal_logic,
+            reason = "a manifest's license is free text, which must be exactly the one SPDX identifier crates are published under"
+        )
+    )]
     fn check(&self) -> Result<()> {
         for package in self.workspace.published() {
             ensure!(
