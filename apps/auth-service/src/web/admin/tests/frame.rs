@@ -2,6 +2,7 @@
 //! and the page explaining a server error.
 
 use super::*;
+use sourceorigin_common::EventId;
 
 /// A page that fails internally says so on the dashboard's page, which shows the
 /// trace ID its `X-Trace-Id` header carries, for a report to quote.
@@ -68,6 +69,19 @@ async fn the_crumb_leads_through_the_tab() {
         "{page}"
     );
     assert!(page.contains("<b>security history</b>"), "{page}");
+}
+
+/// An event's page is not found for an ID no event has, nor for what is no ID.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn an_unknown_events_page_is_not_found() {
+    let harness = Harness::new().await;
+    let admin = harness.admin().await;
+    let dashboard = harness.sign_in(&admin, "/events").await;
+    for id in [EventId::new().to_string(), "none".to_owned()] {
+        let missing = harness.visit(&dashboard, &format!("/events/{id}")).await;
+        assert_eq!(missing.status(), StatusCode::NOT_FOUND, "{id}");
+    }
 }
 
 /// The top bar's bell counts the administrator's own unread notifications and

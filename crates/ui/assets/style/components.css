@@ -459,43 +459,67 @@ img.avatar {
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.events .fact {
-  color: var(--fg);
+/* A feed of one line per event, each opening the event's own page: its
+   summary is a link that covers the whole row, and who caused it, at the row's
+   end, stays above the link, so an account's link still opens the account. */
+.events.compact > li {
+  position: relative;
+  align-items: baseline;
 }
-/* An event's kind and trace, which open its stored JSON. */
-.events .raw {
-  margin-top: 0.15rem;
-  font-family: var(--mono);
-  font-size: 0.74rem;
+.events.compact > li:hover {
+  background: var(--surface-2);
+}
+.events.compact > li:first-child {
+  border-top-left-radius: var(--radius);
+  border-top-right-radius: var(--radius);
+}
+.events.compact > li:last-child {
+  border-bottom-left-radius: var(--radius);
+  border-bottom-right-radius: var(--radius);
+}
+.card > header + .events.compact > li:first-child {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.events.compact time {
+  width: 7.6rem;
+  padding-top: 0;
   color: var(--muted);
 }
-.events .raw summary {
-  /* Small text, but a target of 24 pixels at least: each line is 24 pixels
-     tall. Not flex, which drops the spaces at the edges of its text. */
-  line-height: 24px;
-  list-style: none;
-  cursor: pointer;
+.events.compact .dot {
+  margin-top: 0;
+  translate: 0 -0.1rem;
+}
+.events.compact .text > a {
+  color: var(--fg);
+  text-decoration: none;
+}
+.events.compact .text > a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+/* The one fact that tells an event from others like it. */
+.events.compact .fact {
+  font-family: var(--mono);
+  font-size: 0.76rem;
+  color: var(--muted);
   overflow-wrap: anywhere;
 }
-.events .raw summary::-webkit-details-marker {
-  display: none;
+.events.compact .by {
+  flex: none;
+  max-width: 45%;
+  font-size: 0.8rem;
+  color: var(--muted);
+  text-align: end;
 }
-.events .raw summary::before {
-  content: '▸ ';
+.events.compact .by a {
+  position: relative;
+  z-index: 1;
+  color: inherit;
 }
-.events .raw[open] summary::before {
-  content: '▾ ';
-}
-.events .raw summary:hover {
+.events.compact .by a:hover {
   color: var(--fg);
-}
-.events .raw pre {
-  margin-top: 0.4rem;
-  max-height: 18rem;
-  overflow: auto;
-}
-.events .raw pre code {
-  font-size: 0.74rem;
 }
 
 /* A record's facts: each name beside its value. */
@@ -513,6 +537,11 @@ img.avatar {
   margin: 0;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+/* Facts whose values are data, in the smaller monospaced face: each sits on
+   its name's baseline. */
+.facts.baseline {
+  align-items: baseline;
 }
 @media (max-width: 520px) {
   .facts {

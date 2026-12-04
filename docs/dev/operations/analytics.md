@@ -141,11 +141,11 @@ A trace ID names one request. You find it:
 - below a server error on auth's pages and the admin dashboard, as the
   reference a user's report quotes;
 - in the `X-Trace-Id` header of an API response;
-- next to an event, wherever the admin dashboard lists events, which links it
-  as **its trace**.
+- on an event's page, which its row on the admin dashboard's **Events** page
+  opens, and which links the trace's page.
 
-On the dashboard, open `/traces/<trace ID>`, or select **its trace** beside an
-event. The page opens with how long the trace took and how many spans failed.
+On the dashboard, open `/traces/<trace ID>`, or select the trace ID on an
+event's page. The page opens with how long the trace took and how many spans failed.
 It draws the spans on one time axis, each under the span that started it and
 beside what it did, such as a query's SQL or an outbound request's host. Calls
 to another system are colored apart from the service's own work, and failed
