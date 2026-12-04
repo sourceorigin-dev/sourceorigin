@@ -5,7 +5,7 @@ use super::{Audience, HistoryRow, Holdings, Part, timeline::report_form};
 use crate::{
     form::{Checkbox, Precision, Query, change_form, icon_link, open, switch, time},
     icons::{Icon, icon},
-    layout::{announcement_text, dialog, page_head},
+    layout::{announcement_text, dialog, dialog_button, info, page_head},
 };
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -262,21 +262,19 @@ async fn mark_button<'a>(
     })
 }
 
-/// The button opening the email preferences dialog: in the page's head for the
+/// The icon opening the email preferences dialog: in the page's head for the
 /// owner, in the inbox's for an administrator.
 #[component]
 async fn email_button() -> Result<impl View> {
     Ok(view! {
-        <button type="button" class="secondary small" popovertarget=(EMAIL_DIALOG)>
-            icon(kind: Icon::Mail)
-            "Email preferences"
-        </button>
+        dialog_button(id: EMAIL_DIALOG, kind: Icon::Sliders, name: "Email preferences", class: "tip-end")
     })
 }
 
-/// The dialog saying which categories of notifications are emailed, each with a
-/// button turning its email on or off for the owner, read-only for an
-/// administrator. A change reopens it, showing what changed.
+/// The dialog saying which notifications are emailed: those about the account
+/// itself first, always, which nothing turns off; then each category the owner
+/// chooses, with a switch turning its email on or off for the owner, read-only
+/// for an administrator. A change reopens it, showing what changed.
 #[component]
 async fn email_preferences<'a>(
     /// What the page shows.
@@ -285,19 +283,30 @@ async fn email_preferences<'a>(
     let owner = page.audience.owns();
     Ok(view! {
         dialog(id: EMAIL_DIALOG, title: "Email preferences", shown: page.shown.email, back: page.page, alert: page.alert, focus_close: true,
-            <p class="help">
-                (if owner {
-                    "SourceOrigin always emails you about your account itself, at your primary address: its addresses, sign-in methods and recovery, and what support changes. Choose what else it emails you."
-                } else {
-                    "SourceOrigin always emails the owner about their account itself. Only the owner turns the rest on or off."
-                })
-            </p>
             <ul class="list">
+                <li>
+                    <div class="text">
+                        <strong>"Security"</strong>
+                        <small>"Sign-ins and changes to your account."</small>
+                    </div>
+                    <span
+                        class="badge neutral tip-end"
+                        tabindex="0"
+                        data-tip=(if owner {
+                            "Always emailed to your primary address, so nobody can hide a change from you."
+                        } else {
+                            "Always emailed to the owner's primary address. Only the owner turns the rest on or off."
+                        })
+                    >
+                        icon(kind: Icon::Lock)
+                        "Always on"
+                    </span>
+                </li>
                 for preference in page.preferences {
                     <li>
                         let label = format!("Emails for {}", preference.category.label());
                         <div class="text">
-                            <strong>(preference.category.label())</strong>
+                            <strong>(preference.category.label()) info(text: preference.category.exception())</strong>
                             <small>(preference.category.description())</small>
                         </div>
                         if owner {

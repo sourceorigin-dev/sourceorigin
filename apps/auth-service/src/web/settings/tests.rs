@@ -800,9 +800,7 @@ async fn announcement_emails_are_turned_off_from_the_inbox_or_their_link() {
     };
     let page = html(browser.visit(&replicas.a, settings::NOTIFICATIONS).await).await;
     assert!(
-        page.contains(
-            r#"aria-checked="true"><span class="visually-hidden">Emails for Announcements"#
-        ),
+        page.contains(r#"aria-checked="true"><span class="visually-hidden">Emails for News"#),
         "{page}"
     );
     for email in [false, true] {

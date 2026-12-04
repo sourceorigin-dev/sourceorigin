@@ -69,8 +69,8 @@ Notifications are also emailed. Most fall in one of two categories:
 
 - **Security:** everything about your account itself. You always receive
   these, so nobody can hide one from you.
-- **Announcements:** news from SourceOrigin, such as a new feature. You receive these
-  by default, and can [turn them off](#turn-announcement-emails-off).
+- **News:** SourceOrigin's announcements, such as a new feature. You receive
+  these by default, and can [turn them off](#turn-announcement-emails-off).
 
 You always receive messages from support by email too, and, if you administer
 Origin Auth, alerts.
@@ -98,19 +98,19 @@ SourceOrigin's emails carry no tracking and no remote images.
 
 From your settings:
 
-1. Open **Notifications**, then select **Email preferences** at the top of the
-   page.
-2. Turn off the switch beside **Announcements**.
+1. Open **Notifications**, then select the sliders at the top of the page,
+   **Email preferences**. **Security** comes first, and is always on.
+2. Turn off the switch beside **News**.
 
-![The Email preferences dialog: Announcements, with its switch on](../../images/account/notification-email.png)
+![The Email preferences dialog: Security, always on, then News, with its switch on](../../images/account/notification-email.png)
 
 From an announcement's email, select **Stop receiving announcements by email**
 at its end, then **Stop announcement emails** on the page it opens. Your mail
 app may also offer an **Unsubscribe** button beside the sender, which does the
 same in one click.
 
-The switch beside **Announcements** in **Email preferences** is then off, and
-your security history lists **Announcements: emails turned off**. Turn them
+The switch beside **News** in **Email preferences** is then off, and
+your security history lists **News: emails turned off**. Turn them
 back on with the same switch.
 
 ## Troubleshooting

@@ -319,16 +319,24 @@ impl EmailCategory {
     #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
-            Self::Announcements => "Announcements",
+            Self::Announcements => "News",
         }
     }
 
-    /// What it holds, and what turning its email off does.
+    /// What it holds.
     #[must_use]
     pub const fn description(self) -> &'static str {
         match self {
+            Self::Announcements => "New features and changes to SourceOrigin.",
+        }
+    }
+
+    /// What still reaches the owner by email once its email is off.
+    #[must_use]
+    pub const fn exception(self) -> &'static str {
+        match self {
             Self::Announcements => {
-                "News from SourceOrigin, such as a new feature. Announcements about a security incident, or a change to the privacy policy or terms, reach you by email either way."
+                "An announcement about a security incident, or a change to the privacy policy or terms, is emailed either way."
             }
         }
     }
@@ -346,8 +354,8 @@ pub struct NotificationPreference {
 }
 
 impl NotificationPreference {
-    /// What changing to it did, as the history says, e.g. "Announcements:
-    /// emails turned off".
+    /// What changing to it did, as the history says, e.g. "News: emails turned
+    /// off".
     #[must_use]
     pub fn change(self) -> String {
         let state = if self.email { "on" } else { "off" };
