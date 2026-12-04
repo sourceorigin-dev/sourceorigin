@@ -13,8 +13,8 @@ use crate::{
 use serde::Deserialize;
 use sourceorigin_common::ErrorChain;
 use sourceorigin_ui::{
-    Audience, CROP_SIZE, CROP_X, CROP_Y, Messages, Notice, PICTURE_FIELD, ProfileChange,
-    ProfileDialog, ProfileState, Section, Tab, Who,
+    Audience, Messages, Notice, ProfileChange, ProfileDialog, ProfileState, Section, Tab,
+    UploadField, Who,
 };
 use topcoat::{
     context::Cx,
@@ -90,13 +90,21 @@ impl Profile {
                     return None;
                 }
             };
-            let read = match field.name() {
-                Some("action") => field.text().await.map(|text| action = Some(text)),
-                Some(PICTURE_FIELD) => field.bytes().await.map(|bytes| picture = Some(bytes)),
-                Some(CROP_X) => field.text().await.map(|text| crop.x = text.parse().ok()),
-                Some(CROP_Y) => field.text().await.map(|text| crop.y = text.parse().ok()),
-                Some(CROP_SIZE) => field.text().await.map(|text| crop.size = text.parse().ok()),
-                _ => Ok(()),
+            let read = match field.name().and_then(|name| name.parse().ok()) {
+                Some(UploadField::Action) => field.text().await.map(|text| action = Some(text)),
+                Some(UploadField::Picture) => {
+                    field.bytes().await.map(|bytes| picture = Some(bytes))
+                }
+                Some(UploadField::CropX) => {
+                    field.text().await.map(|text| crop.x = text.parse().ok())
+                }
+                Some(UploadField::CropY) => {
+                    field.text().await.map(|text| crop.y = text.parse().ok())
+                }
+                Some(UploadField::CropSize) => {
+                    field.text().await.map(|text| crop.size = text.parse().ok())
+                }
+                None => Ok(()),
             };
             match read {
                 Ok(()) => {}

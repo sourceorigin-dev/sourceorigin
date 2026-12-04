@@ -126,9 +126,9 @@ impl Variable {
     pub fn flag(self, default: bool) -> Result<bool, ConfigurationError> {
         match self.optional()?.as_deref() {
             None => Ok(default),
-            Some("true") => Ok(true),
-            Some("false") => Ok(false),
-            Some(_) => Err(self.invalid("must be true or false")),
+            Some(value) => value
+                .parse()
+                .map_err(|source| self.error("must be true or false", source)),
         }
     }
     /// Parses a required setting into its validated type.

@@ -127,13 +127,12 @@ pub use recovery::{
 };
 pub use resources::{ResourceChange, ResourcesChange, owned_resources, resource_settings};
 pub use settings::{
-    AccountOverview, Audience, CROP_SIZE, CROP_X, CROP_Y, ConnectedAppChange, ConnectedAppRow,
-    ConnectedAppsState, DataChange, DataState, DeviceChange, DeviceRow, EmailChange, EmailRow,
-    EmailsState, HistoryChange, HistoryPage, HistoryRow, HistoryState, Holdings, InboxChange,
-    InboxPage, InboxRow, InboxState, NotificationPage, NotificationState, OverviewLinks,
-    PASTE_WHOLE_LINK, PICTURE_FIELD, ProfileChange, ProfileDialog, ProfilePages, ProfileState,
-    ProviderRow, SignInChange, SignInState, SignOutStep, Tab, UnsubscribeStep, account_data,
-    account_deleted, account_overview, addresses, connected_apps, devices, history, inbox,
-    known_devices, notification, profile_settings, sign_in_methods, sign_out_everywhere,
-    unsubscribe, verified, verify,
+    AccountOverview, Audience, ConnectedAppChange, ConnectedAppRow, ConnectedAppsState, DataChange,
+    DataState, DeviceChange, DeviceRow, EmailChange, EmailRow, EmailsState, HistoryChange,
+    HistoryPage, HistoryRow, HistoryState, Holdings, InboxChange, InboxPage, InboxRow, InboxState,
+    NotificationPage, NotificationState, OverviewLinks, PASTE_WHOLE_LINK, ProfileChange,
+    ProfileDialog, ProfilePages, ProfileState, ProviderRow, SignInChange, SignInState, SignOutStep,
+    Tab, UnsubscribeStep, UploadField, account_data, account_deleted, account_overview, addresses,
+    connected_apps, devices, history, inbox, known_devices, notification, profile_settings,
+    sign_in_methods, sign_out_everywhere, unsubscribe, verified, verify,
 };

@@ -22,6 +22,7 @@ use crate::{
 use sourceorigin_common::{
     NotificationId,
     notifications::{NotificationAction, NotificationPreference},
+    protocol::same_origin::FetchSite,
 };
 use sourceorigin_ui::{
     Audience, Crumb, HistoryRow, InboxChange, InboxPage, InboxRow, InboxState, Messages,
@@ -140,10 +141,12 @@ impl NotificationPage {
     fn opened_here(cx: &Cx) -> bool {
         method(cx) == Method::GET
             && matches!(
-                headers(cx)
-                    .get(FETCH_SITE_HEADER)
-                    .and_then(|value| value.to_str().ok()),
-                Some("same-origin" | "none")
+                headers(cx).get(FETCH_SITE_HEADER).and_then(|value| value
+                    .to_str()
+                    .ok()?
+                    .parse()
+                    .ok()),
+                Some(FetchSite::SameOrigin | FetchSite::None)
             )
     }
 
