@@ -2,8 +2,9 @@
 //! the schema owner's, which `migrate` and `audit prune` may use.
 
 use super::{AuthConfig, SecretVariable};
+use super::{ConfigError, VariableExt};
 use secrecy::zeroize::Zeroizing;
-use sourceorigin_common::config::{ConfigurationError, Variable};
+use sourceorigin_common::config::Variable;
 use sourceorigin_repository::{DatabaseConfig, RuntimeRole};
 use std::time::Duration;
 
@@ -60,13 +61,10 @@ struct DatabaseVariables {
 impl DatabaseVariables {
     /// Reads the connection to `url`, the value of [`Self::url`], and returns it
     /// with its separately mounted password.
-    fn read(
-        self,
-        url: &str,
-    ) -> Result<(DatabaseConfig, Option<Zeroizing<String>>), ConfigurationError> {
+    fn read(self, url: &str) -> Result<(DatabaseConfig, Option<Zeroizing<String>>), ConfigError> {
         let config = DatabaseConfig::new(url, DATABASE_POOL_SIZE, DATABASE_CONNECT_TIMEOUT)
             .map_err(|source| {
-                self.url.error(
+                self.url.because(
                     "must be a postgres:// URL with sslmode=verify-full, explicit \
                      sslmode=disable, or a Unix socket",
                     source,
@@ -76,11 +74,11 @@ impl DatabaseVariables {
             return Ok((config, None));
         };
         let parsed = url::Url::parse(url)
-            .map_err(|source| self.url.error("must be a postgres:// URL", source))?;
+            .map_err(|source| self.url.because("must be a postgres:// URL", source))?;
         if parsed.password().is_some() {
             return Err(self
                 .password
-                .invalid("must be omitted when the database URL contains a password"));
+                .refuse("must be omitted when the database URL contains a password"));
         }
         let secret = self.password.secret_from(&reference)?;
         let password = Zeroizing::new(self.password.secret_text(&secret)?.to_owned());
@@ -94,7 +92,7 @@ impl AuthConfig {
     ///
     /// # Errors
     /// Names invalid transport settings or unresolved password references.
-    pub(crate) fn database_from_environment() -> Result<DatabaseConfig, ConfigurationError> {
+    pub(crate) fn database_from_environment() -> Result<DatabaseConfig, ConfigError> {
         Ok(RUNTIME_DATABASE.read(&DATABASE_URL.required()?)?.0)
     }
 
@@ -104,7 +102,7 @@ impl AuthConfig {
     ///
     /// # Errors
     /// Names invalid transport settings or unresolved password references.
-    pub(crate) fn owner_database_from_environment() -> Result<DatabaseConfig, ConfigurationError> {
+    pub(crate) fn owner_database_from_environment() -> Result<DatabaseConfig, ConfigError> {
         Ok(match DATABASE_OWNER_URL.optional()? {
             Some(url) => OWNER_DATABASE.read(&url)?.0,
             None => Self::database_from_environment()?,
@@ -120,18 +118,18 @@ impl AuthConfig {
     /// Names invalid transport settings, unresolved password references, or a
     /// runtime role that cannot be provisioned.
     pub(crate) fn migration_from_environment()
-    -> Result<(DatabaseConfig, Option<RuntimeRole>), ConfigurationError> {
+    -> Result<(DatabaseConfig, Option<RuntimeRole>), ConfigError> {
         let (runtime, password) = RUNTIME_DATABASE.read(&DATABASE_URL.required()?)?;
         let Some(url) = DATABASE_OWNER_URL.optional()? else {
             return Ok((runtime, None));
         };
         let (owner, _) = OWNER_DATABASE.read(&url)?;
-        let password = password.ok_or(DATABASE_PASSWORD.invalid(
+        let password = password.ok_or(DATABASE_PASSWORD.refuse(
             "must be set with AUTH_DATABASE_OWNER_URL, for the runtime role, and \
              AUTH_DATABASE_URL must then omit its password",
         ))?;
         let role = RuntimeRole::new(&runtime, &password).map_err(|source| {
-            DATABASE_URL.error("must name a role migrate can provision", source)
+            DATABASE_URL.because("must name a role migrate can provision", source)
         })?;
         Ok((owner, Some(role)))
     }

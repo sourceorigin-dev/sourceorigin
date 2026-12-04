@@ -2,12 +2,13 @@
 //! dashboard, or an operator at the terminal.
 
 use super::{AdminError, Reason};
+use crate::config::{ConfigError, VariableExt};
 use crate::security::{CONFIRMATION_MAX_AGE, RequestContext};
 use chrono::{DateTime, Duration, Utc};
 use sourceorigin_common::{
     SessionId, UserId,
     clients::ClientOwner,
-    config::{ConfigurationError, Variable},
+    config::Variable,
     events::{AccountEvent, Actor, DomainEvent, EventContext, RequestOrigin, RevocationReason},
     protocol::{claims::Acr, step_up::StepUpRequirement},
 };
@@ -90,11 +91,11 @@ impl OperatorName {
     /// `piquelctl app exec` sets neither of.
     ///
     /// # Errors
-    /// [`ConfigurationError`] when the variable read is not a valid name.
-    pub(crate) fn from_environment() -> Result<Option<Self>, ConfigurationError> {
-        match OPERATOR.parse_optional()? {
+    /// [`ConfigError`] when the variable read is not a valid name.
+    pub(crate) fn from_environment() -> Result<Option<Self>, ConfigError> {
+        match OPERATOR.parse_optional_with()? {
             Some(name) => Ok(Some(name)),
-            None => OS_USER.parse_optional(),
+            None => OS_USER.parse_optional_with(),
         }
     }
 }
@@ -119,11 +120,11 @@ pub(crate) struct AdminSession {
 impl Operator {
     /// `name` running a command at this terminal, on this host, or `unknown` where
     /// its name cannot be read.
-    pub(crate) fn terminal(name: OperatorName) -> Result<Self, ConfigurationError> {
+    pub(crate) fn terminal(name: OperatorName) -> Result<Self, ConfigError> {
         let file = std::fs::read_to_string(HOST_NAME_FILE).ok();
         Ok(Self::Cli {
             name,
-            host: Self::host_name(file, || HOST_NAME.optional())?,
+            host: Self::host_name(file, || Ok(HOST_NAME.optional()?))?,
         })
     }
 
@@ -133,8 +134,8 @@ impl Operator {
     /// host; `unknown` when neither names one. Whitespace around a name is no part of it.
     fn host_name(
         file: Option<String>,
-        fallback: impl FnOnce() -> Result<Option<String>, ConfigurationError>,
-    ) -> Result<String, ConfigurationError> {
+        fallback: impl FnOnce() -> Result<Option<String>, ConfigError>,
+    ) -> Result<String, ConfigError> {
         let named = |host: String| Some(host.trim().to_owned()).filter(|host| !host.is_empty());
         Ok(match file.and_then(named) {
             Some(host) => host,
@@ -380,13 +381,13 @@ impl AdminSession {
 
 #[cfg(test)]
 mod tests {
-    use super::{ConfigurationError, HOST_NAME, Operator, UNKNOWN};
+    use super::{ConfigError, HOST_NAME, Operator, UNKNOWN, VariableExt};
 
     /// The host for a host name file of `file` and a `HOSTNAME` that reads as `env`.
     fn host(
         file: Option<&str>,
-        env: Result<Option<&str>, ConfigurationError>,
-    ) -> Result<String, ConfigurationError> {
+        env: Result<Option<&str>, ConfigError>,
+    ) -> Result<String, ConfigError> {
         Operator::host_name(file.map(str::to_owned), || {
             env.map(|v| v.map(str::to_owned))
         })
@@ -396,7 +397,7 @@ mod tests {
     /// without one, `HOSTNAME` names the host, and fails when invalid.
     #[test]
     fn host_name_reads_hostname_only_without_a_name_in_the_file() {
-        let invalid = || Err(HOST_NAME.invalid("must contain UTF-8 text"));
+        let invalid = || Err(HOST_NAME.refuse("must contain UTF-8 text"));
         assert_eq!(host(Some("box\n"), invalid()).expect("the file's"), "box");
         assert_eq!(host(Some(" \n"), Ok(Some("env"))).expect("HOSTNAME"), "env");
         assert_eq!(host(None, Ok(Some("env"))).expect("HOSTNAME"), "env");

@@ -1,11 +1,10 @@
 //! Federation failures and their single mapping to browser responses.
 
+use crate::config::ConfigError;
 use crate::emails::EmailError;
 use crate::security::{ApiError, SessionError};
 use axum::http::header::InvalidHeaderValue;
-use sourceorigin_common::{
-    VocabularyError, config::ConfigurationError, protocol::return_to::InvalidReturnTo,
-};
+use sourceorigin_common::{VocabularyError, protocol::return_to::InvalidReturnTo};
 use sourceorigin_crypto::CryptoError;
 use sourceorigin_repository::DatabaseError;
 use thiserror::Error;
@@ -159,7 +158,7 @@ impl From<FederationError> for ApiError {
 pub(crate) enum FederationConfigError {
     /// A configured provider secret could not be loaded or decoded.
     #[error(transparent)]
-    Configuration(#[from] ConfigurationError),
+    Configuration(#[from] ConfigError),
     /// The bounded HTTP client could not be initialized.
     #[error("could not initialize federation HTTP client")]
     Http(#[source] reqwest::Error),

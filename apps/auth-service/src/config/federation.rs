@@ -1,6 +1,7 @@
 //! External identity providers: each one's OAuth credentials, read through its
 //! own environment variables.
 
+use super::{ConfigError, VariableExt};
 use sourceorigin_common::{
     Provider,
     config::{ConfigurationError, Origin, SecretReference, Variable},
@@ -52,7 +53,7 @@ impl ProviderConfig {
     /// client ID turns the provider off whatever the secret says, so a deployment
     /// manifest can set both everywhere and leave the ID empty where the provider
     /// has no app, such as previews (see infra/piqueld.toml).
-    fn from_environment(provider: Provider) -> Result<Option<Self>, ConfigurationError> {
+    fn from_environment(provider: Provider) -> Result<Option<Self>, ConfigError> {
         let (id, secret) = Self::variables(provider);
         let client_id = match id.optional()? {
             Some(client_id) if client_id.is_empty() => return Ok(None),
@@ -61,11 +62,12 @@ impl ProviderConfig {
             None => {
                 return Err(ConfigurationError::Missing {
                     variable: id.name(),
-                });
+                }
+                .into());
             }
         };
         if client_id.len() > MAX_PROVIDER_CLIENT_ID_LENGTH {
-            return Err(id.invalid("must contain 1 to 512 characters assigned by the provider"));
+            return Err(id.refuse("must contain 1 to 512 characters assigned by the provider"));
         }
         Ok(Some(Self {
             client_id,
@@ -85,7 +87,7 @@ pub(crate) struct FederationConfig {
 
 impl FederationConfig {
     /// Loads every provider through its exhaustive environment mapping.
-    pub(crate) fn from_environment(origin: &Origin) -> Result<Self, ConfigurationError> {
+    pub(crate) fn from_environment(origin: &Origin) -> Result<Self, ConfigError> {
         let mut providers = BTreeMap::new();
         for provider in Provider::ALL {
             if let Some(config) = ProviderConfig::from_environment(provider)? {

@@ -57,7 +57,7 @@ fn secrets_are_redacted() {
         .expect("reference")
         .resolve()
         .expect_err("missing file");
-    assert!(StdError::source(&missing).is_some());
+    assert!(std::error::Error::source(&missing).is_some());
 }
 
 /// Missing variables and parse failures name the setting without exposing its value.
@@ -87,9 +87,9 @@ fn variable_errors_name_the_setting() {
         "SOURCEORIGIN_COMMON_TEST_ABSENT_5A3C must be a secret reference, env://NAME or \
          file://PATH without spaces, not the secret itself"
     );
-    assert!(StdError::source(&error).is_none());
+    assert!(std::error::Error::source(&error).is_none());
     let source = "not-an-integer".parse::<u32>().expect_err("integer");
     let error = variable.error("must be an integer", source);
-    assert!(StdError::source(&error).is_some());
+    assert!(std::error::Error::source(&error).is_some());
     assert!(!error.to_string().contains("not-an-integer"));
 }

@@ -4,6 +4,8 @@
 mod database;
 /// Email to account holders and its SMTP relay.
 mod email;
+/// The error of reading a setting.
+mod error;
 /// External identity providers' credentials.
 mod federation;
 /// Key-encryption keys, token digest keys, the link keys derived from them, and
@@ -11,6 +13,7 @@ mod federation;
 mod keys;
 
 pub(crate) use email::EmailConfig;
+pub(crate) use error::{ConfigError, VariableExt};
 pub(crate) use federation::{FederationConfig, ProviderConfig};
 #[cfg(test)]
 pub(crate) use keys::TokenDigestKey;
@@ -20,7 +23,7 @@ pub(crate) use keys::{LinkKeys, TokenLink};
 use crate::{invitations::InvitationLinks, recovery::RecoveryLinks};
 use email::SMTP_URL;
 use ipnet::IpNet;
-use sourceorigin_common::config::{ConfigurationError, Origin, SecretBytes, Variable};
+use sourceorigin_common::config::{Origin, SecretBytes, Variable};
 use sourceorigin_telemetry::analytics::Store;
 use std::{
     net::{IpAddr, SocketAddr},
@@ -95,9 +98,9 @@ pub(crate) struct PasskeyConfig {
 }
 impl PasskeyConfig {
     /// Reads the passkey policy and validates that the origin has a domain RP ID.
-    pub(crate) fn from_environment(origin: &Origin) -> Result<Self, ConfigurationError> {
+    pub(crate) fn from_environment(origin: &Origin) -> Result<Self, ConfigError> {
         if !matches!(origin.as_url().host(), Some(url::Host::Domain(_))) {
-            return Err(PUBLIC_BASE_URL.invalid(
+            return Err(PUBLIC_BASE_URL.refuse(
                 "must use a domain name for WebAuthn, e.g. https://auth.sourceorigin.dev",
             ));
         }
@@ -162,17 +165,17 @@ pub(crate) struct DashboardConfig {
 impl DashboardConfig {
     /// Reads the admin listener and the dashboard's origin, which are set together,
     /// or neither, when auth serves no dashboard.
-    fn from_environment() -> Result<Option<Self>, ConfigurationError> {
+    fn from_environment() -> Result<Option<Self>, ConfigError> {
         match (ADMIN_LISTENER.optional()?, ADMIN_ORIGIN.optional()?) {
             (None, None) => Ok(None),
             (Some(_), Some(_)) => Ok(Some(Self {
                 listener: ADMIN_LISTENER.parse()?,
                 origin: ADMIN_ORIGIN.parse()?,
             })),
-            (Some(_), None) => Err(ADMIN_ORIGIN.invalid(
+            (Some(_), None) => Err(ADMIN_ORIGIN.refuse(
                 "must be set with AUTH_ADMIN_LISTENER: the dashboard's origin, e.g. https://admin.sourceorigin.dev",
             )),
-            (None, Some(_)) => Err(ADMIN_LISTENER.invalid(
+            (None, Some(_)) => Err(ADMIN_LISTENER.refuse(
                 "must be set with AUTH_ADMIN_ORIGIN: the address the dashboard listens on",
             )),
         }
@@ -212,15 +215,15 @@ impl AuthConfig {
     ///
     /// # Errors
     /// Names invalid or missing variables and retains safe underlying sources.
-    pub(crate) fn from_environment() -> Result<Self, ConfigurationError> {
+    pub(crate) fn from_environment() -> Result<Self, ConfigError> {
         if CLIENTS_FILE.optional()?.is_some() {
-            return Err(CLIENTS_FILE.invalid(
+            return Err(CLIENTS_FILE.refuse(
                 "was removed; clients live in the database. See `auth-service client --help`.",
             ));
         }
         for variable in REMOVED_KEY_VARIABLES {
             if variable.optional()?.is_some() {
-                return Err(variable.invalid(
+                return Err(variable.refuse(
                     "was removed; signing keys live in the database. See `auth-service keys --help`.",
                 ));
             }
@@ -247,11 +250,11 @@ impl AuthConfig {
     }
 
     /// `AUTH_REQUESTS_PER_MINUTE`, a positive count the counters can hold.
-    fn requests_per_minute() -> Result<i32, ConfigurationError> {
+    fn requests_per_minute() -> Result<i32, ConfigError> {
         let budget: std::num::NonZeroU32 =
             REQUESTS_PER_MINUTE.parse_or(DEFAULT_REQUESTS_PER_MINUTE)?;
         i32::try_from(budget.get())
-            .map_err(|source| REQUESTS_PER_MINUTE.error("is too large", source))
+            .map_err(|source| REQUESTS_PER_MINUTE.because("is too large", source))
     }
 
     /// Loads what the `user recover` command needs to print a recovery link: the
@@ -260,7 +263,7 @@ impl AuthConfig {
     ///
     /// # Errors
     /// Names an invalid or missing origin or key.
-    pub(crate) fn recovery_links_from_environment() -> Result<RecoveryLinks, ConfigurationError> {
+    pub(crate) fn recovery_links_from_environment() -> Result<RecoveryLinks, ConfigError> {
         let origin: Origin = PUBLIC_BASE_URL.parse()?;
         Ok(TokenDigestKeys::from_environment()?.recovery_links(&origin))
     }
@@ -270,8 +273,7 @@ impl AuthConfig {
     ///
     /// # Errors
     /// Names an invalid or missing origin or key.
-    pub(crate) fn invitation_links_from_environment() -> Result<InvitationLinks, ConfigurationError>
-    {
+    pub(crate) fn invitation_links_from_environment() -> Result<InvitationLinks, ConfigError> {
         let origin: Origin = PUBLIC_BASE_URL.parse()?;
         Ok(TokenDigestKeys::from_environment()?.invitation_links(&origin))
     }
@@ -281,12 +283,12 @@ impl AuthConfig {
     ///
     /// # Errors
     /// Names an unreadable variable.
-    pub(crate) fn mails_from_environment() -> Result<bool, ConfigurationError> {
+    pub(crate) fn mails_from_environment() -> Result<bool, ConfigError> {
         Ok(SMTP_URL.optional()?.is_some())
     }
 
     /// Uses the operator override, then piqueld's ingress ranges, then no trusted peers.
-    fn trusted_proxies() -> Result<Vec<IpNet>, ConfigurationError> {
+    fn trusted_proxies() -> Result<Vec<IpNet>, ConfigError> {
         let (variable, value) = if let Some(value) = TRUSTED_PROXIES.optional()? {
             (TRUSTED_PROXIES, value)
         } else if let Some(value) = INGRESS_PROXIES.optional()? {
@@ -303,12 +305,12 @@ impl AuthConfig {
                 if proxy.contains('/') {
                     proxy
                         .parse::<IpNet>()
-                        .map_err(|source| variable.error(reason, source))
+                        .map_err(|source| variable.because(reason, source))
                 } else {
                     proxy
                         .parse::<IpAddr>()
                         .map(IpNet::from)
-                        .map_err(|source| variable.error(reason, source))
+                        .map_err(|source| variable.because(reason, source))
                 }
             })
             .collect()
@@ -322,30 +324,30 @@ const UNRESOLVED: &str = "must resolve through env://NAME or file://PATH";
 /// `file://PATH`, naming the variable in every error.
 trait SecretVariable: Copy {
     /// Resolves the reference this required variable holds.
-    fn secret(self) -> Result<SecretBytes, ConfigurationError>;
+    fn secret(self) -> Result<SecretBytes, ConfigError>;
 
     /// Resolves `reference`, the value of this variable, already read.
-    fn secret_from(self, reference: &str) -> Result<SecretBytes, ConfigurationError>;
+    fn secret_from(self, reference: &str) -> Result<SecretBytes, ConfigError>;
 
     /// The UTF-8 text of `secret`, which this variable references.
-    fn secret_text(self, secret: &SecretBytes) -> Result<&str, ConfigurationError>;
+    fn secret_text(self, secret: &SecretBytes) -> Result<&str, ConfigError>;
 }
 
 impl SecretVariable for Variable {
-    fn secret(self) -> Result<SecretBytes, ConfigurationError> {
+    fn secret(self) -> Result<SecretBytes, ConfigError> {
         self.secret_from(&self.required()?)
     }
 
-    fn secret_from(self, reference: &str) -> Result<SecretBytes, ConfigurationError> {
+    fn secret_from(self, reference: &str) -> Result<SecretBytes, ConfigError> {
         self.secret_reference_from(reference)?
             .resolve()
-            .map_err(|source| self.error(UNRESOLVED, source))
+            .map_err(|source| self.error(UNRESOLVED, source).into())
     }
 
-    fn secret_text(self, secret: &SecretBytes) -> Result<&str, ConfigurationError> {
+    fn secret_text(self, secret: &SecretBytes) -> Result<&str, ConfigError> {
         secret
             .text()
-            .map_err(|source| self.error("must contain UTF-8 text", source))
+            .map_err(|source| self.because("must contain UTF-8 text", source))
     }
 }
 
