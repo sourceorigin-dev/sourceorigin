@@ -22,7 +22,8 @@ use topcoat::{
         Body, StatusCode,
         content::multipart::Multipart,
         error::ContentTooLargeError,
-        request::{FromRequest, content_type},
+        header,
+        request::{FromRequest, headers},
         response::Response,
     },
     view::{Child, view},
@@ -156,7 +157,11 @@ impl AccountPage for Profile {
     /// it, none of the body is read. The remove form posts text, as every other
     /// form.
     async fn decode(cx: &Cx, body: Body) -> Result<ProfileEdit, ApiError> {
-        if content_type(cx).is_some_and(|value| value.starts_with("multipart/form-data")) {
+        if headers(cx)
+            .get(header::CONTENT_TYPE)
+            .and_then(|value| value.to_str().ok())
+            .is_some_and(|value| value.starts_with("multipart/form-data"))
+        {
             let turn = match DecodeTurn::take() {
                 Ok(turn) => turn,
                 Err(busy) => return Ok(ProfileEdit::Busy(busy)),

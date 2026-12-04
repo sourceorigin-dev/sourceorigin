@@ -17,14 +17,42 @@ use axum::{
 use chrono::{Duration, Utc};
 use sourceorigin_common::{admin::AuthorizationStepKind, protocol::oauth::PushedAuthorization};
 use sourceorigin_repository::{OidcRepository, StoredAuthorizationRequest};
+use std::{fmt, str::FromStr};
 use url::Url;
 
 /// Rejection of a `request_uri` that cannot be claimed.
 const UNKNOWN_REQUEST_URI: &str =
     "request_uri is unknown, expired, already used or issued to another client";
-/// Prefix of a pushed request's `request_uri` (RFC 9126 §2.2), followed by the
-/// pushed request's [`OpaqueToken`].
-const REQUEST_URI_PREFIX: &str = "urn:ietf:params:oauth:request_uri:";
+/// A pushed request's `request_uri` (RFC 9126 §2.2): a URN holding the pushed
+/// request's [`OpaqueToken`].
+struct RequestUri(String);
+
+impl RequestUri {
+    /// The URN prefix before the token.
+    const PREFIX: &'static str = "urn:ietf:params:oauth:request_uri:";
+}
+
+impl fmt::Display for RequestUri {
+    /// The URN, with the token after its prefix.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}{}", Self::PREFIX, self.0)
+    }
+}
+
+impl FromStr for RequestUri {
+    type Err = NotPushed;
+
+    /// Reads the token out of a URN that has the pushed requests' prefix.
+    fn from_str(uri: &str) -> Result<Self, NotPushed> {
+        uri.strip_prefix(Self::PREFIX)
+            .map(|token| Self(token.to_owned()))
+            .ok_or(NotPushed)
+    }
+}
+
+/// The `request_uri` does not come from the pushed authorization endpoint.
+#[derive(Debug)]
+struct NotPushed;
 
 impl OidcApplication {
     /// Stores a request pushed by an authenticated client (RFC 9126 §2), validated
@@ -49,7 +77,7 @@ impl OidcApplication {
         Ok((
             StatusCode::CREATED,
             Json(PushedAuthorization {
-                request_uri: format!("{REQUEST_URI_PREFIX}{token}"),
+                request_uri: RequestUri(token.clone()).to_string(),
                 expires_in: Some(PUSHED_REQUEST_SECONDS),
             }),
         ))
@@ -98,14 +126,12 @@ impl OidcApplication {
         request_uri: &str,
     ) -> Result<(OpaqueToken, StoredAuthorizationRequest), OAuthError> {
         let unknown = || OAuthCode::InvalidRequestUri.reject(UNKNOWN_REQUEST_URI);
-        let token = request_uri
-            .strip_prefix(REQUEST_URI_PREFIX)
-            .ok_or_else(|| {
-                OAuthCode::InvalidRequestUri
-                    .reject("request_uri must come from the pushed authorization endpoint")
-            })?;
+        let RequestUri(token) = request_uri.parse().map_err(|NotPushed| {
+            OAuthCode::InvalidRequestUri
+                .reject("request_uri must come from the pushed authorization endpoint")
+        })?;
         let pushed =
-            OpaqueToken::parse(TokenPrefix::AuthorizationRequest, token).map_err(|error| {
+            OpaqueToken::parse(TokenPrefix::AuthorizationRequest, &token).map_err(|error| {
                 OAuthCode::InvalidRequestUri.reject_with(UNKNOWN_REQUEST_URI, error)
             })?;
         let opaque = pushed.renewed()?;
