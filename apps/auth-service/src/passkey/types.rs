@@ -175,13 +175,6 @@ pub(crate) struct AuthenticationFinish {
     pub(super) credential: PublicKeyCredential,
 }
 
-/// New label for an existing credential.
-#[derive(Deserialize)]
-pub(crate) struct Rename {
-    /// Label, trimmed and validated before the rename transaction.
-    pub(crate) friendly_name: String,
-}
-
 /// A related origin's page signing in for a client's pushed authorization request.
 #[derive(Deserialize)]
 pub(super) struct RelatedStart {

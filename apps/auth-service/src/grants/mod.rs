@@ -1,6 +1,6 @@
 //! The apps that keep access to the account, and removing that access: what
-//! [`AccountService`] serves the settings' connected apps, the `/account/apps`
-//! routes and the `account … apps` command. Their scenarios run with the OIDC flow
+//! [`AccountService`] serves the settings' connected apps and the `account … apps`
+//! command. Their scenarios run with the OIDC flow
 //! tests, which issue the grants they remove.
 use crate::account::{AccountError, AccountService, Subject, Viewer};
 use serde::Serialize;

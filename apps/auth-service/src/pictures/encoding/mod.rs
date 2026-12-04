@@ -97,8 +97,8 @@ impl Crop {
     }
 }
 
-/// The square to keep as an upload names it, all three of its numbers or none:
-/// the API's query (`?x=…&y=…&size=…`) or the profile page's fields.
+/// The square to keep as the profile page's upload names it, all three of its
+/// numbers or none.
 #[derive(Debug, Default, Deserialize)]
 pub(crate) struct CropFields {
     /// The left edge.

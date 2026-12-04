@@ -84,7 +84,7 @@ purge don't reach ClickHouse, so a signal never names an account.
 history keeps. Record only a registered client's `ClientId`, never one a
 request names before auth found the client: that one is text a caller typed.
 
-A `Route` is a route template, such as `/account/passkeys/{id}`: only
+A `Route` is a route template, such as `/pictures/{id}`: only
 `HttpTelemetry` builds one, from the template the router matched, so it is
 never a path a client sent. An `Instance` is the process's own UUID, which its
 spans and logs carry as `service.instance.id`, so the rows of several replicas

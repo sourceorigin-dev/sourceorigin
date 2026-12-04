@@ -13,12 +13,22 @@ async fn router_enforces_exact_browser_origins_csrf_and_public_client_cors_bound
     let fixture = SecurityFixture::new().await;
     let own = "https://auth.sourceorigin.dev";
     let response = fixture
-        .request(Method::POST, "/account/passkeys", Some(own), true)
+        .request(
+            Method::POST,
+            "/account/passkeys/confirm/start",
+            Some(own),
+            true,
+        )
         .await;
     assert_eq!(response.status(), StatusCode::ACCEPTED);
     SecurityFixture::exact_cors(&response, own);
     let response = fixture
-        .request(Method::POST, "/account/passkeys", Some(own), false)
+        .request(
+            Method::POST,
+            "/account/passkeys/confirm/start",
+            Some(own),
+            false,
+        )
         .await;
     assert_eq!(
         response.status(),
@@ -35,7 +45,12 @@ async fn router_enforces_exact_browser_origins_csrf_and_public_client_cors_bound
         Some("http://auth.sourceorigin.dev"),
     ] {
         let response = fixture
-            .request(Method::POST, "/account/passkeys", origin, true)
+            .request(
+                Method::POST,
+                "/account/passkeys/confirm/start",
+                origin,
+                true,
+            )
             .await;
         SecurityFixture::denied(&response);
     }
@@ -113,7 +128,7 @@ async fn router_enforces_exact_browser_origins_csrf_and_public_client_cors_bound
         let response = fixture
             .request(
                 method,
-                "/account/passkeys",
+                "/account/passkeys/confirm/start",
                 Some("https://external.example"),
                 true,
             )
@@ -121,7 +136,12 @@ async fn router_enforces_exact_browser_origins_csrf_and_public_client_cors_bound
         SecurityFixture::denied(&response);
     }
     let response = fixture
-        .request(Method::OPTIONS, "/account/passkeys", Some(own), false)
+        .request(
+            Method::OPTIONS,
+            "/account/passkeys/confirm/start",
+            Some(own),
+            false,
+        )
         .await;
     assert_eq!(response.status(), StatusCode::NO_CONTENT);
     SecurityFixture::exact_cors(&response, own);
@@ -150,7 +170,12 @@ async fn router_enforces_exact_browser_origins_csrf_and_public_client_cors_bound
         Some("https://sourceorigin.dev"),
     ] {
         let response = fixture
-            .request(Method::OPTIONS, "/account/passkeys", origin, false)
+            .request(
+                Method::OPTIONS,
+                "/account/passkeys/confirm/start",
+                origin,
+                false,
+            )
             .await;
         SecurityFixture::denied(&response);
     }

@@ -1,26 +1,29 @@
-//! Database-backed address scenarios: what needs a passkey confirmation, how a
-//! verification link works, and what an address another account owns gets.
+//! Database-backed address scenarios: how a verification link works, and what an
+//! address another account owns gets.
 
 use super::*;
-use crate::security::tests::assert_step_up_required;
 use crate::{
-    account::AccountApplication,
-    tests::{AUTH_ORIGIN, Browser, Replicas, reply},
+    security::ApiError,
+    tests::{AUTH_ORIGIN, Browser, Replicas, answer},
 };
 use axum::{
-    http::{Method, header},
-    response::Response,
+    http::{StatusCode, header},
+    response::IntoResponse,
 };
 use serde_json::{Value, json};
 use sourceorigin_common::{AccountStatus, AuthenticationMethod, events::EmailEvent};
-use sourceorigin_repository::DeliverySummary;
+use sourceorigin_repository::{Database, DeliverySummary};
 use std::net::{IpAddr, Ipv6Addr};
 
-/// The address routes over the test database, as requests from one client IP of
-/// their own, so no other test shares its verification limit.
+/// What an address operation gives, as JSON, or the status and JSON body of the
+/// answer that refuses it.
+type Answer = Result<Value, (StatusCode, Value)>;
+
+/// The address operations over the test database, as requests from one client IP
+/// of their own, so no other test shares its verification limit.
 struct Harness {
-    /// Routes under test.
-    router: Router,
+    /// The operations under test.
+    service: AccountService,
     /// The scenario database.
     database: Database,
     /// Settings, with the verification key.
@@ -30,14 +33,12 @@ struct Harness {
 }
 
 impl Harness {
-    /// Builds the routes over a migrated test database, sending email or not.
+    /// Builds the operations over a migrated test database, sending email or not.
     async fn new(enabled: bool) -> Self {
         let database = Replicas::database().await;
         let config = EmailConfig::test(&AUTH_ORIGIN.parse().expect("auth origin"), enabled);
         Self {
-            router: EmailApplication::new(database.clone(), &config)
-                .routes()
-                .merge(AccountApplication::new(database.clone()).routes()),
+            service: AccountService::new(database.clone()),
             database,
             config,
             context: RequestContext::from_ip(IpAddr::V6(Ipv6Addr::from(
@@ -46,88 +47,74 @@ impl Harness {
         }
     }
 
-    /// Creates an account and signs a browser in to it with `method`. Only a
-    /// passkey sign-in confirms the session.
-    async fn account(&self, method: AuthenticationMethod) -> Browser {
+    /// Creates an account and signs a browser in to it with a passkey, which
+    /// confirms the session.
+    async fn account(&self) -> Browser {
         let user_id = self.database.users().insert_named("email").await;
-        Browser::sign_in_by(&self.database, self.context, user_id, method.into()).await
+        let passkey = AuthenticationMethod::Passkey.into();
+        Browser::sign_in_by(&self.database, self.context, user_id, passkey).await
     }
 
-    /// Sends a request as `browser`.
-    async fn send(
-        &self,
-        browser: &Browser,
-        method: Method,
-        path: &str,
-        body: Option<Value>,
-    ) -> Response {
-        browser
-            .send_from(&self.router, self.context, method, path, body)
-            .await
+    /// The owner `browser` is signed in as, if any, acting from this harness's
+    /// client IP.
+    async fn owner(&self, browser: &Browser) -> Option<Owner> {
+        let owner = self.service.owner(self.context, &browser.headers()).await;
+        owner.expect("session lookup")
     }
 
-    /// Sends a request and returns its status and JSON body.
-    async fn call(
-        &self,
-        browser: &Browser,
-        method: Method,
-        path: &str,
-        body: Option<Value>,
-    ) -> (StatusCode, Value) {
-        reply(self.send(browser, method, path, body).await).await
-    }
-
-    /// Adds `address` to `browser`'s account, returning the status and body.
-    async fn add(&self, browser: &Browser, address: &str) -> (StatusCode, Value) {
-        let body = json!({ "email": address });
-        self.call(browser, Method::POST, routes::emails::LIST, Some(body))
-            .await
+    /// Adds `address` to `browser`'s account, as its owner.
+    async fn add(&self, browser: &Browser, address: &str) -> Answer {
+        let owner = self.owner(browser).await.expect("signed in");
+        answer(self.service.add_email(&owner, &self.config, address).await).await
     }
 
     /// Adds `address` to `browser`'s account and returns its ID.
     async fn added(&self, browser: &Browser, address: &str) -> EmailId {
-        let (status, body) = self.add(browser, address).await;
-        assert_eq!(status, StatusCode::CREATED, "{body}");
-        body["id"].as_str().expect("id").parse().expect("email ID")
+        let added = self.add(browser, address).await.expect("added");
+        added["id"].as_str().expect("id").parse().expect("email ID")
     }
 
     /// Presents the token of `id`'s verification link, signed out.
-    async fn verify(&self, id: EmailId) -> (StatusCode, Value) {
+    async fn verify(&self, id: EmailId) -> Answer {
+        self.verify_as(&Browser::signed_out(), id).await
+    }
+
+    /// Presents the token of `id`'s verification link, as `browser`.
+    async fn verify_as(&self, browser: &Browser, id: EmailId) -> Answer {
         let token = self.config.verification_keys.token(id);
-        self.verify_token(&token.encoded()).await
+        self.verify_token(browser, &token.encoded()).await
     }
 
-    /// Presents `token`, signed out.
-    async fn verify_token(&self, token: &str) -> (StatusCode, Value) {
-        let body = json!({ "token": token });
-        self.call(
-            &Browser::signed_out(),
-            Method::POST,
-            routes::emails::VERIFY,
-            Some(body),
-        )
-        .await
+    /// Presents `token`, as `browser`.
+    async fn verify_token(&self, browser: &Browser, token: &str) -> Answer {
+        let owner = self.owner(browser).await;
+        let verified = self
+            .service
+            .verify_email(token, owner.as_ref(), self.context);
+        answer(verified.await).await
     }
 
-    /// Makes `id` the primary address of `browser`'s account.
-    async fn make_primary(&self, browser: &Browser, id: EmailId) -> (StatusCode, Value) {
-        let path = routes::emails::PRIMARY.replace("{id}", &id.to_string());
-        self.call(browser, Method::POST, &path, None).await
+    /// Makes `id` the primary address of `browser`'s account, as its owner.
+    async fn make_primary(&self, browser: &Browser, id: EmailId) -> Answer {
+        let subject = Subject::from(self.owner(browser).await.expect("signed in"));
+        answer(self.service.make_primary_email(&subject, id).await).await
     }
 
-    /// Removes `id` from `browser`'s account.
-    async fn remove(&self, browser: &Browser, id: EmailId) -> (StatusCode, Value) {
-        let path = routes::emails::ITEM.replace("{id}", &id.to_string());
-        self.call(browser, Method::DELETE, &path, None).await
+    /// Removes `id` from `browser`'s account, as its owner.
+    async fn remove(&self, browser: &Browser, id: EmailId) -> Answer {
+        let subject = Subject::from(self.owner(browser).await.expect("signed in"));
+        answer(self.service.remove_email(&subject, id).await).await
     }
 
-    /// The addresses of `browser`'s account, as it lists them.
+    /// The addresses of `browser`'s account, as its owner lists them.
     async fn list(&self, browser: &Browser) -> Vec<Value> {
-        let (status, body) = self
-            .call(browser, Method::GET, routes::emails::LIST, None)
-            .await;
-        assert_eq!(status, StatusCode::OK, "{body}");
-        body.as_array().expect("addresses").clone()
+        let viewer = Viewer::from(&self.owner(browser).await.expect("signed in"));
+        let listed = answer(self.service.emails(&viewer).await).await;
+        listed
+            .expect("addresses")
+            .as_array()
+            .expect("a list")
+            .clone()
     }
 
     /// The email deliveries queued for `browser`'s account.
@@ -144,36 +131,20 @@ impl Harness {
     }
 }
 
-/// Adding an address asks an unconfirmed session to confirm before anything
-/// else, so the browser confirms first: even an invalid address, or one that
-/// email is off for, answers `step_up_required`.
-#[tokio::test]
-#[ignore = "requires TEST_DATABASE_URL"]
-async fn adding_asks_for_confirmation_first() {
-    for enabled in [true, false] {
-        let harness = Harness::new(enabled).await;
-        let social = harness.account(AuthenticationMethod::Federation).await;
-        let body = json!({ "email": "not an address" });
-        assert_step_up_required(
-            harness
-                .send(&social, Method::POST, routes::emails::LIST, Some(body))
-                .await,
-        )
-        .await;
-    }
-}
-
 /// A link verifies its address once, without a session, and makes the first one
 /// primary. A new primary address notifies the previous one, which can then be
 /// removed; the primary one only once no other could replace it. That adding one
-/// needs a passkey confirmation is checked above.
+/// needs a passkey confirmation is checked with the other such changes, in
+/// `account::tests`.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn links_verify_once_and_the_primary_address_moves() {
     let harness = Harness::new(true).await;
-    let account = harness.account(AuthenticationMethod::Passkey).await;
-    let (status, added) = harness.add(&account, "Ada@Example.COM").await;
-    assert_eq!(status, StatusCode::CREATED, "{added}");
+    let account = harness.account().await;
+    let added = harness
+        .add(&account, "Ada@Example.COM")
+        .await
+        .expect("added");
     assert_eq!(added["address"], "Ada@example.com");
     assert_eq!(added["verified"], false);
     let first: EmailId = added["id"].as_str().expect("id").parse().expect("ID");
@@ -184,23 +155,26 @@ async fn links_verify_once_and_the_primary_address_moves() {
         format!("account {}, address {first}", account.user_id)
     );
 
-    let (status, _) = harness.verify_token("not-a-token").await;
-    assert_eq!(status, StatusCode::BAD_REQUEST);
-    let (status, verified) = harness.verify(first).await;
-    assert_eq!(status, StatusCode::OK, "{verified}");
+    let signed_out = Browser::signed_out();
+    let refused = harness.verify_token(&signed_out, "not-a-token").await;
+    assert_eq!(refused.expect_err("refused").0, StatusCode::BAD_REQUEST);
     assert_eq!(
-        verified,
-        json!({ "address": "Ada@example.com", "primary": true })
+        harness.verify(first).await,
+        Ok(json!({ "address": "Ada@example.com", "primary": true }))
     );
-    let (status, _) = harness.verify(first).await;
-    assert_eq!(status, StatusCode::BAD_REQUEST, "a link works once");
+    assert_eq!(
+        harness.verify(first).await.expect_err("used").0,
+        StatusCode::BAD_REQUEST,
+        "a link works once"
+    );
 
     let second = harness.added(&account, "ada@example.org").await;
-    let (status, verified) = harness.verify(second).await;
-    assert_eq!(status, StatusCode::OK, "{verified}");
+    let verified = harness.verify(second).await.expect("verified");
     assert_eq!(verified["primary"], false);
-    let (status, _) = harness.make_primary(&account, second).await;
-    assert_eq!(status, StatusCode::NO_CONTENT);
+    harness
+        .make_primary(&account, second)
+        .await
+        .expect("primary");
     let listed = harness.list(&account).await;
     assert_eq!(listed[0]["id"], second.to_string());
     assert_eq!(listed[0]["primary"], true);
@@ -216,14 +190,12 @@ async fn links_verify_once_and_the_primary_address_moves() {
         "the previous primary address is told"
     );
 
-    let (status, _) = harness.remove(&account, second).await;
     assert_eq!(
-        status,
+        harness.remove(&account, second).await.expect_err("kept").0,
         StatusCode::CONFLICT,
         "another address could replace it"
     );
-    let (status, _) = harness.remove(&account, first).await;
-    assert_eq!(status, StatusCode::NO_CONTENT);
+    harness.remove(&account, first).await.expect("removed");
     let to_first = harness
         .deliveries(&account)
         .await
@@ -234,8 +206,7 @@ async fn links_verify_once_and_the_primary_address_moves() {
         to_first, 4,
         "its link, then alerts of the second address, its replacement and its removal"
     );
-    let (status, _) = harness.remove(&account, second).await;
-    assert_eq!(status, StatusCode::NO_CONTENT);
+    harness.remove(&account, second).await.expect("removed");
     assert_eq!(harness.list(&account).await, Vec::<Value>::new());
     let kinds: Vec<_> = harness
         .database
@@ -269,14 +240,14 @@ async fn links_verify_once_and_the_primary_address_moves() {
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn verification_rejects_an_address_another_account_owns() {
     let harness = Harness::new(true).await;
-    let owner = harness.account(AuthenticationMethod::Passkey).await;
-    let other = harness.account(AuthenticationMethod::Passkey).await;
+    let owner = harness.account().await;
+    let other = harness.account().await;
     let address = format!("{}@example.com", owner.user_id);
     let verified = harness.added(&owner, &address).await;
-    assert_eq!(harness.verify(verified).await.0, StatusCode::OK);
+    harness.verify(verified).await.expect("verified");
 
     let claimed = harness.added(&other, &address).await;
-    let (status, body) = harness.verify(claimed).await;
+    let (status, body) = harness.verify(claimed).await.expect_err("owned");
     assert_eq!(status, StatusCode::CONFLICT);
     assert_eq!(
         body["error"],
@@ -292,11 +263,11 @@ async fn verification_rejects_an_address_another_account_owns() {
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn a_disabled_account_keeps_its_verified_address() {
     let harness = Harness::new(true).await;
-    let owner = harness.account(AuthenticationMethod::Passkey).await;
-    let other = harness.account(AuthenticationMethod::Passkey).await;
+    let owner = harness.account().await;
+    let other = harness.account().await;
     let address = format!("{}@example.com", owner.user_id);
     let verified = harness.added(&owner, &address).await;
-    assert_eq!(harness.verify(verified).await.0, StatusCode::OK);
+    harness.verify(verified).await.expect("verified");
     let set_status = async |status| {
         let changed = harness
             .database
@@ -308,7 +279,7 @@ async fn a_disabled_account_keeps_its_verified_address() {
 
     set_status(AccountStatus::Disabled).await;
     let claimed = harness.added(&other, &address).await;
-    let (status, body) = harness.verify(claimed).await;
+    let (status, body) = harness.verify(claimed).await.expect_err("owned");
     assert_eq!(status, StatusCode::CONFLICT);
     assert_eq!(
         body["error"],
@@ -327,19 +298,14 @@ async fn a_disabled_account_keeps_its_verified_address() {
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn verification_checks_the_signed_in_account() {
     let harness = Harness::new(true).await;
-    let owner = harness.account(AuthenticationMethod::Passkey).await;
-    let other = harness.account(AuthenticationMethod::Passkey).await;
-    let verify = async |browser, id| {
-        let token = harness.config.verification_keys.token(id);
-        let body = json!({ "token": token.encoded() });
-        harness
-            .call(browser, Method::POST, routes::emails::VERIFY, Some(body))
-            .await
-    };
-
+    let owner = harness.account().await;
+    let other = harness.account().await;
     let first = format!("{}-first@example.com", owner.user_id);
     let first = harness.added(&owner, &first).await;
-    let (status, body) = verify(&other, first).await;
+    let (status, body) = harness
+        .verify_as(&other, first)
+        .await
+        .expect_err("another account");
     assert_eq!(status, StatusCode::CONFLICT);
     assert_eq!(
         body["error"],
@@ -347,16 +313,11 @@ async fn verification_checks_the_signed_in_account() {
          to. Sign out first if you meant to confirm it."
     );
     assert_eq!(harness.list(&owner).await[0]["verified"], false);
-    let signed_out = Browser::signed_out();
-    assert_eq!(
-        verify(&signed_out, first).await.0,
-        StatusCode::OK,
-        "link kept"
-    );
+    harness.verify(first).await.expect("link kept");
 
     let second = format!("{}-second@example.com", owner.user_id);
     let second = harness.added(&owner, &second).await;
-    assert_eq!(verify(&owner, second).await.0, StatusCode::OK);
+    harness.verify_as(&owner, second).await.expect("verified");
     let verified = harness
         .database
         .events()
@@ -384,7 +345,7 @@ async fn verification_checks_the_signed_in_account() {
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn expired_links_replacements_and_limits() {
     let harness = Harness::new(true).await;
-    let account = harness.account(AuthenticationMethod::Passkey).await;
+    let account = harness.account().await;
     let expired = EmailId::new();
     let token = harness.config.verification_keys.token(expired);
     harness
@@ -399,12 +360,18 @@ async fn expired_links_replacements_and_limits() {
         })
         .await
         .expect("expired address");
-    assert_eq!(harness.verify(expired).await.0, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        harness.verify(expired).await.expect_err("expired").0,
+        StatusCode::BAD_REQUEST
+    );
 
     let first = harness.added(&account, "again@example.com").await;
     let second = harness.added(&account, "again@example.com").await;
     assert_ne!(first, second);
-    assert_eq!(harness.verify(first).await.0, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        harness.verify(first).await.expect_err("replaced").0,
+        StatusCode::BAD_REQUEST
+    );
     let addresses = harness.list(&account).await;
     assert!(
         addresses
@@ -417,21 +384,25 @@ async fn expired_links_replacements_and_limits() {
             .added(&account, &format!("{index}@example.com"))
             .await;
     }
-    let response = harness
-        .send(
-            &account,
-            Method::POST,
-            routes::emails::LIST,
-            Some(json!({ "email": "sixth@example.com" })),
-        )
-        .await;
+    let owner = harness.owner(&account).await.expect("signed in");
+    let refused = harness
+        .service
+        .add_email(&owner, &harness.config, "sixth@example.com")
+        .await
+        .err()
+        .expect("over the limit");
+    let response = ApiError::from(refused).into_response();
     assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
     assert_eq!(response.headers()[header::RETRY_AFTER], "3600");
 
     let disabled = Harness::new(false).await;
-    let account = disabled.account(AuthenticationMethod::Passkey).await;
+    let account = disabled.account().await;
     assert_eq!(
-        disabled.add(&account, "ada@example.com").await.0,
+        disabled
+            .add(&account, "ada@example.com")
+            .await
+            .expect_err("off")
+            .0,
         StatusCode::FORBIDDEN
     );
 }

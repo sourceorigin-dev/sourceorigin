@@ -2,7 +2,10 @@
 //! dashboard's own page.
 
 use super::*;
-use crate::{config::PasskeyConfig, security::Cached};
+use crate::{
+    config::PasskeyConfig,
+    security::{Cached, SessionError},
+};
 use axum::{Json, extract::State};
 use sourceorigin_common::{
     config::Origin,
@@ -56,29 +59,30 @@ async fn ceremonies_require_browser_binding_and_confirmation_belongs_to_one_sess
         cookie: social,
         ..
     } = fixture.social_sign_in().await;
-    let path = format!("/account/passkeys/{}", fixture.key_id);
-    for (path, method) in [
-        ("/account/passkeys/enroll/start", Method::POST),
-        (path.as_str(), Method::DELETE),
-    ] {
-        security::tests::assert_step_up_required(
-            fixture.request(path, method, &social, json!({})).await,
-        )
-        .await;
-    }
-    let response = fixture
-        .request(
-            &path,
-            Method::PATCH,
-            &social,
-            json!({"friendly_name":"Renamed"}),
-        )
-        .await;
-    assert_eq!(
-        response.status(),
-        StatusCode::NO_CONTENT,
-        "renaming needs no confirmation"
+    security::tests::assert_step_up_required(
+        fixture
+            .request(
+                routes::passkey::ENROLL_START,
+                Method::POST,
+                &social,
+                json!({}),
+            )
+            .await,
+    )
+    .await;
+    let refused = fixture.revoke(&social, fixture.key_id).await;
+    assert!(
+        matches!(
+            refused,
+            Err(AccountError::Owner(SessionError::StepUpRequired { .. }))
+        ),
+        "removing needs a confirmation: {refused:?}"
     );
+    let subject = Subject::from(fixture.owner(&social).await);
+    AccountService::new(fixture.database().clone())
+        .rename_passkey(&subject, fixture.key_id, "Renamed".into())
+        .await
+        .expect("renaming needs no confirmation");
     let (started, browser) = fixture
         .start("/account/passkeys/confirm/start", &social, json!({}))
         .await;
@@ -169,10 +173,10 @@ async fn ceremonies_require_browser_binding_and_confirmation_belongs_to_one_sess
         .await
         .expect("restore confirmation");
     fixture.social_sign_in().await;
-    let response = fixture
-        .request(&path, Method::DELETE, &social, json!({}))
-        .await;
-    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+    fixture
+        .revoke(&social, fixture.key_id)
+        .await
+        .expect("removed");
     assert_eq!(confirmed_at().await, confirmed);
     let events = fixture.events().await;
     let removed = events
@@ -205,17 +209,11 @@ async fn ceremonies_require_browser_binding_and_confirmation_belongs_to_one_sess
         .await
         .expect("keys");
     assert_eq!(keys.len(), 1);
-    let response = fixture
-        .request(
-            &format!("/account/passkeys/{}", keys[0].id),
-            Method::DELETE,
-            &social,
-            json!({}),
-        )
-        .await;
-    assert_eq!(
-        response.status(),
-        StatusCode::BAD_REQUEST,
+    assert!(
+        matches!(
+            fixture.revoke(&social, keys[0].id).await,
+            Err(AccountError::Passkey(PasskeyError::LastPasskey))
+        ),
         "last passkey cannot be removed"
     );
     assert!(
@@ -234,11 +232,7 @@ async fn an_admin_proof_counts_for_its_handoff_only() {
     let mut fixture = Fixture::new().await;
     let cookie = fixture.login().await;
     let session = fixture.session(&cookie).await.expect("session");
-    let owner = AccountService::new(fixture.database().clone())
-        .owner(RequestContext::TEST, &cookies(&cookie))
-        .await
-        .expect("lookup")
-        .expect("signed in");
+    let owner = fixture.owner(&cookie).await;
     let prove = async |fixture: &mut Fixture, start: &str| {
         let (started, browser) = fixture.start(start, &cookie, json!({})).await;
         let credential = fixture.assertion(&started);
@@ -310,11 +304,7 @@ async fn the_dashboard_proves_with_passkeys_signed_for_its_origin() {
             .iter()
             .any(|origin| origin.as_str() == "https://admin.auth.sourceorigin.dev")
     );
-    let owner = AccountService::new(fixture.database().clone())
-        .owner(RequestContext::TEST, &cookies(&cookie))
-        .await
-        .expect("lookup")
-        .expect("signed in");
+    let owner = fixture.owner(&cookie).await;
     let prove = async |fixture: &mut Fixture, origin: &Url| {
         let (started, browser) = fixture
             .start(routes::passkey::ADMIN_PROOF_START, &cookie, json!({}))
@@ -351,11 +341,4 @@ async fn the_dashboard_proves_with_passkeys_signed_for_its_origin() {
     let (assertion, browser) = prove(&mut fixture, dashboard.as_url()).await;
     let proof = verify(&browser, &assertion).await.expect("proved");
     assert_eq!(proof.session_id(), session.id);
-}
-
-/// Headers carrying the browser's `cookies`.
-fn cookies(cookies: &str) -> HeaderMap {
-    let mut headers = HeaderMap::new();
-    headers.insert(header::COOKIE, cookies.parse().expect("cookies"));
-    headers
 }

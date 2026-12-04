@@ -92,13 +92,13 @@ async fn nothing_removes_an_older_passkey_mid_recovery() {
     let token = scenario.recover().await;
     let confirmed = scenario.signed_in_with(older).await;
 
-    let response = scenario.remove(&confirmed, other).await;
-    assert_eq!(
-        response.status(),
-        StatusCode::CONFLICT,
+    assert!(
+        matches!(
+            scenario.remove(&confirmed, other).await,
+            Err(AccountError::Recovery(RecoveryError::InProgress))
+        ),
         "while the link works"
     );
-    assert_eq!(code(response).await, "recovery_in_progress");
     let harness = Harness::new().await;
     let admin = harness.admin().await;
     let subject = Subject::operator(
@@ -118,14 +118,17 @@ async fn nothing_removes_an_older_passkey_mid_recovery() {
 
     scenario.enroll(&token).await;
     let recovered = scenario.latest().await.passkey_id.expect("its passkey");
-    let response = scenario.remove(&confirmed, older).await;
-    assert_eq!(
-        response.status(),
-        StatusCode::CONFLICT,
+    assert!(
+        matches!(
+            scenario.remove(&confirmed, older).await,
+            Err(AccountError::Recovery(RecoveryError::InProgress))
+        ),
         "during the probation"
     );
-    let response = scenario.remove(&confirmed, recovered).await;
-    assert_eq!(response.status(), StatusCode::NO_CONTENT, "its own may go");
+    scenario
+        .remove(&confirmed, recovered)
+        .await
+        .expect("its own may go");
 }
 
 /// A probation passkey's session never confirms, so it can neither download the

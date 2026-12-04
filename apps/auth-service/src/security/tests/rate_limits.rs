@@ -2,7 +2,7 @@
 //! and the limit on requests in flight.
 
 use super::*;
-use crate::routes::{audit, directory, federation, passkey, telemetry};
+use crate::routes::{audit, directory, federation, passkey, recovery, telemetry};
 use crate::tests::Replicas;
 
 /// The request deadline also bounds waiting for a locked rate-limit bucket.
@@ -165,7 +165,12 @@ async fn budgets_are_separate_and_unknown_paths_do_not_consume_them() {
             Some("https://auth.sourceorigin.dev"),
             true,
         ),
-        (Method::GET, passkey::LIST, None, false),
+        (
+            Method::POST,
+            passkey::CONFIRM_START,
+            Some("https://auth.sourceorigin.dev"),
+            true,
+        ),
     ] {
         assert_eq!(
             fixture.request(method, path, origin, csrf).await.status(),
@@ -182,7 +187,9 @@ async fn budgets_are_separate_and_unknown_paths_do_not_consume_them() {
 async fn replicas_share_one_budget() {
     let replicas = Replicas::new().await;
     let status = async |router: &Router| {
-        let request = HttpRequest::get(passkey::LIST)
+        let request = HttpRequest::post(passkey::CONFIRM_START)
+            .header(header::ORIGIN, crate::tests::AUTH_ORIGIN)
+            .header(CSRF_HEADER, "1")
             .body(Body::empty())
             .expect("request");
         router
@@ -266,8 +273,8 @@ fn routes_doing_real_work_have_budgets() {
         (oidc::LOGOUT, Some(RateCategory::Login)),
         (oidc::AUTHORIZE, Some(RateCategory::Login)),
         (oidc::AUTHORIZE_RESUME, Some(RateCategory::Login)),
-        (passkey::LIST, Some(RateCategory::Account)),
-        (federation::IDENTITIES, Some(RateCategory::Account)),
+        (passkey::CONFIRM_START, Some(RateCategory::Account)),
+        (recovery::UNDO_START, Some(RateCategory::Account)),
         (passkey::AUTHENTICATE_START, Some(RateCategory::Login)),
         (federation::CALLBACK, Some(RateCategory::Login)),
         (telemetry::PAGE, Some(RateCategory::Beacon)),

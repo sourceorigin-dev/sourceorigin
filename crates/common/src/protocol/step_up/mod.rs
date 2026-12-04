@@ -1,5 +1,5 @@
 //! Step-up requirements: what a protected operation needs from the user's
-//! authentication (RFC 9470). Auth's own account APIs and bearer-protected
+//! authentication (RFC 9470). Auth's own settings changes and bearer-protected
 //! resources check the same type, so both enforce one rule; each only reports an
 //! unmet requirement in its own format.
 

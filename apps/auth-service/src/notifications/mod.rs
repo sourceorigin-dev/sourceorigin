@@ -1,28 +1,21 @@
 //! The account's inbox: the notifications its events gave it, newest first, read
 //! or unread. Any administrator may also read them, which [`AccountService`]
 //! serves, and reading never marks one read: only the owner does, by opening it
-//! in their settings or through [`NotificationApplication`]'s routes.
+//! in their settings.
 
 use crate::{
     account::{AccountError, AccountService, Owner, Viewer},
     history::HistoryItem,
-    routes,
-    security::{ApiError, RequestContext, Session},
-};
-use axum::{
-    Json, Router,
-    extract::{Path, State},
-    http::StatusCode,
-    routing::{get, post, put},
+    security::{RequestContext, Session},
 };
 use chrono::{DateTime, Utc};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use sourceorigin_common::{
     EventId, NotificationId,
     events::{DomainEvent, RevocationReason, SessionEvent},
     notifications::{Notification, NotificationAction, NotificationPreference},
 };
-use sourceorigin_repository::{Database, StoredNotification};
+use sourceorigin_repository::StoredNotification;
 
 /// Notification failures and their response mapping.
 mod error;
@@ -36,21 +29,6 @@ pub(crate) use links::{Link, LinkTarget, Links, SignOutLinks, UnsubscribeLinks};
 /// Notifications per page.
 const PAGE_SIZE: u16 = 50;
 pub(crate) use sourceorigin_common::notifications::SIGN_OUT_LINK_LIFETIME;
-
-/// The owner's routes that change their inbox's read state and email
-/// preferences, and count what is unread.
-#[derive(Clone)]
-pub(crate) struct NotificationApplication {
-    /// The operations behind the routes.
-    service: AccountService,
-}
-
-/// The query of [`routes::notifications::LIST`].
-#[derive(Deserialize)]
-pub(crate) struct NotificationQuery {
-    /// The previous page's [`NotificationPage::next`], to continue with older ones.
-    pub(crate) before: Option<NotificationId>,
-}
 
 /// One page of the inbox, newest first.
 #[derive(Serialize)]
@@ -104,13 +82,6 @@ pub(crate) struct Inbox {
     pub(crate) unread: u64,
     /// Whether each category's notifications are emailed.
     pub(crate) preferences: Vec<NotificationPreference>,
-}
-
-/// How many notifications are unread.
-#[derive(Serialize)]
-pub(crate) struct Unread {
-    /// The count.
-    pub(crate) unread: u64,
 }
 
 impl NotificationItem {
@@ -306,80 +277,6 @@ impl AccountService {
             .notifications()
             .mark_all_read(owner.user())
             .await?)
-    }
-}
-
-impl NotificationApplication {
-    /// Serves the signed-in owner's inbox from `database`.
-    pub(crate) const fn new(database: Database) -> Self {
-        Self {
-            service: AccountService::new(database),
-        }
-    }
-
-    /// Returns the owner's inbox routes, with this application as state.
-    pub(crate) fn routes(self) -> Router {
-        use routes::notifications::{MARK_UNREAD, PREFERENCES, READ, READ_ALL, UNREAD};
-        Router::new()
-            .route(UNREAD, get(Self::unread))
-            .route(PREFERENCES, put(Self::prefer))
-            .route(READ, post(Self::read))
-            .route(MARK_UNREAD, post(Self::mark_unread))
-            .route(READ_ALL, post(Self::read_all))
-            .with_state(self)
-    }
-
-    /// Says how many notifications are unread.
-    async fn unread(State(app): State<Self>, owner: Owner) -> Result<Json<Unread>, ApiError> {
-        let viewer = Viewer::from(&owner);
-        let unread = app.service.unread_notifications(&viewer).await?;
-        Ok(Json(Unread { unread }))
-    }
-
-    /// Marks one notification read.
-    async fn read(
-        State(app): State<Self>,
-        owner: Owner,
-        Path(id): Path<NotificationId>,
-    ) -> Result<StatusCode, ApiError> {
-        app.service.mark_notification(&owner, id, true).await?;
-        Ok(StatusCode::NO_CONTENT)
-    }
-
-    /// Marks one notification unread.
-    async fn mark_unread(
-        State(app): State<Self>,
-        owner: Owner,
-        Path(id): Path<NotificationId>,
-    ) -> Result<StatusCode, ApiError> {
-        app.service.mark_notification(&owner, id, false).await?;
-        Ok(StatusCode::NO_CONTENT)
-    }
-
-    /// Marks every notification read.
-    async fn read_all(State(app): State<Self>, owner: Owner) -> Result<StatusCode, ApiError> {
-        app.service.read_all_notifications(&owner).await?;
-        Ok(StatusCode::NO_CONTENT)
-    }
-
-    /// Sets whether one category's notifications are emailed.
-    async fn prefer(
-        State(app): State<Self>,
-        owner: Owner,
-        Json(preference): Json<NotificationPreference>,
-    ) -> Result<StatusCode, ApiError> {
-        app.service
-            .set_notification_preference(&owner, preference)
-            .await?;
-        Ok(StatusCode::NO_CONTENT)
-    }
-}
-
-/// Supplies the shared database boundary to browser-session extractors.
-impl axum::extract::FromRef<NotificationApplication> for Database {
-    /// Shares persistence with the session extractors.
-    fn from_ref(application: &NotificationApplication) -> Self {
-        application.service.database.clone()
     }
 }
 

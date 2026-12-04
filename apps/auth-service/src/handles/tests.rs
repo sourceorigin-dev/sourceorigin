@@ -87,7 +87,7 @@ async fn the_first_rename_is_free_and_later_ones_wait_out_the_cooldown() {
 }
 
 /// A cooldown refusal writes its date as every other date is written: day-first,
-/// in UTC. The account API and the profile page both say this message.
+/// in UTC. The profile page says this message.
 #[test]
 fn a_cooldown_refusal_says_its_date_day_first_in_utc() {
     let retry_after = Utc

@@ -12,19 +12,19 @@ use crate::{
     security::ApiError,
     security::{BrowserCookie, CONFIRMATION_MAX_AGE},
     tests::{
-        AUTH_ORIGIN, Browser, Replicas, change, pending_sign_in, registration, sign_out,
+        AUTH_ORIGIN, Browser, Replicas, answer, change, pending_sign_in, registration, sign_out,
         unusable_passkey, verified_address,
     },
 };
 use axum::{
     Router,
     extract::{FromRef, Path, State},
-    http::{HeaderMap, Method},
-    routing::{delete, post},
+    http::{HeaderMap, Method, StatusCode},
+    routing::post,
 };
 use chrono::{Duration, Utc};
 use sourceorigin_common::{
-    AuthenticationMethod, ClientId, EmailId, Provider, TokenId, UserId,
+    AuthenticationMethod, ClientId, EmailId, NotificationId, PasskeyId, Provider, TokenId, UserId,
     clients::{ClientKind, ClientOwner},
     events::{
         AccountEvent, Actor, DomainEvent, IdentityEvent, PasskeyEvent, ProfileEvent,
@@ -194,9 +194,9 @@ async fn administrators_change_another_account_on_its_behalf() {
     }
 
     let browser = Browser::sign_in(database, user).await;
-    let owner = AccountApplication::new(database.clone()).routes();
-    let (status, page) = browser.call(&owner, Method::GET, history::LIST).await;
-    assert_eq!(status, StatusCode::OK);
+    let owner = Viewer::from(&browser.owner(database).await);
+    let page = answer(service.history(&owner, None).await).await;
+    let page = page.expect("the owner's history");
     let entry = page["entries"]
         .as_array()
         .expect("entries")
@@ -580,46 +580,10 @@ async fn administrators_cannot_remove_the_last_passkey() {
     assert_eq!(fixture.names(target.user_id).await, ["Key 0"]);
 }
 
-/// The shared changes that could cut the owner off need their recent passkey
-/// confirmation, checked before anything else, and again under the account lock:
-/// a session that never confirmed one is refused, whichever passkey, identity or
-/// address it names, even a malformed one.
-#[tokio::test]
-#[ignore = "requires TEST_DATABASE_URL"]
-async fn owners_confirm_the_changes_that_need_it() {
-    let database = Replicas::database().await;
-    let owner = Browser::new_account(&database).await;
-    let social =
-        Browser::sign_in_with(&database, owner.user_id, AuthenticationMethod::Federation).await;
-    let routes = AccountApplication::new(database).routes();
-    let item = |template: &str, id: &str| template.replace("{id}", id);
-    let id = EmailId::new().to_string();
-    let identity = |provider| federation::IDENTITY.replace("{provider}", provider);
-    for (method, path) in [
-        (Method::DELETE, item(passkey::ITEM, &id)),
-        (Method::DELETE, item(passkey::ITEM, "not-an-id")),
-        (Method::DELETE, identity("github")),
-        (Method::DELETE, identity("myspace")),
-        (Method::POST, item(emails::PRIMARY, &id)),
-        (Method::POST, item(emails::PRIMARY, "not-an-id")),
-        (Method::DELETE, item(emails::ITEM, &id)),
-        (Method::DELETE, item(emails::ITEM, "not-an-id")),
-    ] {
-        let (status, body) = social.call(&routes, method.clone(), &path).await;
-        assert_eq!(
-            (status, body["code"].as_str()),
-            (StatusCode::FORBIDDEN, Some("step_up_required")),
-            "{method} {path}"
-        );
-    }
-}
-
 /// A change that needs the owner's confirmation checks it under the account lock
 /// on the session as the request's cookie found it, too: an owner whose session
 /// was confirmed only while the change waited for the lock is refused, so a
-/// cookie from before a confirmation never gains it. The account routes refuse
-/// such a request before it waits; this one calls the operation from a plain
-/// [`Owner`], as an in-process caller does.
+/// cookie from before a confirmation never gains it.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn a_confirmation_while_waiting_does_not_count() {
@@ -627,27 +591,15 @@ async fn a_confirmation_while_waiting_does_not_count() {
     let owner = Browser::new_account(&database).await;
     let social =
         Browser::sign_in_with(&database, owner.user_id, AuthenticationMethod::Federation).await;
-    let routes = Router::new()
-        .route(
-            passkey::ITEM,
-            delete(
-                |State(database): State<Database>, owner: Owner, Path(id): Path<PasskeyId>| async move {
-                    AccountService::new(database)
-                        .revoke_passkey(&Subject::from(owner), id)
-                        .await
-                        .map_err(ApiError::from)
-                },
-            ),
-        )
-        .with_state(database.clone());
+    let subject = Subject::from(social.owner(&database).await);
+    let service = AccountService::new(database.clone());
     let mut confirmation = database.begin().await.expect("transaction");
     confirmation
         .users()
         .find_active_by_id_for_update(owner.user_id)
         .await
         .expect("account lock");
-    let path = passkey::ITEM.replace("{id}", &PasskeyId::new().to_string());
-    let ((status, body), ()) = tokio::join!(social.call(&routes, Method::DELETE, &path), async {
+    let (refused, ()) = tokio::join!(service.revoke_passkey(&subject, PasskeyId::new()), async {
         confirmation.until_blocked(1).await;
         confirmation
             .sessions()
@@ -656,9 +608,12 @@ async fn a_confirmation_while_waiting_does_not_count() {
             .expect("confirm");
         confirmation.commit().await.expect("commit");
     });
-    assert_eq!(
-        (status, body["code"].as_str()),
-        (StatusCode::FORBIDDEN, Some("step_up_required"))
+    assert!(
+        matches!(
+            refused,
+            Err(AccountError::Owner(SessionError::StepUpRequired { .. }))
+        ),
+        "{refused:?}"
     );
 }
 
