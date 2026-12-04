@@ -101,7 +101,7 @@ pub use clients::{
 pub use developers::{
     AppChange, AppLink, AppSettingsState, AppTab, InsightsPage, InsightsReport, MISSING,
     NewAppChange, NewAppState, Registered, SecretsChange, SecretsState, app_header, app_insights,
-    app_secrets, app_settings, apps, back_to_apps, new_app, overview,
+    app_secrets, app_settings, apps, new_app, overview,
 };
 pub use email::{Block, EmailContent, Inline, Mail, email_preview};
 pub use form::{

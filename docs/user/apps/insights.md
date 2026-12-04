@@ -38,7 +38,7 @@ Control, or who left usage statistics: the device's request for a code is
 counted from the device, which names nobody.
 
 The counts are of steps, not people: one person can reach a step more than
-once. **How steps are counted**, below the chart, sums up what follows. They are also approximate, so that a day's few sign-ins don't show
+once. The tip beside **How far sign-ins get** sums up what follows. They are also approximate, so that a day's few sign-ins don't show
 exactly: each day's count is moved by a small secret amount, then rounded down
 to a multiple of 5, and the days are added up, shown as **About 25**. A step
 whose every day rounded down to none shows as **Too few to show**. A day's
