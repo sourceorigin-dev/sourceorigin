@@ -4,7 +4,7 @@ use super::{Audience, EmailChange, EmailRow, SignInChange, device_name};
 use crate::{
     Recovery, RecoveryPasskey,
     form::{Fields, Precision, Query, change_form, open, time},
-    layout::{info, page_head},
+    layout::page_head,
 };
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -359,6 +359,18 @@ pub struct HistoryPage<'a> {
     pub audience: Audience<'a>,
 }
 
+impl HistoryPage<'_> {
+    /// What the history shows, as its reader is told.
+    #[must_use]
+    pub const fn tip(&self) -> &'static str {
+        if self.audience.owns() {
+            "Every sign-in and change to your account. If something wasn’t you, say so on its entry: we’ll sign out every other device and help you undo it."
+        } else {
+            "Every sign-in and change to the account, as its owner sees it. Only the owner can report an entry as not theirs."
+        }
+    }
+}
+
 /// The security history page: `rows`, newest first and grouped by day, naming
 /// what the account `holds`, on `page`. An open report takes the focus; only the
 /// owner reports.
@@ -388,11 +400,6 @@ pub async fn history<'a>(
         })
         .transpose()?;
     let owner = page.audience.owns();
-    let lead = if owner {
-        "Every sign-in and change to your account. If something wasn’t you, say so on its entry: we’ll sign out every other device and help you undo it."
-    } else {
-        "Every sign-in and change to the account, as its owner sees it. Only the owner can report an entry as not theirs."
-    };
     let empty = match (before, owner) {
         (Some(_), _) => "No older activity.",
         (None, true) => "Nothing has happened to your account yet.",
@@ -400,9 +407,7 @@ pub async fn history<'a>(
     };
     Ok(view! {
         if owner {
-            page_head(title: "Security history", mark: view! { info(text: lead) })
-        } else {
-            <p class="lead">(lead)</p>
+            page_head(title: "Security history", tip: Some(page.tip()))
         }
         if let Some(follow_up) = page.reported {
             <div class="notice stack" role="status">

@@ -143,20 +143,17 @@ pub struct AdminOverview<'a> {
 }
 
 impl AdminOverview<'_> {
-    /// The page's lead: how many accounts there are, and how many of them
-    /// administer Origin Auth, each with its noun in the right number.
-    fn lead(&self) -> String {
+    /// How many accounts there are, and how many of them administer Origin
+    /// Auth, each with its noun in the right number.
+    fn accounts(&self) -> String {
         let accounts = match self.accounts {
             1 => "1 account".to_owned(),
             n => format!("{n} accounts"),
         };
-        let administrators = match self.administrators {
-            1 => "1 of them an administrator".to_owned(),
-            n => format!("{n} of them administrators"),
-        };
-        format!(
-            "{accounts}, {administrators}. What needs attention, and what the service is doing right now."
-        )
+        match self.administrators {
+            1 => format!("{accounts}, 1 administrator"),
+            n => format!("{accounts}, {n} administrators"),
+        }
     }
 }
 
@@ -169,7 +166,8 @@ pub async fn admin_overview<'a>(
     Ok(view! {
         page_head(
             title: "Overview",
-            lead: overview.lead(),
+            mark: view! { <span class="count">(overview.accounts())</span> },
+            tip: Some("What needs attention, and what the service is doing right now."),
         )
         for problem in overview.problems {
             problem_notice(problem: problem)

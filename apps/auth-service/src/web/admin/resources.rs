@@ -196,7 +196,7 @@ pub(super) async fn detail(cx: &Cx) -> Result<Response> {
     };
     let page = view! { cx => sourceorigin_ui::resource_page(page: &shown) };
     let title = Crumb::Name(&found.resource.display_name);
-    App::render(cx, StatusCode::OK, title, page).await
+    Box::pin(App::render(cx, StatusCode::OK, title, page)).await
 }
 
 /// `/resources/{resource}/rename`: gives the resource another name.

@@ -2,11 +2,7 @@
 //! scopes it defines and the clients it admits.
 
 use super::{Action, Change, confirm, data_table, moment};
-use crate::{
-    form::icon_link,
-    icons::Icon,
-    layout::{info, page_head},
-};
+use crate::{form::icon_link, icons::Icon, layout::page_head};
 use sourceorigin_common::admin::{Resource, ResourceAccess, ResourceDetail, ScopeDefinition};
 use topcoat::{
     Result,
@@ -55,9 +51,7 @@ pub async fn resource_list<'a>(
     Ok(view! {
         page_head(
             title: "Resources",
-            mark: view! {
-                info(text: "APIs that access tokens are issued for, each with its own scopes and the clients it admits.")
-            },
+            tip: Some("APIs that access tokens are issued for, each with its own scopes and the clients it admits."),
             actions: view! {
                 <a class="button" href=(new)>"Register a resource"</a>
             },
@@ -92,7 +86,7 @@ pub async fn resource_page<'a>(
     Ok(view! {
         page_head(
             title: resource.display_name.as_str(),
-            mark: view! { info(text: "An API that access tokens are issued for.") },
+            tip: Some("An API that access tokens are issued for."),
             actions: view! {
                 icon_link(href: page.rename.as_str(), kind: Icon::Pencil, name: "Rename")
                 icon_link(href: page.delete.as_str(), kind: Icon::Trash, name: "Delete", class: "danger tip-end")

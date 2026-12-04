@@ -45,11 +45,7 @@ pub async fn audit_page<'a>(
     Ok(view! {
         page_head(
             title: "Audit history",
-            mark: view! {
-                info(text: "Every event is hash-chained, and checkpoints of the chain are signed.")
-            },
-            lead: "For the authoritative check, run auth-service audit verify from a trusted build."
-                .to_owned(),
+            tip: Some("Every event is hash-chained, and checkpoints of the chain are signed. For the authoritative check, run auth-service audit verify from a trusted build."),
         )
         alert_notice(message: refusal)
         chain_card(page: page, uncommitted: uncommitted)

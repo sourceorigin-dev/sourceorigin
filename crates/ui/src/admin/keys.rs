@@ -42,7 +42,7 @@ pub async fn signing_key_list<'a>(
     Ok(view! {
         page_head(
             title: "Signing keys",
-            lead: "The keys that sign tokens. A new key waits a day before it signs, so verifiers have it first, signs for 90 days, then stays published while its tokens may be valid. Every replica picks up a change within a minute.".to_owned(),
+            tip: Some("The keys that sign tokens. A new key waits a day before it signs, so verifiers have it first, signs for 90 days, then stays published while its tokens may be valid. Every replica picks up a change within a minute."),
             actions: view! {
                 <a class="button secondary" href=(rewrap)>"Rewrap"</a>
                 <a class="button" href=(rotate)>"Rotate"</a>

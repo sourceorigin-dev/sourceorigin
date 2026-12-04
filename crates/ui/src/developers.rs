@@ -379,7 +379,7 @@ pub async fn new_app<'a>(
         } else {
             page_head(
                 title: "Register an app",
-                mark: view! { info(text: "Its client ID is ready as soon as it is registered.") },
+                tip: Some("Its client ID is ready as soon as it is registered."),
             )
             client_form(
                 action: page,
@@ -412,7 +412,7 @@ pub async fn app_header<'a>(
     Ok(view! {
         page_head(
             title: client.name,
-            lead: client.id.to_string(),
+            id: Some(client.id.as_str()),
             actions: view! { client_status(client: client) },
         )
         navigation(label: "App", class: "tabs", links: &tabs, current: current)

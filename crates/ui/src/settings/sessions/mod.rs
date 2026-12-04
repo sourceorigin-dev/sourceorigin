@@ -195,9 +195,7 @@ pub async fn devices<'a>(
     Ok(view! {
         page_head(
             title: "Devices",
-            mark: view! {
-                info(text: "Every browser signed in to your account. Signing one out also signs out the apps you use through it. Don’t recognize one? Sign it out, then review your security history.")
-            },
+            tip: Some("Every browser signed in to your account. Signing one out also signs out the apps you use through it. Don’t recognize one? Sign it out, then review your security history."),
             actions: view! {
                 if others {
                     change_form(
