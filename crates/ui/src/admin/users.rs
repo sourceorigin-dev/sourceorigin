@@ -169,9 +169,11 @@ pub async fn user_search<'a>(
             title: "Users",
             mark: view! {
                 <span class="count">(total.to_string())</span>
-                info(text: "Search by handle, name, email or ID in the bar above.")
+                if !q.is_empty() {
+                    <span class="badge neutral">(format!("Matching “{q}”"))</span>
+                }
             },
-            lead: (!q.is_empty()).then(|| format!("Matching “{q}”")),
+            tip: Some("Search by handle, name, email or ID in the bar above."),
             actions: view! {
                 navigation(label: "Accounts listed", class: "segmented", links: filters, current: filter)
                 <a class="button secondary" href=(invite)>"Invite someone"</a>
@@ -674,7 +676,7 @@ pub async fn message_page<'a>(
 ) -> Result<impl View> {
     let change = Change::Message;
     Ok(view! {
-        page_head(title: change.title(), lead: format!("To @{handle}. {}", change.description()))
+        page_head(title: format!("@{handle} · {}", change.title()), tip: Some(change.description()))
         alert_notice(message: refusal)
         <section class="card">
             <form class="stack" method="post" data-submit-once="">

@@ -137,16 +137,15 @@ impl Registration<'_> {
         }
     }
 
-    /// The page's title, what the form does, and its button.
-    fn words(self) -> (&'static str, String, &'static str) {
+    /// The page's title, what the form does, if it says, and its button.
+    fn words(self) -> (String, Option<&'static str>, &'static str) {
         match self {
             Self::New { .. } => (
-                self.title(),
-                "A client operators manage. Its ID can never change or be registered again."
-                    .to_owned(),
+                self.title().to_owned(),
+                Some("A client operators manage. Its ID can never change or be registered again."),
                 "Register",
             ),
-            Self::Edit { name } => (self.title(), name.to_owned(), "Save changes"),
+            Self::Edit { name } => (format!("{name} · {}", self.title()), None, "Save changes"),
         }
     }
 }
@@ -168,13 +167,13 @@ pub async fn client_registration<'a>(
     /// Why the last attempt was refused, if it was.
     refusal: Option<&'a str>,
 ) -> Result<impl View> {
-    let (title, lead, label) = registration.words();
+    let (title, tip, label) = registration.words();
     let (id, kind) = match registration {
         Registration::New { id, kind } => (Some(id), Some(kind)),
         Registration::Edit { .. } => (None, None),
     };
     Ok(view! {
-        page_head(title: title, lead: lead)
+        page_head(title: title, tip: tip)
         alert_notice(message: refusal)
         client_form(
             action: action,
@@ -259,7 +258,7 @@ pub async fn client_list<'a>(
     Ok(view! {
         page_head(
             title: "Clients",
-            lead: "Applications that sign users in with Origin Auth.".to_owned(),
+            tip: Some("Applications that sign users in with Origin Auth."),
             actions: view! {
                 <a class="button" href=(new)>"Register a client"</a>
             },
@@ -324,7 +323,7 @@ pub async fn client_page<'a>(
     Ok(view! {
         page_head(
             title: title,
-            lead: client.id.to_string(),
+            id: Some(client.id.as_str()),
             actions: view! {
                 if let ClientStatus::Deleted { .. } = client.status {
                     <span class="badge neutral">"Deleted"</span>
@@ -421,7 +420,7 @@ pub async fn client_secrets<'a>(
     refusal: Option<&'a str>,
 ) -> Result<impl View> {
     Ok(view! {
-        page_head(title: "Client secrets", lead: name.to_owned())
+        page_head(title: format!("{name} · Client secrets"))
         alert_notice(message: refusal)
         app_secrets(page: page, secrets: secrets, now: now, state: state, confirmed: true, reason: reason)
     })

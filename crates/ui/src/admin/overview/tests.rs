@@ -6,14 +6,14 @@ use topcoat::{
     view::{ViewExt, view},
 };
 
-/// One account, or one administrator, reads as a singular on the page.
+/// One account, or one administrator, reads as a singular beside the title.
 #[tokio::test]
-async fn the_lead_counts_accounts_in_the_right_number() {
+async fn the_count_says_accounts_in_the_right_number() {
     for (accounts, administrators, counts) in [
-        (1, 1, "1 account, 1 of them an administrator."),
-        (1, 0, "1 account, 0 of them administrators."),
-        (2, 1, "2 accounts, 1 of them an administrator."),
-        (2, 3, "2 accounts, 3 of them administrators."),
+        (1, 1, "1 account, 1 administrator<"),
+        (1, 0, "1 account, 0 administrators<"),
+        (2, 1, "2 accounts, 1 administrator<"),
+        (2, 3, "2 accounts, 3 administrators<"),
     ] {
         let overview = AdminOverview {
             problems: &[],

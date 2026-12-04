@@ -86,10 +86,12 @@ pub(crate) async fn pager<'a>(
 }
 
 /// A page's opening: its `title`, with what counts or marks the page beside it as
-/// `mark`, outside the heading, which keeps its plain name, a `lead` paragraph, if any, and what acts on the whole page as
-/// `actions`, beside them.
+/// `mark`, outside the heading, which keeps its plain name, then the info mark
+/// saying what the page is for, `tip`, the `id` of what it shows under it, if
+/// any, and what acts on the whole page as `actions`, beside them. A page says
+/// nothing more under its title: what it is for goes in the tip.
 #[component]
-pub async fn page_head(
+pub async fn page_head<'a>(
     /// What the page is titled.
     #[into]
     title: String,
@@ -97,10 +99,12 @@ pub async fn page_head(
     #[default]
     /// What follows the title on its line, such as a count.
     mark: Child<'_>,
-    #[into]
     #[default]
-    /// A paragraph under the title, if any.
-    lead: Option<String>,
+    /// What the page is for, in its info mark.
+    tip: Option<&'a str>,
+    #[default]
+    /// The identifier of what the page shows, such as a client ID.
+    id: Option<&'a str>,
     #[into]
     #[default]
     /// What acts on the whole page.
@@ -112,9 +116,12 @@ pub async fn page_head(
                 <div class="title">
                     <h1>(title)</h1>
                     (mark)
+                    if let Some(tip) = tip {
+                        info(text: tip)
+                    }
                 </div>
-                if let Some(lead) = &lead {
-                    <p class="lead">(lead.as_str())</p>
+                if let Some(id) = id {
+                    <p class="lead mono">(id)</p>
                 }
             </div>
             <div class="row">(actions)</div>

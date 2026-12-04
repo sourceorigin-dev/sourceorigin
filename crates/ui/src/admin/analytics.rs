@@ -6,7 +6,7 @@ use crate::{
         Bar, Charted, Figure, Hue, Series, bar_chart, compact, figures, line_chart, meter, share,
     },
     clients::step_bar,
-    layout::{info, page_head},
+    layout::page_head,
 };
 use sourceorigin_common::admin::{AuthorizationStepKind, PasskeyTransport};
 use topcoat::{
@@ -230,9 +230,7 @@ pub async fn admin_analytics(
     Ok(view! {
         page_head(
             title: "Analytics",
-            mark: view! {
-                info(text: "What the analytics database counts: the last 24 hours of requests, to every server, and 30 days of sign-ins. Times are UTC.")
-            },
+            tip: Some("What the analytics database counts: the last 24 hours of requests, to every server, and 30 days of sign-ins. Times are UTC."),
         )
         match page {
             AnalyticsPage::Off => {

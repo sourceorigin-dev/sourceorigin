@@ -146,9 +146,7 @@ pub async fn owned_resources<'a>(
     Ok(view! {
         page_head(
             title: "Your APIs",
-            mark: view! {
-                info(text: "APIs you registered as resources: apps you give access get access tokens for them, with the scopes you define.")
-            },
+            tip: Some("APIs you registered as resources: apps you give access get access tokens for them, with the scopes you define."),
         )
         <section class="card" aria-labelledby="resources-heading">
             <header>
@@ -226,7 +224,7 @@ pub async fn resource_settings<'a>(
     Ok(view! {
         page_head(
             title: resource.display_name.as_str(),
-            mark: view! { info(text: "An API that access tokens are issued for.") },
+            tip: Some("An API that access tokens are issued for."),
         )
         <section class="card" aria-labelledby="resource-heading">
             <header>

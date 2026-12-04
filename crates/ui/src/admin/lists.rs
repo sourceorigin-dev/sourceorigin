@@ -45,7 +45,7 @@ pub async fn invitation_list<'a>(
     /// Whether signing up needs an invitation.
     required: bool,
 ) -> Result<impl View> {
-    let lead = if required {
+    let tip = if required {
         "Single-use signup links. Signup needs one: each lets one person create an account."
     } else {
         "Single-use signup links. Signup is open, so anyone can sign up: an invitation is a signup link you can follow."
@@ -53,7 +53,7 @@ pub async fn invitation_list<'a>(
     Ok(view! {
         page_head(
             title: "Invitations",
-            lead: lead.to_owned(),
+            tip: Some(tip),
             actions: view! { <a class="button" href=(create)>"Invite someone"</a> },
         )
         <section class="card">
@@ -98,7 +98,7 @@ pub async fn invitation_created<'a>(
     /// Where the page goes back to.
     back: &'a str,
 ) -> Result<impl View> {
-    let (title, lead) = match sent {
+    let (title, said) = match sent {
         InvitationSent::Link(_) => (
             "Invitation created",
             "Send this link to the person you invite. It is shown only now, and works once."
@@ -112,13 +112,13 @@ pub async fn invitation_created<'a>(
         ),
     };
     Ok(view! {
-        page_head(title: title, lead: lead)
+        page_head(title: title)
         <section class="card">
             <div class="body">
                 if let InvitationSent::Link(link) = sent {
                     copyable(id: "invitation-link", label: "signup link", value: link.as_str())
                 }
-                <p class="help">"Expires " moment(at: expires_at)</p>
+                <p class="help">(said) " Expires " moment(at: expires_at) "."</p>
                 <div class="row"><a class="button secondary" href=(back)>"Done"</a></div>
             </div>
         </section>
