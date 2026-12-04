@@ -32,7 +32,9 @@ test('an API is registered with a scope, and an app given access gets tokens for
   await page.goto('/developers');
   await page.getByRole('link', { name: 'Your APIs', exact: true }).click();
   await expect(page.getByText('You have no API yet.')).toBeVisible();
-  // What a field cannot take is said on the page, and nothing is registered.
+  // What a field cannot take is said in the dialog, which stays open, and
+  // nothing is registered.
+  await page.getByRole('button', { name: 'Register an API', exact: true }).click();
   await page.getByLabel('Identifier', { exact: true }).fill('https://apis.test/api?x');
   await page.getByLabel('Name', { exact: true }).fill('Notes API');
   await page.getByRole('button', { name: 'Register API', exact: true }).click();
@@ -43,10 +45,12 @@ test('an API is registered with a scope, and an app given access gets tokens for
   await expect(page.getByText('The API was registered.')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Notes API', level: 1 })).toBeVisible();
 
+  await page.getByRole('button', { name: 'Define a scope', exact: true }).click();
   await page.getByLabel('Scope', { exact: true }).fill('notes:read');
   await page.getByLabel('Description', { exact: true }).fill('Read your notes');
   await page.getByRole('button', { name: 'Define scope', exact: true }).click();
   await expect(page.getByText('Your changes were saved.')).toBeVisible();
+  await page.getByRole('button', { name: 'Give an app access', exact: true }).click();
   await page.getByLabel('Client ID', { exact: true }).fill(id);
   await page.getByLabel('Scopes', { exact: true }).fill('notes:read');
   await page.getByRole('button', { name: 'Grant access', exact: true }).click();

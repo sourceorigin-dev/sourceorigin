@@ -67,13 +67,13 @@ fn secret(page: &str) -> &str {
     secret
 }
 
-/// That `response` is the console's refusal of an app it does not show, below the
-/// account's bar, whose navigation marks the section the page is in.
-async fn assert_missing(response: Response) {
+/// That `response` is the console's refusal of a page it does not show, below the
+/// account's bar, whose navigation marks `current`, the console's page it is under.
+async fn assert_missing(response: Response, current: &str) {
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
     let page = html(response).await;
     assert!(page.contains(MISSING), "{page}");
-    let section = format!(r#"<a href="{HOME}" title="Your apps" aria-current="page">"#);
+    let section = format!(r#"title="{current}" aria-current="page">"#);
     assert!(page.contains(&section), "{page}");
 }
 
@@ -235,7 +235,7 @@ async fn public_apps_are_registered_then_deleted() {
     );
     assert!(!page.contains(">Secrets</a>"), "{page}");
     let secrets = developers::of(APP_SECRETS, &id);
-    assert_missing(browser.visit(&replicas.a, &secrets).await).await;
+    assert_missing(browser.visit(&replicas.a, &secrets).await, "Your apps").await;
 
     let settings = developers::of(APP_SETTINGS, &id);
     let deleting = AppSettingsState {
@@ -258,7 +258,7 @@ async fn public_apps_are_registered_then_deleted() {
     let page = html(browser.following(&deleted).visit(&replicas.a, HOME).await).await;
     assert!(page.contains("The app was deleted."), "{page}");
     assert!(page.contains("You have no apps yet."), "{page}");
-    assert_missing(browser.visit(&replicas.a, &overview).await).await;
+    assert_missing(browser.visit(&replicas.a, &overview).await, "Your apps").await;
 }
 
 /// Every page of another account's app, or of an app no account has, is missing,
@@ -281,15 +281,19 @@ async fn other_accounts_apps_are_missing() {
     for id in [&theirs, &unknown] {
         for route in [APP, APP_INSIGHTS, APP_SETTINGS, APP_SECRETS] {
             let path = developers::of(route, id);
-            assert_missing(browser.visit(&replicas.a, &path).await).await;
+            assert_missing(browser.visit(&replicas.a, &path).await, "Your apps").await;
         }
         for route in [APP, APP_SETTINGS] {
             let path = developers::of(route, id);
-            assert_missing(browser.post(&replicas, &path, &AppChange::Delete {}).await).await;
+            assert_missing(
+                browser.post(&replicas, &path, &AppChange::Delete {}).await,
+                "Your apps",
+            )
+            .await;
         }
         let rotate = SecretsChange::Rotate { grace: None };
         let path = developers::of(APP_SECRETS, id);
-        assert_missing(browser.post(&replicas, &path, &rotate).await).await;
+        assert_missing(browser.post(&replicas, &path, &rotate).await, "Your apps").await;
     }
     let client = database
         .oidc()
@@ -581,9 +585,9 @@ async fn resources_are_registered_changed_and_deleted() {
     assert!(page.contains("no client has ID nobody"), "{page}");
 
     let stranger = Browser::new_account(&database).await;
-    assert_missing(stranger.visit(&replicas.a, &here).await).await;
+    assert_missing(stranger.visit(&replicas.a, &here).await, "Your APIs").await;
     let delete = ResourceChange::Delete {};
-    assert_missing(stranger.post(&replicas, &here, &delete).await).await;
+    assert_missing(stranger.post(&replicas, &here, &delete).await, "Your APIs").await;
 
     let deleted = browser.post(&replicas, &here, &delete).await;
     assert_eq!(redirect(&deleted), RESOURCES);
@@ -591,7 +595,7 @@ async fn resources_are_registered_changed_and_deleted() {
         cookie(&deleted, BrowserCookie::Notice).0,
         "resource_deleted"
     );
-    assert_missing(browser.visit(&replicas.a, &here).await).await;
+    assert_missing(browser.visit(&replicas.a, &here).await, "Your APIs").await;
 }
 
 /// Without a reader for the analytics database, an app's Insights tab says

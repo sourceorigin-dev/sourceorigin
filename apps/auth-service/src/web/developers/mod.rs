@@ -26,9 +26,7 @@ use crate::{
     GracePeriod, MAX_OWNED_CLIENTS,
     account::{AccountError, Owner},
     clients::{ClientSettings, NewClient, OwnedClient, OwnedClientView},
-    routes::page::developers::{
-        self, APP, APP_INSIGHTS, APP_SECRETS, APP_SETTINGS, HOME, NEW, RESOURCES,
-    },
+    routes::page::developers::{self, APP, APP_INSIGHTS, APP_SECRETS, APP_SETTINGS, HOME, NEW},
 };
 use sourceorigin_common::clients::{ClientKind, ClientStatus};
 use sourceorigin_ui::{
@@ -75,7 +73,6 @@ impl AccountPage for Apps {
                 links: &links,
                 limit: MAX_OWNED_CLIENTS,
                 new: NEW,
-                resources: RESOURCES,
             )
         };
         let head = Child::default();

@@ -125,7 +125,9 @@ pub use recovery::{
     RecoverChange, RecoverStep, Recovery, RecoveryPasskey, RecoveryStage, UndoChange, UndoStep,
     recover, recovery_banner, recovery_prompt, undo_recovery,
 };
-pub use resources::{ResourceChange, ResourcesChange, owned_resources, resource_settings};
+pub use resources::{
+    Reopened, ResourceChange, ResourcesChange, owned_resources, resource_settings,
+};
 pub use settings::{
     AccountOverview, Audience, CROP_SIZE, CROP_X, CROP_Y, ConnectedAppChange, ConnectedAppRow,
     ConnectedAppsState, DataChange, DataState, DeviceChange, DeviceRow, EmailChange, EmailRow,
