@@ -68,7 +68,7 @@ pub async fn handle_list<'a>(
     Ok(view! {
         page_head(
             title: "Handles",
-            lead: "Reserve handles for the people or teams who will need them, give them out, and free the ones no account holds anymore.".to_owned(),
+            tip: Some("Reserve handles for the people or teams who will need them, give them out, and free the ones no account holds anymore."),
             actions: view! { <a class="button" href=(page.reserve)>"Reserve a handle"</a> },
         )
         <section class="card" aria-labelledby="reserved-heading">

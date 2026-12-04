@@ -4,7 +4,7 @@ use super::{Action, Badge, Change, badge, confirm, data_table};
 use crate::{
     form::{Precision, time},
     icons::{Icon, icon},
-    layout::{info, page_head},
+    layout::page_head,
 };
 use sourceorigin_common::admin::{DeliveryChannel, DeliveryKind, DeliveryStatus, DeliverySummary};
 use topcoat::{
@@ -100,7 +100,7 @@ pub async fn delivery_list<'a>(
     Ok(view! {
         page_head(
             title: "Deliveries",
-            mark: view! { info(text: about.as_str()) },
+            tip: Some(about.as_str()),
             actions: view! { filters(action: action, status: status, channel: channel) },
         )
         <section class="card">

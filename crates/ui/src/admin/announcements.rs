@@ -171,7 +171,7 @@ pub async fn announcement_list<'a>(
     Ok(view! {
         page_head(
             title: "Announcements",
-            lead: "Emails to every account, or to chosen ones, such as a security incident or a change to the privacy policy. Recipients also find them in their inbox.".to_owned(),
+            tip: Some("Emails to every account, or to chosen ones, such as a security incident or a change to the privacy policy. Recipients also find them in their inbox."),
             actions: view! { <a class="button" href=(create)>"New announcement"</a> },
         )
         <section class="card">
@@ -344,7 +344,7 @@ pub async fn announcement_form<'a>(
 ) -> Result<impl View> {
     let chosen = form.audience == AnnouncementAudience::Accounts;
     Ok(view! {
-        page_head(title: change.title(), lead: change.description().to_owned())
+        page_head(title: change.title(), tip: Some(change.description()))
         alert_notice(message: refusal)
         <section class="card">
             <form class="stack" method="post" data-submit-once="">

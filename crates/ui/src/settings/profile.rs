@@ -5,7 +5,7 @@ use super::Audience;
 use crate::{
     form::{Precision, Query, change_form, handle_input, hidden},
     icons::{Icon, icon},
-    layout::{AvatarSize, Spot, Who, alert_notice, avatar, dialog, dialog_button, info, page_head},
+    layout::{AvatarSize, Spot, Who, alert_notice, avatar, dialog, dialog_button, page_head},
 };
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -198,7 +198,7 @@ pub async fn profile_settings<'a>(
         if audience.owns() {
             page_head(
                 title: "Profile",
-                mark: view! { info(text: "What apps you sign in to with Origin Auth see of you.") },
+                tip: Some("What apps you sign in to with Origin Auth see of you."),
             )
         }
         alert_notice(message: alert.filter(|_| shown.is_none()))

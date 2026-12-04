@@ -1049,7 +1049,7 @@ pub async fn dashboard_change<'a>(
     child: Child<'_>,
 ) -> Result<impl View> {
     Ok(view! {
-        page_head(title: change.title(), lead: change.description().to_owned())
+        page_head(title: change.title(), tip: Some(change.description()))
         alert_notice(message: refusal)
         <section class="card">
             <form class="stack" method="post" data-submit-once="">
@@ -1206,8 +1206,8 @@ pub(crate) async fn confirm<'a>(
 
 /// A page of its own under an account, which an administrator only reads, its
 /// security history or its inbox: headed by the `account` it belongs to, if
-/// found, and what the page is, its `title`, with the account's ID below, then
-/// the page as `child`.
+/// found, and what the page is, its `title`, with the `tip` saying what it shows
+/// and the account's ID below, then the page as `child`.
 #[component]
 pub async fn account_settings<'a>(
     #[into]
@@ -1216,6 +1216,9 @@ pub async fn account_settings<'a>(
     account: Option<Target<'a>>,
     /// What the page is.
     title: &'a str,
+    /// What the page shows, if it says.
+    #[default]
+    tip: Option<&'a str>,
     /// The page's content.
     child: Child<'_>,
 ) -> Result<impl View> {
@@ -1225,7 +1228,8 @@ pub async fn account_settings<'a>(
                 || title.to_owned(),
                 |account| format!("{} · {title}", account.name),
             ),
-            lead: account.and_then(|account| account.id).map(str::to_owned),
+            tip: tip,
+            id: account.and_then(|account| account.id),
         )
         (child)
     })
@@ -1393,10 +1397,10 @@ pub async fn dashboard_signed_out<'a>(
 #[component]
 pub async fn dashboard_confirmed() -> Result<impl View> {
     Ok(view! {
-        page_head(
-            title: "Confirmed",
-            lead: "Changes are confirmed for five minutes. Go back to the tab with your change, and submit it again.".to_owned(),
-        )
+        page_head(title: "Confirmed")
+        <p class="notice" role="status">
+            "Changes are confirmed for five minutes. Go back to the tab with your change, and submit it again."
+        </p>
     })
 }
 
