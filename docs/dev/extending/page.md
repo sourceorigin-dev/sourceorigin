@@ -130,6 +130,13 @@ change_form(
 page, and `tip-start` one at the left edge. When every row has the button,
 `aria_label` says which row it acts on.
 
+A change the service would refuse keeps its button, drawn by `refused_button`
+with the reason, or by `open` with `refused`. The button does nothing, but the
+keyboard still reaches it, so its tip says why, as assistive technology does.
+Don't disable a button whose tip says why: neither the keyboard nor a screen
+reader reaches it. Spell an abbreviation out the same way, with
+`abbreviation`.
+
 Every string the page shows is in `sourceorigin-ui`. A new settings tab also adds a
 `Tab` variant, with its label, in `crates/ui/src/settings/mod.rs`. Its
 `Searchable` implementation there gives the words the top bar's search finds it

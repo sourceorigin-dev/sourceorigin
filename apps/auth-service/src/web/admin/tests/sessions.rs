@@ -52,15 +52,16 @@ async fn signing_in_asks_auth_for_a_passkey_once() {
     let csp = policy(&page).to_owned();
     let handoff = format!("; form-action 'self' {AUTH_ORIGIN}{}", routes::page::ADMIN);
     assert!(csp.ends_with(&handoff), "{csp}");
-    let (script, search, copy, client_form) = (
+    let (script, search, copy, client_form, tips) = (
         EmbeddedAssets::DASHBOARD_SCRIPT.path(),
         EmbeddedAssets::SEARCH_SCRIPT.path(),
         EmbeddedAssets::COPY_SCRIPT.path(),
         EmbeddedAssets::CLIENT_FORM_SCRIPT.path(),
+        EmbeddedAssets::TIPS_SCRIPT.path(),
     );
     assert!(
         csp.contains(&format!(
-            "script-src {DASHBOARD}{script} {DASHBOARD}{search} {DASHBOARD}{copy} {DASHBOARD}{client_form};"
+            "script-src {DASHBOARD}{script} {DASHBOARD}{search} {DASHBOARD}{copy} {DASHBOARD}{client_form} {DASHBOARD}{tips};"
         )) && csp.contains("connect-src 'self';")
             && csp.contains(&format!("img-src {AUTH_ORIGIN};")),
         "{csp}"

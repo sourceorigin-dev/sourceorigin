@@ -291,6 +291,50 @@ pub(crate) async fn info<'a>(
     })
 }
 
+/// An abbreviation, `short`, whose tip spells it out as `long`. The pointer or
+/// the keyboard's focus shows the tip, and assistive technology reads `long`
+/// after `short`.
+#[component]
+pub(crate) async fn abbreviation<'a>(
+    /// The abbreviation.
+    short: &'a str,
+    /// What it stands for.
+    long: &'a str,
+) -> Result<impl View> {
+    Ok(view! {
+        <abbr tabindex="0" data-tip=(long)>
+            (short)
+            <span class="visually-hidden">(format!(": {long}"))</span>
+        </abbr>
+    })
+}
+
+/// A button for a change refused for `reason`, styled by `class`: `glyph`
+/// alone, named `name`, or `name` itself. It does nothing, but takes the focus,
+/// so its tip says why on hover or focus, as assistive technology does.
+#[component]
+pub(crate) async fn refused_button<'a>(
+    /// What the change is called.
+    name: &'a str,
+    /// Why it is refused.
+    reason: &'a str,
+    /// The button's classes.
+    class: &'a str,
+    #[into]
+    #[default]
+    /// The icon drawn in place of the name, if any.
+    glyph: Option<Icon>,
+) -> Result<impl View> {
+    Ok(view! {
+        <button type="button" class=(class) aria-label=(glyph.map(|_| name)) aria-disabled="true" aria-description=(reason) data-tip=(reason)>
+            match glyph {
+                Some(glyph) => icon(kind: glyph),
+                None => (name),
+            }
+        </button>
+    })
+}
+
 /// An email `address`, blurred until clicked so a shared screen does not show it;
 /// clicking again blurs it. A checkbox, visually hidden, holds whether it shows,
 /// so it needs no script.

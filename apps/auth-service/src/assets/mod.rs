@@ -29,6 +29,10 @@ impl EmbeddedAssets {
     /// to the clipboard; auth's pages and the dashboard's both load it.
     pub(crate) const COPY_SCRIPT: Asset =
         Asset::script("copy", include_bytes!("../../assets/copy.js"));
+    /// The tips script, with which Escape closes a tip; auth's pages and the
+    /// dashboard's both load it.
+    pub(crate) const TIPS_SCRIPT: Asset =
+        Asset::script("tips", include_bytes!("../../assets/tips.js"));
     /// The client form script, which switches a new client's scopes and refresh
     /// tokens to the defaults of the kind chosen; auth's pages and the
     /// dashboard's both load it.
@@ -40,24 +44,26 @@ impl EmbeddedAssets {
         Asset::script("vitals", include_bytes!("../../assets/vitals.js"));
     /// The scripts every page of auth's own loads, the vitals script first, so
     /// it hears the others' errors.
-    pub(crate) const SCRIPTS: [Asset; 6] = [
+    pub(crate) const SCRIPTS: [Asset; 7] = [
         Self::VITALS_SCRIPT,
         Self::SCRIPT,
         Self::PICTURE_SCRIPT,
         Self::SEARCH_SCRIPT,
         Self::COPY_SCRIPT,
         Self::CLIENT_FORM_SCRIPT,
+        Self::TIPS_SCRIPT,
     ];
     /// The admin dashboard's script, which confirms it with a passkey in a
     /// dialog on its page. Auth's own pages never load it.
     pub(crate) const DASHBOARD_SCRIPT: Asset =
         Asset::script("dashboard", include_bytes!("../../assets/dashboard.js"));
     /// The scripts every dashboard page loads.
-    pub(crate) const DASHBOARD_SCRIPTS: [Asset; 4] = [
+    pub(crate) const DASHBOARD_SCRIPTS: [Asset; 5] = [
         Self::DASHBOARD_SCRIPT,
         Self::SEARCH_SCRIPT,
         Self::COPY_SCRIPT,
         Self::CLIENT_FORM_SCRIPT,
+        Self::TIPS_SCRIPT,
     ];
     /// The files the admin dashboard serves too: the stylesheet and the
     /// typefaces it links.

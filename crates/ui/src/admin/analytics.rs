@@ -6,7 +6,7 @@ use crate::{
         Bar, Charted, Figure, Hue, Series, bar_chart, compact, figures, line_chart, meter, share,
     },
     clients::step_bar,
-    layout::page_head,
+    layout::{abbreviation, page_head},
 };
 use sourceorigin_common::admin::{AuthorizationStepKind, PasskeyTransport};
 use topcoat::{
@@ -479,9 +479,9 @@ async fn browser_cards<'a>(
                                 <tr>
                                     <th scope="col">"Page"</th>
                                     <th scope="col" class="right">"Views"</th>
-                                    <th scope="col" class="right"><abbr tabindex="0" class="tip-end" data-tip="Largest contentful paint, which 3 in 4 views beat">"LCP"</abbr></th>
-                                    <th scope="col" class="right"><abbr tabindex="0" class="tip-end" data-tip="The longest interaction, which 3 in 4 views beat">"INP"</abbr></th>
-                                    <th scope="col" class="right"><abbr tabindex="0" class="tip-end" data-tip="Cumulative layout shift, which 3 in 4 views beat">"CLS"</abbr></th>
+                                    <th scope="col" class="right">abbreviation(short: "LCP", long: "Largest contentful paint, which 3 in 4 views beat")</th>
+                                    <th scope="col" class="right">abbreviation(short: "INP", long: "The longest interaction, which 3 in 4 views beat")</th>
+                                    <th scope="col" class="right">abbreviation(short: "CLS", long: "Cumulative layout shift, which 3 in 4 views beat")</th>
                                 </tr>
                             </thead>
                             <tbody>

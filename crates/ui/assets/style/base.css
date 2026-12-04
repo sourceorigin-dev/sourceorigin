@@ -254,7 +254,7 @@ button:hover,
   filter: brightness(1.08);
 }
 button:disabled,
-.button[aria-disabled='true'] {
+[aria-disabled='true'] {
   opacity: 0.55;
   cursor: not-allowed;
   filter: none;
@@ -315,12 +315,14 @@ button.small,
   color: var(--danger);
 }
 /* A disabled one dims its icon alone, so the tip saying why stays legible. */
-.icon-button:disabled {
+.icon-button:disabled,
+.icon-button[aria-disabled='true'] {
   opacity: 1;
   background: transparent;
   color: var(--muted);
 }
-.icon-button:disabled .icon {
+.icon-button:disabled .icon,
+.icon-button[aria-disabled='true'] .icon {
   opacity: 0.45;
 }
 /* In a row, a card's header or a page's opening, an icon keeps the line's
@@ -341,12 +343,13 @@ td .icon-button,
    an icon, whose `aria-label` says the same to assistive technology. A control
    at an edge of its card anchors its tip to that edge with `tip-start` or
    `tip-end`, so the bubble stays inside the page. Until it shows, the bubble
-   takes no room, so it never widens the page. */
+   takes no room, so it never widens the page. Assistive technology reads the
+   control's own name, not the bubble. */
 [data-tip] {
   position: relative;
 }
 [data-tip]::after {
-  content: attr(data-tip);
+  content: attr(data-tip) / '';
   display: none;
   position: absolute;
   z-index: 35;
@@ -369,6 +372,26 @@ td .icon-button,
 [data-tip]:hover::after,
 [data-tip]:focus-visible::after {
   display: block;
+}
+/* With the tips script, the pointer crosses the gap onto a tip it shows, and
+   rests there, without closing it; the script ignores a click on the tip. */
+:root[data-tips] [data-tip]:hover::after {
+  pointer-events: auto;
+}
+:root[data-tips] [data-tip]:hover::before {
+  content: '';
+  position: absolute;
+  z-index: 35;
+  inset-inline: 0;
+  bottom: 100%;
+  height: 6px;
+}
+/* Escape closes a tip, with the tips script, until neither the pointer nor the
+   focus is on its control. It stays where it was, unseen, so the pointer resting
+   on it stays on its control. */
+[data-tip][data-tip-closed]::after {
+  opacity: 0;
+  animation: none;
 }
 /* A pointer passing over shows nothing; one that rests does. */
 [data-tip]:hover:not(:focus-visible)::after {
@@ -408,10 +431,22 @@ abbr[data-tip] {
     top: calc(100% + 6px);
     bottom: auto;
   }
+  .page-head .title [data-tip]:hover::before {
+    top: 100%;
+    bottom: auto;
+  }
 }
 [data-tip].tip-end::after {
   left: auto;
   right: 0;
+  translate: none;
+}
+/* In a table's head, a tip shows at the bottom of the window, as a mark's does
+   on a phone, where the wrapper scrolling the table neither clips it nor stops
+   scrolling. */
+th [data-tip]::after {
+  position: fixed;
+  inset: auto 1rem 1rem auto;
   translate: none;
 }
 /* On a phone, a mark's tip, a sentence or two, shows along the bottom of the
