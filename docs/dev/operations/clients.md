@@ -233,8 +233,8 @@ On the dashboard:
 1. Open **Resources**, and select **Register a resource**.
 2. Fill in its **Identifier**, its **Name** and a **Reason**, and select
    **Register**.
-3. Open the resource. Select **Define a scope** for each scope, then **Grant a
-   client access** for each client.
+3. Open the resource. Select the **+** of **Scopes** to define each scope,
+   then the **+** of **Clients with access** to grant each client access.
 
 See what is registered, and change it:
 
@@ -246,8 +246,9 @@ auth-service resource scope remove https://notes.sourceorigin.dev/api notes:read
 auth-service resource revoke notes https://notes.sourceorigin.dev/api --reason "Retired"
 ```
 
-On the dashboard, the resource's page has **Rename**, and **Remove** and
-**Revoke** beside each scope and client.
+On the dashboard, the pencil and the bin beside the resource's name rename and
+delete it, and the bin beside each scope and client removes the scope or revokes
+the client's access.
 
 - **Removing a scope** takes it from what every client may request. A refresh
   token that holds it is refused at its next use.
