@@ -70,7 +70,8 @@ test('the TypeScript SDK signs in through a pushed request, then steps up', asyn
   await page.waitForTimeout(1_100);
   const stepUp = await login.authorize({ stepUp: { acr_values: 'phr', max_age: 0 } });
   await page.goto(stepUp.url);
-  await page.getByRole('button', { name: 'Sign in with a passkey', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Confirm with your passkey' })).toBeVisible();
+  await page.getByRole('button', { name: 'Confirm with your passkey', exact: true }).click();
   await page.waitForURL(atCallback);
   const stepped = await login.complete(stepUp.pending, new URL(page.url()).searchParams);
   expect(stepped.idToken?.claims).toMatchObject({ sub: claims.sub, sid: claims.sid, acr: 'phr' });

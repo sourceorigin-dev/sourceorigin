@@ -120,13 +120,16 @@ The dashboard is no OIDC client. An administrator signs in by a handoff from aut
 1. A browser without a dashboard session, or whose change needs a confirmation, is
    sent to auth's handoff page, `/admin`, with a state the dashboard keeps in a
    cookie of its own origin.
-2. The handoff page needs a session signed in with a passkey, of an account that
-   still holds administrator rights: anyone else is told they have no access, and
-   a social sign-in signs in with a passkey first. It then asks for a passkey, in
-   a ceremony started for the handoff, every time: a browser left signed in to
-   auth cannot open the dashboard without the administrator. It sends the browser
-   back with a code that works once, for 60 seconds, bound to that session and to
-   the state.
+2. The handoff page needs a session of an account that still holds
+   administrator rights: anyone else is told they have no access, and proves
+   nothing there. It asks for a passkey, in a ceremony started for the handoff,
+   every time: a browser left signed in to auth cannot open the dashboard
+   without the administrator. For a session that signed in with GitHub or
+   Google, that same proof also confirms the session, as the settings'
+   confirmation does, and replaces its cookie, so the administrator is asked for
+   a passkey once. A signed-out browser signs in with a passkey first. The page
+   sends the browser back with a code that works once, for 60 seconds, bound to
+   that session, by then signed in with a passkey, and to the state.
 3. The dashboard redeems the code in the browser holding the state, and starts a
    session of its own, storing only its cookie's digest, with the auth session and
    the passkey's proof as its confirmation.
@@ -155,7 +158,8 @@ A page that changes something sends the browser to the handoff page to confirm
 before showing its form: there, a passkey proves the handoff in a ceremony
 started for it, recorded as `passkey_confirmed`, and the dashboard keeps that
 time as its confirmation. The auth session's own
-confirmation stays as it was. Once confirmed, a short change such as revoking a
+confirmation stays as it was, unless it had none: the proof confirms a session
+that signed in without a passkey (step 2 above). Once confirmed, a short change such as revoking a
 session confirms in a dialog on the list page itself, which the browser opens
 and closes with no script (`popovertarget`), posting to the change's own page;
 a dashboard not confirmed yet links that page instead, which confirms first.

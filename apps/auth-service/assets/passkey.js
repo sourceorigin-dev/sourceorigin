@@ -363,7 +363,7 @@ class Passkeys {
  *   undo signed the browser in, so its page says so.
  * - a form marked `data-passkey-assertion` proves a passkey in the ceremony its value
  *   names, puts the proof in its `assertion` input, then posts, so its page verifies
- *   it. The session stays as it was: the proof counts only for that form.
+ *   it. The proof counts only for that form: the script confirms nothing by it.
  * - a form marked `data-fragment-form` copies the link's fragment into its
  *   `data-fragment` inputs as it posts, then drops the fragment from the address. It
  *   shows, with its button enabled, while the link has every value; otherwise the

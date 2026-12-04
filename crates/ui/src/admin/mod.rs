@@ -1442,7 +1442,8 @@ pub async fn dashboard_signed_out<'a>(
 /// dashboard, to sign in or make a change: its form posts to `action` once the
 /// passkey script ran the ceremony `proof` starts, for this handoff only. It
 /// posts the handoff `query` asked for, and says why the last proof was refused,
-/// as `alert`, if it was.
+/// as `alert`, if it was. A session that signed in without a passkey is
+/// `unconfirmed`: the page says the proof confirms it too.
 #[component]
 pub async fn handoff_proof<'a>(
     /// Where the form posts once the passkey is proved.
@@ -1451,15 +1452,25 @@ pub async fn handoff_proof<'a>(
     proof: &'a str,
     /// What the handoff asked for.
     query: &'a HandoffQuery,
+    /// Whether the proof also confirms the browser's session, one that signed in
+    /// without a passkey.
+    #[default]
+    unconfirmed: bool,
     #[into]
     #[default]
     /// Why the last attempt failed, if it did.
     alert: Option<&'a str>,
 ) -> Result<impl View> {
+    let counts = if unconfirmed {
+        "It also confirms your sign-in to Origin Auth."
+    } else {
+        "It counts for the dashboard only."
+    };
     Ok(view! {
-        <div>
+        <div class="stack tight">
+            <span class="dialog-mark">icon(kind: Icon::Key)</span>
             <h1>"Confirm it's you"</h1>
-            <p class="lead">"The admin dashboard needs your passkey to sign you in or make a change. It counts for the dashboard only."</p>
+            <p class="lead">"The admin dashboard needs your passkey to sign you in or make a change. " (counts)</p>
         </div>
         alert_notice(message: alert)
         <form

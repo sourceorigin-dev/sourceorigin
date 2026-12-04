@@ -153,7 +153,7 @@ impl Fixture {
         id
     }
     /// Sends the next requests to `router`, such as one of [`Replicas`].
-    fn on(&mut self, router: &Router) -> &mut Self {
+    pub(crate) fn on(&mut self, router: &Router) -> &mut Self {
         self.router = router.clone();
         self
     }

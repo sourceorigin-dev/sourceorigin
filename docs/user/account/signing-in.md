@@ -38,8 +38,11 @@ Once you have [linked](sign-in-methods.md#link-github-or-google) GitHub or
 Google to your account, select **GitHub** or **Google** on the sign-in page,
 under **or continue with**, and sign in there.
 
-An app can ask for a passkey sign-in. Its sign-in page then says **This app
-asks you to sign in with a passkey.** and offers no provider.
+An app can ask for a passkey sign-in. Its sign-in page then says **This
+sign-in needs a passkey.** and offers no provider. If you are already signed
+in, with GitHub or Google for example, the page asks you to **Confirm with your
+passkey** instead: it offers your account's passkeys only, and you stay signed
+in. Select **Sign out** beside **Not you?** to use another account.
 
 ## Sign in on a device with a code
 

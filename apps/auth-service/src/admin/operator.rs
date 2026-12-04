@@ -37,6 +37,12 @@ const PASSKEY: StepUpRequirement = StepUpRequirement {
     acr: Some(Acr::PhishingResistant),
     max_age: None,
 };
+/// Any sign-in, a provider's included: what auth's handoff page needs before it
+/// asks for the passkey proof, which confirms such a session.
+const SIGNED_IN: StepUpRequirement = StepUpRequirement {
+    acr: None,
+    max_age: None,
+};
 /// A passkey confirmation recent enough for a mutation.
 const RECENT_PASSKEY: StepUpRequirement = StepUpRequirement::passkey_within(CONFIRMATION_MAX_AGE);
 /// How long one recorded view of an account covers the same viewer's later reads
@@ -339,6 +345,25 @@ impl Operator {
     /// signed in with a passkey: what every read needs, before it reads. Reads
     /// lock nothing, so this reads `database` directly. The CLI may always read.
     pub(crate) async fn authorize_read(&self, database: &Database) -> Result<(), AdminError> {
+        self.authorize_signed_in(database, PASSKEY).await
+    }
+
+    /// Requires an administrator to still hold their rights and their session,
+    /// however it signed in: what auth's handoff page needs before it asks for
+    /// the passkey proof of the handoff, which confirms a session that signed in
+    /// without one. It lets nothing be read: [`Self::authorize_read`] does.
+    pub(super) async fn authorize_proof(&self, database: &Database) -> Result<(), AdminError> {
+        self.authorize_signed_in(database, SIGNED_IN).await
+    }
+
+    /// Requires an administrator to still hold their rights and their session,
+    /// as `database` has them now, the session meeting `requirement`. The CLI
+    /// needs neither.
+    async fn authorize_signed_in(
+        &self,
+        database: &Database,
+        requirement: StepUpRequirement,
+    ) -> Result<(), AdminError> {
         let Self::Admin(session) = self else {
             return Ok(());
         };
@@ -348,7 +373,7 @@ impl Operator {
                 .find_active_by_id(session.session_id)
                 .await?,
             database.administrators().contains(session.user_id).await?,
-            PASSKEY,
+            requirement,
         )
     }
 }
@@ -356,8 +381,9 @@ impl Operator {
 impl AdminSession {
     /// Requires `stored`, the auth session as read now, to be active and this
     /// administrator's, the account to still be an administrator (`held`), and the
-    /// session to meet `requirement`: signed in with a passkey, and for a mutation,
-    /// the dashboard's own confirmation recent enough. Every check of an
+    /// session to meet `requirement`: signed in with a passkey, unless it is
+    /// about to prove one to auth's handoff page, and for a mutation, the
+    /// dashboard's own confirmation recent enough. Every check of an
     /// administrator comes down to this one.
     fn check(
         &self,
