@@ -626,7 +626,11 @@ impl<'t, 'c> Change<'t, 'c> {
                 tracing::error!(error = %ErrorChain(&error), "next signing key cannot sign; revoke it");
                 Ok(())
             }
-            error => Err(error),
+            error @ (KeyError::Database(_)
+            | KeyError::Crypto(_)
+            | KeyError::Unknown(_)
+            | KeyError::NoActiveKey
+            | KeyError::Refused(_)) => Err(error),
         }
     }
 

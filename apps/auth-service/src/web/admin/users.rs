@@ -395,7 +395,13 @@ impl AccountChange {
         let account = App::target(cx).await;
         let session = match self {
             Self::RevokeSession(session) => Some(session.to_string()),
-            _ => None,
+            Self::Disable
+            | Self::Enable
+            | Self::Delete
+            | Self::Restore
+            | Self::RevokeSessions
+            | Self::Recover
+            | Self::UndoRecovery => None,
         };
         let named = session
             .as_ref()
