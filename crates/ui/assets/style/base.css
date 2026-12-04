@@ -200,9 +200,6 @@ form,
   gap: 0.6rem;
   flex-wrap: wrap;
 }
-.between {
-  justify-content: space-between;
-}
 .row.nowrap {
   flex-wrap: nowrap;
 }
