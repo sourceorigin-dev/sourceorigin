@@ -122,8 +122,9 @@ impl AccountPage for Addresses {
         cx: &Cx,
         reader: &Reader,
         state: EmailsState,
-        outcome: (StatusCode, Messages<'_>),
+        (status, messages): (StatusCode, Messages<'_>),
     ) -> Result<Response, Failure> {
+        let (alert, messages) = messages.into_dialog(state.adds());
         let mut emails = web.account.emails(&reader.viewer()).await?;
         emails.sort_by_key(|email| !email.primary);
         let rows: Vec<_> = emails.iter().map(EmailRow::from).collect();
@@ -135,9 +136,10 @@ impl AccountPage for Addresses {
                 state: &state,
                 audience: Audience::Owner { confirmed: reader.is_recent() },
                 sends: sends,
+                alert: alert,
             )
         });
-        web.settings_page(cx, Self::TAB, reader, outcome, &[], page)
+        web.settings_page(cx, Self::TAB, reader, (status, messages), &[], page)
             .await
     }
 }

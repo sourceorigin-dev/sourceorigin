@@ -15,7 +15,7 @@ primary one and removing one need a
 
 ## Add an address
 
-1. Select **Add an address**.
+1. Beside **Your addresses**, select the plus, **Add an address**.
 2. Type the address under **Email address**.
 3. Select **Send a confirmation link**, and confirm with your passkey if your
    browser asks.
@@ -60,13 +60,13 @@ Origin Auth sends security notices to the new address from then on.
 
 ## Remove an address
 
-1. Select **Remove** beside the address.
+1. Select the bin, **Remove**, at the end of the address's row.
 2. Select **Confirm removal**, and confirm with your passkey if your browser
    asks.
 
 SourceOrigin tells a confirmed address that it was removed. You can't remove your
-primary address while another confirmed address could replace it: make that
-one primary first.
+primary address while another confirmed address could replace it: its bin is
+disabled, and says so when you point at it. Make that one primary first.
 
 ## What apps receive
 

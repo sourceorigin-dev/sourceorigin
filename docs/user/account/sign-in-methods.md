@@ -19,7 +19,7 @@ five minutes.
 Keep at least two passkeys, on different devices or password managers, so
 losing one never locks you out.
 
-1. Under **Passkeys**, select **Add a passkey**.
+1. Beside **Passkeys**, select the plus, **Add a passkey**.
 2. Under **New passkey name**, name it after where it is kept, such as
    `YubiKey`.
 3. On Android, choose where to save it under **Save this passkey with**.
@@ -36,7 +36,7 @@ before your device creates it, and says so: remove one you no longer use first.
 
 ## Rename a passkey
 
-1. Select **Rename** beside the passkey.
+1. Select the pencil, **Rename**, at the end of the passkey's row.
 2. Type its new name under **Passkey name**, then select **Save name**.
 
 A name only helps you tell passkeys apart. It can be 1 to 80 characters,
@@ -47,11 +47,11 @@ without control characters such as tabs or line breaks.
 Removing a passkey can't be undone: it never signs in again. Removing one also
 signs out every device but this one.
 
-1. Select **Remove** beside the passkey.
+1. Select the bin, **Remove**, at the end of the passkey's row.
 2. Select **Confirm removal**, and confirm with a passkey if your browser asks.
 
-Your last passkey can't be removed: its **Remove** button is disabled. Add
-another passkey first. A linked GitHub or Google account doesn't count, since
+Your last passkey can't be removed: its bin is disabled, and says why when
+you point at it. Add another passkey first. A linked GitHub or Google account doesn't count, since
 only a passkey can authorize changes to your settings.
 
 While a [recovery](../your-data/recover-your-account.md) of your account can

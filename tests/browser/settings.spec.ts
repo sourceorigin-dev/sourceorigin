@@ -44,10 +44,10 @@ test('settings on auth: passkeys, devices, an email link and signing out', async
 
   // An authenticator already holding the account's credential refuses a second one:
   // the form says why, and can be tried again.
-  // The form is folded behind a button until it is wanted.
+  // The form is in a dialog the card's plus opens.
   const enroll = page.locator('form[data-passkey-enroll]');
   await expect(enroll).toBeHidden();
-  await page.getByText('Add a passkey', { exact: true }).click();
+  await page.getByRole('button', { name: 'Add a passkey', exact: true }).click();
   await page.getByLabel('New passkey name', { exact: true }).fill('Second passkey');
   await page.getByRole('button', { name: 'Create the passkey', exact: true }).click();
   await expect(enroll.getByRole('alert')).toBeVisible();
@@ -227,6 +227,6 @@ test('the overview recommends what a new account lacks', async ({ page, context 
   await page.reload();
   await expect(shown.first()).toContainText('Add a backup passkey');
   await shown.first().getByRole('link', { name: 'Add a passkey', exact: true }).click();
-  await expect(page).toHaveURL('/settings/sign-in#add-passkey');
+  await expect(page).toHaveURL('/settings/sign-in?add=true');
   await expect(page.getByLabel('New passkey name', { exact: true })).toBeVisible();
 });
