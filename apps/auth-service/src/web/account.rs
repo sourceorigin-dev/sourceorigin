@@ -376,9 +376,8 @@ impl WebApplication {
 
     /// Renders the account page `P` for `reader`, with `row` open, at the status
     /// and with the messages of `outcome`. When the account has no app, resource
-    /// or notification by the ID its path names, the page says so instead, at `404`;
-    /// a developer page links back to the apps, and the crumb leads back from a
-    /// settings page.
+    /// or notification by the ID its path names, the page says so instead, at `404`,
+    /// under its sidebar and crumb.
     async fn rendered<P: AccountPage>(
         &self,
         cx: &Cx,
@@ -388,18 +387,12 @@ impl WebApplication {
     ) -> Result<Response, Failure> {
         match Box::pin(P::render(self, cx, reader, row, outcome)).await {
             Err(Failure::Missing) => {
-                let head = match P::SECTION {
-                    Section::Developers => Child::new(
-                        view! { cx => sourceorigin_ui::back_to_apps(home: page::developers::HOME) },
-                    ),
-                    Section::Account => Child::default(),
-                };
                 let framed = Framed {
                     section: P::SECTION,
                     tab: None,
                     trail: &[],
                     title: P::TITLE.into(),
-                    head,
+                    head: Child::default(),
                     page: Child::default(),
                 };
                 let missing = Messages::alert(Alert::Page(sourceorigin_ui::MISSING));
