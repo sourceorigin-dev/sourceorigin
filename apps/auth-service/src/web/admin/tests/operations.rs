@@ -2,6 +2,7 @@
 //! keys, handles and alerts.
 
 use super::*;
+use sourceorigin_common::events::{AlertEvent, DeliveryEvent};
 
 /// The audit page's form verifies as `audit verify` does and comes back to the
 /// page, which then shows that verification, and the page says that pruning is
@@ -153,8 +154,7 @@ async fn deliveries_are_cancelled_and_retried_from_the_dashboard() {
             .actor_of(kind, |event| {
                 matches!(
                     event,
-                    DomainEvent::DeliveryCancelled { delivery_id }
-                        | DomainEvent::DeliveryRetried { delivery_id } if *delivery_id == id
+                    DomainEvent::Delivery(DeliveryEvent::Cancelled { delivery_id } | DeliveryEvent::Retried { delivery_id })  if *delivery_id == id
                 )
             })
             .await;
@@ -424,7 +424,7 @@ async fn alerts_take_updates_from_the_dashboard() {
     let actor = harness
         .actor_of(
             "alert_updated",
-            |event| matches!(event, DomainEvent::AlertUpdated { alert_id, .. } if *alert_id == id),
+            |event| matches!(event, DomainEvent::Alert(AlertEvent::Updated { alert_id, .. }) if *alert_id == id),
         )
         .await;
     assert!(

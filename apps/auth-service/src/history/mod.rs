@@ -14,8 +14,8 @@ use serde::{Deserialize, Serialize};
 use sourceorigin_common::{
     ClientId, EventId, Personal, UserId,
     events::{
-        Actor, DomainEvent, FollowUp, HistoryActor, HistoryEntry, RequestOrigin, RevocationReason,
-        UserAgentFamily,
+        AccountEvent, Actor, DomainEvent, FollowUp, GrantEvent, HistoryActor, HistoryEntry,
+        RequestOrigin, RevocationReason, UserAgentFamily,
     },
 };
 use sourceorigin_repository::{
@@ -320,7 +320,7 @@ impl AccountService {
         tx.record(
             &context,
             Some(owner.user()),
-            DomainEvent::CompromiseReported { event_id },
+            DomainEvent::Account(AccountEvent::CompromiseReported { event_id }),
         )
         .await?;
         tx.revoke_sessions(
@@ -331,10 +331,10 @@ impl AccountService {
         )
         .await?;
         tx.tokens().revoke_for_user(owner.user(), None).await?;
-        if let Some(
-            DomainEvent::ConsentGranted { client_id, .. }
-            | DomainEvent::DeviceAuthorized { client_id, .. },
-        ) = stored.event.known()
+        if let Some(DomainEvent::Grant(
+            GrantEvent::ConsentGranted { client_id, .. }
+            | GrantEvent::DeviceAuthorized { client_id, .. },
+        )) = stored.event.known()
         {
             let user = owner.user();
             let withdrawn = tx.oidc().revoke_consents(user, Some(client_id)).await?;
@@ -343,9 +343,9 @@ impl AccountService {
                 .expire_approved_device_authorizations(user, client_id)
                 .await?;
             if !withdrawn.is_empty() {
-                let removed = DomainEvent::ConsentRevoked {
+                let removed = DomainEvent::Grant(GrantEvent::ConsentRevoked {
                     client_id: client_id.clone(),
-                };
+                });
                 tx.record(&context, Some(user), removed).await?;
             }
         }
@@ -363,7 +363,7 @@ impl AccountService {
         event_id: EventId,
     ) -> Result<Option<Option<FollowUp>>, AccountError> {
         viewer.authorize(&self.database).await?;
-        let report = DomainEvent::CompromiseReported { event_id };
+        let report = DomainEvent::Account(AccountEvent::CompromiseReported { event_id });
         let filter = EventFilter {
             subject: Some(viewer.user()),
             kind: Some(report.kind().to_owned()),

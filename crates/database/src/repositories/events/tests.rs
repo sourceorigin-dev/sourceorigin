@@ -4,7 +4,10 @@ use crate::{Database, DatabaseTransaction, UserRepository};
 use sourceorigin_common::{
     Provider,
     clients::RelatedOrigin,
-    events::{RecordedOrigin, RevocationReason},
+    events::{
+        AlertEvent, IdentityEvent, RecordedOrigin, RelatedOriginEvent, RevocationReason,
+        SessionEvent,
+    },
 };
 use sqlx::PgPool;
 
@@ -75,9 +78,11 @@ async fn personal_data_is_stored_apart_and_erases() {
     let pool = Database::test_pool().await;
     let user = UserRepository::from_pool(&pool).insert_named("event").await;
     let subject = format!("subject-{user}");
-    let linked = || DomainEvent::IdentityLinked {
-        provider: Provider::GitHub,
-        subject: Personal::Value(subject.clone()),
+    let linked = || {
+        DomainEvent::Identity(IdentityEvent::Linked {
+            provider: Provider::GitHub,
+            subject: Personal::Value(subject.clone()),
+        })
     };
     let history = || async {
         EventRepository::from_pool(&pool)
@@ -135,10 +140,10 @@ async fn personal_data_is_stored_apart_and_erases() {
     let [erased] = <[StoredEvent; 1]>::try_from(history().await).expect("one event");
     assert_eq!(
         erased.event,
-        RecordedEvent::Known(DomainEvent::IdentityLinked {
+        RecordedEvent::Known(DomainEvent::Identity(IdentityEvent::Linked {
             provider: Provider::GitHub,
             subject: Personal::Erased,
-        })
+        }))
     );
     assert_eq!(erased.origin, Personal::Erased);
     assert_eq!(erased.reason, None);
@@ -152,9 +157,11 @@ async fn personal_data_is_stored_apart_and_erases() {
 async fn versions_are_per_event() {
     let pool = Database::test_pool().await;
     let user = UserRepository::from_pool(&pool).insert_named("event").await;
-    let revoked = |reason| DomainEvent::SessionRevoked {
-        session_id: SessionId::new(),
-        reason,
+    let revoked = |reason| {
+        DomainEvent::Session(SessionEvent::Revoked {
+            session_id: SessionId::new(),
+            reason,
+        })
     };
     let events = [
         revoked(RevocationReason::Logout),
@@ -203,9 +210,11 @@ async fn related_origins_are_personal_but_older_events_still_read() {
     let origin: RelatedOrigin = format!("https://{}.example", user.as_uuid().simple())
         .parse()
         .expect("origin");
-    let approved = |origin| DomainEvent::RelatedOriginApproved {
-        client_id: client_id.clone(),
-        origin,
+    let approved = |origin| {
+        DomainEvent::RelatedOrigin(RelatedOriginEvent::Approved {
+            client_id: client_id.clone(),
+            origin,
+        })
     };
     let mut events = EventRepository::from_pool(&pool);
     events
@@ -459,11 +468,11 @@ async fn an_alert_updates_note_erases_with_its_event() {
         origin: RequestOrigin::default(),
         reason: Some("Restoring from backup".into()),
     };
-    let updated = DomainEvent::AlertUpdated {
+    let updated = DomainEvent::Alert(AlertEvent::Updated {
         alert_id,
         alert,
         status: AlertStatus::Fixing,
-    };
+    });
     let mut tx = DatabaseTransaction::new(pool.begin().await.expect("transaction"));
     let event = tx.record(&context, None, updated).await.expect("record");
     tx.alerts()

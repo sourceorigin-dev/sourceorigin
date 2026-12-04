@@ -1,6 +1,7 @@
 //! Authorization requests: consent, PKCE, scoped claims and account hints.
 
 use super::*;
+use sourceorigin_common::events::GrantEvent;
 use sourceorigin_repository::SessionScope;
 
 /// Checks public-client consent, PKCE, scoped claims and one-use authorization codes:
@@ -71,22 +72,22 @@ async fn public_consent_pkce_claim_scoping_and_replay() {
     assert_eq!(
         flow.events().await[..4],
         [
-            DomainEvent::CodeReplayed {
+            DomainEvent::Grant(GrantEvent::CodeReplayed {
                 client_id: client_id.clone(),
-            },
-            DomainEvent::GrantIssued {
+            }),
+            DomainEvent::Grant(GrantEvent::Issued {
                 client_id: client_id.clone(),
                 family_id: None,
                 scopes: vec![Scope::OpenId.as_str().into()],
-            },
-            DomainEvent::CodeRedemptionFailed {
+            }),
+            DomainEvent::Grant(GrantEvent::CodeRedemptionFailed {
                 client_id: client_id.clone(),
                 reason: CodeRedemptionFailure::InvalidVerifier,
-            },
-            DomainEvent::ConsentGranted {
+            }),
+            DomainEvent::Grant(GrantEvent::ConsentGranted {
                 client_id,
                 scopes: vec![Scope::OpenId.as_str().into()],
-            },
+            }),
         ]
     );
     assert_eq!(flow.notifications().await, [Notification::AppAuthorized]);
@@ -124,7 +125,7 @@ async fn a_failed_redemption_uses_the_code_up_for_one_waiting() {
     assert!(
         !events
             .iter()
-            .any(|event| matches!(event, DomainEvent::GrantIssued { .. })),
+            .any(|event| matches!(event, DomainEvent::Grant(GrantEvent::Issued { .. }))),
         "{events:?}"
     );
 }

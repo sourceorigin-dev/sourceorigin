@@ -15,7 +15,7 @@ use axum::{
 };
 use serde_json::json;
 use sourceorigin_common::{
-    events::Actor,
+    events::{Actor, SigningKeyEvent},
     protocol::{
         claims::AccessTokenClaims,
         jwt::{Jwk, TokenType},
@@ -64,7 +64,8 @@ async fn changes(tx: &mut DatabaseTransaction<'_>, key: &KeyId) -> Vec<SigningKe
         .expect("events")
         .into_iter()
         .filter_map(|stored| {
-            let Some(DomainEvent::SigningKeyChanged { key_id, change }) = stored.event.known()
+            let Some(DomainEvent::SigningKey(SigningKeyEvent::Changed { key_id, change })) =
+                stored.event.known()
             else {
                 panic!("a signing key change: {stored:?}");
             };

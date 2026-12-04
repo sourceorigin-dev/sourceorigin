@@ -8,7 +8,7 @@ use sourceorigin_common::{
     SessionId, UserId,
     clients::ClientOwner,
     config::{ConfigurationError, Variable},
-    events::{Actor, DomainEvent, EventContext, RequestOrigin, RevocationReason},
+    events::{AccountEvent, Actor, DomainEvent, EventContext, RequestOrigin, RevocationReason},
     protocol::{claims::Acr, step_up::StepUpRequirement},
 };
 use sourceorigin_repository::{
@@ -187,7 +187,7 @@ impl Operator {
         user_id: UserId,
     ) -> Result<(), DatabaseError> {
         let context = self.reading();
-        let event = DomainEvent::AccountViewed {};
+        let event = DomainEvent::Account(AccountEvent::Viewed {});
         let since = Utc::now() - VIEW_WINDOW;
         if !tx
             .events()

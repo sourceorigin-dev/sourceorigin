@@ -4,7 +4,7 @@
 use crate::Database;
 use sourceorigin_common::{
     EventId, TraceId, UserId,
-    events::{DomainEvent, HistoryActor, SignInFailure},
+    events::{AccountEvent, DomainEvent, GrantEvent, HistoryActor, SessionEvent, SignInFailure},
 };
 use sourceorigin_telemetry::{
     Telemetry,
@@ -84,14 +84,17 @@ impl Committed {
             "event recorded"
         );
         let (method, reason) = match &self.event {
-            DomainEvent::SignedIn { method, .. } | DomainEvent::AccountCreated { method, .. } => {
+            DomainEvent::Session(SessionEvent::SignedIn { method, .. })
+            | DomainEvent::Account(AccountEvent::Created { method, .. }) => {
                 (Some(method.as_str()), None)
             }
-            DomainEvent::SignInFailed { method, reason } => {
+            DomainEvent::Session(SessionEvent::SignInFailed { method, reason }) => {
                 (Some(method.as_str()), Some(SignInFailure::as_str(*reason)))
             }
-            DomainEvent::GrantRevoked { reason, .. } => (None, Some(reason.as_str())),
-            DomainEvent::CodeRedemptionFailed { reason, .. } => (None, Some(reason.as_str())),
+            DomainEvent::Grant(GrantEvent::Revoked { reason, .. }) => (None, Some(reason.as_str())),
+            DomainEvent::Grant(GrantEvent::CodeRedemptionFailed { reason, .. }) => {
+                (None, Some(reason.as_str()))
+            }
             _ => (None, None),
         };
         EventRecorded {

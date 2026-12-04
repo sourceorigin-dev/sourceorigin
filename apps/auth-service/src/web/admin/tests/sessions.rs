@@ -2,6 +2,7 @@
 //! passkey confirmation, and the admin listener's security layer.
 
 use super::*;
+use sourceorigin_common::events::SessionEvent;
 
 /// An administrator's passkey session signs in to the dashboard through auth's
 /// handoff page, which asks for a passkey every time, and the sign-in is recorded
@@ -36,9 +37,9 @@ async fn signing_in_asks_auth_for_a_passkey_once() {
     let recorded = harness
         .actor_of("dashboard_signed_in", |event| {
             *event
-                == DomainEvent::DashboardSignedIn {
+                == DomainEvent::Session(SessionEvent::DashboardSignedIn {
                     session_id: admin.session_id,
-                }
+                })
         })
         .await;
     assert!(
@@ -98,9 +99,9 @@ async fn the_dashboard_ends_with_the_auth_session_and_the_rights() {
         .revoke_administrator(&operator(), revoked.user_id, reason())
         .await
         .expect("revoke");
-    let ended = DomainEvent::DashboardSignedOut {
+    let ended = DomainEvent::Session(SessionEvent::DashboardSignedOut {
         session_id: revoked.session_id,
-    };
+    });
     let recorded = harness
         .actor_of("dashboard_signed_out", |event| *event == ended)
         .await;
@@ -418,9 +419,9 @@ async fn the_admin_listener_keeps_to_its_host_forms_and_session() {
         .await;
     assert_eq!(redirect(&signed_out), "/sign-out");
     assert_eq!(cookie(&signed_out, BrowserCookie::Dashboard).0, "");
-    let ended = DomainEvent::DashboardSignedOut {
+    let ended = DomainEvent::Session(SessionEvent::DashboardSignedOut {
         session_id: admin.session_id,
-    };
+    });
     let recorded = harness
         .actor_of("dashboard_signed_out", |event| *event == ended)
         .await;

@@ -55,16 +55,16 @@ notices above, these events alert the owner:
 
 | Event | Notification |
 | --- | --- |
-| `SignedIn { new_device: true }` (see [known devices](sessions.md#known-devices)) | `NewDeviceSignIn` |
-| `ConsentGranted` | `AppAuthorized` |
-| `DeviceAuthorized` (see [device authorization](oidc.md#device-authorization)) | `DeviceApproved` |
-| `PasskeyAdded`, `PasskeyRemoved` | `PasskeyAdded`, `PasskeyRemoved` |
-| `IdentityLinked`, `IdentityUnlinked` | `IdentityLinked`, `IdentityUnlinked`, naming the provider |
-| `EmailAdded` | `EmailAdded`, naming the provider an address imported on linking came from |
-| `GrantRevoked { reason: RefreshReplay }` | `TokenReused` |
-| `RecoveryStarted` without `--revoke` | `RecoveryStarted`, to every verified address, with the undo page |
-| `SessionRevoked { reason: Admin }` or `{ reason: Operator }` | `SignedOutBySupport` |
-| `CompromiseReported` | `CompromiseReported`, confirming the report |
+| `SessionEvent::SignedIn { new_device: true }` (see [known devices](sessions.md#known-devices)) | `NewDeviceSignIn` |
+| `GrantEvent::ConsentGranted` | `AppAuthorized` |
+| `GrantEvent::DeviceAuthorized` (see [device authorization](oidc.md#device-authorization)) | `DeviceApproved` |
+| `PasskeyEvent::Added`, `PasskeyEvent::Removed` | `PasskeyAdded`, `PasskeyRemoved` |
+| `IdentityEvent::Linked`, `IdentityEvent::Unlinked` | `IdentityLinked`, `IdentityUnlinked`, naming the provider |
+| `EmailEvent::Added` | `EmailAdded`, naming the provider an address imported on linking came from |
+| `GrantEvent::Revoked { reason: RefreshReplay }` | `TokenReused` |
+| `RecoveryEvent::Started` without `--revoke` | `RecoveryStarted`, to every verified address, with the undo page |
+| `SessionEvent::Revoked { reason: Admin }` or `{ reason: Operator }` | `SignedOutBySupport` |
+| `AccountEvent::CompromiseReported` | `CompromiseReported`, confirming the report |
 | `SignInFailed { reason: CounterRegression }` | `PasskeyCopied` |
 | `SignInFailed { reason: AccountUnavailable }` | `SignInRefused`: a credential was proven on an account that can't be signed in to that way, such as a disabled one |
 
@@ -96,7 +96,7 @@ link still works (`AccountService::sign_out_link_works`); otherwise it says the
 link doesn't work, with a 404. Its form, posted from that page without a
 session, runs `AccountService::sign_out_everywhere`: under the account lock, it
 marks the notification's `signed_out_at`, records
-`DomainEvent::SignedOutEverywhere`, even when no session is left, so the owner's
+`SessionEvent::SignedOutEverywhere`, even when no session is left, so the owner's
 history shows every use, then ends every session and refresh grant with
 `RevocationReason::SignOutLink`, as the owner without a session. It revokes no credential, so the worst a leaked link
 can do is sign the owner out. The link works once, within seven days of the
@@ -208,7 +208,7 @@ The owner turns a category on or off in the inbox's **Email preferences**
 dialog, which a change reopens, or with
 `PUT /account/notifications/preferences` and a body such as
 `{"category": "announcements", "email": false}`; their session is enough. A
-change records `NotificationPreferenceChanged`, which the security history
+change records `NotificationPreferenceEvent::Changed`, which the security history
 shows, and a choice that changes nothing records nothing.
 `GET /account/notifications/preferences` lists every category. Administrators
 see them, read-only, on the account's Notifications page of the dashboard, and

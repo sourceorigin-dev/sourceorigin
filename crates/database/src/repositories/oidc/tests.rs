@@ -10,7 +10,10 @@ use sourceorigin_common::{
         AllowedScopes, ClientKind, ClientOwner, ClientRegistration, CreatedVia, GrantTypes,
         PostLogoutUris, RedirectUris, RelatedOrigin,
     },
-    events::{Actor, DomainEvent, EventContext, InlineSignIn, RecordedOrigin, RequestOrigin},
+    events::{
+        Actor, DomainEvent, EventContext, InlineSignIn, RecordedOrigin, RelatedOriginEvent,
+        RequestOrigin, SessionEvent,
+    },
     protocol::oauth::{GrantType, Interaction, Scope},
 };
 use sqlx::PgPool;
@@ -322,19 +325,23 @@ async fn purging_an_owner_erases_its_clients_origins() {
         },
         reason: None,
     };
-    let approved = |origin| DomainEvent::RelatedOriginApproved {
-        client_id: client.id.clone(),
-        origin,
-    };
-    let session_id = SessionId::new();
-    let signed_in = |origin| DomainEvent::SignedIn {
-        session_id,
-        method: AuthenticationMethod::Passkey,
-        inline: Some(InlineSignIn {
+    let approved = |origin| {
+        DomainEvent::RelatedOrigin(RelatedOriginEvent::Approved {
             client_id: client.id.clone(),
             origin,
-        }),
-        new_device: false,
+        })
+    };
+    let session_id = SessionId::new();
+    let signed_in = |origin| {
+        DomainEvent::Session(SessionEvent::SignedIn {
+            session_id,
+            method: AuthenticationMethod::Passkey,
+            inline: Some(InlineSignIn {
+                client_id: client.id.clone(),
+                origin,
+            }),
+            new_device: false,
+        })
     };
     let mut tx = DatabaseTransaction::new(pool.begin().await.expect("transaction"));
     tx.record(&operator, None, approved(related.clone().into()))

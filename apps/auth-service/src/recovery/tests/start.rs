@@ -1,7 +1,7 @@
 //! Starting a recovery: what a start replaces and refuses, `--revoke`, and a disabled email.
 
 use super::*;
-use sourceorigin_common::events::RecoveryRevocation;
+use sourceorigin_common::events::{RecoveryEvent, RecoveryRevocation};
 
 /// A start is refused while a recovery is in probation, for a disabled account,
 /// and for an administrator; it replaces an unused link, expired or not. Only an
@@ -172,11 +172,11 @@ async fn revoke_takes_back_every_way_in_but_the_kept_passkeys() {
         .await
         .into_iter()
         .find_map(|event| match event {
-            DomainEvent::RecoveryStarted {
+            DomainEvent::Recovery(RecoveryEvent::Started {
                 recovery_id,
                 revoke,
                 ..
-            } if recovery_id == recovery => Some(revoke),
+            }) if recovery_id == recovery => Some(revoke),
             _ => None,
         });
     let revocation = RecoveryRevocation {

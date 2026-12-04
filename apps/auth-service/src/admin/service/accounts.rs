@@ -15,7 +15,7 @@ use sourceorigin_common::{
         UserPage,
     },
     email::NormalizedEmail,
-    events::{DomainEvent, RevocationReason},
+    events::{AccountEvent, DomainEvent, HandleEvent, RevocationReason},
 };
 use sourceorigin_repository::{DatabaseTransaction, StoredUser};
 
@@ -172,9 +172,9 @@ impl AdminService {
             .set_status(user_id, AccountStatus::Disabled)
             .await?;
         let context = operator.context(&reason);
-        let disabled = DomainEvent::AccountDisabled {
+        let disabled = DomainEvent::Account(AccountEvent::Disabled {
             reason: Personal::Value(reason.clone().into_inner()),
-        };
+        });
         tx.record(&context, Some(user_id), disabled).await?;
         tx.recoveries().cancel_open(user_id).await?;
         Session::end_all(
@@ -204,7 +204,7 @@ impl AdminService {
         tx.users()
             .set_status(user_id, AccountStatus::Active)
             .await?;
-        let enabled = DomainEvent::AccountEnabled {};
+        let enabled = DomainEvent::Account(AccountEvent::Enabled {});
         Self::finish(tx, operator, &reason, Some(user_id), vec![enabled]).await
     }
 
@@ -275,10 +275,12 @@ impl AdminService {
     /// owner of a disabled account can learn why: it lands in the account's
     /// inbox, and is emailed to its primary verified address whatever the
     /// owner's email preferences, since it is about the account itself.
-    /// Recorded as [`DomainEvent::MessageSent`], without its text, which the
+    /// Recorded as [`MessagingEvent::MessageSent`], without its text, which the
     /// notification alone holds. An administrator's account takes one too,
     /// from the dashboard as from the CLI: unlike the changes
     /// [`Operator::lock`] refuses them, a message changes nothing about it.
+    ///
+    /// [`MessagingEvent::MessageSent`]: sourceorigin_common::events::MessagingEvent::MessageSent
     pub(crate) async fn message_user(
         &self,
         operator: &Operator,
@@ -376,9 +378,9 @@ impl AdminService {
             .delete_released(&handle)
             .await?
             .ok_or(AdminError::HandleNotReleased)?;
-        let event = DomainEvent::HandleReleased {
+        let event = DomainEvent::Handle(HandleEvent::Released {
             handle: Personal::Value(handle),
-        };
+        });
         Self::finish(tx, operator, &reason, released.user_id, vec![event]).await
     }
 
@@ -429,7 +431,7 @@ impl AdminService {
         if !tx.handles().reserve(&handle, reason.as_str()).await? {
             return Err(AdminError::HandleReserved);
         }
-        let reserved = DomainEvent::HandleReserved { handle };
+        let reserved = DomainEvent::Handle(HandleEvent::Reserved { handle });
         Self::finish(tx, operator, &reason, None, vec![reserved]).await
     }
 
@@ -449,7 +451,7 @@ impl AdminService {
         if !tx.handles().unreserve(&handle).await? {
             return Err(AdminError::HandleNotReserved);
         }
-        let event = DomainEvent::HandleUnreserved { handle };
+        let event = DomainEvent::Handle(HandleEvent::Unreserved { handle });
         Self::finish(tx, operator, &reason, None, vec![event]).await
     }
 }

@@ -9,7 +9,7 @@ use crate::{
 use chrono::Utc;
 use sourceorigin_common::{
     EmailId,
-    events::{Actor, DomainEvent, EventContext, RequestOrigin},
+    events::{Actor, DomainEvent, EventContext, MessagingEvent, RequestOrigin},
     notifications::{EmailCategory, NotificationPreference},
 };
 use sqlx::PgPool;
@@ -83,11 +83,11 @@ async fn send_in(
         origin: RequestOrigin::default(),
         reason: None,
     };
-    let event = DomainEvent::AnnouncementSent {
+    let event = DomainEvent::Messaging(MessagingEvent::AnnouncementSent {
         announcement_id: id,
         recipients: sent.recipients,
         essential: sent.essential,
-    };
+    });
     tx.record(&context, None, event).await.expect("record");
     Some(sent.recipients)
 }
@@ -395,11 +395,11 @@ async fn sending_and_purging_wait_for_each_other() {
         origin: RequestOrigin::default(),
         reason: None,
     };
-    let event = DomainEvent::AnnouncementSent {
+    let event = DomainEvent::Messaging(MessagingEvent::AnnouncementSent {
         announcement_id: chosen,
         recipients: sent.recipients,
         essential: sent.essential,
-    };
+    });
     sending.record(&context, None, event).await.expect("record");
     let purge = async {
         let mut purge = DatabaseTransaction::new(pool.begin().await.expect("transaction"));

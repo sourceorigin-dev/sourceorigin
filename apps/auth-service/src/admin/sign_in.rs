@@ -21,7 +21,7 @@ use chrono::{DateTime, Duration, Utc};
 use sourceorigin_common::{
     Handle, PictureId, SessionId, UserId,
     config::Origin,
-    events::{Actor, DomainEvent},
+    events::{Actor, DomainEvent, SessionEvent},
 };
 use sourceorigin_crypto::Secret;
 use sourceorigin_repository::{Database, InsertHandoff};
@@ -223,9 +223,9 @@ impl DashboardSignIn {
                 Utc::now() + lifetime,
             )
             .await?;
-        let signed_in = DomainEvent::DashboardSignedIn {
+        let signed_in = DomainEvent::Session(SessionEvent::DashboardSignedIn {
             session_id: handoff.session_id,
-        };
+        });
         tx.record(
             &Self::by(context, handoff.user_id, handoff.session_id),
             Some(handoff.user_id),
@@ -310,9 +310,9 @@ impl DashboardSignIn {
                 .delete_session(secret.digest().as_bytes())
                 .await?
             {
-                let signed_out = DomainEvent::DashboardSignedOut {
+                let signed_out = DomainEvent::Session(SessionEvent::DashboardSignedOut {
                     session_id: ended.session_id,
-                };
+                });
                 tx.record(
                     &Self::by(context, ended.user_id, ended.session_id),
                     Some(ended.user_id),

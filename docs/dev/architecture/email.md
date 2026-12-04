@@ -41,7 +41,7 @@ also run, with the same notices
 
 - **Add** (`add_email`) takes an `Owner` whose passkey confirmation is checked
   under the account lock. It inserts the address unverified, records
-  `EmailAdded`, stores the digest of its link token for 24 hours
+  `EmailEvent::Added`, stores the digest of its link token for 24 hours
   (`VERIFICATION_LIFETIME`) and queues its link, in one transaction. Adding an
   address that is already waiting replaces it, which sends a new link. An address
   another account verified can be added, so adding reveals nothing about other
@@ -49,7 +49,7 @@ also run, with the same notices
 - **Verify** (`verify_email`) takes the link's token, not a session: holding it
   proves control of the mailbox. A browser signed in to another account is
   refused, since it would confirm the address for an account that is not its own.
-  It records `EmailVerified`, and `PrimaryEmailChanged` when the address becomes
+  It records `EmailEvent::Verified`, and `EmailEvent::PrimaryChanged` when the address becomes
   the account's first primary. The settings page verifies only when its button is
   pressed, since mail scanners follow links.
 - **Choose the primary** (`make_primary_email`) and **remove** (`remove_email`)

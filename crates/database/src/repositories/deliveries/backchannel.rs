@@ -5,10 +5,13 @@
 use super::{Channel, NewDelivery};
 use crate::{DatabaseError, DatabaseTransaction, Notified};
 use serde::{Deserialize, Serialize};
-use sourceorigin_common::{ClientId, SessionId, UserId, events::DomainEvent};
+use sourceorigin_common::{
+    ClientId, SessionId, UserId,
+    events::{DomainEvent, SessionEvent},
+};
 
 /// Logout tokens for the clients of revoked sessions. Every revocation records a
-/// [`DomainEvent::SessionRevoked`], so every revocation path reaches this channel.
+/// [`SessionEvent::Revoked`], so every revocation path reaches this channel.
 pub struct BackchannelLogout;
 
 /// Whom a logout token is for, copied when the session ends: the token's `aud`,
@@ -37,7 +40,7 @@ impl Channel for BackchannelLogout {
         _: &[Notified],
         tx: &mut DatabaseTransaction<'_>,
     ) -> Result<Vec<NewDelivery<Self>>, DatabaseError> {
-        let DomainEvent::SessionRevoked { session_id, .. } = event else {
+        let DomainEvent::Session(SessionEvent::Revoked { session_id, .. }) = event else {
             return Ok(Vec::new());
         };
         Ok(tx

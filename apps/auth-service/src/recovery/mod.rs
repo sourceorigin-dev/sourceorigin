@@ -25,7 +25,9 @@ use sourceorigin_common::{
     AccountStatus, Handle, PasskeyId, RecoveryId, UserId,
     admin::RecoveryState,
     config::Origin,
-    events::{DomainEvent, EventContext, RevocationReason},
+    events::{
+        DomainEvent, EventContext, GrantEvent, PasskeyEvent, RecoveryEvent, RevocationReason,
+    },
     protocol::api::Passkey,
 };
 use sourceorigin_crypto::Secret;
@@ -522,9 +524,9 @@ impl AccountService {
     ) -> Result<(), DatabaseError> {
         let recovery = &undoable.recovery;
         let user = recovery.user_id;
-        let undone = DomainEvent::RecoveryUndone {
+        let undone = DomainEvent::Recovery(RecoveryEvent::Undone {
             recovery_id: recovery.id,
-        };
+        });
         match undoable.probation {
             None => {
                 tx.recoveries().cancel_open(user).await?;
@@ -555,7 +557,7 @@ impl AccountService {
     ) -> Result<bool, DatabaseError> {
         let revoked = tx.passkeys().revoke(passkey_id, user).await?;
         if revoked {
-            let removed = DomainEvent::PasskeyRemoved { passkey_id };
+            let removed = DomainEvent::Passkey(PasskeyEvent::Removed { passkey_id });
             tx.record_quietly(context, Some(user), removed).await?;
         }
         Ok(revoked)
@@ -573,7 +575,7 @@ impl AccountService {
     ) -> Result<(), DatabaseError> {
         tx.tokens().revoke_for_user(user, None).await?;
         for client_id in tx.oidc().revoke_consents(user, None).await? {
-            let revoked = DomainEvent::ConsentRevoked { client_id };
+            let revoked = DomainEvent::Grant(GrantEvent::ConsentRevoked { client_id });
             tx.record(context, Some(user), revoked).await?;
         }
         Ok(())

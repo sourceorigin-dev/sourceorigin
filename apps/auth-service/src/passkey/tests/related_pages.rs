@@ -5,7 +5,7 @@ use crate::{
     ClientRegistry,
     tests::{change, operator, reason, register},
 };
-use sourceorigin_common::{ClientId, clients::RelatedOrigin};
+use sourceorigin_common::{ClientId, clients::RelatedOrigin, events::SessionEvent};
 
 /// PKCE verifier of the pushed requests related pages complete.
 const PAGE_VERIFIER: &str = "related-page-verifier-0123456789-abcdefghijklmnop";
@@ -212,16 +212,16 @@ async fn related_pages_sign_in_for_pkce_bound_codes() {
         .as_str()
         .expect("ID token")
         .to_owned();
-    let DomainEvent::SignedIn {
+    let DomainEvent::Session(SessionEvent::SignedIn {
         session_id,
         method: AuthenticationMethod::Passkey,
         inline: Some(inline),
         new_device: false,
-    } = fixture
+    }) = fixture
         .events()
         .await
         .into_iter()
-        .find(|event| matches!(event, DomainEvent::SignedIn { .. }))
+        .find(|event| matches!(event, DomainEvent::Session(SessionEvent::SignedIn { .. })))
         .expect("sign-in")
     else {
         panic!("an inline passkey sign-in");
@@ -322,10 +322,10 @@ async fn related_sign_in_refuses_other_origins_requests_and_unverified_users() {
     assert_eq!(unverified.status(), StatusCode::BAD_REQUEST);
     assert_eq!(
         fixture.events().await.first(),
-        Some(&DomainEvent::SignInFailed {
+        Some(&DomainEvent::Session(SessionEvent::SignInFailed {
             method: AuthenticationMethod::Passkey,
             reason: SignInFailure::InvalidCredential,
-        })
+        }))
     );
 
     let request_uri = fixture.push(&page, &[("prompt", "consent")]).await;
@@ -482,7 +482,7 @@ async fn removing_an_origin_during_a_sign_in_refuses_it() {
     assert!(
         !events
             .iter()
-            .any(|event| matches!(event, DomainEvent::SignedIn { .. })),
+            .any(|event| matches!(event, DomainEvent::Session(SessionEvent::SignedIn { .. }))),
         "{events:?}"
     );
 }

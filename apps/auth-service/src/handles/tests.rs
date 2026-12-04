@@ -4,7 +4,7 @@ use super::*;
 use crate::security::{ApiError, SessionError};
 use crate::tests::{Browser, Replicas};
 use chrono::TimeZone;
-use sourceorigin_common::AuthenticationMethod;
+use sourceorigin_common::{AuthenticationMethod, events::ProfileEvent};
 
 /// A rename needs a passkey confirmation. A new account may change its handle at
 /// once; every later change, reclaims included, waits out the cooldown since the
@@ -59,10 +59,10 @@ async fn the_first_rename_is_free_and_later_ones_wait_out_the_cooldown() {
         .expect("history");
     assert_eq!(
         history[0].event.known(),
-        Some(&DomainEvent::HandleChanged {
+        Some(&DomainEvent::Profile(ProfileEvent::HandleChanged {
             old: Personal::Value(original.handle.to_string()),
             new: Personal::Value(handle),
-        })
+        }))
     );
     let Err(AccountError::Handle(HandlesError::Cooldown { retry_after })) = account
         .rename_handle(&owner, original.handle.as_str())

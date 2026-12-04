@@ -10,7 +10,10 @@ use axum::http::{Method, StatusCode};
 use serde_json::Value;
 use sourceorigin_common::{
     UserId,
-    events::{Actor, DomainEvent, EventContext, RequestOrigin},
+    events::{
+        AccountEvent, Actor, DomainEvent, EventContext, NotificationPreferenceEvent, RequestOrigin,
+        SessionEvent,
+    },
 };
 
 /// The inbox routes, shared and the owner's, over the test database.
@@ -47,7 +50,7 @@ impl Harness {
         tx.record(
             &context,
             Some(account.user_id),
-            DomainEvent::AccountEnabled {},
+            DomainEvent::Account(AccountEvent::Enabled {}),
         )
         .await
         .expect("record");
@@ -242,7 +245,9 @@ async fn owners_choose_which_notifications_are_emailed() {
             .expect("history")
             .into_iter()
             .filter_map(|stored| match stored.event.known() {
-                Some(DomainEvent::NotificationPreferenceChanged(preference)) => Some((
+                Some(DomainEvent::NotificationPreference(
+                    NotificationPreferenceEvent::Changed(preference),
+                )) => Some((
                     preference.email,
                     stored.actor.known().cloned().expect("known actor"),
                 )),
@@ -354,7 +359,7 @@ async fn the_sign_out_link_works_once_within_seven_days() {
         .expect("history")
         .into_iter()
         .filter_map(|stored| match stored.event.known() {
-            Some(DomainEvent::SessionRevoked { reason, .. }) => Some((
+            Some(DomainEvent::Session(SessionEvent::Revoked { reason, .. })) => Some((
                 reason.clone(),
                 stored.actor.known().cloned().expect("known actor"),
             )),
@@ -439,7 +444,7 @@ async fn support_signing_an_account_out_tells_its_owner_once() {
             tx.record(
                 &context,
                 Some(alice.user_id),
-                DomainEvent::AccountEnabled {},
+                DomainEvent::Account(AccountEvent::Enabled {}),
             )
             .await
             .expect("record");
@@ -499,9 +504,9 @@ async fn every_use_of_the_sign_out_link_is_in_the_history() {
             .expect("history")
             .into_iter()
             .filter_map(|stored| match stored.event.known() {
-                Some(DomainEvent::SignedOutEverywhere { notification_id }) => {
-                    Some(*notification_id)
-                }
+                Some(DomainEvent::Session(SessionEvent::SignedOutEverywhere {
+                    notification_id,
+                })) => Some(*notification_id),
                 _ => None,
             })
             .collect()

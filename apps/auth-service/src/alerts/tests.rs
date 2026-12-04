@@ -10,7 +10,7 @@ use chrono::Utc;
 use sourceorigin_common::{
     admin::{ChainBreak, ChainProblem},
     alerts::{AlertAuthor, AlertState, AlertStatus, AlertsShown},
-    events::{Actor, JobName},
+    events::{Actor, AlertEvent, JobName},
 };
 use sourceorigin_repository::{Database, EventFilter, RecordedEvent};
 
@@ -50,7 +50,7 @@ async fn recorded(database: &Database) -> Vec<DomainEvent> {
         .into_iter()
         .filter_map(|stored| match stored.event {
             RecordedEvent::Known(
-                event @ (DomainEvent::AlertRaised { .. } | DomainEvent::AlertCleared { .. }),
+                event @ DomainEvent::Alert(AlertEvent::Raised { .. } | AlertEvent::Cleared { .. }),
             ) => Some(event),
             _ => None,
         })
@@ -121,22 +121,22 @@ async fn the_current_alert_changes_only_with_its_condition() {
     assert_eq!(
         recorded(&database).await,
         [
-            DomainEvent::AlertRaised {
+            DomainEvent::Alert(AlertEvent::Raised {
                 alert_id: first.id,
                 alert: broken(5)
-            },
-            DomainEvent::AlertCleared {
+            }),
+            DomainEvent::Alert(AlertEvent::Cleared {
                 alert_id: first.id,
                 alert: broken(5)
-            },
-            DomainEvent::AlertRaised {
+            }),
+            DomainEvent::Alert(AlertEvent::Raised {
                 alert_id: second.id,
                 alert: broken(3)
-            },
-            DomainEvent::AlertCleared {
+            }),
+            DomainEvent::Alert(AlertEvent::Cleared {
                 alert_id: second.id,
                 alert: broken(3)
-            },
+            }),
         ]
     );
 }
@@ -162,7 +162,10 @@ async fn concurrent_raises_leave_one_alert() {
     second.await.expect("second raise");
     let raised = recorded(&database).await;
     assert!(
-        matches!(raised.as_slice(), [DomainEvent::AlertRaised { .. }]),
+        matches!(
+            raised.as_slice(),
+            [DomainEvent::Alert(AlertEvent::Raised { .. })]
+        ),
         "{raised:?}"
     );
 }
@@ -222,11 +225,11 @@ async fn updates_acknowledge_an_alert_until_its_condition_changes() {
     assert!(matches!(recorded.actor.known(), Some(Actor::Admin { .. })));
     assert_eq!(
         recorded.event,
-        RecordedEvent::Known(DomainEvent::AlertUpdated {
+        RecordedEvent::Known(DomainEvent::Alert(AlertEvent::Updated {
             alert_id: id,
             alert: broken(5),
             status: AlertStatus::Fixing,
-        })
+        }))
     );
 
     found(database, Some(broken(5))).await;
@@ -283,14 +286,14 @@ async fn an_alert_of_a_newer_version_reads_as_unknown() {
     assert_eq!(
         recorded(&database).await,
         [
-            DomainEvent::AlertRaised {
+            DomainEvent::Alert(AlertEvent::Raised {
                 alert_id: newer.id,
                 alert: broken(5)
-            },
-            DomainEvent::AlertRaised {
+            }),
+            DomainEvent::Alert(AlertEvent::Raised {
                 alert_id: raised.id,
                 alert: broken(5)
-            },
+            }),
         ]
     );
 }

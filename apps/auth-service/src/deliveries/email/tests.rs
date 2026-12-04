@@ -11,7 +11,10 @@ use crate::{
 use sourceorigin_common::{
     AccountStatus, EmailId, Handle, NotificationId, PasskeyId, RecoveryId,
     config::Origin,
-    events::{Actor, DomainEvent, EventContext, RequestOrigin},
+    events::{
+        AccountEvent, Actor, AlertEvent, DomainEvent, EmailEvent, EventContext, RecoveryEvent,
+        RequestOrigin,
+    },
     notifications::{Notification, NotificationAction},
 };
 use sourceorigin_crypto::Secret;
@@ -524,23 +527,27 @@ async fn notifications_are_emailed_to_the_addresses_their_kind_names() {
             .collect()
     };
 
-    record(user_id, DomainEvent::AccountEnabled {}).await;
-    record(user_id, DomainEvent::EmailRemoved { email_id: other }).await;
+    record(user_id, DomainEvent::Account(AccountEvent::Enabled {})).await;
     record(
         user_id,
-        DomainEvent::RecoveryCompleted {
-            recovery_id: RecoveryId::new(),
-            passkey_id: PasskeyId::new(),
-        },
+        DomainEvent::Email(EmailEvent::Removed { email_id: other }),
     )
     .await;
     record(
         user_id,
-        DomainEvent::RecoveryStarted {
+        DomainEvent::Recovery(RecoveryEvent::Completed {
+            recovery_id: RecoveryId::new(),
+            passkey_id: PasskeyId::new(),
+        }),
+    )
+    .await;
+    record(
+        user_id,
+        DomainEvent::Recovery(RecoveryEvent::Started {
             recovery_id: RecoveryId::new(),
             expires_at: chrono::Utc::now(),
             revoke: None,
-        },
+        }),
     )
     .await;
     let enabled = ("account_enabled".to_owned(), false);
@@ -554,7 +561,7 @@ async fn notifications_are_emailed_to_the_addresses_their_kind_names() {
     assert_eq!(emailed(other).await, [removed, recovered, started]);
 
     let unaddressed = database.users().insert_named("mail").await;
-    record(unaddressed, DomainEvent::AccountEnabled {}).await;
+    record(unaddressed, DomainEvent::Account(AccountEvent::Enabled {})).await;
     let unread = database.notifications().unread(unaddressed).await;
     assert_eq!(unread.expect("unread"), 1, "the inbox has it");
     let queued = database.deliveries().list(None, Some("email"), 1000).await;
@@ -610,10 +617,10 @@ async fn a_raised_alert_notifies_active_administrators() {
     });
     let alert_id = AlertId::new();
     let context = EventContext::system(JobName::AuditVerification);
-    let raised = DomainEvent::AlertRaised {
+    let raised = DomainEvent::Alert(AlertEvent::Raised {
         alert_id,
         alert: alert.clone(),
-    };
+    });
     let mut tx = database.begin().await.expect("transaction");
     tx.record(&context, None, raised).await.expect("record");
     tx.commit().await.expect("commit");

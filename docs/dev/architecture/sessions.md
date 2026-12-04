@@ -123,7 +123,7 @@ stops working, and a copy of it never gains the new authentication.
 A settings change that needs a fresh confirmation runs the confirmation ceremony
 at `/account/passkeys/confirm/start` and `/finish` (`src/passkey/confirmation.rs`).
 The ceremony is bound to the session that started it, and its finish
-re-authenticates that session with the passkey and records `PasskeyConfirmed`. A
+re-authenticates that session with the passkey and records `PasskeyEvent::Confirmed`. A
 recovery's passkey in probation never confirms.
 
 ## Authentication claims
@@ -173,7 +173,7 @@ or sent.
 Ending a session early has one path: `DatabaseTransaction::revoke_sessions`. It
 revokes the account's sessions in a `SessionScope` (one, every other one, or all),
 revokes the refresh families issued from every session in the scope, and records
-one `SessionRevoked` per session it revoked, with its `RevocationReason`. An
+one `SessionEvent::Revoked` per session it revoked, with its `RevocationReason`. An
 expired session's families no longer refresh, but they are revoked too, so its
 grants read as ended in the account's export and are deleted a day later. The
 repository method underneath is private to the database crate, so no revocation
@@ -210,7 +210,7 @@ that asked ([logout](oidc.md#logout)).
 
 ## Back-channel logout
 
-Recording `SessionRevoked` queues the logout tokens of the session's apps, in
+Recording `SessionEvent::Revoked` queues the logout tokens of the session's apps, in
 the same transaction. A trigger records each client that redeemed a code from the
 session in `oidc_session_clients`, and the `backchannel_logout` channel creates
 one delivery per such client that registered a back-channel logout URI. The

@@ -21,7 +21,7 @@ use chrono::{DateTime, SecondsFormat, Utc};
 use sourceorigin_common::{
     EventId, RecoveryId, UserId,
     clients::{ClientKind, ClientRegistration},
-    events::{Actor, DomainEvent},
+    events::{Actor, DomainEvent, PasskeyEvent},
 };
 use sourceorigin_repository::{Database, InsertPasskey, StoredPasskey};
 use sourceorigin_ui::{
@@ -88,9 +88,9 @@ impl Recovering {
     /// and returns the history entry that records it.
     async fn add_older(database: &Database, user_id: UserId) -> EventId {
         let passkey = unusable_passkey(user_id);
-        let added = DomainEvent::PasskeyAdded {
+        let added = DomainEvent::Passkey(PasskeyEvent::Added {
             passkey_id: passkey.id,
-        };
+        });
         let context = RequestContext::TEST.actor(Actor::User {
             user_id,
             session_id: None,
@@ -163,8 +163,8 @@ impl Recovering {
         assert!(completed.expect("complete"), "the link works");
         let context = RequestContext::TEST.actor(Actor::Anonymous);
         for event in [
-            DomainEvent::PasskeyAdded { passkey_id: id },
-            DomainEvent::PasskeyRenamed { passkey_id: id },
+            DomainEvent::Passkey(PasskeyEvent::Added { passkey_id: id }),
+            DomainEvent::Passkey(PasskeyEvent::Renamed { passkey_id: id }),
         ] {
             tx.record(&context, Some(self.user_id), event)
                 .await

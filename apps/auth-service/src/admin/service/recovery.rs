@@ -14,7 +14,7 @@ use chrono::Utc;
 use sourceorigin_common::{
     AccountStatus, RecoveryId, UserId,
     admin::Recovery,
-    events::{DomainEvent, EventContext, RecoveryRevocation},
+    events::{DomainEvent, EventContext, IdentityEvent, RecoveryEvent, RecoveryRevocation},
 };
 use sourceorigin_repository::{DatabaseTransaction, InsertRecovery};
 use url::Url;
@@ -82,11 +82,11 @@ impl AdminService {
                 expires_at,
             })
             .await?;
-        let started = DomainEvent::RecoveryStarted {
+        let started = DomainEvent::Recovery(RecoveryEvent::Started {
             recovery_id: id,
             expires_at,
             revoke,
-        };
+        });
         tx.record(&context, Some(user_id), started).await?;
         Session::end_all(&mut tx, &context, user_id, operator.revocation()).await?;
         let link = shown.then(|| links.url(&token));
@@ -128,7 +128,7 @@ impl AdminService {
                 tx.record_quietly(
                     context,
                     Some(user_id),
-                    DomainEvent::IdentityUnlinked { provider },
+                    DomainEvent::Identity(IdentityEvent::Unlinked { provider }),
                 )
                 .await?;
             }

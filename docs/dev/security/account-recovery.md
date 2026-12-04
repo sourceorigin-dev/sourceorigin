@@ -83,7 +83,7 @@ link is only mailed, so `--revoke` stays at the terminal.
   account's unverified addresses with their verification links. Verifying needs
   only its link's token and can make an address primary, so a link mailed
   before the recovery must not change the account during it. It records
-  `RecoveryStarted` with the reason
+  `RecoveryEvent::Started` with the reason
   (`a_link_enrolls_one_passkey_that_signs_in_without_confirming`).
 - **S4.** At most one unused link per account, enforced by a partial unique index
   (`db: one_open_recovery_per_account`).
@@ -98,7 +98,7 @@ link is only mailed, so `--revoke` stays at the terminal.
   in after it. A kept passkey that isn't an active one of the account fails the
   whole start. The link is only printed, never mailed, and every verified address
   is told at once. The notice links to the undo page while a kept passkey can
-  cancel the recovery, and says to contact support otherwise. `RecoveryStarted`
+  cancel the recovery, and says to contact support otherwise. `RecoveryEvent::Started`
   records what was revoked and kept
   (`revoke_takes_back_every_way_in_but_the_kept_passkeys`,
   `support_undoes_and_takes_the_last_passkey`).
@@ -172,7 +172,7 @@ link is only mailed, so `--revoke` stays at the terminal.
 
 - **C1.** Finishing the link's ceremony, under the account lock and only while
   the link works, stores the passkey, starts the probation (`completed_at`,
-  `settles_at`), records `RecoveryCompleted`, and signs the browser in with a
+  `settles_at`), records `RecoveryEvent::Completed`, and signs the browser in with a
   new session. Whatever session the browser had, of this account or another, is
   revoked rather than renewed. The session is a probation sign-in: no passkey
   confirmation, `acr` Social
@@ -304,7 +304,7 @@ on a disabled account (U4a)
   (`nothing_removes_an_older_passkey_mid_recovery`; the database backs it, B3).
 - **U2.** Undoing a recovery in probation, in one transaction under the account
   lock, removes its passkey, revokes every refresh grant, withdraws every
-  consent and ends every session, each change recorded, then `RecoveryUndone`.
+  consent and ends every session, each change recorded, then `RecoveryEvent::Undone`.
   That is the whole list: P1 left nothing else that lets anyone back in. The
   owner gives each app its consent again at their next sign-in to it
   (`undo_takes_back_the_passkey_sessions_grants_and_consents`). The grants go
@@ -529,7 +529,7 @@ The operator path, against the threats [#85](https://github.com/sourceorigin-dev
 - **No account is recovered while it holds administrator rights,** and none
   becomes an administrator mid-recovery.
 - The recovered passkey is recorded on the recovery
-  (`account_recoveries.passkey_id`) and in its `RecoveryCompleted` event, and the
+  (`account_recoveries.passkey_id`) and in its `RecoveryEvent::Completed` event, and the
   link lives 24 hours from its start.
 
 ## NIST SP 800-63B-4

@@ -4,7 +4,10 @@ use crate::{Database, DatabaseTransaction, EventRepository, RestoreToken, UserRe
 use chrono::Duration;
 use sourceorigin_common::{
     AccountStatus, PasskeyId, Personal, Provider, SessionId, TokenId,
-    events::{Actor, Browser, DomainEvent, EventContext, Platform, RequestOrigin, UserAgentFamily},
+    events::{
+        AccountEvent, Actor, AlertEvent, Browser, DomainEvent, EventContext, IdentityEvent,
+        Platform, RequestOrigin, SessionEvent, UserAgentFamily,
+    },
 };
 use sourceorigin_common::{AuthenticationMethod, events::SignInFailure};
 use sqlx::Acquire;
@@ -249,10 +252,10 @@ async fn purge_leaves_nothing_that_references_or_identifies_the_account() {
     tx.record(
         &mine,
         Some(user),
-        DomainEvent::IdentityLinked {
+        DomainEvent::Identity(IdentityEvent::Linked {
             provider: Provider::GitHub,
             subject: Personal::Value(client.clone()),
-        },
+        }),
     )
     .await
     .expect("own event");
@@ -264,9 +267,13 @@ async fn purge_leaves_nothing_that_references_or_identifies_the_account() {
         origin,
         reason: None,
     };
-    tx.record(&as_admin, Some(bystander), DomainEvent::AccountViewed {})
-        .await
-        .expect("event caused about another account");
+    tx.record(
+        &as_admin,
+        Some(bystander),
+        DomainEvent::Account(AccountEvent::Viewed {}),
+    )
+    .await
+    .expect("event caused about another account");
     let theirs = EventContext {
         actor: Actor::User {
             user_id: bystander,
@@ -275,9 +282,13 @@ async fn purge_leaves_nothing_that_references_or_identifies_the_account() {
         origin,
         reason: None,
     };
-    tx.record(&theirs, Some(bystander), DomainEvent::AccountEnabled {})
-        .await
-        .expect("bystander's own event");
+    tx.record(
+        &theirs,
+        Some(bystander),
+        DomainEvent::Account(AccountEvent::Enabled {}),
+    )
+    .await
+    .expect("bystander's own event");
     tx.deletions()
         .schedule(user, Utc::now())
         .await
@@ -331,10 +342,10 @@ async fn purge_leaves_nothing_that_references_or_identifies_the_account() {
     assert_eq!(own.origin, Personal::Erased);
     assert_eq!(
         own.event.known(),
-        Some(&DomainEvent::IdentityLinked {
+        Some(&DomainEvent::Identity(IdentityEvent::Linked {
             provider: Provider::GitHub,
             subject: Personal::Erased,
-        })
+        }))
     );
     let bystanders = EventRepository::from_pool(&pool)
         .history_for_user(bystander, 10)
@@ -352,14 +363,18 @@ async fn purge_leaves_nothing_that_references_or_identifies_the_account() {
     assert_eq!(
         erased,
         [
-            (Some(DomainEvent::AccountEnabled {}), false),
-            (Some(DomainEvent::AccountViewed {}), true),
+            (Some(DomainEvent::Account(AccountEvent::Enabled {})), false),
+            (Some(DomainEvent::Account(AccountEvent::Viewed {})), true),
         ]
     );
     let mut late = DatabaseTransaction::new(pool.begin().await.expect("transaction"));
-    late.record(&mine, Some(user), DomainEvent::AccountEnabled {})
-        .await
-        .expect("late event");
+    late.record(
+        &mine,
+        Some(user),
+        DomainEvent::Account(AccountEvent::Enabled {}),
+    )
+    .await
+    .expect("late event");
     late.commit().await.expect("commit");
     let latest = EventRepository::from_pool(&pool)
         .history_for_user(user, 1)
@@ -410,10 +425,10 @@ async fn personal_data_stored_during_a_purge_is_erased() {
         .record(
             &failed,
             Some(user),
-            DomainEvent::SignInFailed {
+            DomainEvent::Session(SessionEvent::SignInFailed {
                 method: AuthenticationMethod::Passkey,
                 reason: SignInFailure::InvalidCredential,
-            },
+            }),
         )
         .await
         .expect("failed sign-in");
@@ -470,13 +485,13 @@ async fn an_alert_raised_during_a_purge_leaves_no_email() {
         reason: None,
     };
     let mut raising = DatabaseTransaction::new(pool.begin().await.expect("transaction"));
-    let raised = DomainEvent::AlertRaised {
+    let raised = DomainEvent::Alert(AlertEvent::Raised {
         alert_id: AlertId::new(),
         alert: Alert::AuditChainBroken(ChainBreak {
             position: 1,
             problem: ChainProblem::EventChanged,
         }),
-    };
+    });
     raising.record(&context, None, raised).await.expect("raise");
 
     let mut connection = pool.acquire().await.expect("connection");

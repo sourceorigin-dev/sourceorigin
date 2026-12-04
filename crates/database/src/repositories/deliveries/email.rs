@@ -14,7 +14,7 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use sourceorigin_common::{
     EmailId, Handle, NotificationId, RecoveryId, UserId,
-    events::DomainEvent,
+    events::{DomainEvent, EmailEvent, RecoveryEvent},
     notifications::{Addressees, Notification, NotificationAction},
 };
 
@@ -88,13 +88,14 @@ impl EmailMessage {
     ) -> Result<Vec<(EmailId, Self)>, DatabaseError> {
         if !matches!(
             event,
-            DomainEvent::EmailAdded { .. } | DomainEvent::RecoveryStarted { revoke: None, .. }
+            DomainEvent::Email(EmailEvent::Added { .. })
+                | DomainEvent::Recovery(RecoveryEvent::Started { revoke: None, .. })
         ) {
             return Ok(Vec::new());
         }
         let emails = tx.emails().list(user_id).await?;
         Ok(match event {
-            DomainEvent::EmailAdded { email_id, .. } => emails
+            DomainEvent::Email(EmailEvent::Added { email_id, .. }) => emails
                 .iter()
                 .filter(|email| email.id == *email_id && email.verified_at.is_none())
                 .map(|email| {
@@ -102,11 +103,11 @@ impl EmailMessage {
                     (email.id, message)
                 })
                 .collect(),
-            DomainEvent::RecoveryStarted {
+            DomainEvent::Recovery(RecoveryEvent::Started {
                 recovery_id,
                 revoke: None,
                 ..
-            } => emails
+            }) => emails
                 .iter()
                 .filter(|email| email.verified_at.is_some() && email.is_primary)
                 .map(|email| {
@@ -132,15 +133,17 @@ impl EmailMessage {
     ) -> Result<Vec<(EmailId, Self)>, DatabaseError> {
         let emails = tx.emails().list(notified.user_id).await?;
         let affected = match event {
-            DomainEvent::PrimaryEmailChanged {
+            DomainEvent::Email(EmailEvent::PrimaryChanged {
                 previous_email_id, ..
-            } => *previous_email_id,
-            DomainEvent::EmailRemoved { email_id } => Some(*email_id),
+            }) => *previous_email_id,
+            DomainEvent::Email(EmailEvent::Removed { email_id }) => Some(*email_id),
             _ => None,
         };
         let recovery_id = match event {
-            DomainEvent::RecoveryStarted { recovery_id, .. }
-            | DomainEvent::RecoveryCompleted { recovery_id, .. } => Some(*recovery_id),
+            DomainEvent::Recovery(
+                RecoveryEvent::Started { recovery_id, .. }
+                | RecoveryEvent::Completed { recovery_id, .. },
+            ) => Some(*recovery_id),
             _ => None,
         }
         .filter(|_| notified.notification.action() == Some(NotificationAction::UndoRecovery));

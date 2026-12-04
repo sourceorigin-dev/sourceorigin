@@ -19,7 +19,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sourceorigin_common::{
     EventId, NotificationId,
-    events::{DomainEvent, RevocationReason},
+    events::{DomainEvent, RevocationReason, SessionEvent},
     notifications::{Notification, NotificationAction, NotificationPreference},
 };
 use sourceorigin_repository::{Database, StoredNotification};
@@ -239,7 +239,7 @@ impl AccountService {
     /// passkey is out of reach. It ends every session and refresh grant, never a
     /// credential, so the worst a leaked link can do is sign the owner out. The
     /// link works once, within [`SIGN_OUT_LINK_LIFETIME`], and each use is
-    /// recorded as [`DomainEvent::SignedOutEverywhere`]; returns whether it still
+    /// recorded as [`SessionEvent::SignedOutEverywhere`]; returns whether it still
     /// did.
     pub(crate) async fn sign_out_everywhere(
         &self,
@@ -266,9 +266,9 @@ impl AccountService {
         tx.record(
             &context,
             Some(user),
-            DomainEvent::SignedOutEverywhere {
+            DomainEvent::Session(SessionEvent::SignedOutEverywhere {
                 notification_id: id,
-            },
+            }),
         )
         .await?;
         Session::end_all(&mut tx, &context, user, RevocationReason::SignOutLink).await?;

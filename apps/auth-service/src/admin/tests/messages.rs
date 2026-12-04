@@ -4,6 +4,7 @@ use super::*;
 use crate::security::CONFIRMATION_MAX_AGE;
 use sourceorigin_common::{
     EmailId,
+    events::MessagingEvent,
     notifications::{EmailCategory, Notification, NotificationPreference},
 };
 use sourceorigin_repository::{EventFilter, InsertVerifiedEmail};
@@ -91,7 +92,10 @@ async fn messages_reach_the_inbox_and_the_primary_address_until_purged() {
     };
     let events = harness.database.events().list(&filter, 10).await;
     let [sent] = events.expect("events").try_into().expect("one event");
-    assert_eq!(sent.event.known(), Some(&DomainEvent::MessageSent {}));
+    assert_eq!(
+        sent.event.known(),
+        Some(&DomainEvent::Messaging(MessagingEvent::MessageSent {}))
+    );
     assert_eq!(sent.actor.known(), Some(&admin.reading().actor));
     assert_eq!(sent.reason.as_deref(), Some("See message contents"));
 

@@ -26,7 +26,7 @@ use axum::http::{HeaderMap, header::InvalidHeaderValue};
 use chrono::{DateTime, Duration, Utc};
 use sourceorigin_common::{
     AccountStatus, ClientId, PasskeyId, UserId,
-    events::{DomainEvent, EventContext, RevocationReason},
+    events::{AccountEvent, DomainEvent, EventContext, RevocationReason},
 };
 use sourceorigin_crypto::Secret;
 use sourceorigin_repository::{DatabaseTransaction, StoredUser};
@@ -125,7 +125,7 @@ impl<'a, 't> Deletions<'a, 't> {
         let purge_after = Utc::now() + Duration::days(GRACE_PERIOD_DAYS);
         self.tx.deletions().schedule(user.id, purge_after).await?;
         self.tx.recoveries().cancel_open(user.id).await?;
-        let scheduled = DomainEvent::AccountDeletionScheduled { purge_after };
+        let scheduled = DomainEvent::Account(AccountEvent::DeletionScheduled { purge_after });
         self.tx
             .record(&self.context, Some(user.id), scheduled)
             .await?;
@@ -156,7 +156,7 @@ impl<'a, 't> Deletions<'a, 't> {
             .record(
                 &self.context,
                 Some(user.id),
-                DomainEvent::AccountRestored {},
+                DomainEvent::Account(AccountEvent::Restored {}),
             )
             .await?;
         Ok(())
@@ -189,7 +189,11 @@ impl<'a, 't> Deletions<'a, 't> {
             return Err(DeletionError::NotFound);
         }
         self.tx
-            .record(&self.context, Some(user.id), DomainEvent::AccountPurged {})
+            .record(
+                &self.context,
+                Some(user.id),
+                DomainEvent::Account(AccountEvent::Purged {}),
+            )
             .await?;
         Ok(())
     }
@@ -238,7 +242,7 @@ impl AccountService {
         tx.record(
             &owner.context(),
             Some(owner.user()),
-            DomainEvent::AccountExported {},
+            DomainEvent::Account(AccountEvent::Exported {}),
         )
         .await?;
         tx.commit().await?;

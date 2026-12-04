@@ -2,7 +2,10 @@
 //! the admin operations share.
 use crate::account::{AccountError, AccountService, Owner};
 use chrono::{DateTime, Duration, Utc};
-use sourceorigin_common::{Handle, HandleError, Personal, UserId, events::DomainEvent};
+use sourceorigin_common::{
+    Handle, HandleError, Personal, UserId,
+    events::{DomainEvent, ProfileEvent},
+};
 use sourceorigin_repository::{Database, DatabaseError, DatabaseTransaction, StoredUser};
 
 /// Refusals and their response mapping.
@@ -100,10 +103,10 @@ impl<'a> Handles<'a> {
             tx.rollback().await?;
             return Err(self.refusal(&handle, Some(user.id)).await);
         }
-        let changed = DomainEvent::HandleChanged {
+        let changed = DomainEvent::Profile(ProfileEvent::HandleChanged {
             old: Personal::Value(user.handle.to_string()),
             new: Personal::Value(handle),
-        };
+        });
         Ok((tx, changed))
     }
 }

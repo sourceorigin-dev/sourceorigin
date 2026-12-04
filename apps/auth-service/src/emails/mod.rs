@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize};
 use sourceorigin_common::{
     EmailId, ErrorChain, Personal, Provider, UserId,
     email::NormalizedEmail,
-    events::{Actor, DomainEvent, EventContext},
+    events::{Actor, DomainEvent, EmailEvent, EventContext},
 };
 use sourceorigin_crypto::{Digest, Secret};
 use sourceorigin_repository::{
@@ -217,7 +217,7 @@ impl<'a, 'tx> Emails<'a, 'tx> {
     /// the `email` channel still reads a verified address and copies it into the
     /// notice of its removal.
     pub(crate) async fn delete(&mut self, id: EmailId) -> Result<(), DatabaseError> {
-        let removed = DomainEvent::EmailRemoved { email_id: id };
+        let removed = DomainEvent::Email(EmailEvent::Removed { email_id: id });
         self.tx
             .record(self.context, Some(self.user_id), removed)
             .await?;
@@ -228,7 +228,7 @@ impl<'a, 'tx> Emails<'a, 'tx> {
     /// operation whose own notification tells the account, such as the
     /// unverified addresses support's recovery removes.
     pub(crate) async fn delete_quietly(&mut self, id: EmailId) -> Result<(), DatabaseError> {
-        let removed = DomainEvent::EmailRemoved { email_id: id };
+        let removed = DomainEvent::Email(EmailEvent::Removed { email_id: id });
         self.tx
             .record_quietly(self.context, Some(self.user_id), removed)
             .await?;
@@ -282,14 +282,14 @@ impl<'a, 'tx> Emails<'a, 'tx> {
             .record(
                 self.context,
                 subject,
-                DomainEvent::EmailVerified { email_id },
+                DomainEvent::Email(EmailEvent::Verified { email_id }),
             )
             .await?;
         if primary {
-            let event = DomainEvent::PrimaryEmailChanged {
+            let event = DomainEvent::Email(EmailEvent::PrimaryChanged {
                 email_id,
                 previous_email_id: None,
-            };
+            });
             self.tx.record(self.context, subject, event).await?;
         }
         Ok(())
@@ -433,11 +433,11 @@ impl<'a, 'tx> Emails<'a, 'tx> {
         address: &NormalizedEmail,
         provider: Option<Provider>,
     ) -> Result<(), EmailError> {
-        let added = DomainEvent::EmailAdded {
+        let added = DomainEvent::Email(EmailEvent::Added {
             email_id: id,
             address: Personal::Value(address.clone()),
             provider,
-        };
+        });
         self.tx
             .record(self.context, Some(self.user_id), added)
             .await?;
@@ -585,10 +585,10 @@ impl AccountService {
             tx.record(
                 &subject.context(),
                 Some(subject.user()),
-                DomainEvent::PrimaryEmailChanged {
+                DomainEvent::Email(EmailEvent::PrimaryChanged {
                     email_id: id,
                     previous_email_id,
-                },
+                }),
             )
             .await?;
         }

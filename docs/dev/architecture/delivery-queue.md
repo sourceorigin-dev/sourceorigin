@@ -187,7 +187,7 @@ The `invitation` channel (`deliveries/invitation.rs` in the database crate,
 `InvitationSender` beside `EmailSender` in auth-service) mails an invitation's
 link to the address it invites, which belongs to no account yet, so it cannot
 be the `email` channel's recipient. Creating a mailed invitation, or sending it
-again, records `InvitationMailed`, whose fan-out creates one delivery.
+again, records `InvitationEvent::Mailed`, whose fan-out creates one delivery.
 It stores only the invitation's ID, as its recipient and in its `destination`.
 The sender reads the address and the token's digest when it sends, and derives
 the link's token again from the ID, as a recovery link's is, so the token is
@@ -236,7 +236,7 @@ interval rather than their sum. A failed count is logged and records nothing.
 
 - **`backchannel_logout`**: OIDC Back-Channel Logout 1.0 tokens. Every early end of
   a session goes through `DatabaseTransaction::revoke_sessions`, which records one
-  `SessionRevoked` per session. Its fan-out creates one delivery per
+  `SessionEvent::Revoked` per session. Its fan-out creates one delivery per
   client that received tokens from the session (`oidc_session_clients`, which a
   trigger fills whenever any release redeems a code) and registered a back-channel
   logout URI. The recipient copies the

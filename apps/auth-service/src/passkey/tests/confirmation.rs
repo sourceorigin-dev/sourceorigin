@@ -4,7 +4,10 @@
 use super::*;
 use crate::{config::PasskeyConfig, security::Cached};
 use axum::{Json, extract::State};
-use sourceorigin_common::{config::Origin, events::RevocationReason};
+use sourceorigin_common::{
+    config::Origin,
+    events::{PasskeyEvent, RevocationReason, SessionEvent},
+};
 
 /// Checks browser binding, and that a passkey confirmation belongs to one session,
 /// counts from its own time and is required only where an action needs it.
@@ -115,7 +118,9 @@ async fn ceremonies_require_browser_binding_and_confirmation_belongs_to_one_sess
     );
     assert_eq!(
         fixture.events().await.first(),
-        Some(&DomainEvent::PasskeyConfirmed { session_id })
+        Some(&DomainEvent::Passkey(PasskeyEvent::Confirmed {
+            session_id
+        }))
     );
     let confirming = fixture.app.database.sessions().passkey(session_id).await;
     assert_eq!(confirming.expect("passkey"), Some(fixture.key_id));
@@ -174,18 +179,18 @@ async fn ceremonies_require_browser_binding_and_confirmation_belongs_to_one_sess
         .iter()
         .position(|event| {
             *event
-                == DomainEvent::PasskeyRemoved {
+                == DomainEvent::Passkey(PasskeyEvent::Removed {
                     passkey_id: fixture.key_id,
-                }
+                })
         })
         .expect("removal recorded");
     let mut revoked: Vec<_> = events[..removed]
         .iter()
         .map(|event| match event {
-            DomainEvent::SessionRevoked {
+            DomainEvent::Session(SessionEvent::Revoked {
                 session_id,
                 reason: RevocationReason::CredentialRemoved,
-            } => *session_id,
+            }) => *session_id,
             event => panic!("unexpected {event:?}"),
         })
         .collect();

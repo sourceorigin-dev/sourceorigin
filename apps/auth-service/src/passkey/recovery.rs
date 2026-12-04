@@ -18,7 +18,7 @@ use axum::{
 };
 use sourceorigin_common::{
     PasskeyId, RecoveryId, UserId,
-    events::{Actor, DomainEvent},
+    events::{Actor, DomainEvent, RecoveryEvent},
 };
 use sourceorigin_repository::DatabaseTransaction;
 use webauthn_rs::prelude::*;
@@ -284,10 +284,10 @@ impl AccountService {
         tx.record(
             &context,
             Some(user_id),
-            DomainEvent::RecoveryCompleted {
+            DomainEvent::Recovery(RecoveryEvent::Completed {
                 recovery_id,
                 passkey_id,
-            },
+            }),
         )
         .await?;
         Ok(probation)

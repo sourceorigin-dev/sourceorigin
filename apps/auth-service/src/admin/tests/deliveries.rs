@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::security::CONFIRMATION_MAX_AGE;
-use sourceorigin_common::DeliveryId;
+use sourceorigin_common::{DeliveryId, events::DeliveryEvent};
 use sourceorigin_repository::{Channel, DeliveryStatus, EventFilter, NewDelivery};
 
 sourceorigin_repository::test_channels! {
@@ -108,8 +108,10 @@ async fn delivery_changes_check_and_record_their_administrator() {
             .find(|stored| {
                 matches!(
                     stored.event.known(),
-                    Some(DomainEvent::DeliveryCancelled { delivery_id: id }
-                        | DomainEvent::DeliveryRetried { delivery_id: id }) if *id == delivery_id
+                    Some(DomainEvent::Delivery(
+                        DeliveryEvent::Cancelled { delivery_id: id }
+                            | DeliveryEvent::Retried { delivery_id: id }
+                    )) if *id == delivery_id
                 )
             })
             .unwrap_or_else(|| panic!("{kind} recorded"));

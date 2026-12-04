@@ -13,7 +13,7 @@ use sourceorigin_common::alerts::{Alert, AlertKind};
 use sourceorigin_common::{
     Personal, Provider,
     config::Origin,
-    events::{Actor, DomainEvent, EventContext, JobName, RequestOrigin},
+    events::{Actor, DomainEvent, EventContext, IdentityEvent, JobName, RequestOrigin},
 };
 use sourceorigin_crypto::NoteKey;
 use sourceorigin_repository::{
@@ -92,10 +92,10 @@ impl Fixture {
             },
             reason: Some("Asked".into()),
         };
-        let event = DomainEvent::IdentityLinked {
+        let event = DomainEvent::Identity(IdentityEvent::Linked {
             provider: Provider::GitHub,
             subject: Personal::Value(format!("subject-{}", self.recorded)),
-        };
+        });
         tx.record(&context, None, event).await.expect("record");
     }
 

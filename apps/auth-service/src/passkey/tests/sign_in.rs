@@ -3,7 +3,10 @@
 
 use super::*;
 use crate::tests::OWN_PAGE;
-use sourceorigin_common::protocol::claims::Amr;
+use sourceorigin_common::{
+    events::{AccountEvent, SessionEvent},
+    protocol::claims::Amr,
+};
 
 /// Handles are public, so handle sign-in refuses a handle without an active
 /// account, and text that is no handle, before starting any ceremony.
@@ -61,10 +64,10 @@ async fn handle_sign_in_lists_no_credentials_and_refuses_another_accounts_passke
     assert!(response.headers().get(header::SET_COOKIE).is_none());
     assert_eq!(
         fixture.events().await.first(),
-        Some(&DomainEvent::SignInFailed {
+        Some(&DomainEvent::Session(SessionEvent::SignInFailed {
             method: AuthenticationMethod::Passkey,
             reason: SignInFailure::InvalidCredential,
-        })
+        }))
     );
     fixture.login().await;
 }
@@ -281,7 +284,10 @@ async fn signing_in_to_an_account_scheduled_for_deletion_offers_to_restore_it() 
             .expect("passkey"),
         Some(fixture.key_id)
     );
-    assert_eq!(fixture.events().await[1], DomainEvent::AccountRestored {});
+    assert_eq!(
+        fixture.events().await[1],
+        DomainEvent::Account(AccountEvent::Restored {})
+    );
     let again = holder
         .submit(&replicas.a, routes::page::LOGIN, &restore, OWN_PAGE)
         .await;

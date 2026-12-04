@@ -2,7 +2,10 @@
 use super::Notification;
 use crate::{
     EmailId, PasskeyId, Personal, SessionId, UserId,
-    events::{Actor, DomainEvent},
+    events::{
+        AccountEvent, Actor, DomainEvent, EmailEvent, GrantEvent, IdentityEvent, PasskeyEvent,
+        ProfileEvent, RecoveryEvent, SessionEvent,
+    },
 };
 
 /// The owner, signed in.
@@ -35,26 +38,29 @@ fn cli() -> Actor {
 fn only_support_renames_notify() {
     for (event, notification) in [
         (
-            DomainEvent::HandleChanged {
+            DomainEvent::Profile(ProfileEvent::HandleChanged {
                 old: Personal::Value("ada".to_owned()),
                 new: Personal::Value("ada-l".parse().expect("handle")),
-            },
+            }),
             Notification::HandleChanged,
         ),
         (
-            DomainEvent::DisplayNameChanged {
+            DomainEvent::Profile(ProfileEvent::DisplayNameChanged {
                 old: Personal::Value("Ada".to_owned()),
                 new: Personal::Value("Ada L.".to_owned()),
-            },
+            }),
             Notification::DisplayNameChanged,
         ),
         (
-            DomainEvent::PasskeyRenamed {
+            DomainEvent::Passkey(PasskeyEvent::Renamed {
                 passkey_id: PasskeyId::new(),
-            },
+            }),
             Notification::PasskeyRenamed,
         ),
-        (DomainEvent::PictureRemoved {}, Notification::PictureRemoved),
+        (
+            DomainEvent::Profile(ProfileEvent::PictureRemoved {}),
+            Notification::PictureRemoved,
+        ),
     ] {
         assert_eq!(event.notification(&owner()), None, "{event:?}");
         let expected = Some(notification);
@@ -68,15 +74,15 @@ fn only_support_renames_notify() {
 /// verified address replaced nothing.
 #[test]
 fn only_a_replaced_primary_notifies() {
-    let first = DomainEvent::PrimaryEmailChanged {
+    let first = DomainEvent::Email(EmailEvent::PrimaryChanged {
         email_id: EmailId::new(),
         previous_email_id: None,
-    };
+    });
     assert_eq!(first.notification(&owner()), None);
-    let replaced = DomainEvent::PrimaryEmailChanged {
+    let replaced = DomainEvent::Email(EmailEvent::PrimaryChanged {
         email_id: EmailId::new(),
         previous_email_id: Some(EmailId::new()),
-    };
+    });
     assert_eq!(
         replaced.notification(&owner()),
         Some(Notification::PrimaryEmailChanged)
@@ -110,125 +116,125 @@ fn alerts() -> [(DomainEvent, Actor, Notification); 15] {
     let passkey_id = PasskeyId::new();
     [
         (
-            DomainEvent::SignedIn {
+            DomainEvent::Session(SessionEvent::SignedIn {
                 session_id: SessionId::new(),
                 method: crate::AuthenticationMethod::Passkey,
                 inline: None,
                 new_device: true,
-            },
+            }),
             owner(),
             Notification::NewDeviceSignIn,
         ),
         (
-            DomainEvent::ConsentGranted {
+            DomainEvent::Grant(GrantEvent::ConsentGranted {
                 client_id: "notes".parse().expect("client ID"),
                 scopes: vec!["openid".to_owned()],
-            },
+            }),
             owner(),
             Notification::AppAuthorized,
         ),
         (
-            DomainEvent::DeviceAuthorized {
+            DomainEvent::Grant(GrantEvent::DeviceAuthorized {
                 client_id: "notes-cli".parse().expect("client ID"),
                 session_id: SessionId::new(),
-            },
+            }),
             owner(),
             Notification::DeviceApproved,
         ),
         (
-            DomainEvent::PasskeyAdded { passkey_id },
+            DomainEvent::Passkey(PasskeyEvent::Added { passkey_id }),
             owner(),
             Notification::PasskeyAdded,
         ),
         (
-            DomainEvent::PasskeyRemoved { passkey_id },
+            DomainEvent::Passkey(PasskeyEvent::Removed { passkey_id }),
             admin(),
             Notification::PasskeyRemoved,
         ),
         (
-            DomainEvent::IdentityLinked {
+            DomainEvent::Identity(IdentityEvent::Linked {
                 provider: Provider::GitHub,
                 subject: Personal::Value("1".to_owned()),
-            },
+            }),
             owner(),
             Notification::IdentityLinked {
                 provider: Provider::GitHub,
             },
         ),
         (
-            DomainEvent::IdentityUnlinked {
+            DomainEvent::Identity(IdentityEvent::Unlinked {
                 provider: Provider::Google,
-            },
+            }),
             owner(),
             Notification::IdentityUnlinked {
                 provider: Provider::Google,
             },
         ),
         (
-            DomainEvent::EmailAdded {
+            DomainEvent::Email(EmailEvent::Added {
                 email_id: EmailId::new(),
                 address: Personal::Erased,
                 provider: Some(Provider::Google),
-            },
+            }),
             owner(),
             Notification::EmailAdded {
                 provider: Some(Provider::Google),
             },
         ),
         (
-            DomainEvent::GrantRevoked {
+            DomainEvent::Grant(GrantEvent::Revoked {
                 client_id: "notes".parse().expect("client ID"),
                 family_id: TokenId::new(),
                 reason: GrantRevocation::RefreshReplay,
-            },
+            }),
             Actor::Anonymous,
             Notification::TokenReused,
         ),
         (
-            DomainEvent::RecoveryStarted {
+            DomainEvent::Recovery(RecoveryEvent::Started {
                 recovery_id: RecoveryId::new(),
                 expires_at: Utc::now(),
                 revoke: None,
-            },
+            }),
             admin(),
             Notification::RecoveryStarted,
         ),
         (
-            DomainEvent::SessionRevoked {
+            DomainEvent::Session(SessionEvent::Revoked {
                 session_id: SessionId::new(),
                 reason: RevocationReason::Admin,
-            },
+            }),
             admin(),
             Notification::SignedOutBySupport,
         ),
         (
-            DomainEvent::SessionRevoked {
+            DomainEvent::Session(SessionEvent::Revoked {
                 session_id: SessionId::new(),
                 reason: RevocationReason::Operator,
-            },
+            }),
             cli(),
             Notification::SignedOutBySupport,
         ),
         (
-            DomainEvent::CompromiseReported {
+            DomainEvent::Account(AccountEvent::CompromiseReported {
                 event_id: crate::EventId::new(),
-            },
+            }),
             owner(),
             Notification::CompromiseReported,
         ),
         (
-            DomainEvent::SignInFailed {
+            DomainEvent::Session(SessionEvent::SignInFailed {
                 method: crate::AuthenticationMethod::Passkey,
                 reason: SignInFailure::CounterRegression,
-            },
+            }),
             Actor::Anonymous,
             Notification::PasskeyCopied,
         ),
         (
-            DomainEvent::SignInFailed {
+            DomainEvent::Session(SessionEvent::SignInFailed {
                 method: crate::AuthenticationMethod::Federation,
                 reason: SignInFailure::AccountUnavailable,
-            },
+            }),
             Actor::Anonymous,
             Notification::SignInRefused,
         ),
@@ -261,17 +267,17 @@ fn sessionless_steps_and_known_browsers_alert_no_one() {
         user_id: UserId::new(),
         session_id: None,
     };
-    let added = DomainEvent::PasskeyAdded {
+    let added = DomainEvent::Passkey(PasskeyEvent::Added {
         passkey_id: PasskeyId::new(),
-    };
+    });
     assert_eq!(added.notification(&signing_up), None);
     assert_eq!(added.notification(&Actor::Anonymous), None);
-    let known = DomainEvent::SignedIn {
+    let known = DomainEvent::Session(SessionEvent::SignedIn {
         session_id: SessionId::new(),
         method: crate::AuthenticationMethod::Passkey,
         inline: None,
         new_device: false,
-    };
+    });
     assert_eq!(known.notification(&owner()), None);
 }
 

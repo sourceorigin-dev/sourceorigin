@@ -43,7 +43,7 @@ key, and, during a change, an accepted one, which only opens them.
 every key that still has a private key and seals it again under the current
 key, bound to its public key, recording `rewrapped` for each, in one
 transaction: a key that opens under neither changes nothing. A `rewrapped` event
-is payload version 2 of `SigningKeyChanged`, which releases before it read as
+is payload version 2 of `SigningKeyEvent::Changed`, which releases before it read as
 unknown.
 
 The database never sees a private key in the clear. Retiring a key erases its
@@ -80,7 +80,7 @@ the same lock (`signing_keys().lock()`). Before any change, `KeyStore::check`
 makes sure one of its key-encryption keys opens the stored active key, so a
 replica or command with the wrong keys never stores keys nobody can open.
 
-Every change records `SigningKeyChanged`, naming the key and what happened to
+Every change records `SigningKeyEvent::Changed`, naming the key and what happened to
 it. Changes an operator makes, from `auth-service keys` or the dashboard's
 Signing keys page, are recorded as theirs, with their reason. The steps rotation
 takes on its own, including the first key's generation on startup, are recorded

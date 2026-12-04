@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::passkey::VerifiedRecoveryUndo;
-use sourceorigin_common::events::SignInFailure;
+use sourceorigin_common::events::{PasskeyEvent, RecoveryEvent, SessionEvent, SignInFailure};
 
 /// Undoing a recovery in probation, with a passkey from before it and no
 /// session, takes back what whoever used its link could keep: its passkey, every
@@ -55,12 +55,16 @@ async fn undo_takes_back_the_passkey_sessions_grants_and_consents() {
     let grants = tokens.revoke_for_user(scenario.user(), None).await;
     assert_eq!(grants.expect("grants"), 0, "already revoked");
     let events = scenario.events().await;
-    assert!(events.contains(&DomainEvent::PasskeyRemoved {
-        passkey_id: recovered
-    }));
-    assert!(events.contains(&DomainEvent::RecoveryUndone {
-        recovery_id: recovery.id
-    }));
+    assert!(
+        events.contains(&DomainEvent::Passkey(PasskeyEvent::Removed {
+            passkey_id: recovered
+        }))
+    );
+    assert!(
+        events.contains(&DomainEvent::Recovery(RecoveryEvent::Undone {
+            recovery_id: recovery.id
+        }))
+    );
     let signed_in = signed_in.expect("signed in");
     assert_eq!(
         scenario.status(&signed_in).await,
@@ -355,10 +359,10 @@ async fn the_owner_undoes_a_disabled_accounts_recovery() {
     assert!(response.status().is_client_error(), "sign-in refused");
     let cookie = response.headers().get(axum::http::header::SET_COOKIE);
     assert!(cookie.is_none(), "no session");
-    let refused = DomainEvent::SignInFailed {
+    let refused = DomainEvent::Session(SessionEvent::SignInFailed {
         method: AuthenticationMethod::Passkey,
         reason: SignInFailure::AccountUnavailable,
-    };
+    });
     assert!(scenario.events().await.contains(&refused), "recorded");
 
     scenario

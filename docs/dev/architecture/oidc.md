@@ -203,7 +203,7 @@ the metadata advertises can't go unhandled.
    checks its policy, and, for an untrusted client, reads the consent again, so
    a consent withdrawn since the code was issued fails the exchange.
 4. It signs the tokens, with the claims the scopes release, and records
-   `GrantIssued`.
+   `GrantEvent::Issued`.
 
 Tokens are signed with the current key set ([keys](keys.md)). The access token
 (`at+jwt`) is for the request's audience; an ID token is issued when the scopes
@@ -250,7 +250,7 @@ fails on it. What it does depends on the client's kind:
 
 - A **public** client's token rotates: it is consumed, and the response carries
   its replacement in the same family. Presenting a consumed token is a replay:
-  the family is revoked and `GrantRevoked` records `refresh_replay`, so neither
+  the family is revoked and `GrantEvent::Revoked` records `refresh_replay`, so neither
   the thief nor the client refreshes again.
 - A **confidential** client keeps its token, which is useless without the
   client's secret, so its refresh writes nothing.
@@ -343,7 +343,7 @@ Once approved, the poll issues the tokens as a code exchange does: the account
 and the device's session must be active, the client must still allow the grant,
 and an untrusted client must still have the consent. It marks the row redeemed,
 starts the device session's 30 days, which each refresh renews, records the client among the session's
-(`oidc_session_clients`) and `GrantIssued`, and creates a refresh family when
+(`oidc_session_clients`) and `GrantEvent::Issued`, and creates a refresh family when
 the client and scopes allow one. The tokens report the authentication the
 device's session copied from the approving one, which is never `phr` (see
 [sessions](sessions.md#signing-in)).
@@ -351,7 +351,7 @@ device's session copied from the approving one, which is never `phr` (see
 ## Revocation and userinfo
 
 `/oauth/revoke` (RFC 7009) authenticates the client, revokes the family of the
-refresh token it sends if that token is its own, and records `GrantRevoked`
+refresh token it sends if that token is its own, and records `GrantEvent::Revoked`
 (`client_revoked`). When the token's session is a device's that signed in to this
 client with a code, it ends that session too, as a `RelyingPartyLogout`, so the
 device leaves the user's devices list. It locks the account first, as a refresh

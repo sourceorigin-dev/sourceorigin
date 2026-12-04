@@ -14,7 +14,7 @@ use sourceorigin_common::{
     AccountStatus, Personal, TokenId, UserId,
     admin::{Administrator, CreatedInvitation, Invitation, InvitationSent},
     email::NormalizedEmail,
-    events::DomainEvent,
+    events::{AdministratorEvent, DomainEvent, InvitationEvent, SessionEvent},
 };
 use sourceorigin_repository::{DatabaseTransaction, InsertInvitation, InvitationKey};
 
@@ -65,10 +65,10 @@ impl AdminService {
                 email: email.as_ref().map(NormalizedEmail::as_str),
             })
             .await?;
-        let mut events = vec![DomainEvent::InvitationCreated {
+        let mut events = vec![DomainEvent::Invitation(InvitationEvent::Created {
             invitation_id: Some(id),
             expires_at,
-        }];
+        })];
         let sent = match email {
             Some(email) => {
                 events.push(Self::mailed(id, email.clone()));
@@ -128,10 +128,10 @@ impl AdminService {
     /// The event mailing invitation `invitation_id` to `email`, which queues its
     /// email.
     fn mailed(invitation_id: TokenId, email: NormalizedEmail) -> DomainEvent {
-        DomainEvent::InvitationMailed {
+        DomainEvent::Invitation(InvitationEvent::Mailed {
             invitation_id,
             recipient: Personal::Value(email),
-        }
+        })
     }
 
     /// Revokes an unredeemed invitation, for `reason`.
@@ -145,7 +145,7 @@ impl AdminService {
         if !tx.security().revoke_invitation(invitation_id).await? {
             return Err(AdminError::InvitationNotFound);
         }
-        let revoked = DomainEvent::InvitationRevoked { invitation_id };
+        let revoked = DomainEvent::Invitation(InvitationEvent::Revoked { invitation_id });
         Self::finish(tx, operator, &reason, None, vec![revoked]).await
     }
 
@@ -191,7 +191,7 @@ impl AdminService {
         if !tx.administrators().grant(user_id).await? {
             return Err(AdminError::AlreadyAdministrator);
         }
-        let granted = DomainEvent::AdministratorGranted {};
+        let granted = DomainEvent::Administrator(AdministratorEvent::Granted {});
         Self::finish(tx, operator, &reason, Some(user_id), vec![granted]).await
     }
 
@@ -223,10 +223,10 @@ impl AdminService {
             .dashboard()
             .end_of_user(user_id, DashboardSignIn::idle_since())
             .await?;
-        let signed_out = ended
-            .into_iter()
-            .map(|session_id| DomainEvent::DashboardSignedOut { session_id });
-        let events = std::iter::once(DomainEvent::AdministratorRevoked {})
+        let signed_out = ended.into_iter().map(|session_id| {
+            DomainEvent::Session(SessionEvent::DashboardSignedOut { session_id })
+        });
+        let events = std::iter::once(DomainEvent::Administrator(AdministratorEvent::Revoked {}))
             .chain(signed_out)
             .collect();
         Self::finish(tx, operator, &reason, Some(user_id), events).await

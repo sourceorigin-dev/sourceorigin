@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use sourceorigin_common::{
     PasskeyId, TokenId,
     clients::{ClientKind, ClientOwner},
-    events::{EventContext, JobName},
+    events::{AccountEvent, AdministratorEvent, EventContext, JobName, PasskeyEvent, SessionEvent},
 };
 use sourceorigin_repository::{RefreshRedemption, RefreshRedemptionError};
 
@@ -118,16 +118,18 @@ async fn pages_hold_only_the_callers_entries() {
     let harness = Harness::new().await;
     let alice = Browser::new_account(&harness.database).await;
     let bob = Browser::new_account(&harness.database).await;
-    let renamed = || DomainEvent::PasskeyRenamed {
-        passkey_id: PasskeyId::new(),
+    let renamed = || {
+        DomainEvent::Passkey(PasskeyEvent::Renamed {
+            passkey_id: PasskeyId::new(),
+        })
     };
     let events = (0..60)
         .flat_map(|_| {
             [
                 renamed(),
-                DomainEvent::PasskeyConfirmed {
+                DomainEvent::Passkey(PasskeyEvent::Confirmed {
                     session_id: alice.session_id,
-                },
+                }),
             ]
         })
         .collect();
@@ -140,8 +142,8 @@ async fn pages_hold_only_the_callers_entries() {
                 session_id: bob.session_id,
             },
             vec![
-                DomainEvent::AccountViewed {},
-                DomainEvent::AccountEnabled {},
+                DomainEvent::Account(AccountEvent::Viewed {}),
+                DomainEvent::Account(AccountEvent::Enabled {}),
             ],
         )
         .await;
@@ -152,7 +154,7 @@ async fn pages_hold_only_the_callers_entries() {
                 os_user: "operator".into(),
                 host: "host".into(),
             },
-            vec![DomainEvent::AdministratorGranted {}],
+            vec![DomainEvent::Administrator(AdministratorEvent::Granted {})],
         )
         .await;
     harness
@@ -251,12 +253,12 @@ async fn events_a_newer_release_wrote_are_hidden() {
 async fn pages_stop_reading_after_a_bound() {
     let harness = Harness::new().await;
     let alice = Browser::new_account(&harness.database).await;
-    let renamed = DomainEvent::PasskeyRenamed {
+    let renamed = DomainEvent::Passkey(PasskeyEvent::Renamed {
         passkey_id: PasskeyId::new(),
-    };
-    let confirmed = DomainEvent::PasskeyConfirmed {
+    });
+    let confirmed = DomainEvent::Passkey(PasskeyEvent::Confirmed {
         session_id: alice.session_id,
-    };
+    });
     let hidden = MAX_BATCHES * usize::from(PAGE_SIZE) + 1;
     harness
         .record(&alice, user(&alice), vec![renamed.clone()])
@@ -290,7 +292,7 @@ async fn reporting_ends_other_sessions_and_every_grant() {
             Actor::System {
                 job: JobName::Cleanup,
             },
-            vec![DomainEvent::AccountEnabled {}],
+            vec![DomainEvent::Account(AccountEvent::Enabled {})],
         )
         .await;
     let system = harness.latest(&alice).await;
@@ -298,7 +300,7 @@ async fn reporting_ends_other_sessions_and_every_grant() {
         .record(
             &alice,
             user(&intruder),
-            vec![DomainEvent::PasskeyAdded { passkey_id }],
+            vec![DomainEvent::Passkey(PasskeyEvent::Added { passkey_id })],
         )
         .await;
     let added = harness.latest(&alice).await;
@@ -369,14 +371,14 @@ async fn reporting_ends_other_sessions_and_every_grant() {
         [
             (
                 user(&alice),
-                DomainEvent::SessionRevoked {
+                DomainEvent::Session(SessionEvent::Revoked {
                     session_id: intruder.session_id,
                     reason: RevocationReason::CompromiseReported,
-                }
+                })
             ),
             (
                 user(&alice),
-                DomainEvent::CompromiseReported { event_id: added }
+                DomainEvent::Account(AccountEvent::CompromiseReported { event_id: added })
             ),
         ]
     );

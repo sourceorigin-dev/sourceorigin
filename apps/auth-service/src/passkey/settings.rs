@@ -6,7 +6,7 @@ use crate::account::{AccountError, AccountService, Authorized, Owner, Subject, V
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use sourceorigin_common::{
     PasskeyId,
-    events::{DomainEvent, RevocationReason},
+    events::{DomainEvent, PasskeyEvent, RevocationReason},
     protocol::api,
 };
 use webauthn_rs::prelude::*;
@@ -92,7 +92,7 @@ impl AccountService {
         tx.record(
             &subject.context(),
             Some(subject.user()),
-            DomainEvent::PasskeyRenamed { passkey_id: id },
+            DomainEvent::Passkey(PasskeyEvent::Renamed { passkey_id: id }),
         )
         .await?;
         subject.commit(tx).await
@@ -117,7 +117,7 @@ impl AccountService {
         tx.record(
             &context,
             Some(subject.user()),
-            DomainEvent::PasskeyRemoved { passkey_id: id },
+            DomainEvent::Passkey(PasskeyEvent::Removed { passkey_id: id }),
         )
         .await?;
         tx.revoke_sessions(

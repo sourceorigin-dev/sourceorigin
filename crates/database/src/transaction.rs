@@ -10,7 +10,7 @@ use crate::{
 };
 use sourceorigin_common::{
     EventId, UserId,
-    events::{Actor, DomainEvent, EventContext, HistoryActor},
+    events::{Actor, DomainEvent, EventContext, HistoryActor, MessagingEvent},
     notifications::{Audience, Notification},
 };
 use sqlx::{Postgres, Transaction};
@@ -76,7 +76,7 @@ impl<'a> DatabaseTransaction<'a> {
     }
 
     /// Records that `context`'s administrator or operator sent the account
-    /// `user_id` a message, [`DomainEvent::MessageSent`], as [`Self::record`]
+    /// `user_id` a message, [`MessagingEvent::MessageSent`], as [`Self::record`]
     /// does, and gives the account the message, `title` and `text`, as a
     /// notification, emailed as every other. The event, which the audit chain
     /// keeps, holds no text: the notification and its queued email hold the
@@ -97,7 +97,7 @@ impl<'a> DatabaseTransaction<'a> {
         self.write::<Registered>(
             context,
             Some(user_id),
-            DomainEvent::MessageSent {},
+            DomainEvent::Messaging(MessagingEvent::MessageSent {}),
             Some(message),
         )
         .await

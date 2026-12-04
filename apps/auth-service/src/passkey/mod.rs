@@ -17,7 +17,7 @@ use axum::{
 use sourceorigin_common::{
     PasskeyId, UserId,
     config::Origin,
-    events::{DomainEvent, EventContext},
+    events::{DomainEvent, EventContext, PasskeyEvent},
 };
 use sourceorigin_repository::{
     Database, DatabaseError, DatabaseTransaction, InsertPasskey, InvitationKey, OpenInvitation,
@@ -221,7 +221,7 @@ impl PasskeyApplication {
         tx.record(
             context,
             Some(user_id),
-            DomainEvent::PasskeyAdded { passkey_id },
+            DomainEvent::Passkey(PasskeyEvent::Added { passkey_id }),
         )
         .await?;
         Ok(passkey_id)

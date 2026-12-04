@@ -5,7 +5,7 @@ use crate::{
     ClientRegistry,
     tests::{operator, reason, replace},
 };
-use sourceorigin_common::clients::RedirectUris;
+use sourceorigin_common::{clients::RedirectUris, events::GrantEvent};
 
 /// Suspending an app while one of its codes is exchanged issues nothing: the
 /// exchange checks the app under its share lock, so it waits for the suspension
@@ -37,7 +37,7 @@ async fn suspending_an_app_during_an_exchange_issues_nothing() {
     assert!(
         !events
             .iter()
-            .any(|event| matches!(event, DomainEvent::GrantIssued { .. })),
+            .any(|event| matches!(event, DomainEvent::Grant(GrantEvent::Issued { .. }))),
         "{events:?}"
     );
 }
@@ -88,9 +88,10 @@ async fn pending_requests_follow_their_apps_registration() {
         }
         let events = flow.events().await;
         assert!(
-            !events
-                .iter()
-                .any(|event| matches!(event, DomainEvent::ConsentGranted { .. })),
+            !events.iter().any(|event| matches!(
+                event,
+                DomainEvent::Grant(GrantEvent::ConsentGranted { .. })
+            )),
             "{name}: {events:?}"
         );
     }

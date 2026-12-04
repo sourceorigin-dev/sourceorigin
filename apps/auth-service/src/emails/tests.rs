@@ -12,7 +12,7 @@ use axum::{
     response::Response,
 };
 use serde_json::{Value, json};
-use sourceorigin_common::{AccountStatus, AuthenticationMethod};
+use sourceorigin_common::{AccountStatus, AuthenticationMethod, events::EmailEvent};
 use sourceorigin_repository::DeliverySummary;
 use std::net::{IpAddr, Ipv6Addr};
 
@@ -366,7 +366,9 @@ async fn verification_checks_the_signed_in_account() {
         .remove(0);
     assert_eq!(
         verified.event.known(),
-        Some(&DomainEvent::EmailVerified { email_id: second })
+        Some(&DomainEvent::Email(EmailEvent::Verified {
+            email_id: second
+        }))
     );
     assert!(
         matches!(verified.actor.known(), Some(&Actor::User { user_id, .. }) if user_id == owner.user_id),

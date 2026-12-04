@@ -49,7 +49,7 @@ not schedule another administrator's deletion; the CLI may.
 
 1. sets the status to `deleting` and inserts the `account_deletions` row;
 2. cancels any recovery whose link was not used, as disabling does;
-3. records `AccountDeletionScheduled`, which notifies the owner
+3. records `AccountEvent::DeletionScheduled`, which notifies the owner
    ([notifications](notifications.md));
 4. ends every session and refresh grant (`Session::end_all`), which queues the
    back-channel logout tokens of their apps ([sessions](sessions.md#expiry-and-revocation)).
@@ -70,7 +70,7 @@ passkey in probation gets no offer.
 
 `AccountService::restore` reads the offer again under the account lock, so it
 restores at most once, sets the account back to `active`, records
-`AccountRestored`, and signs the browser in with the offer's passkey, as its
+`AccountEvent::Restored`, and signs the browser in with the offer's passkey, as its
 sign-in would have. A stolen session cannot restore anything: only a passkey
 sign-in in the last five minutes makes an offer. The account kept its verified
 addresses while `deleting`, so restoring never collides with another account.
@@ -99,7 +99,7 @@ been restored meanwhile.
    (`AccountDeletionRepository::purge`). Its handles lose their owner, which releases
    them: cleanup deletes them a year later, when anyone may claim them, unless
    an operator releases one sooner (`handle release`);
-4. records `AccountPurged`, once the account is gone, so the purge's own
+4. records `AccountEvent::Purged`, once the account is gone, so the purge's own
    request data is not stored.
 
 The purge erases event personal data last, on purpose: a request that stored
@@ -123,7 +123,7 @@ accounts that failed 3 times in a row as a `job_counts`
 `AccountService::export` builds the owner's download, one JSON document
 (`AccountExport` in `src/deletion/export`, `"format": "sourceorigin.account-export"`,
 versioned). It needs the owner's passkey confirmation from the last five minutes,
-checked under the account lock, where `AccountExported` is recorded before
+checked under the account lock, where `AccountEvent::Exported` is recorded before
 anything is read. The document is then read from one snapshot
 (`Database::begin_snapshot`), so its parts agree with each other.
 

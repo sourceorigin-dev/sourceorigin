@@ -54,7 +54,7 @@ impl Channel for BackchannelLogout {
         _: &[Notified],
         tx: &mut DatabaseTransaction<'_>,
     ) -> Result<Vec<NewDelivery<Self>>, DatabaseError> {
-        let DomainEvent::SessionRevoked { session_id, .. } = event else {
+        let DomainEvent::Session(SessionEvent::Revoked { session_id, .. }) = event else {
             return Ok(Vec::new());
         };
         // Read the clients and their logout URIs through a repository method,

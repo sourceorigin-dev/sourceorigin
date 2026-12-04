@@ -2,29 +2,29 @@
 use super::*;
 use sourceorigin_common::{
     AuthenticationMethod, SessionId,
-    events::{DomainEvent, SignInFailure},
+    events::{DomainEvent, GrantEvent, SessionEvent, SignInFailure},
 };
 
 /// The kinds counted are the tags the events are stored under.
 #[test]
 fn the_counted_kinds_are_the_stored_tags() {
-    let failed = DomainEvent::SignInFailed {
+    let failed = DomainEvent::Session(SessionEvent::SignInFailed {
         method: AuthenticationMethod::Passkey,
         reason: SignInFailure::InvalidCredential,
-    };
+    });
     assert_eq!(failed.kind(), Kinds::FAILED);
-    let signed_in = DomainEvent::SignedIn {
+    let signed_in = DomainEvent::Session(SessionEvent::SignedIn {
         session_id: SessionId::new(),
         method: AuthenticationMethod::Passkey,
         inline: None,
         new_device: false,
-    };
+    });
     assert_eq!(signed_in.kind(), Kinds::SIGNED_IN);
-    let grant = DomainEvent::GrantIssued {
+    let grant = DomainEvent::Grant(GrantEvent::Issued {
         client_id: "notes".parse().expect("client ID"),
         family_id: None,
         scopes: Vec::new(),
-    };
+    });
     assert_eq!(grant.kind(), Kinds::GRANT);
 }
 

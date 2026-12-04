@@ -813,7 +813,7 @@ pub struct AnnouncementEmails {
 }
 
 /// The result of verifying the audit chain, as `auth-service audit verify` prints
-/// it and the audit log records it, as `DomainEvent::AuditChainVerified`, for
+/// it and the audit log records it, as `AuditEvent::ChainVerified`, for
 /// the dashboard's audit page to show. Verification stops at the first problem.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AuditVerification {

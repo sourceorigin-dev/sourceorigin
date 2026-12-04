@@ -1,7 +1,7 @@
 //! Drafting, editing and sending announcements.
 
 use super::*;
-use sourceorigin_common::{AnnouncementId, EmailId};
+use sourceorigin_common::{AnnouncementId, EmailId, events::MessagingEvent};
 use sourceorigin_repository::{EventFilter, InsertVerifiedEmail};
 
 /// An announcement's draft to `recipients`.
@@ -135,11 +135,11 @@ async fn announcements_change_until_a_confirmed_administrator_sends_them() {
         .iter()
         .find(|stored| {
             stored.event.known()
-                == Some(&DomainEvent::AnnouncementSent {
+                == Some(&DomainEvent::Messaging(MessagingEvent::AnnouncementSent {
                     announcement_id: id,
                     recipients: 2,
                     essential: false,
-                })
+                }))
         })
         .expect("recorded");
     assert_eq!(recorded.actor.known(), Some(&administrator.reading().actor));

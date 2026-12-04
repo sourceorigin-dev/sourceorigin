@@ -6,7 +6,7 @@ use crate::admin::{AdminError, AnnouncementDraft, AnnouncementRecipients, Operat
 use sourceorigin_common::{
     AnnouncementId, UserId,
     admin::{Announcement, AnnouncementDetail},
-    events::DomainEvent,
+    events::{DomainEvent, MessagingEvent},
 };
 use sourceorigin_repository::{DraftedAnnouncement, Recipients};
 
@@ -124,11 +124,11 @@ impl AdminService {
             tx.rollback().await?;
             return Err(self.unchangeable(id).await);
         };
-        let event = DomainEvent::AnnouncementSent {
+        let event = DomainEvent::Messaging(MessagingEvent::AnnouncementSent {
             announcement_id: id,
             recipients: sent.recipients,
             essential: sent.essential,
-        };
+        });
         Self::finish(tx, operator, &Reason::see_message(), None, vec![event]).await?;
         Ok(sent.recipients)
     }

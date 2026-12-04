@@ -369,8 +369,8 @@ such function others may execute.
 
 ## Domain events
 
-`sourceorigin_common::events` defines `DomainEvent`, one variant per account or security
-change, and `Actor`, the one type every feature uses to say who caused it: a user,
+`sourceorigin_common::events` defines `DomainEvent`, one variant per group of account
+or security changes, such as `DomainEvent::Session(SessionEvent::Revoked { .. })`, and `Actor`, the one type every feature uses to say who caused it: a user,
 an administrator, an operator at the CLI (who they named themselves and the host
 name), a client, a
 background job, or an anonymous browser. Handlers record an event with
@@ -379,7 +379,7 @@ rolled-back change leaves no event. `record` also creates the outbound deliverie
 the event causes, in the same transaction; see [the delivery queue](delivery-queue.md). Failed sign-ins change nothing, so they record
 theirs in a short transaction of their own. Sessions end early only through
 `DatabaseTransaction::revoke_sessions`, which revokes them with their refresh
-families and records one `SessionRevoked` per session, whose fan-out queues the
+families and records one `SessionEvent::Revoked` per session, whose fan-out queues the
 back-channel logout tokens of the clients that received tokens from it
 (`oidc_session_clients`, which a trigger fills whenever any release redeems a
 code). The repository method underneath is private to the crate,
@@ -390,7 +390,9 @@ Variants hold only typed IDs, enums, scopes, timestamps and counts, so a secret,
 token, `WebAuthn` state or raw header cannot end up in one. Anything that identifies
 a person outside auth is wrapped in `Personal<T>`, which any `sourceorigin-common` type
 can use; storage decides how to keep it apart. Adding a variant is a
-compile-time change that every `match` must handle.
+compile-time change that every `match` must handle. An event is stored as if
+there were no groups, under the name in its `#[serde(rename = "…")]`:
+`{"kind": "session_revoked", "data": {…}}`.
 
 Event readers tolerate events they do not know, so adding a variant is safe during a
 rolling deploy or a rollback, when the previous release reads what the next one
@@ -406,10 +408,10 @@ change an older release could not decode, such as a new variant of an enum insid
 payload or a renamed field, must be written with a new version of that kind only.
 `DomainEvent::version` decides it per event: every kind starts at
 `DomainEvent::FIRST_VERSION`, and only the events that use the change get the next
-version, so an older release still reads the others. `SessionRevoked` with
+version, so an older release still reads the others. `SessionEvent::Revoked` with
 `RevocationReason::UserRevoked` is version 2, with `RevocationReason::SignOutLink`
 version 3, with `RevocationReason::Operator` version 4, and every other
-`SessionRevoked` version 1. A release reads an event as known only if it decodes to an event
+`SessionEvent::Revoked` version 1. A release reads an event as known only if it decodes to an event
 whose `version()` is the stored one, so a version it does not write reads as
 unknown. Adding a field is not one, since older releases ignore fields they do not
 know, but the field must be an `Option` or `#[serde(default)]`, so that the new
@@ -492,7 +494,7 @@ the account's session list showed.
 It revokes the refresh token families issued from the revoked sessions in a
 second statement of the same transaction, whose snapshot also sees a family a
 concurrent code exchange committed while the first one waited, and returns the revoked IDs, so the caller records one
-`SessionRevoked` per session.
+`SessionEvent::Revoked` per session.
 
 A session records the coarse browser and platform it signed in with in
 `user_agent_family` (`firefox/linux`), never the raw header, and the IP it signed
@@ -628,7 +630,7 @@ notifications by cascade.
 An alert is a condition that needs an administrator's attention, such as a
 broken audit chain. Unlike a notification, it concerns no account. Auth's
 `Alerts` says, in a transaction, that a condition holds (`raise`) or no longer
-does (`clear`), and records `AlertRaised` and `AlertCleared` events beside the
+does (`clear`), and records `AlertEvent::Raised` and `AlertEvent::Cleared` events beside the
 change. `alerts` keeps at most one current alert of each kind, the one not
 cleared yet, under a unique index on its kind. `alerts().current` takes
 `LockKey::Alerts` for the transaction, so whatever changes alerts next waits,
@@ -637,7 +639,7 @@ only marks it seen again (`seen_at`). Raising anything else clears it first.
 Administrators post updates on a current alert (`alert_updates`): a status and
 the administrator or operator as its author, an event's actor. `acknowledge`
 locks the alert, if it is still current, and acknowledges it (`acknowledged_at`)
-on its first update. The update is recorded as `AlertUpdated`, and its row names
+on its first update. The update is recorded as `AlertEvent::Updated`, and its row names
 that event (`event_id`), whose reason holds the update's note: the
 note is personal data, deleted with the event's after 90 days or when its
 author's account is purged. An acknowledged alert stays current, so finding the

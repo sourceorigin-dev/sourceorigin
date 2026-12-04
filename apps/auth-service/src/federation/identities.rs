@@ -8,7 +8,7 @@ use crate::security::BrowserCookie;
 use axum::http::HeaderMap;
 use sourceorigin_common::{
     Personal, TokenId, UserId,
-    events::{DomainEvent, EventContext, RevocationReason},
+    events::{DomainEvent, EventContext, IdentityEvent, RevocationReason},
     protocol::api::Identity,
 };
 use sourceorigin_repository::{
@@ -83,10 +83,10 @@ impl FederationApplication {
 
     /// The event recording that `pending`'s identity was linked.
     fn linked(pending: &PendingFederation) -> DomainEvent {
-        DomainEvent::IdentityLinked {
+        DomainEvent::Identity(IdentityEvent::Linked {
             provider: pending.provider,
             subject: Personal::Value(pending.subject.clone()),
-        }
+        })
     }
 
     /// Builds a new link from already verified, browser-bound provider evidence.
@@ -246,7 +246,7 @@ impl AccountService {
         tx.record(
             &context,
             Some(subject.user()),
-            DomainEvent::IdentityUnlinked { provider },
+            DomainEvent::Identity(IdentityEvent::Unlinked { provider }),
         )
         .await?;
         tx.revoke_sessions(

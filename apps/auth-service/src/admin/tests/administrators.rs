@@ -3,6 +3,7 @@
 use super::*;
 use crate::deletion::DeletionError;
 use crate::tests::{recovery_links, recovery_reason};
+use sourceorigin_common::events::AdministratorEvent;
 
 /// Administrator accounts are out of the dashboard's reach until their rights
 /// are revoked, and nobody grants or revokes their own rights there. A
@@ -54,8 +55,8 @@ async fn administrators_are_protected_until_revoked() {
     assert_eq!(
         harness.events(other.user_id).await[2..4],
         [
-            DomainEvent::AdministratorRevoked {},
-            DomainEvent::AdministratorGranted {},
+            DomainEvent::Administrator(AdministratorEvent::Revoked {}),
+            DomainEvent::Administrator(AdministratorEvent::Granted {}),
         ][..]
     );
 }

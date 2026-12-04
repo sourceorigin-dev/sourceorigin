@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::oidc::device::UserCode;
-use sourceorigin_common::clients::GrantTypes;
+use sourceorigin_common::{clients::GrantTypes, events::GrantEvent};
 use sourceorigin_repository::SessionScope;
 use std::net::IpAddr;
 
@@ -181,10 +181,10 @@ async fn a_device_signs_in_once_its_user_approves() {
     );
     let events = flow.events().await;
     assert!(
-        events.contains(&DomainEvent::DeviceAuthorized {
+        events.contains(&DomainEvent::Grant(GrantEvent::DeviceAuthorized {
             client_id: flow.client.id.clone(),
             session_id: device.id,
-        }),
+        })),
         "{events:?}"
     );
     let again = flow.device_page(user_code, Some("approve")).await;
@@ -502,7 +502,7 @@ async fn reporting_a_device_approval_withdraws_its_consent() {
         .find(|stored| {
             matches!(
                 stored.event.known(),
-                Some(DomainEvent::DeviceAuthorized { .. })
+                Some(DomainEvent::Grant(GrantEvent::DeviceAuthorized { .. }))
             )
         })
         .expect("the approval's entry");

@@ -20,7 +20,9 @@ use sourceorigin_common::admin::{
 };
 use sourceorigin_common::{
     AccountStatus, ClientId, ErrorChain, Handle, PasskeyId, PictureId, RecoveryId, SessionId,
-    UserId, events::DomainEvent, notifications::NotificationPreference,
+    UserId,
+    events::{AccountEvent, DomainEvent},
+    notifications::NotificationPreference,
 };
 use sourceorigin_repository::{
     AnnouncementRecord, DatabaseError, DatabaseTransaction, EventFilter, IdentityRecord,
@@ -58,7 +60,7 @@ const STREAMS: usize = 2;
 static STREAMING: Semaphore = Semaphore::const_new(STREAMS);
 /// The kind of the events left out: an administrator's views of the account,
 /// which its history hides too, since a read may be a confidential inquiry.
-const VIEWS: &str = DomainEvent::AccountViewed {}.kind();
+const VIEWS: &str = DomainEvent::Account(AccountEvent::Viewed {}).kind();
 
 /// Everything auth stores about an account, read from one snapshot and streamed
 /// as one document: `{"format": "sourceorigin.account-export", "version": 7, …,

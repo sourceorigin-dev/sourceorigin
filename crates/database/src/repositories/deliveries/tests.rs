@@ -8,7 +8,7 @@ use crate::{
 };
 use sourceorigin_common::{
     AuthenticationMethod,
-    events::{Actor, EventContext, RequestOrigin, RevocationReason},
+    events::{Actor, EventContext, IdentityEvent, RequestOrigin, RevocationReason},
 };
 use sqlx::PgPool;
 use std::collections::HashSet;
@@ -163,9 +163,9 @@ async fn deliveries_commit_with_their_event() {
             origin: RequestOrigin::default(),
             reason: None,
         };
-        let event = DomainEvent::IdentityUnlinked {
+        let event = DomainEvent::Identity(IdentityEvent::Unlinked {
             provider: sourceorigin_common::Provider::GitHub,
-        };
+        });
         tx.record_to::<(Recorder, ())>(&context, Some(user), event)
             .await
             .expect("record");
