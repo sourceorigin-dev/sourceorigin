@@ -14,7 +14,8 @@
 //! - `admin`: the views of administration.
 //! - `client-spans`: `SendTraced`, a client span around each `reqwest` request.
 //!   With it, every rustls client in the build on the default aws-lc-rs
-//!   provider offers the hybrid post-quantum key exchange `X25519MLKEM768` first.
+//!   provider offers the hybrid post-quantum key exchange `X25519MLKEM768` first
+//!   over TLS 1.3.
 //! - `config`: environment variables, validated origins and secret references.
 //! - `email`: email address normalization.
 //! - `events`: the domain events auth records, the notifications they give

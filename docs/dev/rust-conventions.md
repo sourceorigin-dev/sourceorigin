@@ -97,8 +97,8 @@ randomness, hashes, token signature checks and cookie sealing.
 
 The workspace has one cryptographic library, `aws-lc-rs`: the crypto crate
 builds on it, and it is rustls's provider for every TLS client (reqwest, SQLx
-and lettre). Those clients offer the hybrid post-quantum key exchange
-`X25519MLKEM768` first: `sourceorigin-common`'s `client-spans` feature turns on
+and lettre). Over TLS 1.3, those clients offer the hybrid post-quantum key
+exchange `X25519MLKEM768` first: `sourceorigin-common`'s `client-spans` feature turns on
 rustls's `prefer-post-quantum`, which a test of that crate checks. Don't add
 another library, such as `ring`, `openssl`, `sha2` or `rand`.
 OpenSSL is in the tree only because webauthn-rs needs it, and auth-service names

@@ -13,7 +13,7 @@ depends on this crate and re-exports what an app needs from it.
 With no features, the crate is what the SDKs build on; the Rust SDK adds
 `client-spans`, for a span around each request it sends; with it, every rustls
 client in the build on the default aws-lc-rs provider offers the hybrid
-post-quantum key exchange `X25519MLKEM768` first. The others are for
+post-quantum key exchange `X25519MLKEM768` first over TLS 1.3. The others are for
 SourceOrigin's own servers, and compile nothing unless enabled: `server`,
 `admin`, `config`, `email`, `events`, `similarity` and `sqlx`. `server` holds
 what auth and sourceorigin.dev share beyond the SDKs: client registrations
