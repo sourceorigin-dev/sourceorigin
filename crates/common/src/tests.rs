@@ -680,7 +680,7 @@ fn only_public_addresses_are_public() {
 }
 
 /// The default provider lists the hybrid post-quantum key exchange first, so a
-/// fresh TLS 1.3 ClientHello prefers it and sends its key share first.
+/// fresh TLS 1.3 `ClientHello` prefers it and sends its key share first.
 #[cfg(feature = "client-spans")]
 #[test]
 fn tls_clients_offer_the_hybrid_key_exchange_first() {
