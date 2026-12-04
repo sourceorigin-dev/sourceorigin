@@ -97,7 +97,6 @@ impl AccountNav<'_> {
             trail: Section::Developers.label().into(),
             terms: "developer console oidc oauth clients applications".into(),
             href: self.developers.into(),
-            confirms: false,
         });
         found.push(Destination::spot(
             "Your apps",
@@ -106,7 +105,6 @@ impl AccountNav<'_> {
             Spot::action(
                 "Register an app",
                 "new app create client oauth oidc application",
-                false,
             ),
         ));
         found.extend(self.apps.iter().flat_map(AppLink::destinations));
@@ -117,7 +115,6 @@ impl AccountNav<'_> {
             trail: "Admin".into(),
             terms: "administrator administration operators".into(),
             href: href.into(),
-            confirms: false,
         }));
         found
     }

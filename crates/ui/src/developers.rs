@@ -210,7 +210,6 @@ impl AppLink<'_> {
             trail: self.client.id.as_str().into(),
             terms: "app client overview".into(),
             href: self.page.as_str().into(),
-            confirms: false,
         };
         let insights = Spot::setting(
             AppTab::Insights.label(),

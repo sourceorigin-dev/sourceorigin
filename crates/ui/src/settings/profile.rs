@@ -275,7 +275,7 @@ async fn edit_button<'a>(
 ) -> Result<impl View> {
     Ok(view! {
         if let Some(change) = change {
-            <a data-confirm-first="" class="button icon-button tip-end" href=(change) aria-label=(name) data-tip=(name)>
+            <a class="button icon-button tip-end" href=(change) aria-label=(name) data-tip=(name)>
                 icon(kind: Icon::Pencil)
             </a>
         } else {

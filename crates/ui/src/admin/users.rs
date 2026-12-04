@@ -112,7 +112,6 @@ impl<'a> From<&'a UserRow<'a>> for Destination<'a> {
             trail: row.user.display_name.as_str().into(),
             terms: row.user.id.to_string().into(),
             href: row.href.as_str().into(),
-            confirms: false,
         }
     }
 }
@@ -175,7 +174,7 @@ pub async fn user_search<'a>(
             lead: (!q.is_empty()).then(|| format!("Matching “{q}”")),
             actions: view! {
                 navigation(label: "Accounts listed", class: "segmented", links: filters, current: filter)
-                <a data-confirm-first="" class="button secondary" href=(invite)>"Invite someone"</a>
+                <a class="button secondary" href=(invite)>"Invite someone"</a>
             },
         )
         <section class="card">
@@ -284,11 +283,6 @@ impl AccountView<'_> {
         }
     }
 
-    /// What the passkey dialog calls the account: its handle, then its ID.
-    fn named(&self) -> String {
-        format!("{} ({})", self.detail.user.handle, self.detail.user.id)
-    }
-
     /// Whether a recovery may start: the account is active, and none is in
     /// probation. A link not yet used is replaced by a new one.
     fn recoverable(&self) -> bool {
@@ -355,7 +349,6 @@ pub async fn user_page<'a>(
     refusal: Option<&'a str>,
 ) -> Result<impl View> {
     let detail = account.detail;
-    let named = account.named();
     let audience = match pages {
         Ok(_) => Audience::Administrator {
             reason: rows.reason.as_str(),
@@ -375,7 +368,7 @@ pub async fn user_page<'a>(
     Ok(view! {
         part(account_head(account: account))
         alert_notice(message: refusal.filter(|_| !in_profile))
-        part(account_actions(account: account, pages: pages, rights: rights, message: links.message, named: named.as_str()))
+        part(account_actions(account: account, pages: pages, rights: rights, message: links.message))
         columns(
             first: view! {
                 part(
@@ -410,7 +403,7 @@ pub async fn user_page<'a>(
                 recovery: account.recovery,
             )
         )
-        part(session_list(sessions: account.sessions, revoke: pages.ok().map(|pages| pages.revoke_sessions), account: named.as_str(), handle: detail.user.handle.as_str()))
+        part(session_list(sessions: account.sessions, revoke: pages.ok().map(|pages| pages.revoke_sessions)))
         columns(
             first: view! { known_devices(known: &detail.known_devices) },
             connected_apps(page: links.apps, rows: account.apps, state: &rows.apps, audience: audience)
@@ -530,7 +523,7 @@ async fn account_head<'a>(
 /// recovery, or undoing the one in progress, while each applies; granting or
 /// revoking its administrator `rights`; and, at the end, disabling, deleting,
 /// enabling or restoring it, by its status. Without `pages`, the row says why
-/// nothing changes the account. The passkey dialog names the account as `named`.
+/// nothing changes the account.
 #[component]
 async fn account_actions<'a>(
     /// The account.
@@ -541,10 +534,7 @@ async fn account_actions<'a>(
     rights: Rights<'a>,
     /// Where a message is sent to it.
     message: &'a str,
-    /// What the account is called in the dialogs.
-    named: &'a str,
 ) -> Result<impl View> {
-    let target = Some(named);
     Ok(view! {
         <section class="card toolbar" aria-label="Actions">
             <a class="button secondary small" href=(message)>icon(kind: Icon::Send) "Send a message"</a>
@@ -553,20 +543,20 @@ async fn account_actions<'a>(
                     <span class="divider"></span>
                 }
                 if account.recoverable() {
-                    <a data-confirm-first="" data-confirming=(Change::Recover.confirming(target)) class="button secondary small" href=(pages.recover)>(Change::Recover.label())</a>
+                    <a class="button secondary small" href=(pages.recover)>(Change::Recover.label())</a>
                 }
                 if account.recovery.is_some() {
-                    <a data-confirm-first="" data-confirming=(Change::UndoRecovery.confirming(target)) class="button secondary small" href=(pages.undo_recovery)>(Change::UndoRecovery.label())</a>
+                    <a class="button secondary small" href=(pages.undo_recovery)>(Change::UndoRecovery.label())</a>
                 }
             }
             match rights {
                 Rights::Grant(grant) => {
                     <span class="divider"></span>
-                    confirm(action: grant, change: Change::GrantAdministrator, target: target)
+                    confirm(action: grant, change: Change::GrantAdministrator)
                 },
                 Rights::Revoke(revoke) => {
                     <span class="divider"></span>
-                    confirm(action: revoke, change: Change::RevokeAdministrator, target: target)
+                    confirm(action: revoke, change: Change::RevokeAdministrator)
                 },
                 Rights::Refused(reason) => {
                     <span class="divider"></span>
@@ -579,14 +569,14 @@ async fn account_actions<'a>(
                     <span class="end">
                         match account.detail.user.status {
                             AccountStatus::Active => {
-                                confirm(action: pages.status, change: Change::Disable, target: target)
-                                confirm(action: pages.delete, change: Change::Delete, target: target)
+                                confirm(action: pages.status, change: Change::Disable)
+                                confirm(action: pages.delete, change: Change::Delete)
                             },
                             AccountStatus::Disabled => {
-                                confirm(action: pages.status, change: Change::Enable, target: target)
+                                confirm(action: pages.status, change: Change::Enable)
                             },
                             AccountStatus::Deleting => {
-                                confirm(action: pages.status, change: Change::Restore, target: target)
+                                confirm(action: pages.status, change: Change::Restore)
                             },
                         }
                     </span>
@@ -600,26 +590,20 @@ async fn account_actions<'a>(
 }
 
 /// An account's `sessions`, each with the change ending it, and the one ending
-/// them all, `revoke`, unless nothing changes the account. The passkey dialog
-/// names the `account` when ending them all, and each session by the account's
-/// `handle`.
+/// them all, `revoke`, unless nothing changes the account.
 #[component]
 async fn session_list<'a>(
     /// The account's sessions.
     sessions: &'a [SessionRow<'a>],
     /// Ending them all, if the account can be changed.
     revoke: Option<&'a Action>,
-    /// The account's ID, for the passkey dialog.
-    account: &'a str,
-    /// The account's handle, for the passkey dialog.
-    handle: &'a str,
 ) -> Result<impl View> {
     Ok(view! {
         <section class="card">
             <header>
                 <h2>"Sessions " <span class="count">(sessions.len().to_string())</span></h2>
                 if let Some(revoke) = revoke.filter(|_| !sessions.is_empty()) {
-                    confirm(action: revoke, change: Change::RevokeSessions, target: account)
+                    confirm(action: revoke, change: Change::RevokeSessions)
                 }
             </header>
             data_table(
@@ -642,8 +626,7 @@ async fn session_list<'a>(
                         <td>moment(at: row.session.expires_at)</td>
                         <td class="right">
                             if let Some(revoke) = &row.revoke {
-                                let session = format!("{handle}, session ({})", row.session.id);
-                                confirm(action: revoke, change: Change::RevokeSession, target: session.as_str())
+                                confirm(action: revoke, change: Change::RevokeSession)
                             }
                         </td>
                     </tr>
@@ -690,13 +673,11 @@ pub async fn message_page<'a>(
     refusal: Option<&'a str>,
 ) -> Result<impl View> {
     let change = Change::Message;
-    let named = target.map(Target::text);
-    let confirming = change.confirming(named.as_deref());
     Ok(view! {
         page_head(title: change.title(), lead: format!("To @{handle}. {}", change.description()))
         alert_notice(message: refusal)
         <section class="card">
-            <form class="stack" method="post" data-submit-once="" data-unconfirmed="" data-confirming=(confirming.as_str())>
+            <form class="stack" method="post" data-submit-once="">
                 match preview {
                     None => {
                         message_fields(subject: form.subject.as_str(), body: form.body.as_str(), autofocus: true)
@@ -729,7 +710,7 @@ pub async fn message_page<'a>(
                             </p>
                         }
                         <div class="row actions">
-                            <button name="intent" value="send" data-confirms="">(change.button())</button>
+                            <button name="intent" value="send">(change.button())</button>
                             <button class="secondary" name="intent" value="edit">"Edit"</button>
                             <a class="button secondary" href=(back)>"Cancel"</a>
                         </div>
