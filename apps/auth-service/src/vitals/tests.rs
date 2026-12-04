@@ -9,7 +9,7 @@ use tower::ServiceExt;
 
 /// A path is recorded only as the page route it is an instance of: a `{param}`
 /// segment stands for any one segment, never none, and anything else for
-/// itself.
+/// itself. A query, a fragment or text no URL path holds is no page's.
 #[test]
 fn paths_match_only_their_page_routes() {
     for (path, template) in [
@@ -31,8 +31,13 @@ fn paths_match_only_their_page_routes() {
         ("/account/passkeys", None),
         ("/unknown", None),
         ("", None),
+        ("/settings?tab=1", None),
+        ("/settings#top", None),
+        ("/developers/clients/c abc", None),
     ] {
-        assert_eq!(routes::page::template_of(path), template, "{path}");
+        let report: PageReport = serde_json::from_value(json!({ "path": path })).expect(path);
+        let route = report.path.as_ref().and_then(routes::page::template_of);
+        assert_eq!(route, template, "{path}");
     }
 }
 

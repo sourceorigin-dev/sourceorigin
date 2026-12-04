@@ -14,6 +14,7 @@ use topcoat::{
     Result,
     view::{View, component, view},
 };
+use tracing::Level;
 
 /// A time or a length in milliseconds, written as `3 µs`, `40 µs`, `4.2 ms`,
 /// `248 ms` or `1.25 s`.
@@ -110,8 +111,8 @@ impl TraceSpan {
 pub struct TraceLog {
     /// When it was logged, from the trace's first span or log line.
     pub at: Millis,
-    /// `ERROR`, `WARN`, `INFO`, `DEBUG` or `TRACE`.
-    pub level: String,
+    /// Its level.
+    pub level: Level,
     /// The module that logged it.
     pub target: String,
     /// The message.
@@ -126,9 +127,9 @@ pub struct TraceLog {
 impl TraceLog {
     /// The badge its level wears.
     fn badge(&self) -> &'static str {
-        match self.level.as_str() {
-            "ERROR" => "badge danger",
-            "WARN" => "badge warning",
+        match self.level {
+            Level::ERROR => "badge danger",
+            Level::WARN => "badge warning",
             _ => "badge neutral",
         }
     }
@@ -165,7 +166,7 @@ impl TraceReport {
     }
 
     /// How many of its log lines are at `level`, as `2 warnings`, when any are.
-    fn logged(&self, level: &str, name: &str) -> Option<String> {
+    fn logged(&self, level: Level, name: &str) -> Option<String> {
         let count = self.logs.iter().filter(|line| line.level == level).count();
         (count > 0).then(|| format!("{count} {name}{}", if count == 1 { "" } else { "s" }))
     }
@@ -229,8 +230,8 @@ async fn trace_view<'a>(
 ) -> Result<impl View> {
     let failed = report.spans.iter().filter(|span| span.failed).count();
     let logged = [
-        report.logged("ERROR", "error"),
-        report.logged("WARN", "warning"),
+        report.logged(Level::ERROR, "error"),
+        report.logged(Level::WARN, "warning"),
     ]
     .into_iter()
     .flatten()

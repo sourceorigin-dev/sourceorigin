@@ -254,6 +254,8 @@ pub(crate) mod dashboard {
 /// Pages browsers visit. Each server-rendered page answers `GET` with the page and
 /// `POST` with its form's result, and is listed in [`ALL`](page::ALL).
 pub(crate) mod page {
+    use axum::http::uri::PathAndQuery;
+
     /// Auth's root, which redirects to the account's settings, so that sourceorigin.dev's
     /// root, which redirects here, still lands on them.
     pub(crate) const ROOT: &str = "/";
@@ -378,7 +380,8 @@ pub(crate) mod page {
     /// segment matches any one segment but an empty one, and the others only
     /// themselves. [`super::oidc::LOGOUT`] is [`LOGOUT`]'s page too, though it
     /// keeps the security class of the protocol route it is.
-    pub(crate) fn template_of(path: &str) -> Option<&'static str> {
+    pub(crate) fn template_of(path: &PathAndQuery) -> Option<&'static str> {
+        let path = path.path();
         if path == super::oidc::LOGOUT {
             return Some(LOGOUT);
         }

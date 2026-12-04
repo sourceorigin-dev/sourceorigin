@@ -5,7 +5,12 @@
 //! `docs/dev/architecture/analytics.md`.
 
 use crate::{EmbeddedAssets, routes, security::RequestContext};
-use axum::{Json, Router, extract::DefaultBodyLimit, http::StatusCode, routing::post};
+use axum::{
+    Json, Router,
+    extract::DefaultBodyLimit,
+    http::{StatusCode, uri::PathAndQuery},
+    routing::post,
+};
 use serde::{Deserialize, Deserializer};
 use sourceorigin_telemetry::analytics::Signal;
 use std::borrow::Cow;
@@ -90,8 +95,10 @@ sourceorigin_common::str_enum! {
 /// whole numbers that are clamped as they are read, and the errors it noted.
 #[derive(Debug, Deserialize)]
 struct PageReport {
-    /// The page's `location.pathname`.
-    path: String,
+    /// The page's `location.pathname`, or `None` when it is not a path alone,
+    /// which no page has.
+    #[serde(deserialize_with = "PageReport::read_path")]
+    path: Option<PathAndQuery>,
     /// Until the response's first byte.
     ttfb: Option<Clamped<MAX_MS>>,
     /// Until the first contentful paint.
@@ -159,11 +166,26 @@ impl<'de> Deserialize<'de> for ScriptName {
 }
 
 impl PageReport {
+    /// Reads a path, keeping it only when `http`'s `PathAndQuery` reads all of
+    /// it as a path, with no query or fragment; any other text is no page's.
+    ///
+    /// # Errors
+    /// Fails when the value is not text.
+    fn read_path<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Option<PathAndQuery>, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        Ok(text
+            .parse::<PathAndQuery>()
+            .ok()
+            .filter(|path| path.query().is_none() && path.as_str() == text))
+    }
+
     /// Records the report's timings and its first [`MAX_ERRORS`] errors, against
     /// the route its path is a page of, or nothing for a path no page has: only
     /// route templates are ever recorded.
     fn record(self) {
-        let Some(route) = routes::page::template_of(&self.path) else {
+        let Some(route) = self.path.as_ref().and_then(routes::page::template_of) else {
             return;
         };
         PageTimed {

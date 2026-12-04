@@ -204,7 +204,7 @@ report!(Trace, self, out, {
             [
                 Cell::new(format_args!("{}{}", "  ".repeat(*depth), span.name)),
                 Cell::new(&span.service),
-                Cell::new(&span.status),
+                Cell::new(span.status),
                 Cell::new(span.duration_us),
             ]
         }),
@@ -215,7 +215,7 @@ report!(Trace, self, out, {
         "No log line.",
         self.logs.iter().map(|line| {
             [
-                Cell::new(&line.level),
+                Cell::new(line.level),
                 Cell::new(&line.target),
                 Cell::new(&line.body),
             ]
