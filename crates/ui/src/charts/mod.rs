@@ -271,6 +271,13 @@ pub fn compact(value: f64) -> String {
 /// the whole (`99.6%`), `<0.1%` or `>99.9%` for a part, or what the whole
 /// lacks, too small to show otherwise, a dash of nothing.
 #[must_use]
+#[cfg_attr(
+    dylint_lib = "standard_lints",
+    expect(
+        string_literal_logic,
+        reason = "`written` is the number `format!` just wrote, and `.0` its zero tenths, dropped for display"
+    )
+)]
 pub fn share(part: f64, whole: f64) -> String {
     if whole <= 0.0 {
         return "—".to_owned();

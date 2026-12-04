@@ -108,14 +108,13 @@ pub type AnalyticsPage = Charted<Box<AnalyticsReport>>;
 
 /// `bytes` as a size: `12.4 MiB`.
 fn size(bytes: f64) -> String {
-    let mut value = bytes;
-    for unit in ["B", "KiB", "MiB"] {
+    if bytes < 1024.0 {
+        return format!("{bytes:.0} B");
+    }
+    let mut value = bytes / 1024.0;
+    for unit in ["KiB", "MiB"] {
         if value < 1024.0 {
-            return if unit == "B" {
-                format!("{value:.0} {unit}")
-            } else {
-                format!("{value:.1} {unit}")
-            };
+            return format!("{value:.1} {unit}");
         }
         value /= 1024.0;
     }
@@ -213,12 +212,14 @@ fn passkey_name(synced: bool, transport: PasskeyTransport) -> String {
     format!("{kept}, {reached}")
 }
 
-/// Where `route` was answered: `auth-service`, or `auth-service, admin`.
-fn server(route: &SlowRoute) -> String {
-    route.listener.as_ref().map_or_else(
-        || route.service.clone(),
-        |listener| format!("{}, {listener}", route.service),
-    )
+impl SlowRoute {
+    /// Where it was answered: `auth-service`, or `auth-service, admin`.
+    fn server(&self) -> String {
+        self.listener.as_ref().map_or_else(
+            || self.service.clone(),
+            |listener| format!("{}, {listener}", self.service),
+        )
+    }
 }
 
 /// The Analytics page.
@@ -361,7 +362,7 @@ async fn slowest_routes<'a>(
                             for row in slowest {
                                 <tr>
                                     <td><code>(format!("{} {}", row.method, row.route))</code></td>
-                                    <td>(server(row))</td>
+                                    <td>(row.server())</td>
                                     <td class="number">(compact(f64::from(row.requests)))</td>
                                     <td class="number">(format!("{:.1} ms", row.median_ms))</td>
                                     <td class="number">(format!("{:.1} ms", row.p95_ms))</td>

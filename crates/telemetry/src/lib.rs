@@ -36,7 +36,7 @@ mod capture;
 
 #[cfg(any(test, feature = "test-util"))]
 pub use capture::Capture;
-pub use export::{Export, ExportError};
+pub use export::{Export, ExportError, SpanKind, SpanStatus};
 pub use http::{HttpTelemetry, RequestServed};
 /// What `signal!` derives with, so its callers need no serde of their own.
 #[doc(hidden)]

@@ -4,6 +4,7 @@
 use super::AdminApplication as App;
 use crate::admin::SHOWN;
 use sourceorigin_common::TraceId;
+use sourceorigin_telemetry::{SpanKind, SpanStatus};
 use sourceorigin_ui::{Millis, TraceCut, TraceLog, TraceReport, TraceSpan};
 use std::collections::HashMap;
 use topcoat::{
@@ -26,7 +27,7 @@ pub(super) async fn trace(cx: &Cx) -> Result<Response> {
             app.service.trace(&admin.operator, reader, id).await
         })
         .await?
-        .map(report);
+        .map(crate::admin::Trace::report);
     let id = id.to_string();
     let view = view! { cx => sourceorigin_ui::admin_trace(id: &id, page: page) };
     Box::pin(App::render(cx, StatusCode::OK, "Trace", view)).await
@@ -40,53 +41,55 @@ fn millis(us: i64) -> Millis {
     Millis(f64::from(whole) + f64::from(fraction) / 1000.0)
 }
 
-/// The page's rows of `read`, its times from its first span or log line.
-fn report(read: crate::admin::Trace) -> TraceReport {
-    let first = read
-        .spans
-        .iter()
-        .map(|(_, span)| span.start_us)
-        .chain(read.logs.iter().map(|line| line.at_us))
-        .min()
-        .unwrap_or(0);
-    let places: HashMap<String, usize> = read
-        .spans
-        .iter()
-        .enumerate()
-        .map(|(place, (_, span))| (span.id.clone(), place))
-        .collect();
-    TraceReport {
-        spans: read
+impl crate::admin::Trace {
+    /// The page's rows of the trace, its times from its first span or log line.
+    fn report(self) -> TraceReport {
+        let first = self
             .spans
-            .into_iter()
-            .map(|(depth, span)| TraceSpan {
-                name: span.name,
-                depth,
-                start: millis(span.start_us - first),
-                length: millis(i64::try_from(span.duration_us).unwrap_or(i64::MAX)),
-                failed: span.status == "error",
-                calls_out: matches!(span.kind.as_str(), "client" | "producer"),
-                service: span.service,
-                attributes: span.attributes,
-            })
-            .collect(),
-        logs: read
-            .logs
-            .into_iter()
-            .map(|line| TraceLog {
-                at: millis(line.at_us - first),
-                level: line.level,
-                target: line.target,
-                body: line.body,
-                span: places.get(&line.span).copied(),
-                attributes: line.attributes,
-            })
-            .collect(),
-        cut: match (read.more_spans, read.more_logs) {
-            (true, true) => Some((SHOWN, TraceCut::Both)),
-            (true, false) => Some((SHOWN, TraceCut::Spans)),
-            (false, true) => Some((SHOWN, TraceCut::Logs)),
-            (false, false) => None,
-        },
+            .iter()
+            .map(|(_, span)| span.start_us)
+            .chain(self.logs.iter().map(|line| line.at_us))
+            .min()
+            .unwrap_or(0);
+        let places: HashMap<String, usize> = self
+            .spans
+            .iter()
+            .enumerate()
+            .map(|(place, (_, span))| (span.id.clone(), place))
+            .collect();
+        TraceReport {
+            spans: self
+                .spans
+                .into_iter()
+                .map(|(depth, span)| TraceSpan {
+                    name: span.name,
+                    depth,
+                    start: millis(span.start_us - first),
+                    length: millis(i64::try_from(span.duration_us).unwrap_or(i64::MAX)),
+                    failed: span.status == SpanStatus::Error,
+                    calls_out: matches!(span.kind, SpanKind::Client | SpanKind::Producer),
+                    service: span.service,
+                    attributes: span.attributes,
+                })
+                .collect(),
+            logs: self
+                .logs
+                .into_iter()
+                .map(|line| TraceLog {
+                    at: millis(line.at_us - first),
+                    level: line.level,
+                    target: line.target,
+                    body: line.body,
+                    span: places.get(&line.span).copied(),
+                    attributes: line.attributes,
+                })
+                .collect(),
+            cut: match (self.more_spans, self.more_logs) {
+                (true, true) => Some((SHOWN, TraceCut::Both)),
+                (true, false) => Some((SHOWN, TraceCut::Spans)),
+                (false, true) => Some((SHOWN, TraceCut::Logs)),
+                (false, false) => None,
+            },
+        }
     }
 }

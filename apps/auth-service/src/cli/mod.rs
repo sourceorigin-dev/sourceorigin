@@ -188,7 +188,7 @@ impl Command {
     async fn run(self, operator: Option<OperatorName>, out: Output) -> Result<(), CliError> {
         let analytics = match self {
             Self::Migrate => Store::migration_from_environment()?,
-            _ => None,
+            Self::Serve | Self::Keys(_) | Self::Administration(_) => None,
         };
         let (config, runtime_role) = match self {
             Self::Migrate => AuthConfig::migration_from_environment()?,

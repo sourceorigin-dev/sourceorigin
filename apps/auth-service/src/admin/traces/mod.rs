@@ -3,10 +3,11 @@
 //! dashboard's reader. See `docs/dev/operations/analytics.md`.
 
 use super::{AdminError, AdminService, Operator};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use sourceorigin_common::TraceId;
-use sourceorigin_telemetry::analytics::Store;
+use sourceorigin_telemetry::{SpanKind, SpanStatus, analytics::Store};
 use std::collections::BTreeMap;
+use tracing::Level;
 
 /// The most spans, and the most log lines, a trace page shows: a request has
 /// a few dozen, a long job run can have more.
@@ -25,10 +26,10 @@ pub(crate) struct Span {
     pub(crate) service: String,
     /// Its name, such as `GET /login`.
     pub(crate) name: String,
-    /// `server`, `client`, `internal`, `producer` or `consumer`.
-    pub(crate) kind: String,
-    /// `error` when it failed, else `unset` or `ok`.
-    pub(crate) status: String,
+    /// What it did for its trace.
+    pub(crate) kind: SpanKind,
+    /// Whether it failed.
+    pub(crate) status: SpanStatus,
     /// How long it took, in microseconds.
     pub(crate) duration_us: u64,
     /// Its attributes, as text.
@@ -42,14 +43,44 @@ pub(crate) struct LogLine {
     pub(crate) at_us: i64,
     /// The ID of the span it was logged in, or zeros.
     pub(crate) span: String,
-    /// `ERROR`, `WARN`, `INFO`, `DEBUG` or `TRACE`.
-    pub(crate) level: String,
+    /// Its level, written as `ERROR`, `WARN`, `INFO`, `DEBUG` or `TRACE`.
+    #[serde(
+        deserialize_with = "LogLine::read_level",
+        serialize_with = "LogLine::write_level"
+    )]
+    pub(crate) level: Level,
     /// The module that logged it.
     pub(crate) target: String,
     /// The message.
     pub(crate) body: String,
     /// Its fields, as text.
     pub(crate) attributes: BTreeMap<String, String>,
+}
+
+impl LogLine {
+    /// Reads a level as `tracing`'s `Level::from_str` does: a name such as
+    /// `WARN` in any case, or its number from `1` (`ERROR`) to `5` (`TRACE`).
+    ///
+    /// # Errors
+    /// Fails on any other text, which fails the whole trace's read, for the
+    /// trace page and `auth-service analytics trace` alike.
+    fn read_level<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Level, D::Error> {
+        String::deserialize(deserializer)?
+            .parse()
+            .map_err(serde::de::Error::custom)
+    }
+
+    /// Writes `level` as `tracing` spells it, such as `WARN`.
+    ///
+    /// # Errors
+    /// Fails when `serializer` does.
+    #[expect(
+        clippy::trivially_copy_pass_by_ref,
+        reason = "serde's `serialize_with` passes the field by reference"
+    )]
+    fn write_level<S: Serializer>(level: &Level, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_str(level)
+    }
 }
 
 /// What the trace page shows.

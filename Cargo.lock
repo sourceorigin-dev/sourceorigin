@@ -3245,6 +3245,7 @@ dependencies = [
  "sourceorigin-common",
  "tokio",
  "topcoat",
+ "tracing",
  "url",
 ]
 

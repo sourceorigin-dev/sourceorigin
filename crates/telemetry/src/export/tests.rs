@@ -90,8 +90,8 @@ fn each_row_has_its_tables_columns() {
         service: "",
         instance: "",
         name: "",
-        kind: "",
-        status: "",
+        kind: SpanKind::Internal,
+        status: SpanStatus::Unset,
         duration_us: 0,
         attributes: BTreeMap::new(),
     };

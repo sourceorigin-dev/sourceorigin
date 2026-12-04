@@ -22,95 +22,97 @@ pub(super) async fn analytics(cx: &Cx) -> Result<Response> {
             app.service.analytics(&admin.operator, reader).await
         })
         .await?
-        .map(|analytics| Box::new(report(analytics)));
+        .map(|analytics| Box::new(analytics.report()));
     let view = view! { cx => sourceorigin_ui::admin_analytics(page: page) };
     Box::pin(App::render(cx, StatusCode::OK, "Analytics", view)).await
 }
 
-/// The page's rows of `read`.
-fn report(read: Analytics) -> AnalyticsReport {
-    AnalyticsReport {
-        hours: read
-            .requests
-            .iter()
-            .map(|hour| hour.label("%H:00"))
-            .collect(),
-        requests: read
-            .requests
-            .iter()
-            .map(|hour| f64::from(hour.requests))
-            .collect(),
-        server_errors: read
-            .requests
-            .iter()
-            .map(|hour| f64::from(hour.errors))
-            .collect(),
-        slowest: read
-            .slowest
-            .into_iter()
-            .map(|route| SlowRoute {
-                service: route.service,
-                listener: route.listener,
-                method: route.method,
-                route: route.route,
-                requests: route.requests,
-                median_ms: route.median_ms,
-                p95_ms: route.p95_ms,
-            })
-            .collect(),
-        pages: read
-            .pages
-            .into_iter()
-            .map(|page| SlowPage {
-                route: page.route,
-                views: page.views,
-                lcp_ms: page.lcp_ms,
-                inp_ms: page.inp_ms,
-                cls: page.cls,
-            })
-            .collect(),
-        browser_errors: read
-            .browser_errors
-            .into_iter()
-            .map(|error| BrowserError {
-                name: error.name,
-                script: error.script,
-                count: error.count,
-            })
-            .collect(),
-        days: read
-            .sign_ins
-            .iter()
-            .map(|day| day.label("%b %-d"))
-            .collect(),
-        signed_in: read
-            .sign_ins
-            .iter()
-            .map(|day| f64::from(day.signed_in))
-            .collect(),
-        failed: read
-            .sign_ins
-            .iter()
-            .map(|day| f64::from(day.failed))
-            .collect(),
-        steps: read
-            .steps
-            .iter()
-            .map(|(step, count)| (*step, f64::from(*count)))
-            .collect(),
-        passkeys: read
-            .passkeys
-            .iter()
-            .map(|kind| (kind.synced, kind.transport, f64::from(kind.count)))
-            .collect(),
-        tables: read
-            .tables
-            .into_iter()
-            .map(|table| StoredTable {
-                name: table.table,
-                rows: table.rows,
-                bytes: table.bytes,
-            })
-            .collect(),
+impl Analytics {
+    /// The page's rows of what the analytics database counts.
+    fn report(self) -> AnalyticsReport {
+        AnalyticsReport {
+            hours: self
+                .requests
+                .iter()
+                .map(|hour| hour.label("%H:00"))
+                .collect(),
+            requests: self
+                .requests
+                .iter()
+                .map(|hour| f64::from(hour.requests))
+                .collect(),
+            server_errors: self
+                .requests
+                .iter()
+                .map(|hour| f64::from(hour.errors))
+                .collect(),
+            slowest: self
+                .slowest
+                .into_iter()
+                .map(|route| SlowRoute {
+                    service: route.service,
+                    listener: route.listener,
+                    method: route.method,
+                    route: route.route,
+                    requests: route.requests,
+                    median_ms: route.median_ms,
+                    p95_ms: route.p95_ms,
+                })
+                .collect(),
+            pages: self
+                .pages
+                .into_iter()
+                .map(|page| SlowPage {
+                    route: page.route,
+                    views: page.views,
+                    lcp_ms: page.lcp_ms,
+                    inp_ms: page.inp_ms,
+                    cls: page.cls,
+                })
+                .collect(),
+            browser_errors: self
+                .browser_errors
+                .into_iter()
+                .map(|error| BrowserError {
+                    name: error.name,
+                    script: error.script,
+                    count: error.count,
+                })
+                .collect(),
+            days: self
+                .sign_ins
+                .iter()
+                .map(|day| day.label("%b %-d"))
+                .collect(),
+            signed_in: self
+                .sign_ins
+                .iter()
+                .map(|day| f64::from(day.signed_in))
+                .collect(),
+            failed: self
+                .sign_ins
+                .iter()
+                .map(|day| f64::from(day.failed))
+                .collect(),
+            steps: self
+                .steps
+                .iter()
+                .map(|(step, count)| (*step, f64::from(*count)))
+                .collect(),
+            passkeys: self
+                .passkeys
+                .iter()
+                .map(|kind| (kind.synced, kind.transport, f64::from(kind.count)))
+                .collect(),
+            tables: self
+                .tables
+                .into_iter()
+                .map(|table| StoredTable {
+                    name: table.table,
+                    rows: table.rows,
+                    bytes: table.bytes,
+                })
+                .collect(),
+        }
     }
 }

@@ -414,6 +414,13 @@ impl Store {
 
     /// The error code ClickHouse's answer starts with, `Code: 60. DB::Exception:
     /// …`, without the message, or `unknown`.
+    #[cfg_attr(
+        dylint_lib = "standard_lints",
+        expect(
+            string_literal_logic,
+            reason = "`clickhouse` keeps ClickHouse's answer only as its text, `Code: 60. DB::Exception: …`, so the code is read from that text"
+        )
+    )]
     fn code(error: &clickhouse::error::Error) -> String {
         let clickhouse::error::Error::BadResponse(message) = error else {
             return "unknown".to_owned();

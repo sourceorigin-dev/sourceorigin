@@ -7,7 +7,7 @@ use chrono::{DateTime, Utc};
 use opentelemetry::{
     KeyValue, Value,
     logs::AnyValue,
-    trace::{SpanId, SpanKind, Status, TraceId},
+    trace::{self, SpanId, Status, TraceId},
 };
 use opentelemetry_sdk::{
     error::{OTelSdkError, OTelSdkResult},
@@ -31,6 +31,61 @@ pub enum Export {
     /// Log to stderr only, with a warning: a command-line run, such as an
     /// account repair, must work while telemetry is broken.
     Optional,
+}
+
+sourceorigin_common::str_enum! {
+    /// What a span did for its trace, as the `spans` table's `kind` column
+    /// holds it: OpenTelemetry's span kinds.
+    pub enum SpanKind {
+        /// It answered a request.
+        Server = "server",
+        /// It called another service and waited for its answer.
+        Client = "client",
+        /// It handed work to another service without waiting for it.
+        Producer = "producer",
+        /// It took work a producer handed over.
+        Consumer = "consumer",
+        /// It did work inside its service.
+        Internal = "internal",
+    }
+}
+
+impl From<&trace::SpanKind> for SpanKind {
+    /// The kind of a span the SDK recorded.
+    fn from(kind: &trace::SpanKind) -> Self {
+        match kind {
+            trace::SpanKind::Server => Self::Server,
+            trace::SpanKind::Client => Self::Client,
+            trace::SpanKind::Producer => Self::Producer,
+            trace::SpanKind::Consumer => Self::Consumer,
+            trace::SpanKind::Internal => Self::Internal,
+        }
+    }
+}
+
+sourceorigin_common::str_enum! {
+    /// Whether a span failed, as the `spans` table's `status` column holds it:
+    /// OpenTelemetry's span statuses, without an error's description, which
+    /// the span's attributes keep.
+    pub enum SpanStatus {
+        /// Nothing said how it went.
+        Unset = "unset",
+        /// It succeeded.
+        Ok = "ok",
+        /// It failed.
+        Error = "error",
+    }
+}
+
+impl From<&Status> for SpanStatus {
+    /// The status of a span the SDK recorded.
+    fn from(status: &Status) -> Self {
+        match status {
+            Status::Unset => Self::Unset,
+            Status::Ok => Self::Ok,
+            Status::Error { .. } => Self::Error,
+        }
+    }
 }
 
 /// Why export could not start.
@@ -276,9 +331,9 @@ struct SpanRow<'a> {
     /// Its name.
     name: &'a str,
     /// Its kind.
-    kind: &'static str,
+    kind: SpanKind,
     /// Whether it failed.
-    status: &'static str,
+    status: SpanStatus,
     /// How long it took.
     duration_us: u64,
     /// Its attributes.
@@ -308,18 +363,8 @@ impl SpanRows {
             service: &self.0.service,
             instance: &self.0.instance,
             name: &span.name,
-            kind: match span.span_kind {
-                SpanKind::Server => "server",
-                SpanKind::Client => "client",
-                SpanKind::Producer => "producer",
-                SpanKind::Consumer => "consumer",
-                SpanKind::Internal => "internal",
-            },
-            status: match span.status {
-                Status::Unset => "unset",
-                Status::Ok => "ok",
-                Status::Error { .. } => "error",
-            },
+            kind: SpanKind::from(&span.span_kind),
+            status: SpanStatus::from(&span.status),
             duration_us: u64::try_from(duration.as_micros()).unwrap_or(u64::MAX),
             attributes: Source::attributes(
                 span.attributes
