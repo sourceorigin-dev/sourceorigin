@@ -317,6 +317,15 @@ button.small,
   background: var(--danger-soft);
   color: var(--danger);
 }
+/* A disabled one dims its icon alone, so the tip saying why stays legible. */
+.icon-button:disabled {
+  opacity: 1;
+  background: transparent;
+  color: var(--muted);
+}
+.icon-button:disabled .icon {
+  opacity: 0.45;
+}
 /* In a row, a card's header or a page's opening, an icon keeps the line's
    height: it takes no more room than the text beside it. */
 .list > li .icon-button,

@@ -465,8 +465,10 @@ test('a handle support renames signs in at once, while the owner waits a month',
     owner.getByRole('definition').getByText(`@new-${suffix}`, { exact: true })
   ).toBeVisible();
   // After any change, the owner waits 30 days for the next.
-  await expect(owner.getByRole('button', { name: 'Change handle', exact: true })).toBeDisabled();
-  await expect(owner.getByText(/You can change it again on/)).toBeVisible();
+  const change = owner.getByRole('button', { name: 'Change handle', exact: true });
+  await expect(change).toBeDisabled();
+  // Its tip says when.
+  await expect(change).toHaveAttribute('data-tip', /You can change it again on/);
   await owner.goto('/settings/history');
   await expect(entry(owner, 'Handle changed', 'Impersonation')).toBeVisible();
 

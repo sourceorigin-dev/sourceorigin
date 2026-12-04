@@ -11,8 +11,9 @@
 use crate::{
     AppChange, AppSettingsState, ConnectedAppChange, ConnectedAppsState, DataChange, DataState,
     DeviceChange, EmailChange, EmailsState, FieldError, HistoryChange, HistoryState, InboxChange,
-    LoginChange, LoginQuery, NewAppChange, NotificationState, ProfileChange, RecoverChange,
-    ResourceChange, ResourcesChange, SecretsChange, SignInChange, SignInState, UndoChange,
+    LoginChange, LoginQuery, NewAppChange, NotificationState, ProfileChange, ProfileState,
+    RecoverChange, ResourceChange, ResourcesChange, SecretsChange, SignInChange, SignInState,
+    UndoChange,
     icons::{Glyph, Icon, icon},
     layout::alert_notice,
 };
@@ -274,6 +275,8 @@ fields! {
     Resource(ResourceChange),
     /// A row of the sign-in methods.
     SignInRow(SignInState),
+    /// A row of the profile.
+    ProfileRow(ProfileState),
     /// A row of the addresses.
     EmailRow(EmailsState),
     /// A row of the account's data.
@@ -823,7 +826,8 @@ pub(crate) async fn fragment_form<'a>(
 /// An account's handle, as the passkey script and the handle's settings send it:
 /// a `new` one, which creating an account or changing the handle checks against the
 /// handle rules, or one to sign in with. It shows `value`, if any, and takes the
-/// focus with `focus`.
+/// focus with `focus`. A `bare` one is the input alone, named for assistive
+/// technology, where the row it is in already says "Handle".
 #[component]
 pub(crate) async fn handle_input<'a>(
     /// Whether the handle is a new one, checked against the handle rules.
@@ -834,24 +838,32 @@ pub(crate) async fn handle_input<'a>(
     /// Whether the input starts focused.
     #[default]
     focus: bool,
+    /// Whether the input stands alone, without its visible label.
+    #[default]
+    bare: bool,
 ) -> Result<impl View> {
+    let input = view! {
+        <input
+            name="handle"
+            value=(value)
+            aria-label=(bare.then_some("Handle"))
+            autocomplete=(if new { "username" } else { "username webauthn" })
+            autocapitalize="none"
+            spellcheck="false"
+            pattern=(new.then_some("[a-z0-9]+(-[a-z0-9]+)*"))
+            minlength=(MIN_LENGTH.to_string())
+            maxlength=(MAX_LENGTH.to_string())
+            required=""
+            autofocus=(focus)
+            aria-describedby=(new.then_some("handle-rules"))
+        >
+    };
     Ok(view! {
-        <label>
-            "Handle"
-            <input
-                name="handle"
-                value=(value)
-                autocomplete=(if new { "username" } else { "username webauthn" })
-                autocapitalize="none"
-                spellcheck="false"
-                pattern=(new.then_some("[a-z0-9]+(-[a-z0-9]+)*"))
-                minlength=(MIN_LENGTH.to_string())
-                maxlength=(MAX_LENGTH.to_string())
-                required=""
-                autofocus=(focus)
-                aria-describedby=(new.then_some("handle-rules"))
-            >
-        </label>
+        if bare {
+            (input)
+        } else {
+            <label>"Handle" (input)</label>
+        }
         if new {
             <small id="handle-rules">
                 (format!("{MIN_LENGTH}–{MAX_LENGTH} lowercase letters, numbers, or single hyphens between them."))

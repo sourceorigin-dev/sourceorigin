@@ -83,7 +83,7 @@ async fn administrators_remove_a_disabled_accounts_picture() {
     let handle = format!("/users/{}/handle", owner.user_id);
     assert!(
         page.contains(&format!(
-            r#"<a data-confirm-first="" class="button secondary small" href="{handle}""#
+            r#"<a data-confirm-first="" class="button icon-button tip-end" href="{handle}""#
         )),
         "{page}"
     );

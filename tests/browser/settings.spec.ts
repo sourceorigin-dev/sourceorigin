@@ -179,7 +179,8 @@ test('the top bar finds settings as the owner types', async ({ browser }) => {
   await expect(chosen).toContainText('Change display name');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL('/settings/profile?open=name');
-  await expect(page.getByRole('dialog', { name: 'Change your display name' })).toBeVisible();
+  // The row is its form, ready to type in.
+  await expect(page.getByLabel('Display name', { exact: true })).toBeFocused();
 
   await search.fill('nothing like this');
   await expect(page.getByText('Nothing matches.', { exact: true })).toBeVisible();
