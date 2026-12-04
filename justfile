@@ -31,12 +31,12 @@ validate: fmt lint standard unused check test web::test doc doc-test audit
 install:
     @pnpm install --frozen-lockfile
 
-# Cargo tools used by the test, coverage, audit, database and docs recipes. CI
-# installs mdBook and lychee at the same versions.
-[doc("Install the Cargo tools the test, coverage, audit, database and docs recipes use.")]
+# Cargo tools the test, coverage, audit, lint, database and docs recipes use.
+# CI installs cargo-dylint, dylint-link, mdBook and lychee at these versions.
+[doc("Install the Cargo tools the test, coverage, audit, lint, database and docs recipes use.")]
 install-tools: db::install-sqlx
     @cargo install --locked cargo-nextest cargo-llvm-cov cargo-deny cargo-machete cargo-semver-checks
-    @cargo install --locked mdbook@0.5.4 lychee@0.24.2
+    @cargo install --locked cargo-dylint@6.3.2 dylint-link@6.3.2 mdbook@0.5.4 lychee@0.24.2
 
 # Publish the SDKs: the Rust crates to crates.io, then @sourceorigin/auth to npm,
 # skipping versions already published; see docs/dev/releasing.md. `--dry-run`

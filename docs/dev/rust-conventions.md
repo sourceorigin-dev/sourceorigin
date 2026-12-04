@@ -423,8 +423,12 @@ Never `#[allow]`: an exception is `#[expect(lint, reason = "...")]` on the small
 item it applies to, so it fails once the code no longer needs it, and the reason
 says why the lint is wrong there, such as `reason = "One arm per operation, so a
 new one cannot skip the decision."`. Clippy enforces both (`allow_attributes`,
-`allow_attributes_without_reason`). The workspace warns on `unsafe` (`unsafe_code`),
-which fails the lint job; a block that must stay is an `#[expect(unsafe_code, reason
+`allow_attributes_without_reason`). The standard's Dylint lints run in `just lint`
+and CI too; an exception to one is
+`#[cfg_attr(dylint_lib = "standard_lints", expect(<lint>, reason = "..."))]`, and
+`budget.toml` counts it like any `#[expect]`. After changing the library's pinned
+`rev` in `Cargo.toml`, delete `target/dylint`: Dylint would keep using the library
+it built there. The workspace warns on `unsafe` (`unsafe_code`), which fails the lint job; a block that must stay is an `#[expect(unsafe_code, reason
 = "...")]` on the smallest item, with a `// SAFETY:` comment on every block
 (`undocumented_unsafe_blocks`).
 

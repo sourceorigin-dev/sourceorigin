@@ -6,7 +6,7 @@
 # Rust also reads files outside the crates: the committed audit verifier keys,
 # which auth compiles in.
 rust:
-  - '{Cargo.toml,Cargo.lock,rust-toolchain.toml,rustfmt.toml,clippy.toml,.cargo/**,.config/**,justfile,just/**,apps/**,crates/**,tools/**,tests/sdk-vectors/**,packages/auth/src/protocol.ts,docs/dev/security/audit-key.pub,.github/workflows/ci.yml,.github/filters.yml}'
+  - '{Cargo.toml,Cargo.lock,rust-toolchain.toml,rustfmt.toml,clippy.toml,dylint.toml,.cargo/**,.config/**,justfile,just/**,apps/**,crates/**,tools/**,tests/sdk-vectors/**,packages/auth/src/protocol.ts,docs/dev/security/audit-key.pub,.github/workflows/ci.yml,.github/filters.yml}'
   - '!**/*.md'
 # The generated reference pages auth's tests compare with the code, which
 # `rust` skips as Markdown.

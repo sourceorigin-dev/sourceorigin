@@ -25,8 +25,9 @@ fmt-check:
 
 # The workspace pass unifies features, so a crate's own tests can compile only
 # because another crate's dev-dependency enables a feature such as `test-util`.
-# Linting each crate alone too catches that.
-[doc("Clippy over the workspace, then over each crate alone, with warnings denied.")]
+# Linting each crate alone too catches that. The standard's Dylint lints only
+# warn unless `DYLINT_RUSTFLAGS` denies warnings.
+[doc("Clippy over the workspace, then over each crate alone, then the standard's Dylint lints, with warnings denied.")]
 lint:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -34,6 +35,7 @@ lint:
     for manifest in apps/*/Cargo.toml crates/*/Cargo.toml; do
         cargo clippy --locked --manifest-path "$manifest" --all-targets -- -D warnings
     done
+    CARGO_NET_GIT_FETCH_WITH_CLI=true DYLINT_RUSTFLAGS='-D warnings' cargo dylint --all -- --locked --all-targets --all-features
 
 # Dependencies a crate declares but never names, by cargo-machete.
 unused:
