@@ -23,8 +23,8 @@ Keep implementations simple. Follow neighbouring modules and share repeated logi
   enabling `server`: `admin` (the views of administration, which the admin dashboard
   shows, the CLI prints as JSON and the database crate decodes into),
   `client-spans` (`SendTraced`, client spans around `reqwest` requests, for auth
-  and the SDK, and the hybrid post-quantum key exchange first on every TLS
-  client), `config` (environment variables, validated origins, secret
+  and the SDK, and the hybrid post-quantum key exchange first on every rustls
+  client on the default provider), `config` (environment variables, validated origins, secret
   references), `email` (address normalization), `events` (domain events, the
   notifications they give owners and the alerts administrators see),
   `similarity` (look-alike detection for handles and client names) and `sqlx`

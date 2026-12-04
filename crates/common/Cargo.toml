@@ -20,8 +20,8 @@ server = ["dep:ipnet"]
 # The views of administration, for auth and its dashboard.
 admin = ["dep:serde_json", "server"]
 # `SendTraced`: client spans around `reqwest` requests, for auth and the SDK.
-# Its rustls is named for `prefer-post-quantum` alone: every TLS client in the
-# build then offers the hybrid X25519MLKEM768 key exchange first, not last.
+# Its rustls is named for `prefer-post-quantum` alone: every rustls client on the
+# default aws-lc-rs provider then offers the hybrid X25519MLKEM768 first.
 client-spans = ["dep:reqwest", "dep:rustls", "dep:tracing"]
 # Environment variables, validated origins and secret references, for servers.
 config = ["dep:secrecy"]
