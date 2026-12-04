@@ -384,12 +384,17 @@ impl UserRepository<'_> {
         )
     }
 
-    /// Counts the accounts [`Self::search`] finds for `query`.
+    /// Counts the accounts [`Self::search`] finds for `query`, among the
+    /// `administrators` only when set.
     ///
     /// # Errors
     ///
     /// Returns [`DatabaseError`] if the query fails.
-    pub async fn count_matching(&mut self, query: &str) -> Result<u64, DatabaseError> {
+    pub async fn count_matching(
+        &mut self,
+        query: &str,
+        administrators: bool,
+    ) -> Result<u64, DatabaseError> {
         let pattern = Self::escaped(query);
         Ok(run!(
             self,
@@ -408,9 +413,14 @@ impl UserRepository<'_> {
                         WHERE e.user_id = u.id
                         AND e.normalized_email ILIKE ('%' || $2 || '%')
                     )
+                )
+                AND (
+                    NOT $3
+                    OR EXISTS (SELECT FROM administrators a WHERE a.user_id = u.id)
                 )"#,
                 query,
                 pattern,
+                administrators,
             )
         )?
         .into())
@@ -418,7 +428,8 @@ impl UserRepository<'_> {
 
     /// Lists up to `limit` accounts whose ID is `query`, or whose handle,
     /// display name or any email contains it, ignoring case throughout, skipping the first
-    /// `offset` matches. An empty query matches every account. The closest
+    /// `offset` matches, among the `administrators` only when set. An empty
+    /// query matches every account. The closest
     /// matches come first: the account whose ID or handle is the query, then the
     /// one whose email is, then handles starting with it, then display names
     /// with a word starting with it, then the rest; each by handle.
@@ -429,6 +440,7 @@ impl UserRepository<'_> {
     pub async fn search(
         &mut self,
         query: &str,
+        administrators: bool,
         offset: u64,
         limit: u16,
     ) -> Result<Vec<User>, DatabaseError> {
@@ -447,6 +459,10 @@ impl UserRepository<'_> {
                         WHERE e.user_id = u.id
                         AND e.normalized_email ILIKE ('%' || $2 || '%')
                     )
+                )
+                AND (
+                    NOT $5
+                    OR EXISTS (SELECT FROM administrators a WHERE a.user_id = u.id)
                 )
                 ORDER BY
                     CASE
@@ -467,6 +483,7 @@ impl UserRepository<'_> {
                 pattern,
                 i64::from(limit),
                 i64::try_from(offset).unwrap_or(i64::MAX),
+                administrators,
             )
         )
     }

@@ -217,6 +217,7 @@ Arguments:
 Options:
 
 - `--page <PAGE>`: The page to list, counting from 1.
+- `--administrators`: List only the accounts that administer Origin Auth.
 - `--operator <NAME>`: Who runs the command, as its events record them, such as your handle. Defaults to `AUTH_OPERATOR`, then `$USER`; administrative commands need one.
 - `--json`: Print the result as JSON for scripts, and every message, prompt and failure as one JSON object per line on standard error, among the service's log lines: read only the lines that start with `{`. A result has the shape of the view the admin dashboard shows, where it has one.
 
