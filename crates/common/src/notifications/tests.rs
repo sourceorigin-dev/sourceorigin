@@ -101,7 +101,7 @@ fn notifications_serialize_by_kind() {
     clippy::too_many_lines,
     reason = "One entry per alerting event, so the list reads as the issue's."
 )]
-fn alerts() -> [(DomainEvent, Actor, Notification); 14] {
+fn alerts() -> [(DomainEvent, Actor, Notification); 15] {
     use crate::{
         PasskeyId, Provider, RecoveryId, TokenId,
         events::{GrantRevocation, RevocationReason, SignInFailure},
@@ -199,6 +199,14 @@ fn alerts() -> [(DomainEvent, Actor, Notification); 14] {
                 reason: RevocationReason::Admin,
             },
             admin(),
+            Notification::SignedOutBySupport,
+        ),
+        (
+            DomainEvent::SessionRevoked {
+                session_id: SessionId::new(),
+                reason: RevocationReason::Operator,
+            },
+            cli(),
             Notification::SignedOutBySupport,
         ),
         (

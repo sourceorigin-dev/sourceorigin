@@ -8,7 +8,7 @@ use sourceorigin_common::{
     SessionId, UserId,
     clients::ClientOwner,
     config::{ConfigurationError, Variable},
-    events::{Actor, DomainEvent, EventContext, RequestOrigin},
+    events::{Actor, DomainEvent, EventContext, RequestOrigin, RevocationReason},
     protocol::{claims::Acr, step_up::StepUpRequirement},
 };
 use sourceorigin_repository::{
@@ -224,6 +224,15 @@ impl Operator {
         match self {
             Self::Admin(_) => ClientOwner::Administrator,
             Self::Cli { .. } => ClientOwner::Operator,
+        }
+    }
+
+    /// Why the sessions this operator ends end: an administrator's revocation,
+    /// or an operator's.
+    pub(crate) const fn revocation(&self) -> RevocationReason {
+        match self {
+            Self::Admin(_) => RevocationReason::Admin,
+            Self::Cli { .. } => RevocationReason::Operator,
         }
     }
 

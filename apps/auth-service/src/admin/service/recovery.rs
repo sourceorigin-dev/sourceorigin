@@ -14,7 +14,7 @@ use chrono::Utc;
 use sourceorigin_common::{
     AccountStatus, RecoveryId, UserId,
     admin::Recovery,
-    events::{DomainEvent, EventContext, RecoveryRevocation, RevocationReason},
+    events::{DomainEvent, EventContext, RecoveryRevocation},
 };
 use sourceorigin_repository::{DatabaseTransaction, InsertRecovery};
 use url::Url;
@@ -88,7 +88,7 @@ impl AdminService {
             revoke,
         };
         tx.record(&context, Some(user_id), started).await?;
-        Session::end_all(&mut tx, &context, user_id, RevocationReason::Admin).await?;
+        Session::end_all(&mut tx, &context, user_id, operator.revocation()).await?;
         let link = shown.then(|| links.url(&token));
         Self::finish(tx, operator, &reason, Some(user_id), vec![]).await?;
         Ok(link)
@@ -177,7 +177,7 @@ impl AdminService {
             .await?
             .ok_or(AdminError::NoRecoveryToUndo)?;
         let context = operator.context(&reason);
-        AccountService::revert(&mut tx, &context, &recovery, RevocationReason::Admin).await?;
+        AccountService::revert(&mut tx, &context, &recovery, operator.revocation()).await?;
         Self::finish(tx, operator, &reason, Some(user_id), vec![]).await
     }
 }

@@ -14,7 +14,7 @@ use sourceorigin_common::{
     admin::Event,
     clients::ClientKind,
     config::ConfigurationError,
-    events::{Actor, DomainEvent},
+    events::{Actor, DomainEvent, RevocationReason},
 };
 use sourceorigin_repository::StoredEvent;
 
@@ -593,7 +593,8 @@ async fn user_disable_runs_the_admin_operation() {
 }
 
 /// `account … sessions revoke-all` runs the shared operation as the operator: every
-/// session of the account ends, recorded as the operator's with the reason.
+/// session of the account ends, recorded as the operator's, an operator's
+/// revocation, with the reason.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn account_commands_run_the_shared_operation() {
@@ -618,6 +619,17 @@ async fn account_commands_run_the_shared_operation() {
     .await;
     assert!(matches!(revoked.actor.known(), Some(Actor::Cli { os_user, .. }) if os_user == "test"));
     assert_eq!(revoked.reason.as_deref(), Some("Lost phone"));
+    assert!(
+        matches!(
+            revoked.event.known(),
+            Some(DomainEvent::SessionRevoked {
+                reason: RevocationReason::Operator,
+                ..
+            })
+        ),
+        "{:?}",
+        revoked.event
+    );
 }
 
 /// `account … apps remove` removes the app's access with the operation the

@@ -553,6 +553,7 @@ impl EventRow<'_> {
             RevocationReason::CredentialRemoved => "a passkey was removed".to_owned(),
             RevocationReason::IdentityUnlinked => "a social sign-in was unlinked".to_owned(),
             RevocationReason::Admin => "an administrator revoked it".to_owned(),
+            RevocationReason::Operator => "an operator revoked it".to_owned(),
             RevocationReason::AccountDisabled => "the account was disabled".to_owned(),
             RevocationReason::AccountDeletion => "the account is being deleted".to_owned(),
             RevocationReason::Expired => "it expired".to_owned(),
