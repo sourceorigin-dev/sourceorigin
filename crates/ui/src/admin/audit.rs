@@ -54,15 +54,11 @@ pub async fn audit_page<'a>(
                 <h2>
                     "Checkpoints"
                 </h2>
-                info(text: "Pruning deletes every event up to a checkpoint. Its command verifies \
-                            the chain again first, and refuses if it breaks at or before that \
-                            checkpoint.")
+                info(text: "Pruning deletes every event up to a checkpoint: copy its command, and \
+                            run it as the database owner, which auth never holds. The command \
+                            verifies the chain again first, and refuses if it breaks at or \
+                            before that checkpoint.")
             </header>
-            <p class="help">
-                "To prune, run "
-                <code>(prune_command("<position>", uncommitted))</code>
-                " as the database owner, which auth never holds."
-            </p>
             data_table(
                 headings: &["position", "signed", ""],
                 empty: "No checkpoint to show.",

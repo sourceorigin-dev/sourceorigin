@@ -447,15 +447,15 @@ pub async fn overview<'a>(
             </p>
         }
         <section class="card" aria-labelledby="oidc-heading">
-            <header><h2 id="oidc-heading">"OpenID Connect settings"</h2></header>
+            <header>
+                <h2 id="oidc-heading">"OpenID Connect settings"</h2>
+                info(text: if confidential {
+                    "For any OpenID Connect library. Use the authorization code flow with PKCE (S256), and send the client secret with HTTP Basic authentication."
+                } else {
+                    "For any OpenID Connect library. Use the authorization code flow with PKCE (S256)."
+                })
+            </header>
             <div class="body">
-                <p class="help">
-                    "For any OpenID Connect library. Use the authorization code flow with PKCE (S256)"
-                    if confidential {
-                        ", and send the client secret with HTTP Basic authentication"
-                    }
-                    "."
-                </p>
                 client_facts(client: client, connection: connection)
                 if let Some(secrets) = secrets {
                     <p class="help">

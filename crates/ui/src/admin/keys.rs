@@ -1,7 +1,7 @@
 //! The keys signing tokens.
 
 use super::{Action, Badge, Change, badge, confirm, dashboard_change, data_table, moment};
-use crate::{clients::choice, layout::page_head};
+use crate::{clients::choice, icons::Icon, layout::page_head};
 use chrono::{DateTime, Utc};
 use sourceorigin_common::admin::{SigningKey, SigningKeyState};
 use topcoat::{
@@ -63,7 +63,7 @@ pub async fn signing_key_list<'a>(
                         <td>when(at: key.deactivated_at)</td>
                         <td>when(at: key.retired_at)</td>
                         <td class="right">
-                            confirm(action: &row.revoke, change: Change::RevokeSigningKey, subject: key.id.as_str())
+                            confirm(action: &row.revoke, change: Change::RevokeSigningKey, glyph: Icon::Trash, subject: key.id.as_str())
                         </td>
                     </tr>
                 }
