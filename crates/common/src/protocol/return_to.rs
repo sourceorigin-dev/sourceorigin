@@ -32,8 +32,8 @@ pub struct ReturnTo(Cow<'static, str>);
 /// ASCII, a leading `//`, and not starting with `/`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Error)]
 pub enum InvalidReturnTo {
-    /// Anything but a path, such as an absolute URL, even one on auth.
-    #[error("return_to must be a path on auth, starting with /")]
+    /// Anything but a path, such as an absolute URL, even one on the same site.
+    #[error("return_to must be a path, starting with /")]
     NotAPath,
     /// Browsers read a leading `//` as another host.
     #[error("return_to cannot start with //, which browsers read as another host")]
@@ -153,6 +153,21 @@ mod tests {
             (String::new(), InvalidReturnTo::NotAPath),
         ] {
             assert_eq!(path.parse::<ReturnTo>(), Err(rule), "{path:?}");
+        }
+    }
+
+    /// No message names auth, since the SDKs check paths on the app by the same rule.
+    #[test]
+    fn messages_hold_on_any_site() {
+        for rule in [
+            InvalidReturnTo::NotAPath,
+            InvalidReturnTo::ProtocolRelative,
+            InvalidReturnTo::Backslash,
+            InvalidReturnTo::Fragment,
+            InvalidReturnTo::NotPrintableAscii,
+            InvalidReturnTo::TooLong(MAX_RETURN_TO_BYTES + 1),
+        ] {
+            assert!(!rule.to_string().contains("auth"), "{rule}");
         }
     }
 }
