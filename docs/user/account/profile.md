@@ -4,7 +4,7 @@ The **Profile** tab of your settings, at `auth.sourceorigin.dev/settings/profile
 holds what apps you sign in to with Origin Auth see of you: your picture, your
 display name and your handle, in one card.
 
-![The profile settings: the picture with its camera and bin, then the display name and the handle, each ending in a pencil](../../images/account/profile.png)
+![The profile settings: the initials with a camera to add a picture, then the display name and the handle, each ending in a pencil](../../images/account/profile.png)
 
 ## Before you start
 
