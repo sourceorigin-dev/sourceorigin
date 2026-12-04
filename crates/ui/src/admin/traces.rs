@@ -7,7 +7,8 @@
 use super::analytics::missing_analytics;
 use crate::{
     charts::{Charted, Hue},
-    layout::page_head,
+    clients::copy,
+    layout::{info, page_head},
 };
 use std::{collections::BTreeMap, fmt};
 use topcoat::{
@@ -205,9 +206,15 @@ pub async fn admin_trace<'a>(
     /// What the page shows: the trace, or why there is none.
     page: TracePage,
 ) -> Result<impl View> {
-    let lead = format!("Trace {id}. Spans are kept 14 days, log lines 30.");
     Ok(view! {
-        page_head(title: "Trace", lead: lead)
+        page_head(
+            title: "Trace",
+            mark: view! {
+                <code id="trace-id">(id)</code>
+                copy(target: "trace-id", label: "trace ID", icon_only: true)
+                info(text: "Spans are kept 14 days, log lines 30.")
+            },
+        )
         match page {
             Charted::Off => {
                 missing_analytics(unavailable: false)

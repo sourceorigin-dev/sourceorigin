@@ -395,6 +395,11 @@ td .icon-button,
 .info:focus-visible {
   color: var(--fg);
 }
+/* An abbreviation whose tip spells it out. */
+abbr[data-tip] {
+  text-decoration: underline dotted;
+  cursor: help;
+}
 [data-tip].tip-start::after,
 .info[data-tip]::after {
   left: 0;

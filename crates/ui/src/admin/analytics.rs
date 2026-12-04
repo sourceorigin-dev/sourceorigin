@@ -6,7 +6,7 @@ use crate::{
         Bar, Charted, Figure, Hue, Series, bar_chart, compact, figures, line_chart, meter, share,
     },
     clients::step_bar,
-    layout::page_head,
+    layout::{info, page_head},
 };
 use sourceorigin_common::admin::{AuthorizationStepKind, PasskeyTransport};
 use topcoat::{
@@ -228,9 +228,13 @@ pub async fn admin_analytics(
     /// What the page shows: its charts, or why there are none.
     page: AnalyticsPage,
 ) -> Result<impl View> {
-    let lead = "What the analytics database counts: the last 24 hours of requests, to every server, and 30 days of sign-ins. Times are UTC.";
     Ok(view! {
-        page_head(title: "Analytics", lead: lead.to_owned())
+        page_head(
+            title: "Analytics",
+            mark: view! {
+                info(text: "What the analytics database counts: the last 24 hours of requests, to every server, and 30 days of sign-ins. Times are UTC.")
+            },
+        )
         match page {
             AnalyticsPage::Off => {
                 missing_analytics(unavailable: false)
@@ -478,9 +482,9 @@ async fn browser_cards<'a>(
                                 <tr>
                                     <th scope="col">"Page"</th>
                                     <th scope="col" class="right">"Views"</th>
-                                    <th scope="col" class="right"><abbr title="Largest contentful paint, which 3 in 4 views beat">"LCP"</abbr></th>
-                                    <th scope="col" class="right"><abbr title="The longest interaction, which 3 in 4 views beat">"INP"</abbr></th>
-                                    <th scope="col" class="right"><abbr title="Cumulative layout shift, which 3 in 4 views beat">"CLS"</abbr></th>
+                                    <th scope="col" class="right"><abbr tabindex="0" class="tip-end" data-tip="Largest contentful paint, which 3 in 4 views beat">"LCP"</abbr></th>
+                                    <th scope="col" class="right"><abbr tabindex="0" class="tip-end" data-tip="The longest interaction, which 3 in 4 views beat">"INP"</abbr></th>
+                                    <th scope="col" class="right"><abbr tabindex="0" class="tip-end" data-tip="Cumulative layout shift, which 3 in 4 views beat">"CLS"</abbr></th>
                                 </tr>
                             </thead>
                             <tbody>
