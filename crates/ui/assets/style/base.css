@@ -399,6 +399,13 @@ button.small,
   left: 0;
   translate: none;
 }
+/* Beside a page's title, the tip opens below, clear of the top bar. */
+@media (min-width: 601px) {
+  .page-head .title [data-tip]::after {
+    top: calc(100% + 6px);
+    bottom: auto;
+  }
+}
 [data-tip].tip-end::after {
   left: auto;
   right: 0;

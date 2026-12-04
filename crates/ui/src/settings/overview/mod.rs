@@ -271,7 +271,7 @@ pub async fn account_overview<'a>(
     let names: Vec<_> = overview.apps.iter().map(|app| app.name).collect();
     let recommendations = overview.recommendations();
     Ok(view! {
-        page_head(title: "Overview", lead: "Your account at a glance.".to_owned())
+        page_head(title: "Overview")
         unread_hint(unread: overview.unread, page: links.notifications)
         <div class="stats">
             <div class="stat">

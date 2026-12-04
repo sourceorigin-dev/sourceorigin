@@ -3,7 +3,7 @@
 use super::{Audience, Part};
 use crate::{
     form::{Query, change_form, open},
-    layout::page_head,
+    layout::{info, page_head},
     oidc::{resource_label, scope_label},
 };
 use serde::{Deserialize, Serialize};
@@ -69,7 +69,9 @@ pub async fn connected_apps<'a>(
         if audience.owns() {
             page_head(
                 title: "Connected apps",
-                lead: "The apps you sign in to with Origin Auth that keep access to your account, and what they can see. Remove any you no longer use.".to_owned(),
+                mark: view! {
+                    info(text: "The apps you sign in to with Origin Auth that keep access to your account, and what they can see. Remove any you no longer use.")
+                },
             )
         }
         <section class="card" aria-labelledby=(Part::Apps.id())>

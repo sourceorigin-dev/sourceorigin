@@ -4,7 +4,7 @@ use super::{Audience, EmailChange, EmailRow, SignInChange, device_name};
 use crate::{
     Recovery, RecoveryPasskey,
     form::{Fields, Precision, Query, change_form, open, time},
-    layout::page_head,
+    layout::{info, page_head},
 };
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -389,7 +389,7 @@ pub async fn history<'a>(
         .transpose()?;
     let owner = page.audience.owns();
     let lead = if owner {
-        "Every sign-in and change to your account. If something wasn’t you, say so: we’ll sign out every other device and help you undo it."
+        "Every sign-in and change to your account. If something wasn’t you, say so on its entry: we’ll sign out every other device and help you undo it."
     } else {
         "Every sign-in and change to the account, as its owner sees it. Only the owner can report an entry as not theirs."
     };
@@ -400,7 +400,7 @@ pub async fn history<'a>(
     };
     Ok(view! {
         if owner {
-            page_head(title: "Security history", lead: lead.to_owned())
+            page_head(title: "Security history", mark: view! { info(text: lead) })
         } else {
             <p class="lead">(lead)</p>
         }
