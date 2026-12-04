@@ -12,7 +12,7 @@ use crate::{
     DatabaseError, DatabaseTransaction, Notified,
     repositories::{EmailRepository, RepositoryExecutor},
 };
-use sourceorigin_common::{AnnouncementId, UserId, events::DomainEvent};
+use sourceorigin_common::{AnnouncementId, UserId, admin::DeliveryChannel, events::DomainEvent};
 
 /// Announcements' emails, sent over SMTP by auth-service.
 pub struct Announcement;
@@ -34,7 +34,7 @@ pub struct AnnouncementEmail {
 }
 
 impl Channel for Announcement {
-    const NAME: &'static str = "announcement";
+    const NAME: &'static str = DeliveryChannel::Announcement.as_str();
     type Recipient = UserId;
     type Payload = AnnouncementId;
 

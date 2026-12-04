@@ -409,6 +409,8 @@ pub(crate) enum Precision {
     Day,
     /// Its day and minute.
     Minute,
+    /// Its day and minute without its year, for what happened within weeks.
+    Recent,
     /// Its minute alone, under a heading naming its day.
     Clock,
 }
@@ -419,6 +421,7 @@ impl Precision {
         match self {
             Self::Day => "%-d %b %Y",
             Self::Minute => "%-d %b %Y %H:%M",
+            Self::Recent => "%-d %b %H:%M",
             Self::Clock => "%H:%M",
         }
     }

@@ -123,11 +123,18 @@ fields, as `DeletionScheduled` formats its date. Its email
 (`EmailContent::Notification` in `crates/ui/src/email/content.rs`) says the
 subject and body as they are, so it needs no change.
 
+Operators read which notification an email delivers in the list of deliveries,
+so name the kind there too: add it to `NotificationKind` in
+`crates/common/src/admin.rs`, under the same `kind`, with a few words in
+`NotificationKind::label`, such as "Picture removed", and to
+`Notification::kind`.
+
 ## Test it
 
 1. In `crates/common/src/notifications/tests.rs`, test which events notify and
    for whom, such as `only_support_renames_notify`, and the kind's stored form
-   when it has fields, as `notifications_serialize_by_kind` does.
+   when it has fields, as `notifications_serialize_by_kind` does. Add it to
+   the list of `a_notification_s_kind_is_the_one_it_is_stored_under`.
 2. If the email goes to `Affected` or `Verified` addresses, add the kind to
    `notifications_are_emailed_to_the_addresses_their_kind_names`, in
    `apps/auth-service/src/deliveries/email/tests.rs`, which checks that each

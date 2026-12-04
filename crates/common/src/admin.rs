@@ -1035,15 +1035,194 @@ crate::str_enum! {
     }
 }
 
-/// A delivery as the dashboard and the CLI list it, without its recipient or
-/// payload.
+crate::str_enum! {
+    /// A delivery channel, by the name its deliveries store. Never rename a
+    /// released one.
+    pub enum DeliveryChannel {
+        /// Logout tokens, telling apps that a session ended.
+        BackchannelLogout = "backchannel_logout",
+        /// Messages to account holders about their account.
+        Email = "email",
+        /// Announcements' emails.
+        Announcement = "announcement",
+        /// Invitations' emails.
+        Invitation = "invitation",
+    }
+}
+
+impl DeliveryChannel {
+    /// Its name, where a list of deliveries is filtered.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::BackchannelLogout => "Back-channel logouts",
+            Self::Email => "Account emails",
+            Self::Announcement => "Announcements",
+            Self::Invitation => "Invitations",
+        }
+    }
+}
+
+crate::str_enum! {
+    /// What a delivery sends: the kind of message, on the `email` channel, and
+    /// the channel itself on one that sends a single kind. A kind only a newer
+    /// release queues reads as `Other`.
+    pub enum DeliveryKind {
+        /// The link that verifies a newly added address.
+        VerifyAddress = "verify_address",
+        /// A recovery's link.
+        RecoveryLink = "recovery_link",
+        /// A notification's email: [`DeliverySummary::notification`] says which.
+        Notification = "notification",
+        /// An announcement's email.
+        Announcement = "announcement",
+        /// An invitation's link.
+        Invitation = "invitation",
+        /// A logout token, telling an app that a session ended.
+        BackchannelLogout = "backchannel_logout",
+        /// A kind this release does not know.
+        Other = "other",
+    } else Other
+}
+
+crate::str_enum! {
+    /// Which notification an email delivers, by the `kind` it is stored under,
+    /// as `Notification::kind` gives it. One only a newer release writes reads
+    /// as `Other`.
+    pub enum NotificationKind {
+        /// Another verified address became the primary one.
+        PrimaryEmailChanged = "primary_email_changed",
+        /// An address was removed.
+        EmailRemoved = "email_removed",
+        /// Support secured the account.
+        AccountSecured = "account_secured",
+        /// A recovery's link enrolled a passkey.
+        Recovered = "recovered",
+        /// A recovery was undone.
+        RecoveryUndone = "recovery_undone",
+        /// Support changed the handle.
+        HandleChanged = "handle_changed",
+        /// Support changed the display name.
+        DisplayNameChanged = "display_name_changed",
+        /// Support renamed a passkey.
+        PasskeyRenamed = "passkey_renamed",
+        /// Support removed the profile picture.
+        PictureRemoved = "picture_removed",
+        /// The account was disabled.
+        AccountDisabled = "account_disabled",
+        /// The account was enabled again.
+        AccountEnabled = "account_enabled",
+        /// The account was scheduled for deletion.
+        DeletionScheduled = "deletion_scheduled",
+        /// The account was restored.
+        AccountRestored = "account_restored",
+        /// A new browser signed in.
+        NewDeviceSignIn = "new_device_sign_in",
+        /// An app was given access.
+        AppAuthorized = "app_authorized",
+        /// A device was approved to sign in.
+        DeviceApproved = "device_approved",
+        /// A passkey was added.
+        PasskeyAdded = "passkey_added",
+        /// A passkey was removed.
+        PasskeyRemoved = "passkey_removed",
+        /// A social sign-in was linked.
+        IdentityLinked = "identity_linked",
+        /// A social sign-in was unlinked.
+        IdentityUnlinked = "identity_unlinked",
+        /// An address was added.
+        EmailAdded = "email_added",
+        /// An app's refresh token was used twice.
+        TokenReused = "token_reused",
+        /// Support started a recovery.
+        RecoveryStarted = "recovery_started",
+        /// Support signed the account out.
+        SignedOutBySupport = "signed_out_by_support",
+        /// The owner reported activity as not theirs.
+        CompromiseReported = "compromise_reported",
+        /// A copied passkey's sign-in was refused.
+        PasskeyCopied = "passkey_copied",
+        /// A sign-in was refused.
+        SignInRefused = "sign_in_refused",
+        /// An announcement.
+        Announcement = "announcement",
+        /// A message from administrators.
+        Message = "message",
+        /// An alert, to an administrator.
+        AlertRaised = "alert_raised",
+        /// A kind this release does not know.
+        Other = "other",
+    } else Other
+}
+
+impl NotificationKind {
+    /// What it tells, in a few words, as a list of deliveries names it.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::PrimaryEmailChanged => "Primary address changed",
+            Self::EmailRemoved => "Address removed",
+            Self::AccountSecured => "Account secured",
+            Self::Recovered => "Recovery used",
+            Self::RecoveryUndone => "Recovery undone",
+            Self::HandleChanged => "Handle changed",
+            Self::DisplayNameChanged => "Display name changed",
+            Self::PasskeyRenamed => "Passkey renamed",
+            Self::PictureRemoved => "Picture removed",
+            Self::AccountDisabled => "Account disabled",
+            Self::AccountEnabled => "Account enabled",
+            Self::DeletionScheduled => "Deletion scheduled",
+            Self::AccountRestored => "Account restored",
+            Self::NewDeviceSignIn => "New sign-in",
+            Self::AppAuthorized => "App given access",
+            Self::DeviceApproved => "Device approved",
+            Self::PasskeyAdded => "Passkey added",
+            Self::PasskeyRemoved => "Passkey removed",
+            Self::IdentityLinked => "Social sign-in linked",
+            Self::IdentityUnlinked => "Social sign-in unlinked",
+            Self::EmailAdded => "Address added",
+            Self::TokenReused => "App access revoked",
+            Self::RecoveryStarted => "Recovery started",
+            Self::SignedOutBySupport => "Signed out by support",
+            Self::CompromiseReported => "Compromise reported",
+            Self::PasskeyCopied => "Copied passkey refused",
+            Self::SignInRefused => "Sign-in refused",
+            Self::Announcement => "Announcement",
+            Self::Message => "Support message",
+            Self::AlertRaised => "Alert",
+            Self::Other => "Notification",
+        }
+    }
+}
+
+/// A delivery as operators list it: what it sends and to whom, read from its
+/// recipient and payload, which it leaves out, an emailed address above all.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DeliverySummary {
     /// Delivery identifier.
     pub id: DeliveryId,
     /// Its channel's name.
     pub channel: String,
-    /// Where it goes.
+    /// What it sends.
+    pub kind: DeliveryKind,
+    /// Which notification it emails, when it emails one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notification: Option<NotificationKind>,
+    /// The account it is sent to, or the one a logout token signs out. None for
+    /// an invitation, whose address belongs to no account.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub user_id: Option<UserId>,
+    /// That account's handle, while the account exists.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub handle: Option<Handle>,
+    /// The app a logout token tells.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub client_id: Option<ClientId>,
+    /// That app's name, until the app is deleted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub client_name: Option<String>,
+    /// Where it goes, as stored: an endpoint's URL, or the IDs its sender
+    /// finds an address by.
     pub destination: String,
     /// Where it is in its life.
     pub status: DeliveryStatus,
@@ -1060,6 +1239,62 @@ pub struct DeliverySummary {
 }
 
 impl DeliverySummary {
+    /// What it sends, in words, such as "New sign-in email" or "Back-channel
+    /// logout"; its channel's name for a kind this release does not know.
+    #[must_use]
+    pub fn what(&self) -> String {
+        match self.kind {
+            DeliveryKind::VerifyAddress => "Address verification email".to_owned(),
+            DeliveryKind::RecoveryLink => "Recovery link email".to_owned(),
+            DeliveryKind::Notification => {
+                let notification = self.notification.unwrap_or(NotificationKind::Other);
+                format!("{} email", notification.label())
+            }
+            DeliveryKind::Announcement => "Announcement email".to_owned(),
+            DeliveryKind::Invitation => "Invitation email".to_owned(),
+            DeliveryKind::BackchannelLogout => "Back-channel logout".to_owned(),
+            DeliveryKind::Other => self.channel.clone(),
+        }
+    }
+
+    /// Whom it goes to, in words: the app a logout token tells, by its name, or
+    /// its ID once deleted, and the account, by its handle, or its ID once it has
+    /// none, e.g. "Acme Notes, for @alice". None for an invitation, whose address
+    /// belongs to no account, and for a kind this release does not know.
+    #[must_use]
+    pub fn recipient(&self) -> Option<String> {
+        let app = self.client_name.clone().or_else(|| {
+            let id = self.client_id.as_ref();
+            id.map(ToString::to_string)
+        });
+        let account = self
+            .handle
+            .as_ref()
+            .map(|handle| format!("@{handle}"))
+            .or_else(|| self.user_id.map(|id| id.to_string()));
+        match (app, account) {
+            (Some(app), Some(account)) => Some(format!("{app}, for {account}")),
+            (name, None) | (None, name) => name,
+        }
+    }
+
+    /// What happened to it last or happens next, and when: "delivered",
+    /// "failed" or "cancelled" at the moment it finished, or its "next attempt"
+    /// at the moment it is due.
+    #[must_use]
+    pub fn when(&self) -> (&'static str, DateTime<Utc>) {
+        let next = ("next attempt", self.next_attempt_at);
+        let Some(finished_at) = self.finished_at else {
+            return next;
+        };
+        match self.status {
+            DeliveryStatus::Pending => next,
+            DeliveryStatus::Succeeded => ("delivered", finished_at),
+            DeliveryStatus::Failed => ("failed", finished_at),
+            DeliveryStatus::Cancelled => ("cancelled", finished_at),
+        }
+    }
+
     /// Whether an administrator or operator may attempt it again: once it failed
     /// or was cancelled.
     #[must_use]

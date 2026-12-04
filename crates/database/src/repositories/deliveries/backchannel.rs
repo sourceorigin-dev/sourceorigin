@@ -5,7 +5,9 @@
 use super::{Channel, NewDelivery};
 use crate::{DatabaseError, DatabaseTransaction, Notified};
 use serde::{Deserialize, Serialize};
-use sourceorigin_common::{ClientId, SessionId, UserId, events::DomainEvent};
+use sourceorigin_common::{
+    ClientId, SessionId, UserId, admin::DeliveryChannel, events::DomainEvent,
+};
 
 /// Logout tokens for the clients of revoked sessions. Every revocation records a
 /// [`DomainEvent::SessionRevoked`], so every revocation path reaches this channel.
@@ -24,7 +26,7 @@ pub struct LogoutRecipient {
 }
 
 impl Channel for BackchannelLogout {
-    const NAME: &'static str = "backchannel_logout";
+    const NAME: &'static str = DeliveryChannel::BackchannelLogout.as_str();
     type Recipient = LogoutRecipient;
     /// The token is signed afresh on every attempt, from the recipient alone.
     type Payload = ();

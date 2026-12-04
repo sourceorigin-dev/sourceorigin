@@ -1281,7 +1281,7 @@ auth-service deliveries list [OPTIONS]
 Options:
 
 - `--status <STATUS>`: Only deliveries with this status: pending, succeeded, failed or cancelled.
-- `--channel <CHANNEL>`: Only deliveries on this channel.
+- `--channel <CHANNEL>`: Only deliveries on this channel: `backchannel_logout`, `email`, `announcement` or `invitation`.
 - `--limit <LIMIT>`: The most deliveries to list. Default: `100`.
 - `--operator <NAME>`: Who runs the command, as its events record them, such as your handle. Defaults to `AUTH_OPERATOR`, then `$USER`; administrative commands need one.
 - `--json`: Print the result as JSON for scripts, and every message, prompt and failure as one JSON object per line on standard error, among the service's log lines: read only the lines that start with `{`. A result has the shape of the view the admin dashboard shows, where it has one.

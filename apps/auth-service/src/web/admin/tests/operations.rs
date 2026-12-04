@@ -128,7 +128,7 @@ async fn deliveries_are_cancelled_and_retried_from_the_dashboard() {
     );
     let failed = format!("/deliveries?status=failed&channel={}", Unsent::NAME);
     let page = html(harness.visit(&dashboard, &failed).await).await;
-    assert!(page.contains("No delivery."), "{page}");
+    assert!(page.contains("No delivery matches"), "{page}");
     let unknown = harness.visit(&dashboard, "/deliveries?status=lost").await;
     assert_eq!(unknown.status(), StatusCode::BAD_REQUEST);
 
