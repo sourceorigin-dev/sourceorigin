@@ -590,6 +590,29 @@ impl OidcRepository<'_> {
         Ok(self.clients(Some(id), None).await?.pop())
     }
 
+    /// How client `id` was registered, deleted or not: a fixture, since nothing
+    /// else reads it.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DatabaseError::NotFound`] if no client has the ID, or another
+    /// [`DatabaseError`] if the query fails or the value is unknown.
+    #[cfg(any(test, feature = "test-util"))]
+    pub async fn created_via(
+        &mut self,
+        id: &ClientId,
+    ) -> Result<sourceorigin_common::clients::CreatedVia, DatabaseError> {
+        run!(
+            self,
+            fetch_one,
+            sqlx::query_scalar!(
+                r#"SELECT created_via AS "created_via: sourceorigin_common::clients::CreatedVia"
+                FROM oidc_clients WHERE id = $1"#,
+                id.as_str(),
+            )
+        )
+    }
+
     /// Lists every client, enabled, disabled or deleted, by ID.
     ///
     /// # Errors

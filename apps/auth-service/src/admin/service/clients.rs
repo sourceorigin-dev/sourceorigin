@@ -9,7 +9,7 @@ use crate::{
 use sourceorigin_common::{
     ClientId,
     admin::{ApprovedOrigin, Client, ClientDetail},
-    clients::{ClientField, ClientOwner, ClientRegistration, RelatedOrigin},
+    clients::{ClientField, ClientRegistration, RelatedOrigin},
 };
 use sourceorigin_crypto::ClientSecret;
 use sourceorigin_repository::StoredOidcClient;
@@ -68,7 +68,7 @@ impl AdminService {
     ) -> Result<Option<ClientSecret>, AdminError> {
         self.change_clients(operator, reason, async |clients| {
             Ok(clients
-                .create(ClientOwner::Operator, registration, None)
+                .create(operator.client_owner(), registration, None)
                 .await?)
         })
         .await

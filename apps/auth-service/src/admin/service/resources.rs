@@ -9,7 +9,7 @@ use crate::{
 use sourceorigin_common::{
     ResourceId,
     admin::{Resource, ResourceDetail},
-    clients::{ClientOwner, DisplayName},
+    clients::DisplayName,
     protocol::resource::ResourceIdentifier,
 };
 
@@ -77,7 +77,7 @@ impl AdminService {
     ) -> Result<ResourceId, AdminError> {
         self.change_resources(operator, reason, async |resources| {
             resources
-                .create(ClientOwner::Operator, identifier, name)
+                .create(operator.client_owner(), identifier, name)
                 .await
         })
         .await

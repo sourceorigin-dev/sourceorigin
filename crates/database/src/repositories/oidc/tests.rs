@@ -7,8 +7,8 @@ use chrono::{DateTime, Duration, Utc};
 use sourceorigin_common::{
     AuthenticationMethod, ClientId, Personal, SessionId, TokenId, UserId,
     clients::{
-        AllowedScopes, ClientKind, ClientOwner, ClientRegistration, GrantTypes, PostLogoutUris,
-        RedirectUris, RelatedOrigin,
+        AllowedScopes, ClientKind, ClientOwner, ClientRegistration, CreatedVia, GrantTypes,
+        PostLogoutUris, RedirectUris, RelatedOrigin,
     },
     events::{Actor, DomainEvent, EventContext, InlineSignIn, RecordedOrigin, RequestOrigin},
     protocol::oauth::{GrantType, Interaction, Scope},
@@ -258,6 +258,26 @@ async fn purging_an_owner_needs_its_live_clients_deleted() {
     let kept = serde_json::to_string(&tombstone).expect("serialize");
     for personal in [site.as_str(), "Client test"] {
         assert!(!kept.contains(personal), "{personal} in {kept}");
+    }
+}
+
+/// A client records who registered it: an operator at the terminal, an
+/// administrator on the dashboard, or the account that manages it.
+#[tokio::test]
+#[ignore = "requires a disposable TEST_DATABASE_URL"]
+async fn clients_record_who_registered_them() {
+    let pool = Database::test_pool().await;
+    let owner = UserRepository::from_pool(&pool).insert_named("owner").await;
+    let mut oidc = OidcRepository::from_pool(&pool);
+    for (owner, via) in [
+        (ClientOwner::Operator, CreatedVia::Cli),
+        (ClientOwner::Administrator, CreatedVia::Dashboard),
+        (ClientOwner::Account(owner), CreatedVia::Account),
+    ] {
+        let client = registration(ClientKind::Public, &origin());
+        oidc.create_client(&client, owner).await.expect("create");
+        let stored = oidc.created_via(&client.id).await.expect("created_via");
+        assert_eq!(stored, via, "{owner:?}");
     }
 }
 
