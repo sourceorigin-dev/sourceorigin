@@ -85,6 +85,8 @@ pub enum Icon {
     Trash,
     /// Choosing a picture.
     Camera,
+    /// Downloading a file.
+    Download,
     /// Preferences: two sliders.
     Sliders,
     /// What cannot be changed.
@@ -162,6 +164,7 @@ impl Icon {
                 "M2 5h2.5L6 3h4l1.5 2H14v8H2z",
                 "M10.5 8.8a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z",
             ],
+            Self::Download => &["M8 2.5v8M4.5 7L8 10.5 11.5 7M2.5 13.5h11"],
             Self::Sliders => &[
                 "M2 4.5h6M11 4.5h3M2 11.5h3M8 11.5h6",
                 "M11 4.5a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zM8 11.5a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0z",
