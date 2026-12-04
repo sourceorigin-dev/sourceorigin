@@ -7,11 +7,7 @@
 //! as an ID no account has is: the answer tells none of them apart.
 
 use crate::{routes::directory::ACCOUNTS, security::ApiError};
-use axum::{
-    Json, Router,
-    extract::{RawQuery, State},
-    routing::get,
-};
+use axum::{Json, Router, extract::State, http::Uri, routing::get};
 use sourceorigin_common::{
     UserId,
     protocol::directory::{AccountLookup, MAX_LOOKUP_IDS},
@@ -39,14 +35,14 @@ impl DirectoryApplication {
             .with_state(self)
     }
 
-    /// The account IDs a lookup's `query` names, one per `id` parameter, each
-    /// once. Other parameters are ignored.
+    /// The account IDs the query of a lookup's `uri` names, one per `id`
+    /// parameter, each once. Other parameters are ignored.
     ///
     /// # Errors
     /// Refuses a query that names none, more than [`MAX_LOOKUP_IDS`] distinct
     /// ones, or an `id` that is no account ID, at `400`.
-    fn ids(query: Option<&str>) -> Result<Vec<UserId>, ApiError> {
-        let named = url::form_urlencoded::parse(query.unwrap_or_default().as_bytes())
+    fn ids(uri: &Uri) -> Result<Vec<UserId>, ApiError> {
+        let named = url::form_urlencoded::parse(uri.query().unwrap_or_default().as_bytes())
             .filter(|(name, _)| name == "id")
             .map(|(_, id)| {
                 id.parse::<UserId>().map_err(|error| {
@@ -67,11 +63,8 @@ impl DirectoryApplication {
 
     /// `GET /accounts?id=…&id=…`: the handle of each active account among those
     /// named, by ID.
-    async fn accounts(
-        State(app): State<Self>,
-        RawQuery(query): RawQuery,
-    ) -> Result<Json<AccountLookup>, ApiError> {
-        let ids = Self::ids(query.as_deref())?;
+    async fn accounts(State(app): State<Self>, uri: Uri) -> Result<Json<AccountLookup>, ApiError> {
+        let ids = Self::ids(&uri)?;
         let accounts = app.database.users().public(&ids).await?;
         Ok(Json(AccountLookup { accounts }))
     }
