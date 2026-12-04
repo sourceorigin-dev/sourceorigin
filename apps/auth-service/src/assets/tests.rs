@@ -28,6 +28,10 @@ fn the_pages_files_are_immutable() {
             "text/javascript; charset=utf-8",
         ),
         (
+            EmbeddedAssets::TIPS_SCRIPT,
+            "text/javascript; charset=utf-8",
+        ),
+        (
             EmbeddedAssets::CLIENT_FORM_SCRIPT,
             "text/javascript; charset=utf-8",
         ),

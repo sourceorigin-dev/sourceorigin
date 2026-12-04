@@ -317,9 +317,8 @@ async fn passkey_row<'a>(
                         opens: SignInState { removing: Some(id), ..SignInState::default() },
                         label: "Remove",
                         glyph: Icon::Trash,
-                        tip: kept,
                         aria_label: format!("Remove {name}"),
-                        disabled: kept.is_some(),
+                        refused: kept,
                         danger: true,
                     )
                 }

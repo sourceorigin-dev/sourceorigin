@@ -267,8 +267,7 @@ async fn edit_button<'a>(
                 opens: ProfileState { open: Some(which), ..ProfileState::default() },
                 label: name,
                 glyph: Icon::Pencil,
-                tip: blocked,
-                disabled: blocked.is_some(),
+                refused: blocked,
             )
         }
     })

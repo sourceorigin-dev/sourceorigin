@@ -14,8 +14,8 @@ use crate::{
         client_form, client_status, copy, secret_panel, secrets_list, step_bar,
     },
     form::{Checkbox, Precision, Query, change_form, icon_link, open, time},
-    icons::{Icon, icon},
-    layout::{Destination, Group, Label, Spot, info, navigation, page_head},
+    icons::Icon,
+    layout::{Destination, Group, Label, Spot, info, navigation, page_head, refused_button},
 };
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -311,9 +311,12 @@ pub async fn apps<'a>(
                 if room {
                     icon_link(href: new, kind: Icon::Plus, name: "Register an app", class: "tip-end")
                 } else {
-                    <button type="button" class="icon-button tip-end" aria-label="Register an app" data-tip="Delete an app to register another" disabled="">
-                        icon(kind: Icon::Plus)
-                    </button>
+                    refused_button(
+                        name: "Register an app",
+                        reason: "Delete an app to register another",
+                        class: "icon-button tip-end",
+                        glyph: Icon::Plus,
+                    )
                 }
             </header>
             <ul class="list">
