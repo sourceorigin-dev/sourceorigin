@@ -678,3 +678,15 @@ fn only_public_addresses_are_public() {
         check(refused, false);
     }
 }
+
+/// The default provider lists the hybrid post-quantum key exchange first, so a
+/// fresh TLS 1.3 `ClientHello` prefers it and sends its key share first.
+#[cfg(feature = "client-spans")]
+#[test]
+fn tls_clients_offer_the_hybrid_key_exchange_first() {
+    let provider = rustls::crypto::aws_lc_rs::default_provider();
+    assert_eq!(
+        provider.kx_groups.first().map(|group| group.name()),
+        Some(rustls::NamedGroup::X25519MLKEM768)
+    );
+}

@@ -16,9 +16,12 @@ The SDK asks tokio only for what it uses, so your app names the runtime it runs
 on. The `axum` feature adds extractors, a bearer layer and the login routes for
 [axum](https://docs.rs/axum) 0.8. Without it, the SDK works with any framework. It
 needs Rust 1.88 or newer, and a C compiler for its cryptography,
-[aws-lc-rs](https://docs.rs/aws-lc-rs). It re-exports the crates its API names,
-such as `reqwest` and `url`, so you can use the versions it does, except axum,
-which your app depends on directly.
+[aws-lc-rs](https://docs.rs/aws-lc-rs). It also makes every rustls client in
+your app on rustls's default aws-lc-rs provider offer the hybrid post-quantum
+key exchange `X25519MLKEM768` first over TLS 1.3. Installing another default
+provider opts out the clients that use it, the SDK's own included. It
+re-exports the crates its API names, such as `reqwest` and `url`, so you can use
+the versions it does, except axum, which your app depends on directly.
 
 ## Sign users in
 

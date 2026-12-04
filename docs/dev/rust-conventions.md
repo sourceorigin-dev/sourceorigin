@@ -23,7 +23,8 @@ Keep implementations simple. Follow neighbouring modules and share repeated logi
   enabling `server`: `admin` (the views of administration, which the admin dashboard
   shows, the CLI prints as JSON and the database crate decodes into),
   `client-spans` (`SendTraced`, client spans around `reqwest` requests, for auth
-  and the SDK), `config` (environment variables, validated origins, secret
+  and the SDK, and the hybrid post-quantum key exchange first over TLS 1.3 on
+  every rustls client on the default provider), `config` (environment variables, validated origins, secret
   references), `email` (address normalization), `events` (domain events, the
   notifications they give owners and the alerts administrators see),
   `similarity` (look-alike detection for handles and client names) and `sqlx`
@@ -96,7 +97,10 @@ randomness, hashes, token signature checks and cookie sealing.
 
 The workspace has one cryptographic library, `aws-lc-rs`: the crypto crate
 builds on it, and it is rustls's provider for every TLS client (reqwest, SQLx
-and lettre). Don't add another, such as `ring`, `openssl`, `sha2` or `rand`.
+and lettre). Over TLS 1.3, those clients offer the hybrid post-quantum key
+exchange `X25519MLKEM768` first: `sourceorigin-common`'s `client-spans` feature turns on
+rustls's `prefer-post-quantum`, which a test of that crate checks. Don't add
+another library, such as `ring`, `openssl`, `sha2` or `rand`.
 OpenSSL is in the tree only because webauthn-rs needs it, and auth-service names
 it only to build it vendored. `deny.toml` bans these crates and lists the only
 dependencies that may bring `sha2`, `rand`, `openssl` and `aws-lc-rs`, and the only
