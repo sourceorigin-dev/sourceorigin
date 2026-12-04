@@ -95,7 +95,47 @@ impl Committed {
             DomainEvent::Grant(GrantEvent::CodeRedemptionFailed { reason, .. }) => {
                 (None, Some(reason.as_str()))
             }
-            _ => (None, None),
+            DomainEvent::Account(
+                AccountEvent::Disabled { .. }
+                | AccountEvent::Enabled { .. }
+                | AccountEvent::Viewed { .. }
+                | AccountEvent::CompromiseReported { .. }
+                | AccountEvent::Exported { .. }
+                | AccountEvent::UsageStatisticsChanged { .. }
+                | AccountEvent::DeletionScheduled { .. }
+                | AccountEvent::Restored { .. }
+                | AccountEvent::Purged { .. },
+            )
+            | DomainEvent::Session(
+                SessionEvent::Revoked { .. }
+                | SessionEvent::DashboardSignedIn { .. }
+                | SessionEvent::DashboardSignedOut { .. }
+                | SessionEvent::SignedOutEverywhere { .. },
+            )
+            | DomainEvent::Passkey(_)
+            | DomainEvent::Identity(_)
+            | DomainEvent::Email(_)
+            | DomainEvent::Grant(
+                GrantEvent::ConsentGranted { .. }
+                | GrantEvent::DeviceAuthorized { .. }
+                | GrantEvent::ConsentRevoked { .. }
+                | GrantEvent::Issued { .. }
+                | GrantEvent::CodeReplayed { .. },
+            )
+            | DomainEvent::Invitation(_)
+            | DomainEvent::Administrator(_)
+            | DomainEvent::Profile(_)
+            | DomainEvent::Handle(_)
+            | DomainEvent::Client(_)
+            | DomainEvent::Resource(_)
+            | DomainEvent::Recovery(_)
+            | DomainEvent::Delivery(_)
+            | DomainEvent::RelatedOrigin(_)
+            | DomainEvent::Audit(_)
+            | DomainEvent::Messaging(_)
+            | DomainEvent::Alert(_)
+            | DomainEvent::NotificationPreference(_)
+            | DomainEvent::SigningKey(_) => (None, None),
         };
         EventRecorded {
             kind,

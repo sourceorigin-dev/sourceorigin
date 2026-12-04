@@ -118,7 +118,34 @@ impl EmailMessage {
                     (email.id, message)
                 })
                 .collect(),
-            _ => Vec::new(),
+            DomainEvent::Account(_)
+            | DomainEvent::Session(_)
+            | DomainEvent::Passkey(_)
+            | DomainEvent::Identity(_)
+            | DomainEvent::Email(
+                EmailEvent::Verified { .. }
+                | EmailEvent::PrimaryChanged { .. }
+                | EmailEvent::Removed { .. },
+            )
+            | DomainEvent::Grant(_)
+            | DomainEvent::Invitation(_)
+            | DomainEvent::Administrator(_)
+            | DomainEvent::Profile(_)
+            | DomainEvent::Handle(_)
+            | DomainEvent::Client(_)
+            | DomainEvent::Resource(_)
+            | DomainEvent::Recovery(
+                RecoveryEvent::Started { .. }
+                | RecoveryEvent::Completed { .. }
+                | RecoveryEvent::Undone { .. },
+            )
+            | DomainEvent::Delivery(_)
+            | DomainEvent::RelatedOrigin(_)
+            | DomainEvent::Audit(_)
+            | DomainEvent::Messaging(_)
+            | DomainEvent::Alert(_)
+            | DomainEvent::NotificationPreference(_)
+            | DomainEvent::SigningKey(_) => Vec::new(),
         })
     }
 
@@ -137,14 +164,52 @@ impl EmailMessage {
                 previous_email_id, ..
             }) => *previous_email_id,
             DomainEvent::Email(EmailEvent::Removed { email_id }) => Some(*email_id),
-            _ => None,
+            DomainEvent::Account(_)
+            | DomainEvent::Session(_)
+            | DomainEvent::Passkey(_)
+            | DomainEvent::Identity(_)
+            | DomainEvent::Email(EmailEvent::Added { .. } | EmailEvent::Verified { .. })
+            | DomainEvent::Grant(_)
+            | DomainEvent::Invitation(_)
+            | DomainEvent::Administrator(_)
+            | DomainEvent::Profile(_)
+            | DomainEvent::Handle(_)
+            | DomainEvent::Client(_)
+            | DomainEvent::Resource(_)
+            | DomainEvent::Recovery(_)
+            | DomainEvent::Delivery(_)
+            | DomainEvent::RelatedOrigin(_)
+            | DomainEvent::Audit(_)
+            | DomainEvent::Messaging(_)
+            | DomainEvent::Alert(_)
+            | DomainEvent::NotificationPreference(_)
+            | DomainEvent::SigningKey(_) => None,
         };
         let recovery_id = match event {
             DomainEvent::Recovery(
                 RecoveryEvent::Started { recovery_id, .. }
                 | RecoveryEvent::Completed { recovery_id, .. },
             ) => Some(*recovery_id),
-            _ => None,
+            DomainEvent::Account(_)
+            | DomainEvent::Session(_)
+            | DomainEvent::Passkey(_)
+            | DomainEvent::Identity(_)
+            | DomainEvent::Email(_)
+            | DomainEvent::Grant(_)
+            | DomainEvent::Invitation(_)
+            | DomainEvent::Administrator(_)
+            | DomainEvent::Profile(_)
+            | DomainEvent::Handle(_)
+            | DomainEvent::Client(_)
+            | DomainEvent::Resource(_)
+            | DomainEvent::Recovery(RecoveryEvent::Undone { .. })
+            | DomainEvent::Delivery(_)
+            | DomainEvent::RelatedOrigin(_)
+            | DomainEvent::Audit(_)
+            | DomainEvent::Messaging(_)
+            | DomainEvent::Alert(_)
+            | DomainEvent::NotificationPreference(_)
+            | DomainEvent::SigningKey(_) => None,
         }
         .filter(|_| notified.notification.action() == Some(NotificationAction::UndoRecovery));
         let addressees = notified.notification.addressees();
