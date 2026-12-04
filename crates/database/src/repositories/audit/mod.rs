@@ -414,6 +414,35 @@ impl AuditRepository<'_> {
         )
     }
 
+    /// Returns up to `limit` checkpoints after position `after`, newest first,
+    /// skipping the `offset` newest: one page of a list of them.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DatabaseError`] if the query fails or `after` is not a position.
+    pub async fn checkpoint_page(
+        &mut self,
+        after: u64,
+        offset: u64,
+        limit: u32,
+    ) -> Result<Vec<Checkpoint>, DatabaseError> {
+        run!(
+            self,
+            fetch_all,
+            sqlx::query_as!(
+                Checkpoint,
+                r#"SELECT position AS "position: Unsigned", head AS "head: Bytes32", created_at, note
+                FROM audit_checkpoints
+                WHERE position > $1
+                ORDER BY position DESC
+                LIMIT $2 OFFSET $3"#,
+                Unsigned::bind(after)?,
+                i64::from(limit),
+                i64::try_from(offset).unwrap_or(i64::MAX),
+            )
+        )
+    }
+
     /// Returns up to `limit` checkpoints after position `after`, oldest first.
     ///
     /// # Errors

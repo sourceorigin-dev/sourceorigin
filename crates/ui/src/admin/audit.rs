@@ -1,73 +1,94 @@
 //! The audit chain's state and its checkpoints.
 
 use super::{Badge, badge, data_table, moment};
-use crate::layout::{alert_notice, page_head};
+use crate::{
+    clients::copy,
+    layout::{Pager, alert_notice, info, page_head, pager},
+};
 use sourceorigin_common::admin::{AuditPage, ChainPoint, Pruning, VerificationKeys};
 use topcoat::{
     Result,
     view::{View, component, view},
 };
 
+/// The command pruning the chain through `position`, a checkpoint's or the
+/// placeholder for one, checking against the saved key when the server's own is
+/// `uncommitted`, and ending in the reason for whoever runs it to fill in.
+fn prune_command(position: &str, uncommitted: bool) -> String {
+    let key = if uncommitted {
+        " --key audit-key.pub"
+    } else {
+        ""
+    };
+    format!(r#"auth-service audit prune --through {position}{key} --reason "<why>""#)
+}
+
 /// The audit chain, as stored and as last verified, why the last attempt to
-/// verify it was refused, if it was, then a `page` of its checkpoints, each with
-/// whether the chain may be pruned through it and the command that would, and the
-/// link to `later` checkpoints, if there are more. `keys` are those a
-/// verification from here checks against.
+/// verify it was refused, if it was, then the `page` of its checkpoints, newest
+/// first, each with a button copying the command that prunes through it, or why
+/// the chain may not be, and the pager of `pages`, while there are any. `keys`
+/// are those a verification from here checks against.
 #[component]
 pub async fn audit_page<'a>(
-    /// The checkpoints shown.
+    /// The chain, and the checkpoints shown.
     page: &'a AuditPage,
+    /// Where the checkpoints shown stand among them all, and the pages around.
+    pages: &'a Pager,
     /// The keys the chain is verified with.
     keys: VerificationKeys,
     #[into]
     #[default]
     /// Why the last attempt to verify was refused, if it was.
     refusal: Option<&'a str>,
-    #[into]
-    #[default]
-    /// Where the next page of checkpoints is, if there is one.
-    later: Option<String>,
 ) -> Result<impl View> {
     let uncommitted = keys == VerificationKeys::Uncommitted;
-    let key = if uncommitted {
-        " --key audit-key.pub"
-    } else {
-        ""
-    };
     Ok(view! {
         page_head(
             title: "Audit history",
-            lead: "Every event is hash-chained, and checkpoints of the chain are signed. \
-                   Run auth-service audit verify from a trusted build for the authoritative check."
+            mark: view! {
+                info(text: "Every event is hash-chained, and checkpoints of the chain are signed.")
+            },
+            lead: "For the authoritative check, run auth-service audit verify from a trusted build."
                 .to_owned(),
         )
         alert_notice(message: refusal)
         chain_card(page: page, uncommitted: uncommitted)
         <section class="card">
-            <header><h2>"Checkpoints"</h2></header>
+            <header>
+                <h2>
+                    "Checkpoints"
+                </h2>
+                info(text: "Pruning deletes every event up to a checkpoint. Its command verifies \
+                            the chain again first, and refuses if it breaks at or before that \
+                            checkpoint.")
+            </header>
             <p class="help">
-                "Pruning deletes every event up to a checkpoint. It needs the database owner, \
-                 which auth never holds, so run the command shown as the owner. It verifies the \
-                 chain again first, and refuses if it breaks at or before that checkpoint."
+                "To prune, run "
+                <code>(prune_command("<position>", uncommitted))</code>
+                " as the database owner, which auth never holds."
             </p>
             data_table(
-                headings: &["position", "signed", "pruning"],
+                headings: &["position", "signed", ""],
                 empty: "No checkpoint to show.",
                 filled: !page.checkpoints.is_empty(),
                 for checkpoint in &page.checkpoints {
+                    let position = checkpoint.point.position;
+                    let id = format!("prune-{position}");
+                    let label = format!("the command pruning through {position}");
                     <tr>
-                        <td><code title=(checkpoint.point.hash.as_str())>(checkpoint.point.position.to_string())</code></td>
+                        <td><code title=(checkpoint.point.hash.as_str())>(position.to_string())</code></td>
                         <td>moment(at: checkpoint.signed_at)</td>
-                        <td>
+                        <td class="right">
                             match &checkpoint.pruning {
                                 Pruning::Prunable => {
-                                    <code>(format!("auth-service audit prune --through {}{key}", checkpoint.point.position))</code>
+                                    <code class="visually-hidden" id=(id.as_str())>(prune_command(&position.to_string(), uncommitted))</code>
+                                    copy(target: id.as_str(), label: label.as_str(), icon_only: true)
                                 },
                                 Pruning::Pruned { .. } => {
-                                    <span class="muted">"Already pruned"</span>
+                                    badge(shown: Badge::new("neutral", "Pruned"))
                                 },
                                 Pruning::Broken(broken) => {
-                                    <span class="muted">(format!("Not prunable: the chain breaks at {}", broken.position))</span>
+                                    <span class="badge danger">(format!("Broken at {}", broken.position))</span>
                                 },
                             }
                         </td>
@@ -75,15 +96,16 @@ pub async fn audit_page<'a>(
                 }
             )
         </section>
-        if let Some(later) = later {
-            <div class="row"><a class="button secondary" href=(later)>"Later checkpoints"</a></div>
+        if !page.checkpoints.is_empty() {
+            pager(pages: pages, what: "checkpoints")
         }
     })
 }
 
 /// The chain as stored and as the `page`'s newest recorded verification found it,
-/// with the form that verifies it again, warning of keys a compromised server
-/// could hold if they are `uncommitted`.
+/// which its badge says and a tip qualifies, with the form that verifies it
+/// again in its header, warning of keys a compromised server could hold if they
+/// are `uncommitted`.
 #[component]
 async fn chain_card<'a>(
     /// The checkpoints the card summarizes.
@@ -122,8 +144,21 @@ async fn chain_card<'a>(
     Ok(view! {
         <section class="card">
             <header>
-                <h2>"Chain"</h2>
+                <h2>
+                    "Chain"
+                </h2>
                 badge(shown: status)
+                info(text: "The newest verification the audit log records, not a check made \
+                            now: events sealed since were not checked, and someone with auth's \
+                            database role could record a forged result.")
+                <form method="post" data-submit-once="">
+                    <button
+                        class="secondary small tip-end"
+                        data-tip="Recomputes the whole history, as auth-service audit verify does, and records what it finds. Auth verifies on its own once no one has for six hours."
+                    >
+                        "Verify now"
+                    </button>
+                </form>
             </header>
             <div class="body">
                 alert_notice(message: broken.as_deref())
@@ -155,16 +190,6 @@ async fn chain_card<'a>(
                     <dt>"Pruned through"</dt><dd><code>(point(&chain.anchor))</code></dd>
                     <dt>"Newest"</dt><dd><code>(point(&chain.newest))</code></dd>
                 </dl>
-                <form class="stack" method="post" data-submit-once="">
-                    <p class="help">
-                        "This is the newest verification the audit log records, not a check made now: \
-                         events sealed since were not checked, and someone with auth's database role could \
-                         record a forged result. Auth verifies on its own once no one has for six hours. Verifying \
-                         recomputes the whole history, as auth-service audit verify does, and records \
-                         what it finds."
-                    </p>
-                    <div class="row actions"><button class="secondary">"Verify now"</button></div>
-                </form>
             </div>
         </section>
     })

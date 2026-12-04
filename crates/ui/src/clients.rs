@@ -5,6 +5,7 @@
 use crate::{
     charts::{Bar, Hue, share},
     form::{Checkbox, Fields, Lines, Precision, change_form, time},
+    icons::{Icon, icon},
     layout::alert_notice,
 };
 use chrono::{DateTime, Utc};
@@ -466,20 +467,31 @@ pub(crate) async fn client_status<'a>(
 
 /// A button copying the text of the element whose ID is `target`, named `label` for
 /// screen readers, after the status saying whether it did. It starts hidden; the
-/// copy script shows it once it can write to the clipboard.
+/// copy script shows it once it can write to the clipboard. In a dense row it is
+/// the copy icon alone (`icon_only`), at the row's end, whose tip names it too.
 #[component]
 pub(crate) async fn copy<'a>(
     /// The ID of the element whose text is copied.
     target: &'a str,
     /// What the button is named for screen readers.
     label: &'a str,
+    /// Whether it is drawn as the copy icon alone.
+    #[default]
+    icon_only: bool,
 ) -> Result<impl View> {
+    let name = format!("Copy {label}");
     Ok(view! {
         <span class="copy">
             <span class="help" role="status"></span>
-            <button type="button" class="text-button small" data-copy=(target) aria-label=(format!("Copy {label}")) hidden="">
-                "Copy"
-            </button>
+            if icon_only {
+                <button type="button" class="icon-button tip-end" data-copy=(target) aria-label=(name.as_str()) data-tip=(name.as_str()) hidden="">
+                    icon(kind: Icon::Copy)
+                </button>
+            } else {
+                <button type="button" class="text-button small" data-copy=(target) aria-label=(name.as_str()) hidden="">
+                    "Copy"
+                </button>
+            }
         </span>
     })
 }
