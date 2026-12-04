@@ -136,28 +136,19 @@ test("the dashboard's pages", async ({ browser }) => {
     await expect(spans).toBeVisible({ timeout: 1_000 });
   }).toPass({ timeout: 30_000 });
   await expectAccessible(admin, 'a trace');
-  // An account, and its settings as an administrator changes them, each headed
-  // by the account: one that administers nothing, whose settings they may open.
+  // An account's page, then the pages it links, which an administrator only
+  // reads, each headed by the account.
   const user = `axe-user-${Date.now().toString(36)}`;
   await (await signedUp(browser, user)).context().close();
   await openDashboard(admin, `/users?q=${user}`);
   await admin.getByRole('link', { name: `@${user}`, exact: true }).click();
   await expectAccessible(admin, 'an account');
-  for (const tab of [
-    'Sign-in methods',
-    'Profile',
-    'Email addresses',
-    'Connected apps',
-    'Security history',
-    'Notifications'
-  ]) {
-    // The account's page links its first tab; each tab, the others.
-    const tabs =
-      tab === 'Sign-in methods'
-        ? admin
-        : admin.getByRole('navigation', { name: 'Account settings' });
-    await tabs.getByRole('link', { name: tab, exact: true }).click();
-    await expect(admin.getByRole('heading', { name: `${user} · ${tab}`, level: 1 })).toBeVisible();
-    await expectAccessible(admin, `an account's ${tab}`);
+  for (const linked of ['Security history', 'Notifications']) {
+    await admin.getByRole('main').getByRole('link', { name: linked, exact: true }).click();
+    await expect(
+      admin.getByRole('heading', { name: `${user} · ${linked}`, level: 1 })
+    ).toBeVisible();
+    await expectAccessible(admin, `an account's ${linked}`);
+    await admin.goBack();
   }
 });

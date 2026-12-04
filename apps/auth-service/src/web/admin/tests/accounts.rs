@@ -4,7 +4,7 @@
 use super::*;
 
 /// An administrator removes the access of an app the account consented to, with
-/// a reason, from its Connected apps page.
+/// a reason, from the account's page.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn administrators_remove_an_accounts_app() {
@@ -44,8 +44,9 @@ async fn administrators_remove_an_accounts_app() {
     let done = dashboard
         .submit(&harness.dashboard, &url, &remove, OWN_PAGE)
         .await;
-    assert_eq!(redirect(&done), apps);
-    let page = html(harness.visit(&dashboard, &apps).await).await;
+    let account = format!("/users/{}", owner.user_id);
+    assert_eq!(redirect(&done), account);
+    let page = html(harness.visit(&dashboard, &account).await).await;
     assert!(
         page.contains("No app has access to this account."),
         "{page}"
@@ -53,7 +54,8 @@ async fn administrators_remove_an_accounts_app() {
 }
 
 /// An administrator removes the picture of a disabled account, which shows
-/// nowhere while the account is disabled, with a reason, from its Profile page.
+/// nowhere while the account is disabled, with a reason, from the account's
+/// page, whose profile links the pages changing its name and handle.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn administrators_remove_a_disabled_accounts_picture() {
@@ -73,8 +75,14 @@ async fn administrators_remove_a_disabled_accounts_picture() {
         .await
         .expect("disable");
     let profile = format!("/users/{}/profile", owner.user_id);
-    let dashboard = harness.confirmed(&admin, &profile, Utc::now()).await;
-    let page = html(harness.visit(&dashboard, &profile).await).await;
+    let account = format!("/users/{}", owner.user_id);
+    let dashboard = harness.confirmed(&admin, &account, Utc::now()).await;
+    assert_eq!(
+        redirect(&harness.visit(&dashboard, &profile).await),
+        account,
+        "a section without a row to open is the account's page"
+    );
+    let page = html(harness.visit(&dashboard, &account).await).await;
     assert!(
         !page.contains(r#"<img class="avatar"#),
         "nothing to load: {page}"
@@ -93,13 +101,13 @@ async fn administrators_remove_a_disabled_accounts_picture() {
     let done = dashboard
         .submit(&harness.dashboard, &url, &remove, OWN_PAGE)
         .await;
-    assert_eq!(redirect(&done), profile);
+    assert_eq!(redirect(&done), account);
     let stored = harness.database.pictures().find(owner.user_id).await;
     assert!(stored.expect("read").is_none(), "removed");
 }
 
 /// A change the service refuses shows the form again with what was typed, at
-/// the refusal's status: a settings section reopens the refused row with its
+/// the refusal's status: the account's page reopens the refused row with its
 /// input and reason, which no other form takes, and a change page keeps its
 /// fields.
 #[tokio::test]
@@ -192,11 +200,12 @@ async fn a_refused_change_keeps_what_was_typed() {
     assert!(page.contains(r#"value="Impersonation""#), "{page}");
 }
 
-/// An account's page lists its passkeys by ID and when each was added, never by
-/// name, which whoever used a recovery's link chose.
+/// An account's page lists its passkeys by name and by ID, which the terminal's
+/// commands take, and asks for no confirmation to show them, or a row's form:
+/// only posting a change does, which changes nothing and keeps what was typed.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
-async fn an_accounts_page_names_no_passkey() {
+async fn an_accounts_page_lists_its_passkeys_without_a_confirmation() {
     let harness = Harness::new().await;
     let admin = harness.admin().await;
     let owner = Browser::new_account(&harness.database).await;
@@ -209,16 +218,45 @@ async fn an_accounts_page_names_no_passkey() {
     let account = format!("/users/{}", owner.user_id);
     let dashboard = harness.sign_in(&admin, &account).await;
     let page = html(harness.visit(&dashboard, &account).await).await;
-    assert!(page.contains(&passkey.id.to_string()), "{page}");
-    assert!(!page.contains(&passkey.friendly_name), "{page}");
+    assert!(page.contains(&format!("ID {}", passkey.id)), "{page}");
+    assert!(page.contains(&passkey.friendly_name), "{page}");
+    let sign_in = format!("{account}/sign-in");
+    let opened = harness
+        .visit(&dashboard, &format!("{sign_in}?rename={}", passkey.id))
+        .await;
+    assert_eq!(opened.status(), StatusCode::OK, "looking asks for nothing");
+    assert!(html(opened).await.contains(r#"name="friendly_name""#));
+    let id = passkey.id.to_string();
+    let rename = [
+        ("action", "rename"),
+        ("id", id.as_str()),
+        ("friendly_name", "Renamed"),
+        REASON,
+    ];
+    let url = format!("{DASHBOARD}{sign_in}");
+    let posted = dashboard
+        .submit(&harness.dashboard, &url, &rename, OWN_PAGE)
+        .await;
+    assert_eq!(
+        posted.status(),
+        StatusCode::FORBIDDEN,
+        "a change confirms first"
+    );
+    let kept = html(posted).await;
+    assert!(kept.contains(r#"value="Renamed""#), "{kept}");
+    assert!(
+        kept.contains(r#"<a href="/confirm" target="_blank">"#),
+        "{kept}"
+    );
 }
 
 /// Recovering an account mails its primary verified address a link, which the
 /// recovery pages then list, and undoing it cancels the unused link; both go on
 /// to the account's page, whose events say which administrator started it, and
 /// the event's own page why, as `audit list` does. Until then, the account's
-/// sign-in methods say no passkey can be removed. An account whose link would
-/// not be mailed is left alone, saying why.
+/// page says no passkey can be removed, and offers to undo the recovery, which
+/// it offers at no other time. An account whose link would not be mailed is
+/// left alone, saying why.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn recoveries_are_started_and_undone_from_the_dashboard() {
@@ -239,6 +277,10 @@ async fn recoveries_are_started_and_undone_from_the_dashboard() {
             .await
     };
     let account = format!("/users/{}", owner.user_id);
+    let undo = format!("/users/{}/undo-recovery", owner.user_id);
+    let undoing = format!(r#"href="{undo}""#);
+    let page = html(harness.visit(&dashboard, &account).await).await;
+    assert!(!page.contains(&undoing), "nothing to undo yet: {page}");
     assert_eq!(redirect(&post(&recover).await), account);
     let page = html(harness.visit(&dashboard, &recover).await).await;
     assert!(page.contains("Link sent, not used"), "{page}");
@@ -269,26 +311,27 @@ async fn recoveries_are_started_and_undone_from_the_dashboard() {
     let event = format!("/events/{}", started.id);
     let opens = format!(r#"<a href="{event}">Account recovery started</a>"#);
     assert!(page.contains(&who) && page.contains(&opens), "{page}");
-    let page = html(harness.visit(&dashboard, &event).await).await;
+    let detail = html(harness.visit(&dashboard, &event).await).await;
     for said in [
         who.as_str(),
         "<dd>Lost every passkey</dd>",
         "recovery_started",
     ] {
-        assert!(page.contains(said), "{said}: {page}");
+        assert!(detail.contains(said), "{said}: {detail}");
     }
     assert_eq!(started.administrator, Some(handle));
     assert_eq!(started.reason.as_deref(), Some("Lost every passkey"));
     assert!(!started.erased && started.ip.is_some(), "{started:?}");
-    let sign_in = format!("/users/{}/sign-in", owner.user_id);
-    let page = html(harness.visit(&dashboard, &sign_in).await).await;
     assert!(
         page.contains("removed while the recovery can be cancelled"),
         "{page}"
     );
+    assert!(page.contains("Recovery link sent"), "{page}");
+    assert!(page.contains(&undoing), "{page}");
 
-    let undo = format!("/users/{}/undo-recovery", owner.user_id);
     assert_eq!(redirect(&post(&undo).await), account);
+    let page = html(harness.visit(&dashboard, &account).await).await;
+    assert!(!page.contains(&undoing), "undone: {page}");
     let page = html(harness.visit(&dashboard, &undo).await).await;
     assert!(page.contains("Cancelled"), "{page}");
 
@@ -305,9 +348,9 @@ async fn recoveries_are_started_and_undone_from_the_dashboard() {
 
 /// An administrator changes an account's settings with the owner's own
 /// operations, each with a reason: renaming and removing a passkey, making
-/// another address primary, and changing the display name from the account's
-/// page. The pages offer nothing that adds a way in, and a change without a
-/// reason, or only the owner's, is refused.
+/// another address primary, and changing the display name, all from the
+/// account's page, which each goes back to. The page offers nothing that adds a
+/// way in, and a change without a reason, or only the owner's, is refused.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn administrators_change_an_accounts_settings_with_a_reason() {
@@ -338,9 +381,11 @@ async fn administrators_change_an_accounts_settings_with_a_reason() {
             .await
     };
 
-    let page = html(harness.visit(&dashboard, &sign_in).await).await;
+    let account = format!("/users/{user}");
+    let page = html(harness.visit(&dashboard, &account).await).await;
     assert!(page.contains("Existing key"), "{page}");
     assert!(!page.contains("data-passkey-enroll"), "no passkey is added");
+    assert!(!page.contains("Add an address"), "no address is added");
     let opened = format!("{sign_in}?rename={}", passkeys[0]);
     let page = html(harness.visit(&dashboard, &opened).await).await;
     assert!(
@@ -357,9 +402,9 @@ async fn administrators_change_an_accounts_settings_with_a_reason() {
     assert_eq!(refused.status(), StatusCode::BAD_REQUEST, "no reason");
     let reason = ("reason", "Asked by email");
     let done = post(&sign_in, &[rename.as_slice(), &[reason]].concat()).await;
-    assert_eq!(redirect(&done), sign_in);
+    assert_eq!(redirect(&done), account);
     let remove = [("action", "remove"), ("id", passkeys[1].as_str()), reason];
-    assert_eq!(redirect(&post(&sign_in, &remove).await), sign_in);
+    assert_eq!(redirect(&post(&sign_in, &remove).await), account);
     let active = harness
         .database
         .passkeys()
@@ -379,11 +424,9 @@ async fn administrators_change_an_accounts_settings_with_a_reason() {
     );
 
     let emails = format!("/users/{user}/emails");
-    let page = html(harness.visit(&dashboard, &emails).await).await;
-    assert!(!page.contains("Add an address"), "no address is added");
     let other = other.to_string();
     let primary = [("action", "primary"), ("id", other.as_str()), reason];
-    assert_eq!(redirect(&post(&emails, &primary).await), emails);
+    assert_eq!(redirect(&post(&emails, &primary).await), account);
     let stored = harness.database.emails().list(user).await.expect("emails");
     let primary = stored
         .iter()
@@ -391,18 +434,19 @@ async fn administrators_change_an_accounts_settings_with_a_reason() {
         .expect("primary");
     assert_eq!(primary.id.to_string(), other);
 
-    let account = format!("/users/{user}");
     let name = format!("{account}/name");
     let page = html(harness.visit(&dashboard, &account).await).await;
     assert!(
-        page.contains(&format!(r#"href="{name}">Change display name</a>"#)),
+        page.contains(&format!(
+            r#"href="{name}" aria-label="Change display name""#
+        )),
         "{page}"
     );
     let page = html(post(&name, &[("display_name", " "), reason]).await).await;
     assert!(page.contains("Choose a display name"), "{page}");
     assert!(page.contains(r#"value="Asked by email""#), "{page}");
     let done = post(&name, &[("display_name", " Renamed by support "), reason]).await;
-    assert_eq!(redirect(&done), format!("{account}/profile"));
+    assert_eq!(redirect(&done), account);
     let stored = harness
         .database
         .users()
@@ -505,7 +549,7 @@ async fn deletions_are_scheduled_and_restored_from_the_dashboard() {
 }
 
 /// An administrator reads an account's inbox and security history as its owner
-/// sees them, from the account's settings tabs, without a confirmation: each
+/// sees them, on pages the account's page links, without a confirmation: each
 /// notification's text in full, marking nothing read, and each change with who
 /// made it and why, reporting nothing.
 #[tokio::test]
@@ -563,13 +607,11 @@ async fn administrators_read_an_accounts_inbox_and_history() {
         !page.contains("This wasn’t me"),
         "only the owner reports: {page}"
     );
-    let sign_in = format!("/users/{}/sign-in", owner.user_id);
-    let dashboard = harness.confirmed(&admin, &sign_in, Utc::now()).await;
-    let page = html(harness.visit(&dashboard, &sign_in).await).await;
-    assert!(
-        page.contains(&format!(r#"href="{history}""#)),
-        "a tab: {page}"
-    );
+    let account = format!("/users/{}", owner.user_id);
+    let page = html(harness.visit(&dashboard, &account).await).await;
+    for linked in [&history, &inbox] {
+        assert!(page.contains(&format!(r#"href="{linked}""#)), "{page}");
+    }
 }
 
 /// A change's page names the account it changes, by handle and ID, beside its

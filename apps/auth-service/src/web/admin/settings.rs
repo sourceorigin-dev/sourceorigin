@@ -1,12 +1,12 @@
-//! An account's settings, which an administrator changes on its owner's behalf:
-//! the owner's own sections and operations, for the changes administrators share
-//! with owners, each with the reason they give, the owner's handle, display
-//! name and profile picture, and the security history and inbox as the owner
-//! sees them.
+//! An account's settings, which an administrator changes on its owner's behalf
+//! from the account's page, with the owner's own sections and operations and
+//! the reason they give, and its security history and inbox, as the owner sees
+//! them, on pages of their own.
 //!
+//! A section has an address under the account's: its `GET` shows the account's
+//! page with the row its query opens, and its `POST` makes the row's change.
 //! Reads take a [`Viewer`] and changes a [`Subject`] of the administrator, so the
-//! service checks their rights, refuses an administrator's account, and records
-//! the reason with each change, which the owner sees in their history. Nothing
+//! service checks their rights and refuses an administrator's account. Nothing
 //! here adds a way in or an address: those are the owner's alone.
 
 use super::{AdminApplication as App, Administered, Refusal, Refused, users::Account};
@@ -24,9 +24,9 @@ use crate::{
 use serde::{Deserialize, de::DeserializeOwned};
 use sourceorigin_common::{EventId, Handle, MAX_NAME_CHARS, UserId};
 use sourceorigin_ui::{
-    Audience, Change, Checkbox, ConnectedAppChange, ConnectedAppRow, EmailChange, EmailRow,
-    HistoryPage, HistoryState, InboxPage, InboxRow, InboxState, ProfileChange, ProfileDialog,
-    ProfilePages, ProfileState, ProviderRow, Recovery, SignInChange, Tab, Who,
+    AccountRows, Audience, Change, Checkbox, ConnectedAppChange, EmailChange, HistoryPage,
+    HistoryState, InboxPage, InboxRow, InboxState, ProfileChange, ProfileDialog, ProfileState,
+    Recovery, SignInChange, Tab,
 };
 use topcoat::{
     Result,
@@ -34,8 +34,9 @@ use topcoat::{
     router::{
         Body, Method, StatusCode,
         content::Form,
-        href, parse_query_params, path_param,
-        request::{FromRequest, method},
+        error::see_other,
+        parse_query_params, path_param,
+        request::{FromRequest, method, uri},
         response::Response,
         route,
     },
@@ -66,13 +67,14 @@ struct HistoryQuery {
     before: Option<EventId>,
 }
 
-/// `/users/{account}/sign-in`: the account's passkeys and linked identities, to
-/// rename or remove a passkey, or unlink a provider.
+/// `/users/{account}/sign-in`: the account's page with a row of its passkeys and
+/// linked identities open, to rename or remove a passkey, or unlink a provider.
 #[route([GET, POST] "/users/{account}/sign-in")]
 pub(super) async fn sign_in(cx: &Cx, body: Body) -> Result<Response> {
-    let (admin, user) = App::settings(cx).await?;
+    let (admin, user) = App::section(cx).await?;
     let form = App::posted::<Administered<SignInChange>>(cx, body).await?;
-    let refused = App::submit_reason(cx, form, App::here(cx), |change, reason| async move {
+    let done = App::account(cx, user);
+    let refused = App::submit_reason(cx, form, done, |change, reason| async move {
         let subject = App::subject(user, admin, reason);
         let account = &App::of(cx).account;
         match change {
@@ -87,50 +89,33 @@ pub(super) async fn sign_in(cx: &Cx, body: Body) -> Result<Response> {
         }
     })
     .await?;
-    let viewer = App::viewer(user, admin);
-    let account = &App::of(cx).account;
-    let passkeys = account.passkeys(&viewer).await?;
-    let identities = account.identities(&viewer).await?;
-    let recovery = account.recovery_notice(&viewer).await?.map(Recovery::from);
-    let providers: Vec<_> = identities
-        .iter()
-        .map(|identity| ProviderRow {
-            provider: identity.provider,
-            identity: Some(identity),
-            enabled: true,
-        })
-        .collect();
-    let (state, reason) = App::reopened::<SignInMethods>(cx, refused.as_ref());
-    let (page, passkeys, providers, state, recovery) =
-        (&App::here(cx), &passkeys, &providers, &state, &recovery);
-    let section = view! { cx =>
-        sourceorigin_ui::sign_in_methods(
-            page: page.as_str(),
-            passkeys: passkeys,
-            providers: providers,
-            state: state,
-            audience: Audience::Administrator { reason },
-            android: false,
-            recovery: recovery.as_ref(),
-        )
+    let (sign_in, reason) = App::reopened::<SignInMethods>(cx, refused.as_ref());
+    let rows = AccountRows {
+        sign_in,
+        reason: reason.to_owned(),
+        ..AccountRows::default()
     };
-    Box::pin(App::settings_page(
+    let refusal = refused.as_deref();
+    Box::pin(App::account_page(
         cx,
+        admin,
         user,
-        Tab::SignIn,
-        refused.as_deref(),
-        section,
+        Some(Tab::SignIn),
+        rows,
+        refusal,
     ))
     .await
 }
 
-/// `/users/{account}/profile`: the account's profile picture, to remove it, such as
-/// one that impersonates someone or offends. Only the owner sets one.
+/// `/users/{account}/profile`: the account's page with the dialog removing its
+/// profile picture open, such as one that impersonates someone or offends. Only
+/// the owner sets one.
 #[route([GET, POST] "/users/{account}/profile")]
 pub(super) async fn profile(cx: &Cx, body: Body) -> Result<Response> {
-    let (admin, user) = App::settings(cx).await?;
+    let (admin, user) = App::section(cx).await?;
     let form = App::posted::<Administered<ProfileChange>>(cx, body).await?;
-    let refused = App::submit_reason(cx, form, App::here(cx), |change, reason| async move {
+    let done = App::account(cx, user);
+    let refused = App::submit_reason(cx, form, done, |change, reason| async move {
         let subject = App::subject(user, admin, reason);
         match change {
             ProfileChange::Remove => Ok(App::of(cx).account.remove_picture(&subject).await?),
@@ -140,51 +125,39 @@ pub(super) async fn profile(cx: &Cx, body: Body) -> Result<Response> {
         }
     })
     .await?;
-    let viewer = App::viewer(user, admin);
-    let account = &App::of(cx).account;
-    let profile = account.profile(&viewer).await?;
-    let administrator = account.is_administrator(&viewer).await?;
-    let stored = account.picture(&viewer).await?.is_some();
-    let picture = App::picture(cx, profile.picture);
-    let reason = refused.as_ref().map_or("", Refused::reason);
-    let page = &App::here(cx);
-    let who = Who {
-        name: &profile.display_name,
-        handle: profile.handle.as_str(),
-        picture: picture.as_deref(),
-        administrator,
+    let rows = AccountRows {
+        profile: match &refused {
+            Some(_) => ProfileState {
+                open: Some(ProfileDialog::Remove),
+                ..ProfileState::default()
+            },
+            None => parse_query_params(cx).unwrap_or_default(),
+        },
+        reason: refused
+            .as_ref()
+            .map_or_default(|refused| refused.reason().to_owned()),
+        ..AccountRows::default()
     };
-    let alert = refused.as_deref();
-    let state = &ProfileState {
-        open: refused.is_some().then_some(ProfileDialog::Remove),
-        ..ProfileState::default()
-    };
-    let links = [
-        href!(display_name, Account(user)).resolve(cx),
-        href!(handle, Account(user)).resolve(cx),
-    ];
-    let section = view! { cx =>
-        sourceorigin_ui::profile_settings(
-            page: page.as_str(),
-            who: who,
-            stored: stored,
-            changeable_at: None,
-            state: state,
-            audience: Audience::Administrator { reason },
-            pages: Some(ProfilePages { display_name: &links[0], handle: &links[1] }),
-            alert: alert,
-        )
-    };
-    Box::pin(App::settings_page(cx, user, Tab::Profile, None, section)).await
+    let refusal = refused.as_deref();
+    Box::pin(App::account_page(
+        cx,
+        admin,
+        user,
+        Some(Tab::Profile),
+        rows,
+        refusal,
+    ))
+    .await
 }
 
-/// `/users/{account}/emails`: the account's addresses, to make a verified one
-/// primary, or remove one.
+/// `/users/{account}/emails`: the account's page with a row of its addresses
+/// open, to make a verified one primary, or remove one.
 #[route([GET, POST] "/users/{account}/emails")]
 pub(super) async fn emails(cx: &Cx, body: Body) -> Result<Response> {
-    let (admin, user) = App::settings(cx).await?;
+    let (admin, user) = App::section(cx).await?;
     let form = App::posted::<Administered<EmailChange>>(cx, body).await?;
-    let refused = App::submit_reason(cx, form, App::here(cx), |change, reason| async move {
+    let done = App::account(cx, user);
+    let refused = App::submit_reason(cx, form, done, |change, reason| async move {
         let subject = App::subject(user, admin, reason);
         let account = &App::of(cx).account;
         match change {
@@ -194,39 +167,32 @@ pub(super) async fn emails(cx: &Cx, body: Body) -> Result<Response> {
         }
     })
     .await?;
-    let emails = App::of(cx)
-        .account
-        .emails(&App::viewer(user, admin))
-        .await?;
-    let rows: Vec<_> = emails.iter().map(EmailRow::from).collect();
-    let (state, reason) = App::reopened::<Addresses>(cx, refused.as_ref());
-    let (page, rows, state) = (&App::here(cx), &rows, &state);
-    let section = view! { cx =>
-        sourceorigin_ui::addresses(
-            page: page.as_str(),
-            emails: rows,
-            state: state,
-            audience: Audience::Administrator { reason },
-            sends: false,
-        )
+    let (emails, reason) = App::reopened::<Addresses>(cx, refused.as_ref());
+    let rows = AccountRows {
+        emails,
+        reason: reason.to_owned(),
+        ..AccountRows::default()
     };
-    Box::pin(App::settings_page(
+    let refusal = refused.as_deref();
+    Box::pin(App::account_page(
         cx,
+        admin,
         user,
-        Tab::Emails,
-        refused.as_deref(),
-        section,
+        Some(Tab::Emails),
+        rows,
+        refusal,
     ))
     .await
 }
 
-/// `/users/{account}/apps`: the apps that keep access to the account, to remove
-/// one's access.
+/// `/users/{account}/apps`: the account's page with one of the apps that keep
+/// access to it open, to remove its access.
 #[route([GET, POST] "/users/{account}/apps")]
 pub(super) async fn apps(cx: &Cx, body: Body) -> Result<Response> {
-    let (admin, user) = App::settings(cx).await?;
+    let (admin, user) = App::section(cx).await?;
     let form = App::posted::<Administered<ConnectedAppChange>>(cx, body).await?;
-    let refused = App::submit_reason(cx, form, App::here(cx), |change, reason| async move {
+    let done = App::account(cx, user);
+    let refused = App::submit_reason(cx, form, done, |change, reason| async move {
         let subject = App::subject(user, admin, reason);
         let ConnectedAppChange::Remove { client_id } = change;
         let account = &App::of(cx).account;
@@ -236,19 +202,22 @@ pub(super) async fn apps(cx: &Cx, body: Body) -> Result<Response> {
             .map_err(Refusal::from)
     })
     .await?;
-    let apps = App::of(cx).account.apps(&App::viewer(user, admin)).await?;
-    let rows: Vec<_> = apps.iter().map(ConnectedAppRow::from).collect();
-    let (state, reason) = App::reopened::<ConnectedApps>(cx, refused.as_ref());
-    let (page, rows, state) = (&App::here(cx), &rows, &state);
-    let section = view! { cx =>
-        sourceorigin_ui::connected_apps(
-            page: page.as_str(),
-            rows: rows,
-            state: state,
-            audience: Audience::Administrator { reason },
-        )
+    let (apps, reason) = App::reopened::<ConnectedApps>(cx, refused.as_ref());
+    let rows = AccountRows {
+        apps,
+        reason: reason.to_owned(),
+        ..AccountRows::default()
     };
-    App::settings_page(cx, user, Tab::Apps, refused.as_deref(), section).await
+    let refusal = refused.as_deref();
+    Box::pin(App::account_page(
+        cx,
+        admin,
+        user,
+        Some(Tab::Apps),
+        rows,
+        refusal,
+    ))
+    .await
 }
 
 /// `/users/{account}/history`: the account's security history, as its owner
@@ -269,15 +238,11 @@ pub(super) async fn history(cx: &Cx) -> Result<Response> {
     let held = HeldRows::from(&holdings);
     let rows = history.rows();
     let holds = held.holds(recovery.as_ref());
-    let links = [
-        App::here(cx),
-        href!(sign_in, Account(user)).resolve(cx),
-        href!(emails, Account(user)).resolve(cx),
-    ];
+    let links = [App::here(cx), App::account(cx, user)];
     let page = HistoryPage {
         page: &links[0],
         sign_in: &links[1],
-        emails: &links[2],
+        emails: &links[1],
         shown: HistoryState {
             before,
             ..HistoryState::default()
@@ -288,7 +253,7 @@ pub(super) async fn history(cx: &Cx) -> Result<Response> {
     };
     let rows = &rows;
     let section = view! { cx => sourceorigin_ui::history(rows: rows, holds: holds, page: page) };
-    Box::pin(App::settings_page(cx, user, Tab::History, None, section)).await
+    Box::pin(App::reading(cx, Tab::History, section)).await
 }
 
 /// `/users/{account}/notifications`: the account's inbox, as its owner sees
@@ -321,27 +286,20 @@ pub(super) async fn notifications(cx: &Cx) -> Result<Response> {
     };
     let rows = &rows;
     let section = view! { cx => sourceorigin_ui::inbox(rows: rows, page: page) };
-    Box::pin(App::settings_page(
-        cx,
-        user,
-        Tab::Notifications,
-        None,
-        section,
-    ))
-    .await
+    Box::pin(App::reading(cx, Tab::Notifications, section)).await
 }
 
 /// `/users/{account}/handle`: gives the account a new handle, such as one that
 /// impersonates another account, without the settings' cooldown, and a reserved
-/// one only when the form allows it. It leads back to the account's Profile tab,
-/// which shows the handle.
+/// one only when the form allows it. It leads back to the account's page, which
+/// shows the handle.
 #[route([GET, POST] "/users/{account}/handle")]
 pub(super) async fn handle(
     cx: &Cx,
     form: Option<Form<Administered<NewHandle>>>,
 ) -> Result<Response> {
     let (admin, user) = App::settings(cx).await?;
-    let back = href!(profile, Account(user)).resolve(cx);
+    let back = App::account(cx, user);
     let refused = App::submit(cx, form, back.clone(), |input| async move {
         let handle = Handle::parse(&input.change.handle).map_err(HandlesError::from)?;
         let reason = Reason::parse(input.reason)?;
@@ -384,15 +342,15 @@ pub(super) async fn handle(
 }
 
 /// `/users/{account}/name`: gives the account a new display name, with the
-/// owner's own operation. It leads back to the account's Profile tab, which shows
-/// the name.
+/// owner's own operation. It leads back to the account's page, which shows the
+/// name.
 #[route([GET, POST] "/users/{account}/name")]
 pub(super) async fn display_name(
     cx: &Cx,
     form: Option<Form<Administered<NewDisplayName>>>,
 ) -> Result<Response> {
     let (admin, user) = App::settings(cx).await?;
-    let back = href!(profile, Account(user)).resolve(cx);
+    let back = App::account(cx, user);
     let refused = App::submit_reason(cx, form, back.clone(), |new, reason| async move {
         let subject = App::subject(user, admin, reason);
         App::of(cx)
@@ -424,11 +382,26 @@ pub(super) async fn display_name(
 }
 
 impl App {
-    /// The administrator and the account a settings page shows, once the
-    /// dashboard's passkey confirmation is recent enough for its changes.
+    /// The administrator and the account a change's own page names, once the
+    /// dashboard's passkey confirmation is recent enough for the change.
     async fn settings(cx: &Cx) -> Result<(&SignedInAdmin, UserId)> {
         let user = *path_param::<Account>(cx)?;
         let admin = Self::confirmed(cx).await?;
+        Ok((admin, user))
+    }
+
+    /// The administrator and the account of a section of the account's page. A
+    /// `GET` only opens the row its query names, so it asks for no confirmation,
+    /// and without a query it goes to the account's page itself; a `POST` makes
+    /// the row's change, which needs the dashboard's recent passkey confirmation.
+    async fn section(cx: &Cx) -> Result<(&SignedInAdmin, UserId)> {
+        let user = *path_param::<Account>(cx)?;
+        let admin = Self::admin(cx).await?;
+        if method(cx) == Method::POST {
+            Self::confirm(cx, admin).await?;
+        } else if uri(cx).query().is_none_or(str::is_empty) {
+            return Err(see_other(Self::account(cx, user)).into());
+        }
         Ok((admin, user))
     }
 
@@ -444,7 +417,7 @@ impl App {
 
     /// The page's own path, which its forms post to and its changes go back to.
     fn here(cx: &Cx) -> String {
-        topcoat::router::request::uri(cx).path().to_owned()
+        uri(cx).path().to_owned()
     }
 
     /// The row `P`'s section opens, and the reason its form shows: after a
@@ -477,42 +450,13 @@ impl App {
         ))
     }
 
-    /// Answers with `user`'s settings tab `tab`, its `section` under the tabs, and
-    /// why the change just posted was refused above the tabs, its `refusal`,
-    /// unless the section says it itself, as the profile's dialogs do. A refused
-    /// change answers with its own status (see `App::change`).
-    async fn settings_page(
-        cx: &Cx,
-        user: UserId,
-        tab: Tab,
-        refusal: Option<&str>,
-        section: impl View,
-    ) -> Result<Response> {
-        let links = [
-            (Tab::SignIn, href!(sign_in, Account(user)).resolve(cx)),
-            (Tab::Profile, href!(profile, Account(user)).resolve(cx)),
-            (Tab::Emails, href!(emails, Account(user)).resolve(cx)),
-            (Tab::Apps, href!(apps, Account(user)).resolve(cx)),
-            (Tab::History, href!(history, Account(user)).resolve(cx)),
-            (
-                Tab::Notifications,
-                href!(notifications, Account(user)).resolve(cx),
-            ),
-        ];
-        let tabs: &Vec<_> = &links
-            .iter()
-            .map(|(tab, link)| (*tab, link.as_str()))
-            .collect();
+    /// Answers with a page of its own under the account the path names, which
+    /// only reads: its security history or its inbox, `tab`, showing `section`.
+    async fn reading(cx: &Cx, tab: Tab, section: impl View) -> Result<Response> {
         let section = Child::new(section);
         let account = App::target(cx).await;
         let page = view! { cx =>
-            sourceorigin_ui::account_settings(
-                account: account,
-                tabs: tabs,
-                current: tab,
-                refusal: refusal,
-                (section)
-            )
+            sourceorigin_ui::account_settings(account: account, title: tab.label(), (section))
         };
         Self::render(cx, StatusCode::OK, tab.label(), page).await
     }

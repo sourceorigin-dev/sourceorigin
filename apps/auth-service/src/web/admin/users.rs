@@ -4,7 +4,10 @@ use super::{
     AdminApplication as App, ReasonForm, ReasonPage, Refusal, Refused, invitations, lists, settings,
 };
 use crate::{
-    AdminError, Letter, Reason, account::Subject, admin::SignedInAdmin, deliveries::EmailSender,
+    AdminError, Letter, Reason,
+    account::{Subject, Viewer},
+    admin::SignedInAdmin,
+    deliveries::EmailSender,
     routes,
 };
 use sourceorigin_common::{
@@ -12,8 +15,9 @@ use sourceorigin_common::{
     admin::{EventSearch, Recovery, User},
 };
 use sourceorigin_ui::{
-    AccountPages, Action, Change, Crumb, MessageIntent, MessagePreview, MessageUser, Pager, Query,
-    RecoveryKey, RecoveryRow, SessionRow, Target, UserRow, UserSearch,
+    AccountLinks, AccountPages, AccountRows, AccountView, Action, Change, ConnectedAppRow, Crumb,
+    EmailRow, MessageIntent, MessagePreview, MessageUser, Pager, Query, RecoveryKey, RecoveryRow,
+    SessionRow, Tab, Target, UserRow, UserSearch,
 };
 use topcoat::{
     Result,
@@ -70,106 +74,115 @@ pub(super) async fn search(cx: &Cx) -> Result<Response> {
 }
 
 /// `/users/{account}`: everything about one account, and the changes the
-/// dashboard may make to it.
+/// dashboard may make to it, each from its own row. It only shows, so it asks
+/// for no confirmation: a change asks when it is made.
 #[route(GET "/users/{account}")]
 pub(super) async fn detail(cx: &Cx) -> Result<Response> {
     let admin = App::admin(cx).await?;
-    let service = &App::of(cx).service;
     let id = *path_param::<Account>(cx)?;
-    let detail = service.view_user(&admin.operator, id).await?;
-    let filter = EventSearch {
-        user: Some(id),
-        ..EventSearch::default()
-    };
-    let mut recent = service.events(&admin.operator, filter.clone()).await?;
-    recent.events.truncate(RECENT_EVENTS);
-    let changeable = !detail.administrator;
-    let inline = admin.operator.is_confirmed(super::FORM_TIME);
-    let action = |href: String| Action { href, inline };
-    let links = [
-        href!(recover, Account(id)).resolve(cx),
-        href!(undo_recovery, Account(id)).resolve(cx),
-        href!(settings::sign_in, Account(id)).resolve(cx),
-        href!(settings::profile, Account(id)).resolve(cx),
-        href!(settings::emails, Account(id)).resolve(cx),
-        href!(settings::apps, Account(id)).resolve(cx),
-        href!(settings::history, Account(id)).resolve(cx),
-        href!(settings::notifications, Account(id)).resolve(cx),
-        href!(settings::handle, Account(id)).resolve(cx),
-        href!(settings::display_name, Account(id)).resolve(cx),
-        href!(message, Account(id)).resolve(cx),
-    ];
-    let [
-        recovering,
-        undoing,
-        signing_in,
-        picturing,
-        addresses,
-        connected,
-        happened,
-        told,
-        renaming,
-        naming,
-        writing,
-    ] = links.each_ref().map(String::as_str);
-    let status = action(match detail.user.status {
-        AccountStatus::Active => href!(disable, Account(id)).resolve(cx),
-        AccountStatus::Disabled => href!(enable, Account(id)).resolve(cx),
-        AccountStatus::Deleting => href!(restore, Account(id)).resolve(cx),
-    });
-    let deleting = action(href!(delete, Account(id)).resolve(cx));
-    let revoking = action(href!(revoke_sessions, Account(id)).resolve(cx));
-    let pages = if changeable {
-        Ok(AccountPages {
-            status: &status,
-            delete: &deleting,
-            revoke_sessions: &revoking,
-            recover: recovering,
-            undo_recovery: undoing,
-            sign_in: signing_in,
-            profile: picturing,
-            emails: addresses,
-            apps: connected,
-            history: happened,
-            notifications: told,
-            handle: renaming,
-            display_name: naming,
-        })
-    } else {
-        Err(ADMINISTRATOR_TARGET)
-    };
-    let sessions: Vec<_> = detail
-        .sessions
-        .iter()
-        .map(|session| SessionRow {
-            session,
-            revoke: changeable.then(|| {
-                action(href!(revoke_session, Account(id), Session(session.id)).resolve(cx))
-            }),
-        })
-        .collect();
-    let events = App::event_rows(cx, &recent.events);
-    let all_events = filter.on(&href!(lists::events).resolve(cx))?;
-    let picture = App::picture(cx, detail.user.picture);
-    let (detail, sessions, events, all_events) = (&detail, &sessions, &events, &all_events);
-    let page = view! { cx =>
-        sourceorigin_ui::user_page(
-            detail: detail,
-            picture: picture.as_deref(),
-            pages: pages,
-            message: writing,
-            sessions: sessions,
-            recent: events,
-            all_events: all_events.as_str(),
-        )
-    };
-    Box::pin(App::render(
+    Box::pin(App::account_page(
         cx,
-        StatusCode::OK,
-        Crumb::Name(detail.user.handle.as_str()),
-        page,
+        admin,
+        id,
+        None,
+        AccountRows::default(),
+        None,
     ))
     .await
+}
+
+/// The addresses an account's page links and posts to.
+struct AccountUrls {
+    /// Disabling, enabling or restoring it, by its status.
+    status: Action,
+    /// Scheduling its deletion.
+    delete: Action,
+    /// Ending every session.
+    revoke_sessions: Action,
+    /// Starting a recovery.
+    recover: String,
+    /// Undoing its recovery.
+    undo_recovery: String,
+    /// Giving it a new handle.
+    handle: String,
+    /// Giving it a new display name.
+    display_name: String,
+    /// Sending it a message.
+    message: String,
+    /// Its security history.
+    history: String,
+    /// Its inbox.
+    notifications: String,
+    /// All its events.
+    all_events: String,
+    /// Its profile picture.
+    profile: String,
+    /// Its passkeys and social sign-in.
+    sign_in: String,
+    /// Its email addresses.
+    emails: String,
+    /// The apps that keep access to it.
+    apps: String,
+}
+
+impl AccountUrls {
+    /// Those of the account `id`, in `status`, each short change `inline` when
+    /// the dashboard is confirmed.
+    fn of(cx: &Cx, id: UserId, status: AccountStatus, inline: bool) -> Result<Self> {
+        let action = |href: String| Action { href, inline };
+        let events = EventSearch {
+            user: Some(id),
+            ..EventSearch::default()
+        };
+        Ok(Self {
+            status: action(match status {
+                AccountStatus::Active => href!(disable, Account(id)).resolve(cx),
+                AccountStatus::Disabled => href!(enable, Account(id)).resolve(cx),
+                AccountStatus::Deleting => href!(restore, Account(id)).resolve(cx),
+            }),
+            delete: action(href!(delete, Account(id)).resolve(cx)),
+            revoke_sessions: action(href!(revoke_sessions, Account(id)).resolve(cx)),
+            recover: href!(recover, Account(id)).resolve(cx),
+            undo_recovery: href!(undo_recovery, Account(id)).resolve(cx),
+            handle: href!(settings::handle, Account(id)).resolve(cx),
+            display_name: href!(settings::display_name, Account(id)).resolve(cx),
+            message: href!(message, Account(id)).resolve(cx),
+            history: href!(settings::history, Account(id)).resolve(cx),
+            notifications: href!(settings::notifications, Account(id)).resolve(cx),
+            all_events: events.on(&href!(lists::events).resolve(cx))?,
+            profile: href!(settings::profile, Account(id)).resolve(cx),
+            sign_in: href!(settings::sign_in, Account(id)).resolve(cx),
+            emails: href!(settings::emails, Account(id)).resolve(cx),
+            apps: href!(settings::apps, Account(id)).resolve(cx),
+        })
+    }
+
+    /// The pages changing the account.
+    fn pages(&self) -> AccountPages<'_> {
+        AccountPages {
+            status: &self.status,
+            delete: &self.delete,
+            revoke_sessions: &self.revoke_sessions,
+            recover: &self.recover,
+            undo_recovery: &self.undo_recovery,
+            handle: &self.handle,
+            display_name: &self.display_name,
+        }
+    }
+
+    /// Where the page leads, and where its sections post.
+    fn links(&self) -> AccountLinks<'_> {
+        AccountLinks {
+            message: &self.message,
+            history: &self.history,
+            notifications: &self.notifications,
+            all_events: &self.all_events,
+            profile: &self.profile,
+            sign_in: &self.sign_in,
+            emails: &self.emails,
+            apps: &self.apps,
+        }
+    }
 }
 
 /// `/users/{account}/disable`: disables the account, ending its sessions.
@@ -423,6 +436,87 @@ impl AccountChange {
 }
 
 impl App {
+    /// Answers with the page of the account `id`, as `admin` reads it: what it is
+    /// and holds, with the changes the dashboard may make to it, or, for an
+    /// administrator's account, the same to read only. A `section`'s address
+    /// shows it with the row of `rows` its query opens, under the section's name,
+    /// and with why the change just posted there was refused, its `refusal`.
+    pub(super) async fn account_page(
+        cx: &Cx,
+        admin: &SignedInAdmin,
+        id: UserId,
+        section: Option<Tab>,
+        rows: AccountRows,
+        refusal: Option<&str>,
+    ) -> Result<Response> {
+        let app = Self::of(cx);
+        let shown = app.service.view_user(&admin.operator, id).await?;
+        let viewer = Viewer::operator(id, admin.operator.clone());
+        let emails = app.account.emails(&viewer).await?;
+        let apps = app.account.apps(&viewer).await?;
+        let recovery = app
+            .account
+            .recovery_notice(&viewer)
+            .await?
+            .map(sourceorigin_ui::Recovery::from);
+        let stored = app.account.picture(&viewer).await?.is_some();
+        let filter = EventSearch {
+            user: Some(id),
+            ..EventSearch::default()
+        };
+        let mut recent = app.service.events(&admin.operator, filter).await?;
+        recent.events.truncate(RECENT_EVENTS);
+        let changeable = !shown.administrator;
+        let inline = admin.operator.is_confirmed(super::FORM_TIME);
+        let urls = AccountUrls::of(cx, id, shown.user.status, inline)?;
+        let sessions: Vec<_> = shown
+            .sessions
+            .iter()
+            .map(|session| SessionRow {
+                session,
+                revoke: changeable.then(|| Action {
+                    href: href!(revoke_session, Account(id), Session(session.id)).resolve(cx),
+                    inline,
+                }),
+            })
+            .collect();
+        let picture = App::picture(cx, shown.user.picture);
+        let account = AccountView {
+            detail: &shown,
+            picture: picture.as_deref(),
+            stored,
+            recovery: recovery.as_ref(),
+            emails: &emails.iter().map(EmailRow::from).collect::<Vec<_>>(),
+            apps: &apps.iter().map(ConnectedAppRow::from).collect::<Vec<_>>(),
+            sessions: &sessions,
+            recent: &App::event_rows(cx, &recent.events),
+        };
+        let pages = if changeable {
+            Ok(urls.pages())
+        } else {
+            Err(ADMINISTRATOR_TARGET)
+        };
+        let rows = &if changeable {
+            rows
+        } else {
+            AccountRows::default()
+        };
+        let links = urls.links();
+        let page = view! { cx =>
+            sourceorigin_ui::user_page(
+                account: account,
+                links: links,
+                pages: pages,
+                rows: rows,
+                refusal: refusal,
+            )
+        };
+        let title = section.map_or(Crumb::Name(shown.user.handle.as_str()), |section| {
+            Crumb::Label(section.label())
+        });
+        Box::pin(App::render(cx, StatusCode::OK, title, page)).await
+    }
+
     /// `recent` recoveries as the recovery pages list them.
     fn recovery_rows(recent: &[Recovery]) -> Vec<RecoveryRow> {
         recent
