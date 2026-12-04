@@ -72,9 +72,6 @@ pub(crate) struct Spot {
     pub terms: &'static str,
     /// Whether it is a change with a page of its own, rather than a setting.
     pub action: bool,
-    /// Whether its page needs the dashboard's passkey confirmation, which it
-    /// asks for on auth's handoff page before it shows.
-    pub confirms: bool,
 }
 
 impl Spot {
@@ -84,17 +81,15 @@ impl Spot {
             title,
             terms,
             action: false,
-            confirms: false,
         }
     }
 
-    /// A change with a page of its own, which `confirms` first or not.
-    pub(crate) const fn action(title: &'static str, terms: &'static str, confirms: bool) -> Self {
+    /// A change with a page of its own.
+    pub(crate) const fn action(title: &'static str, terms: &'static str) -> Self {
         Self {
             title,
             terms,
             action: true,
-            confirms,
         }
     }
 }
@@ -124,8 +119,6 @@ pub struct Destination<'a> {
     pub terms: Cow<'a, str>,
     /// Where it goes.
     pub href: Cow<'a, str>,
-    /// Whether its page needs the dashboard's passkey confirmation first.
-    pub confirms: bool,
 }
 
 impl<'a> Destination<'a> {
@@ -141,7 +134,6 @@ impl<'a> Destination<'a> {
             trail: area.into(),
             terms: tab.terms().into(),
             href: href.into(),
-            confirms: false,
         })
     }
 
@@ -158,7 +150,6 @@ impl<'a> Destination<'a> {
             trail: page.into(),
             terms: spot.terms.into(),
             href: href.into(),
-            confirms: spot.confirms,
         }
     }
 }
@@ -278,7 +269,7 @@ pub async fn search_results<'a>(
                         tabindex="-1"
                         href=(destination.href.as_ref())
                         data-terms=(destination.terms.as_ref())
-                        data-confirm-first=(destination.confirms.then_some(""))
+
                     >
                         icon(kind: destination.icon)
                         <span class="result-text">

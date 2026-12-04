@@ -54,7 +54,7 @@ pub async fn invitation_list<'a>(
         page_head(
             title: "Invitations",
             lead: lead.to_owned(),
-            actions: view! { <a data-confirm-first="" class="button" href=(create)>"Invite someone"</a> },
+            actions: view! { <a class="button" href=(create)>"Invite someone"</a> },
         )
         <section class="card">
             data_table(
@@ -62,7 +62,6 @@ pub async fn invitation_list<'a>(
                 empty: "No invitation yet.",
                 filled: !rows.is_empty(),
                 for row in rows {
-                    let named = format!("Invitation ({})", row.invitation.id);
                     <tr>
                         <td>
                             match &row.invitation.email {
@@ -75,10 +74,10 @@ pub async fn invitation_list<'a>(
                         <td>badge(shown: row.state(now))</td>
                         <td class="right">
                             if let Some(resend) = &row.resend {
-                                confirm(action: resend, change: Change::ResendInvitation, target: named.as_str())
+                                confirm(action: resend, change: Change::ResendInvitation)
                             }
                             if let Some(revoke) = &row.revoke {
-                                confirm(action: revoke, change: Change::RevokeInvitation, target: named.as_str())
+                                confirm(action: revoke, change: Change::RevokeInvitation)
                             }
                         </td>
                     </tr>

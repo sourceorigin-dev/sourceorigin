@@ -13,9 +13,8 @@
  * - a form with `data-suggest` also asks that URL, with `?q=`, for what else the
  *   query finds, such as accounts, as the server ranks them: groups in the same
  *   markup, which replace the last ones it answered;
- * - ArrowUp and ArrowDown choose a result, Enter follows it with a click, so the
- *   dashboard's script still confirms first where a link asks, and Escape
- *   closes the list. Enter without a result submits the form, if it has an
+ * - ArrowUp and ArrowDown choose a result, Enter follows it, and Escape closes
+ *   the list. Enter without a result submits the form, if it has an
  *   `action`, which then searches by itself: its `[data-all]` result says so;
  * - `/`, or Ctrl or ⌘ with K, focuses it from anywhere on the page. The form is
  *   `hidden` while it needs the script.
