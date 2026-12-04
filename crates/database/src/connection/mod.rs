@@ -143,7 +143,7 @@ impl DatabaseConfig {
         }
 
         let options = PgConnectOptions::from_str(url)
-            .map_err(|source| DatabaseConnectionError::Options(Box::new(source)))?
+            .map_err(|error| DatabaseConnectionError::Options(Box::new(error)))?
             .options(Limit::DEFAULTS.map(Limit::option));
         Ok(if require_verified_tls {
             options.ssl_mode(PgSslMode::VerifyFull)
@@ -327,7 +327,7 @@ impl Database {
         MIGRATOR
             .run(&mut connection)
             .await
-            .map_err(|error| DatabaseError::Operation(Box::new(error)))?;
+            .map_err(DatabaseError::operation)?;
         Ok(connection.close().await?)
     }
 
@@ -344,8 +344,8 @@ impl Database {
     /// of another role or the owner of anything, if it or `PUBLIC` was granted a server
     /// parameter, if its verifier cannot be derived, or if a statement fails.
     pub async fn provision(&self, role: &RuntimeRole) -> Result<(), DatabaseError> {
-        let verifier = ScramVerifier::new(role.password.expose_secret())
-            .map_err(|error| DatabaseError::Operation(Box::new(error)))?;
+        let verifier =
+            ScramVerifier::new(role.password.expose_secret()).map_err(DatabaseError::operation)?;
         let options = self.pool.connect_options().as_ref().clone();
         let mut connection = self
             .connect_dedicated(&options.disable_statement_logging())
@@ -386,7 +386,7 @@ impl Database {
             ..config.clone()
         })
         .await
-        .map_err(|error| DatabaseError::Operation(Box::new(error)))?;
+        .map_err(DatabaseError::operation)?;
         sqlx::raw_sql(&format!("CREATE DATABASE {name}"))
             .execute(&setup.pool)
             .await?;
@@ -397,7 +397,7 @@ impl Database {
         };
         let database = Self::connect(config)
             .await
-            .map_err(|error| DatabaseError::Operation(Box::new(error)))?;
+            .map_err(DatabaseError::operation)?;
         database.run_migrations().await?;
         Ok(database)
     }

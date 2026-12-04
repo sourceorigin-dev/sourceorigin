@@ -35,21 +35,21 @@ pub enum DatabaseError {
     NotFound,
     /// A uniqueness constraint rejected the write; its driver diagnostic is retained.
     #[error("the operation conflicts with existing data")]
-    Conflict(#[source] Source),
+    Conflict(#[source] Box<sqlx::Error>),
     /// A check constraint or trigger refused the write, such as the one keeping
     /// an account at 100 active passkeys; its driver diagnostic is retained.
     #[error("a database check refused the write")]
-    Refused(#[source] Source),
+    Refused(#[source] Box<sqlx::Error>),
     /// The database did not answer within the bounded wait.
     #[error("the database operation timed out")]
     Timeout(#[source] tokio::time::error::Elapsed),
     /// `PostgreSQL` cancelled the statement, which ran past its statement timeout
     /// (see `docs/dev/architecture/database.md`) or was cancelled by an operator.
     #[error("the database cancelled a statement that ran too long")]
-    Cancelled(#[source] Source),
+    Cancelled(#[source] Box<sqlx::Error>),
     /// A statement waited for a lock past its lock timeout.
     #[error("a database lock was not granted in time")]
-    LockUnavailable(#[source] Source),
+    LockUnavailable(#[source] Box<sqlx::Error>),
     /// A stored column could not be decoded into its typed value, e.g. an ID
     /// that is not `UUIDv7` or JSON that does not match its record.
     #[error("stored column {column} is invalid")]
@@ -63,12 +63,43 @@ pub enum DatabaseError {
     },
     /// Any other driver, query, migration or event serialization failure.
     #[error("database operation failed")]
-    Operation(#[source] Source),
+    Operation(#[source] Box<OperationError>),
     /// An operation whose locks must last until its transaction ends, such as a
     /// transaction-scoped advisory lock, ran outside a transaction, where they would
     /// end with their statement. It is refused before any query runs.
     #[error("the operation's locks need a transaction, and none is open")]
     OutsideTransaction,
+}
+
+/// What a [`DatabaseError::Operation`] failed on. Each shows its cause's message
+/// and keeps its sources.
+#[derive(Debug, Error)]
+pub enum OperationError {
+    /// The driver failed, in a way no other [`DatabaseError`] names.
+    #[error(transparent)]
+    Driver(#[from] sqlx::Error),
+    /// A migration failed, or the applied history differs from the embedded one.
+    #[error(transparent)]
+    Migration(#[from] sqlx::migrate::MigrateError),
+    /// A value did not serialize to JSON.
+    #[error(transparent)]
+    Serialization(#[from] serde_json::Error),
+    /// A value is out of range for its column.
+    #[error(transparent)]
+    OutOfRange(#[from] std::num::TryFromIntError),
+    /// A role's password verifier could not be derived.
+    #[error(transparent)]
+    Verifier(#[from] sourceorigin_crypto::CryptoError),
+    /// The scratch database could not be set up.
+    #[error(transparent)]
+    Connection(#[from] DatabaseConnectionError),
+}
+
+impl DatabaseError {
+    /// The failure `error` is, as an operation that failed.
+    pub fn operation(error: impl Into<OperationError>) -> Self {
+        Self::Operation(Box::new(error.into()))
+    }
 }
 
 /// Why a stored value did not decode, without the value: a decoder's message can
@@ -190,10 +221,10 @@ pub enum DatabaseConnectionError {
     RoleName,
     /// `SQLx` rejected otherwise validated connection options.
     #[error("database connection options could not be parsed")]
-    Options(#[source] Source),
+    Options(#[source] Box<sqlx::Error>),
     /// The pool could not connect.
     #[error("database connection failed")]
-    Connection(#[source] Source),
+    Connection(#[source] Box<sqlx::Error>),
 }
 
 impl From<sqlx::Error> for DatabaseError {
@@ -221,7 +252,7 @@ impl From<sqlx::Error> for DatabaseError {
             {
                 Self::LockUnavailable(Box::new(sqlx::Error::Database(error)))
             }
-            error => Self::Operation(Box::new(error)),
+            error => Self::operation(error),
         }
     }
 }

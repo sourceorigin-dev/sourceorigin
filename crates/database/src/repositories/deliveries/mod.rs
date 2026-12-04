@@ -199,7 +199,7 @@ impl DeliveryRepository<'_> {
         event_id: Option<EventId>,
         delivery: NewDelivery<C>,
     ) -> Result<DeliveryId, DatabaseError> {
-        let serialization = |error| DatabaseError::Operation(Box::new(error));
+        let serialization = DatabaseError::operation;
         let recipient = serde_json::to_value(&delivery.recipient).map_err(serialization)?;
         let payload = serde_json::to_value(&delivery.payload).map_err(serialization)?;
         let id = DeliveryId::new();

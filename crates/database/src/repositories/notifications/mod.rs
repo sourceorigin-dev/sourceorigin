@@ -91,8 +91,7 @@ impl NotificationRepository<'_> {
         event_id: Option<EventId>,
         notification: &Notification,
     ) -> Result<Option<NotificationId>, DatabaseError> {
-        let payload = serde_json::to_value(notification)
-            .map_err(|error| DatabaseError::Operation(Box::new(error)))?;
+        let payload = serde_json::to_value(notification).map_err(DatabaseError::operation)?;
         let id = NotificationId::new();
         let inserted = run!(
             self,

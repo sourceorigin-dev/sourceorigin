@@ -108,15 +108,16 @@ pub(crate) trait Sender: Send + Sync + 'static {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Error)]
 pub(crate) enum DeliveryError {
     /// Another attempt may succeed, e.g. after a timeout or an HTTP 503.
-    #[error("{failure}, retryable")]
+    #[error("retryable")]
     Retryable {
         /// What went wrong.
+        #[source]
         failure: Failure,
         /// How long the receiver asked us to wait, from `Retry-After`.
         retry_after: Option<Duration>,
     },
     /// Another attempt would fail the same way, e.g. after an HTTP 400.
-    #[error("{0}")]
+    #[error(transparent)]
     Permanent(Failure),
 }
 
