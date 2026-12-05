@@ -3,7 +3,7 @@
 
 use super::content::ContentPolicy;
 use super::context::RATE_WINDOW;
-use super::endpoint::{Audience, Endpoint};
+use super::endpoint::{Endpoint, Origins};
 use super::page::ErrorPages;
 use super::{ApiError, BrowserCookie, Budget, CSRF_HEADER, RequestContext};
 use axum::{
@@ -58,9 +58,10 @@ const OVERLOADED_RETRY: StdDuration = StdDuration::from_secs(1);
 pub(super) enum CorsGrant {
     /// Public, credential-free documents that any origin may read.
     Public,
-    /// An approved origin, which calls without the browser's cookies: a public
-    /// client's, on the back channel and userinfo. Auth's own pages need no grant,
-    /// being same-origin.
+    /// An allowed origin, on any endpoint but the public ones and related
+    /// sign-in: auth's own pages, or, on the back channel and userinfo, a public
+    /// client's, which calls without the browser's cookies. A request refused
+    /// for overload grants it to whichever origin sent it.
     Client(HeaderValue),
     /// An approved related origin, whose page signs users in with passkeys,
     /// without cookies but with Origin Auth's CSRF header.
@@ -400,8 +401,8 @@ impl HttpSecurity {
     }
 
     /// Whether a browser at the exact `origin` may reach `endpoint`: auth's own
-    /// pages reach every endpoint, and other origins those whose [`Audience`]
-    /// takes them. Public clients' and related origins are looked up per
+    /// pages reach every endpoint, and other origins those whose [`Origins`]
+    /// take them. Public clients' and related origins are looked up per
     /// request, so registration changes apply at once; same-origin requests skip
     /// the query.
     async fn allowed_origin(
@@ -409,19 +410,19 @@ impl HttpSecurity {
         endpoint: Endpoint,
         origin: &str,
     ) -> Result<bool, HttpSecurityError> {
-        let audience = endpoint.audience();
-        if matches!(audience, Audience::Anyone) || origin == self.origin.ascii_serialization() {
+        if origin == self.origin.ascii_serialization() {
             return Ok(true);
         }
-        Ok(match audience {
-            Audience::PublicClients => self.database.oidc().public_client_origin(origin).await?,
-            Audience::RelatedOrigins => self
+        Ok(match endpoint.origins() {
+            Origins::Anyone => true,
+            Origins::PublicClients => self.database.oidc().public_client_origin(origin).await?,
+            Origins::Related => self
                 .database
                 .oidc()
                 .related_origin_client(origin)
                 .await?
                 .is_some(),
-            Audience::Anyone | Audience::OwnPages => false,
+            Origins::OwnPages => false,
         })
     }
 
@@ -464,10 +465,10 @@ impl HttpSecurity {
                 .explain(admin, preferences, &mut response)
                 .await;
         }
-        let grant = match endpoint.audience() {
-            Audience::Anyone => Some(CorsGrant::Public),
-            Audience::RelatedOrigins => origin.filter(|_| allowed).map(CorsGrant::Related),
-            Audience::PublicClients | Audience::OwnPages => {
+        let grant = match endpoint.origins() {
+            Origins::Anyone => Some(CorsGrant::Public),
+            Origins::Related => origin.filter(|_| allowed).map(CorsGrant::Related),
+            Origins::PublicClients | Origins::OwnPages => {
                 origin.filter(|_| allowed).map(CorsGrant::Client)
             }
         };

@@ -74,7 +74,7 @@ pub(super) enum Endpoint {
 /// pages, which reach every endpoint: what its origin check allows, and what
 /// its CORS grant names.
 #[derive(Clone, Copy)]
-pub(super) enum Audience {
+pub(super) enum Origins {
     /// Any origin, without credentials: public data, granted to all.
     Anyone,
     /// The redirect origins of enabled public clients, which call without the
@@ -82,7 +82,7 @@ pub(super) enum Audience {
     PublicClients,
     /// The approved related origins of trusted clients, whose pages sign users
     /// in with passkeys.
-    RelatedOrigins,
+    Related,
     /// No other origin.
     OwnPages,
 }
@@ -139,13 +139,13 @@ impl Endpoint {
     }
 
     /// The browser origins it serves besides the listener's own pages.
-    pub(super) const fn audience(self) -> Audience {
+    pub(super) const fn origins(self) -> Origins {
         match self {
             Self::Discovery | Self::Checkpoints | Self::Picture | Self::Directory => {
-                Audience::Anyone
+                Origins::Anyone
             }
-            Self::OAuthBackChannel | Self::UserInfo => Audience::PublicClients,
-            Self::RelatedLogin => Audience::RelatedOrigins,
+            Self::OAuthBackChannel | Self::UserInfo => Origins::PublicClients,
+            Self::RelatedLogin => Origins::Related,
             Self::Health
             | Self::Authorize
             | Self::Logout
@@ -155,7 +155,7 @@ impl Endpoint {
             | Self::DashboardSearch
             | Self::Unsubscribe
             | Self::Beacon
-            | Self::Other => Audience::OwnPages,
+            | Self::Other => Origins::OwnPages,
         }
     }
 
