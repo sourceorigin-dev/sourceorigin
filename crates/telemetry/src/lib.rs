@@ -113,10 +113,6 @@ pub enum TelemetryError {
     /// The flush did not finish in time, so what was still pending is lost.
     #[error("telemetry flush did not finish within {0:?}")]
     TimedOut(Duration, #[source] tokio::time::error::Elapsed),
-    /// `ANALYTICS_URL` or `ANALYTICS_PASSWORD` is invalid, and
-    /// [`Export::Required`] was asked.
-    #[error("invalid analytics configuration")]
-    Analytics(#[source] ConfigurationError),
 }
 
 /// A service's installed telemetry. Spans always get trace IDs; exporters exist
