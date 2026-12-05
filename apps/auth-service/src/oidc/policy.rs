@@ -5,10 +5,10 @@
 //! checks the registration as it is now, never as it was when the request began.
 
 use super::{OAuthCode, OAuthError, Reject};
-use sourceorigin_common::{ClientId, protocol::oauth::GrantType};
+use sourceorigin_common::{ClientId, UserId, protocol::oauth::GrantType};
 use sourceorigin_repository::{
-    ConsumedAuthorizationCode, Database, DatabaseTransaction, StoredAuthorizationRequest,
-    StoredOidcClient,
+    ConsumedAuthorizationCode, Database, DatabaseError, DatabaseTransaction, OidcRepository,
+    StoredAuthorizationRequest, StoredOidcClient,
 };
 use thiserror::Error;
 
@@ -73,6 +73,19 @@ impl ClientPolicy {
     /// The registration checked.
     pub(crate) const fn client(&self) -> &StoredOidcClient {
         &self.0
+    }
+
+    /// Whether `user` approved a grant of `scopes` for `audience` to the client:
+    /// a trusted client needs no consent, any other one the user's saved
+    /// consent, which `oidc` reads.
+    pub(crate) async fn consented(
+        &self,
+        mut oidc: OidcRepository<'_>,
+        user: UserId,
+        audience: &str,
+        scopes: &[String],
+    ) -> Result<bool, DatabaseError> {
+        Ok(self.0.trusted || oidc.consented(user, &self.0.id, audience, scopes).await?)
     }
 
     /// Whether the client still allows `request`: as a code it may issue, and, when
