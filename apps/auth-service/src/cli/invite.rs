@@ -2,7 +2,7 @@
 
 use super::{
     CliError, Console, Why,
-    output::{Cell, Single, report},
+    output::{Cell, report},
 };
 use crate::{AuthConfig, InviteExpiry};
 use clap::Subcommand;
@@ -73,15 +73,9 @@ impl InviteCommand {
                     .create_invitation(operator, &links, expires_in, email, why.reason)
                     .await?;
                 match invitation.sent {
-                    InvitationSent::Link(link) => out.emit(&Single {
-                        name: "link",
-                        value: link,
-                    })?,
+                    InvitationSent::Link(link) => out.single("link", link)?,
                     InvitationSent::Mailed(email) => {
-                        out.emit(&Single {
-                            name: "id",
-                            value: invitation.id,
-                        })?;
+                        out.single("id", invitation.id)?;
                         out.info(format_args!("Mailed the invitation to {email}."))?;
                     }
                 }
