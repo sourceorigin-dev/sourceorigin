@@ -16,6 +16,7 @@ registration that doesn't match the app's configuration: `SOURCEORIGIN_CLIENT_ID
 
 The guides behind this skill:
 
+- Troubleshooting sign-in: https://docs.sourceorigin.dev/user/apps/troubleshooting.html
 - Registering an app: https://docs.sourceorigin.dev/user/apps/register-an-app.html
 - OpenID Connect reference: https://docs.sourceorigin.dev/user/reference/oidc.html
 
@@ -60,6 +61,7 @@ don't print the secret. On piqueld, the secret is in the file
 ```console
 secret="${SOURCEORIGIN_CLIENT_SECRET:-$(cat "$SOURCEORIGIN_CLIENT_SECRET_FILE")}"
 curl -s -u "$SOURCEORIGIN_CLIENT_ID:$secret" https://auth.sourceorigin.dev/oauth/par \
+  --data-urlencode "client_id=$SOURCEORIGIN_CLIENT_ID" \
   --data-urlencode response_type=code \
   --data-urlencode "redirect_uri=$SOURCEORIGIN_REDIRECT_URI" \
   --data-urlencode "scope=openid profile offline_access" \
@@ -78,7 +80,7 @@ names the problem:
 | `invalid_client` | `the client secret is incorrect or expired` | Wrong secret, or one replaced by a rotation whose grace period ended |
 | `invalid_client` | `this public client must not send HTTP Basic credentials` | The app was registered without a backend. The login routes need one with a secret: register a new app, since the kind never changes |
 | `invalid_request` | `redirect_uri is not registered for this client; it must match exactly` | Compare `SOURCEORIGIN_REDIRECT_URI` with the registration |
-| `invalid_scope` | `scope includes values this client may not request` | The registration doesn't allow every scope, often `offline_access` |
+| `invalid_scope` | `scope includes values this client may not request for this audience` | The registration doesn't allow every scope, often `offline_access` |
 | `invalid_target` | `this client has no access to the resource` | The request names an API in `resource` whose owner hasn't given the app access, or misspells its identifier: the owner lists the app on the API's page in the console |
 
 ## 4. Compare with the registration
