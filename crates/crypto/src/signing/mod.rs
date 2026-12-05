@@ -169,8 +169,6 @@ impl PublicKey {
 
 /// An RSA private key that signs RS256 tokens under its key identifier.
 pub struct Rs256Key {
-    /// Key identifier written in every token's header.
-    kid: String,
     /// Validated RSA private key.
     key: RsaKeyPair,
     /// The public half, derived once from the private key.
@@ -185,7 +183,7 @@ impl Rs256Key {
     /// Returns an error for invalid PEM, a non-RSA or undersized key, or an invalid identifier.
     pub fn from_pem(kid: impl Into<String>, pem: &str) -> Result<Self, CryptoError> {
         let der = Pem::decode(pem, PKCS8_LABEL).ok_or(CryptoError::Pem)?;
-        Self::from_key(kid.into(), RsaKeyPair::from_pkcs8(&der)?)
+        Self::from_der(kid, &der)
     }
 
     /// Loads a PKCS#8 DER RSA private key under `kid`, as [`Self::private_key_der`] exports it.
@@ -212,18 +210,18 @@ impl Rs256Key {
             alg: Some(Algorithm::Rs256),
             e: URL_SAFE_NO_PAD.encode(public.exponent().big_endian_without_leading_zero()),
             key_ops: None,
-            kid: kid.clone(),
+            kid,
             kty: KeyType::Rsa,
             n: URL_SAFE_NO_PAD.encode(public.modulus().big_endian_without_leading_zero()),
             key_use: Some(KeyUse::Signature),
         })?;
-        Ok(Self { kid, key, public })
+        Ok(Self { key, public })
     }
 
     /// The key identifier tokens name in their `kid` header.
     #[must_use]
     pub fn kid(&self) -> &str {
-        &self.kid
+        self.public.kid()
     }
 
     /// The public half, which verifies this key's tokens.
@@ -260,7 +258,7 @@ impl Rs256Key {
     ) -> Result<String, CryptoError> {
         let header = URL_SAFE_NO_PAD.encode(serde_json::to_vec(&Header {
             alg: Algorithm::Rs256,
-            kid: Cow::Borrowed(&self.kid),
+            kid: Cow::Borrowed(self.kid()),
             typ: token_type,
         })?);
         let payload = URL_SAFE_NO_PAD.encode(serde_json::to_vec(claims)?);
