@@ -247,10 +247,13 @@ impl OidcApplication {
             return Ok(false);
         }
         let client = ClientPolicy::read(&self.database, &request.client_id).await?;
-        let user = session.user_id;
-        let oidc = self.database.oidc();
         Ok(client
-            .consented(oidc, user, &request.audience, &request.scopes)
+            .consented(
+                self.database.oidc(),
+                session.user_id,
+                &request.audience,
+                &request.scopes,
+            )
             .await?)
     }
 }
