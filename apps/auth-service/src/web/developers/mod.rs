@@ -226,11 +226,6 @@ impl WebApplication {
         self.account.owned_client(owner, path_param::<Id>(cx)).await
     }
 
-    /// The app the page's path names, as `reader` owns it.
-    async fn read_app(&self, cx: &Cx, reader: &Reader) -> Result<OwnedClient, AccountError> {
-        self.app(cx, reader.owner().clone()).await
-    }
-
     /// Answers with the console page titled `title`, `head` then `page`, at the
     /// status and with the messages of `outcome`.
     async fn console_page(
