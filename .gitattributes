@@ -19,6 +19,7 @@ docs/images/** linguist-generated
 **/snapshots/*.snap linguist-generated
 # The skills synced from the sourceorigin-standard crate by
 # `cargo xtask standard skills`; the `skills-synced` rule fails while one differs.
+# A skill newly synced from the crate needs its own line here.
 .agents/skills/cleanup/** linguist-generated
 .agents/skills/docs/** linguist-generated
 .agents/skills/standard/** linguist-generated
