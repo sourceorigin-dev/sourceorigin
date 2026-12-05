@@ -8,7 +8,8 @@ use topcoat::{
     Result,
     context::Cx,
     router::{
-        HeaderValue, StatusCode, header, query_params,
+        content::Html,
+        query_params,
         response::{IntoResponse, Response},
         route,
     },
@@ -57,15 +58,7 @@ pub(super) async fn suggest(cx: &Cx) -> Result<Response> {
         .single()
         .await?
         .render(cx);
-    (
-        StatusCode::OK,
-        [(
-            header::CONTENT_TYPE,
-            HeaderValue::from_static("text/html; charset=utf-8"),
-        )],
-        html,
-    )
-        .into_response(cx)
+    Html(html).into_response(cx)
 }
 
 impl App {
