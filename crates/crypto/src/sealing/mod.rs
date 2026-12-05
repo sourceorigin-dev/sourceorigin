@@ -6,7 +6,6 @@ use aws_lc_rs::{
     hkdf::{HKDF_SHA256, Salt},
 };
 use secrecy::zeroize::Zeroizing;
-use std::fmt;
 
 /// An AES-256-GCM key that seals values as `nonce || ciphertext || tag`, with a
 /// random nonce for every seal. The associated data binds each value to its
@@ -80,12 +79,7 @@ impl SealingKey {
     }
 }
 
-impl fmt::Debug for SealingKey {
-    /// Renders a safe diagnostic representation without exposing the key.
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str("SealingKey(REDACTED)")
-    }
-}
+redacted_debug!(SealingKey);
 
 /// The key that seals signing keys in the database, from configuration, as a
 /// [`SealingKey`]: the associated data binds each sealed key to its record.
@@ -129,12 +123,7 @@ impl KeyEncryptionKey {
 }
 
 #[cfg(feature = "server")]
-impl fmt::Debug for KeyEncryptionKey {
-    /// Renders a safe diagnostic representation without exposing the key.
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str("KeyEncryptionKey(REDACTED)")
-    }
-}
+redacted_debug!(KeyEncryptionKey);
 
 /// The key-encryption key's tests, which seal through it.
 #[cfg(all(test, feature = "server"))]
