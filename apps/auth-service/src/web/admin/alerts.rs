@@ -8,7 +8,7 @@ use sourceorigin_common::{
     AlertId,
     alerts::{AlertStatus, AlertsShown},
 };
-use sourceorigin_ui::{Action, AlertCard, Change, Target};
+use sourceorigin_ui::{AlertCard, Change, Target};
 use topcoat::{
     Result,
     context::Cx,
@@ -37,15 +37,16 @@ pub(super) async fn list(cx: &Cx) -> Result<Response> {
         .service
         .alerts(&admin.operator, AlertsShown::Current)
         .await?;
-    let inline = admin.operator.is_confirmed(super::FORM_TIME);
+    let action = App::actions(admin);
     let cards: Vec<_> = alerts
         .iter()
         .map(|detail| AlertCard {
             detail,
-            update: detail.alert.alert.is_some().then(|| Action {
-                href: href!(update, Alert(detail.alert.id)).resolve(cx),
-                inline,
-            }),
+            update: detail
+                .alert
+                .alert
+                .is_some()
+                .then(|| action(href!(update, Alert(detail.alert.id)).resolve(cx))),
         })
         .collect();
     let cleared = href!(previous).resolve(cx);

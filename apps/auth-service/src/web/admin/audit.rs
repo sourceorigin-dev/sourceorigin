@@ -2,7 +2,8 @@
 
 use super::AdminApplication as App;
 use crate::{AdminError, AuditKeys};
-use serde::de::IgnoredAny;
+use serde::{Serialize, de::IgnoredAny};
+use sourceorigin_ui::Query;
 use topcoat::{
     Result,
     context::Cx,
@@ -10,12 +11,15 @@ use topcoat::{
     view::view,
 };
 
-/// The query of [`verify`].
+/// The query of [`verify`], and of its link to the later checkpoints.
 #[query_params(error = bad_request)]
+#[derive(Serialize)]
 struct AuditQuery {
     /// Where the checkpoints start: after this position, or after the anchor.
     after: Option<u64>,
 }
+
+impl Query for AuditQuery {}
 
 /// `/audit`: the chain as stored and as its newest recorded verification found
 /// it, and its checkpoints, each with whether the chain may be pruned through it
@@ -38,7 +42,10 @@ pub(super) async fn verify(cx: &Cx, form: Option<Form<IgnoredAny>>) -> Result<Re
     })
     .await?;
     let page = &app.service.audit_page(&admin.operator, query.after).await?;
-    let later = page.next.map(|after| format!("{here}?after={after}"));
+    let later = page
+        .next
+        .map(|after| AuditQuery { after: Some(after) }.on(&here))
+        .transpose()?;
     let view = view! { cx =>
         sourceorigin_ui::audit_page(
             page: page,

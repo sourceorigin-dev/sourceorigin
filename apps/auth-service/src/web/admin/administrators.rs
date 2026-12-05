@@ -4,7 +4,7 @@ use super::{AdminApplication as App, ReasonForm, ReasonPage};
 use crate::{AdminError, Reason};
 use serde::Deserialize;
 use sourceorigin_common::UserId;
-use sourceorigin_ui::{Action, AdministratorRow, Change};
+use sourceorigin_ui::{AdministratorRow, Change};
 use topcoat::{
     Result,
     context::Cx,
@@ -22,7 +22,7 @@ pub(super) async fn list(cx: &Cx) -> Result<Response> {
         .service
         .list_administrators(&admin.operator)
         .await?;
-    let inline = admin.operator.is_confirmed(super::FORM_TIME);
+    let action = App::actions(admin);
     let rows: Vec<_> = administrators
         .iter()
         .map(|administrator| AdministratorRow {
@@ -32,10 +32,9 @@ pub(super) async fn list(cx: &Cx) -> Result<Response> {
             revoke: if administrator.user_id == admin.user_id {
                 Err("You cannot change your own rights.")
             } else {
-                Ok(Action {
-                    href: href!(revoke, Administrator(administrator.user_id)).resolve(cx),
-                    inline,
-                })
+                Ok(action(
+                    href!(revoke, Administrator(administrator.user_id)).resolve(cx),
+                ))
             },
         })
         .collect();

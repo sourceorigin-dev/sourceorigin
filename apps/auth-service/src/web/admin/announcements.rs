@@ -99,17 +99,17 @@ pub(super) async fn show(cx: &Cx) -> Result<Response> {
         .map(|user| (user, App::account(cx, user.id)))
         .collect();
     let editing = &href!(edit, Announcement(id)).resolve(cx);
+    let action = App::actions(admin);
     let drafts = match detail.announcement.sent_at {
         Some(_) => None,
         None => Some(DraftActions {
             edit: editing,
-            send: Action {
-                href: SendAnnouncement {
+            send: action(
+                SendAnnouncement {
                     revision: detail.announcement.revision,
                 }
                 .on(&href!(send, Announcement(id)).resolve(cx))?,
-                inline: admin.operator.is_confirmed(super::FORM_TIME),
-            },
+            ),
             discard: Action {
                 href: href!(discard, Announcement(id)).resolve(cx),
                 inline: true,
@@ -310,8 +310,9 @@ impl App {
                 return Err(see_other(href!(show, Announcement(id)).resolve(cx)).into());
             }
             Some(Ok(Saved::Send(id, revision))) => {
-                let sending = href!(send, Announcement(id)).resolve(cx);
-                return Err(see_other(format!("{sending}?revision={revision}")).into());
+                let sending =
+                    SendAnnouncement { revision }.on(&href!(send, Announcement(id)).resolve(cx))?;
+                return Err(see_other(sending).into());
             }
             Some(Err(refused)) => (refused.form.clone(), Some(refused)),
             None => match id {
