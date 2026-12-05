@@ -112,7 +112,7 @@ fn rejects_algorithm_confusion_and_unrecognized_headers() {
         ("crit", json!(["b64"])),
     ] {
         let mut header =
-            json!({"alg":Algorithm::Rs256.as_str(), "kid":key.kid, "typ":TokenType::Id.as_str()});
+            json!({"alg":Algorithm::Rs256.as_str(), "kid":key.kid(), "typ":TokenType::Id.as_str()});
         header[field] = value;
         let input = format!(
             "{}.{}",
