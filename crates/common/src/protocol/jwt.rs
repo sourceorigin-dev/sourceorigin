@@ -113,7 +113,7 @@ crate::open_str_enum! {
 /// Longest key identifier, in bytes.
 const MAX_KEY_ID_LENGTH: usize = 128;
 
-/// A signing key's `kid`: 1 to 128 characters without whitespace. Auth gives each
+/// A signing key's `kid`: 1 to 128 bytes without whitespace. Auth gives each
 /// key it generates a random one and never reuses it.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
@@ -121,7 +121,7 @@ pub struct KeyId(String);
 
 /// A key identifier that is empty, longer than 128 bytes or contains whitespace.
 #[derive(Clone, Debug, PartialEq, Eq, Error)]
-#[error("key ID {0:?} must contain 1 to {MAX_KEY_ID_LENGTH} characters without whitespace")]
+#[error("key ID {0:?} must contain 1 to {MAX_KEY_ID_LENGTH} bytes without whitespace")]
 pub struct InvalidKeyId(String);
 
 impl KeyId {
@@ -223,5 +223,23 @@ impl Jwk {
         self.key_ops
             .as_ref()
             .is_none_or(|operations| operations.contains(&KeyOperation::Verify))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    //! Key identifier limits.
+    use super::*;
+
+    /// The limit counts bytes, and the refusal says so: 65 two-byte characters are
+    /// refused, though fewer than 128 characters.
+    #[test]
+    fn key_id_limit_counts_bytes() {
+        "é".repeat(64).parse::<KeyId>().expect("128 bytes");
+        let value = "é".repeat(65);
+        assert_eq!(
+            value.parse::<KeyId>().expect_err("130 bytes").to_string(),
+            format!("key ID {value:?} must contain 1 to 128 bytes without whitespace")
+        );
     }
 }
