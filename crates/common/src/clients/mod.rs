@@ -330,7 +330,7 @@ pub struct ScopeDescription(String);
 /// A scope description that is blank or longer than 200 characters.
 #[derive(Clone, Debug, PartialEq, Eq, Error)]
 #[error(
-    "scope description {0:?} must be nonblank, at most 200 characters and have no control characters"
+    "scope description {0:?} must be nonblank, at most {MAX_SCOPE_DESCRIPTION_CHARS} characters and have no control characters"
 )]
 pub struct InvalidScopeDescription(String);
 
@@ -425,6 +425,15 @@ impl RedirectUri {
     pub fn origin(&self) -> String {
         self.0.origin().ascii_serialization()
     }
+
+    /// The IP address `url` names as its host, if it names one.
+    fn ip(url: &Url) -> Option<IpAddr> {
+        match url.host()? {
+            Host::Ipv4(v4) => Some(IpAddr::V4(v4)),
+            Host::Ipv6(v6) => Some(IpAddr::V6(v6)),
+            Host::Domain(_) => None,
+        }
+    }
 }
 
 impl FromStr for RedirectUri {
@@ -434,11 +443,7 @@ impl FromStr for RedirectUri {
         let uri = || value.to_owned();
         let url = Url::parse(value)
             .map_err(|source| InvalidRedirectUri::NotAbsolute { uri: uri(), source })?;
-        let loopback = match url.host() {
-            Some(Host::Ipv4(ip)) => ip.is_loopback(),
-            Some(Host::Ipv6(ip)) => ip.is_loopback(),
-            Some(Host::Domain(_)) | None => false,
-        };
+        let loopback = Self::ip(&url).is_some_and(|ip| ip.is_loopback());
         if !(url.scheme() == "https" || (url.scheme() == "http" && loopback)) {
             return Err(InvalidRedirectUri::Insecure { uri: uri() });
         }
@@ -496,12 +501,9 @@ impl FromStr for BackchannelLogoutUri {
     /// Applies [`RedirectUri`]'s rules, then this type's.
     fn from_str(value: &str) -> Result<Self, Self::Err> {
         let uri: RedirectUri = value.parse()?;
-        let address = match uri.0.host() {
-            Some(Host::Ipv4(v4)) => Some(IpAddr::V4(v4)),
-            Some(Host::Ipv6(v6)) => Some(IpAddr::V6(v6)),
-            Some(Host::Domain(_)) | None => None,
-        };
-        if uri.0.scheme() != "https" || address.is_some_and(|address| !address.is_public()) {
+        if uri.0.scheme() != "https"
+            || RedirectUri::ip(&uri.0).is_some_and(|address| !address.is_public())
+        {
             return Err(InvalidRedirectUri::Unreachable {
                 uri: value.to_owned(),
             });

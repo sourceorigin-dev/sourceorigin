@@ -194,12 +194,18 @@ impl Scopes {
         let bytes = scope.as_bytes();
         let mut index = 0;
         while index < bytes.len() {
-            if !matches!(bytes[index], 0x21 | 0x23..=0x5B | 0x5D..=0x7E) {
+            if !Self::is_token_byte(bytes[index]) {
                 return false;
             }
             index += 1;
         }
         !bytes.is_empty()
+    }
+
+    /// Whether `byte` may appear in a scope token: printable ASCII other than
+    /// space, `"` and `\`.
+    const fn is_token_byte(byte: u8) -> bool {
+        matches!(byte, 0x21 | 0x23..=0x5B | 0x5D..=0x7E)
     }
 
     /// Adds a standard scope, always a valid one.
@@ -397,9 +403,10 @@ pub struct ErrorDescription(String);
 pub struct InvalidDescription;
 
 impl ErrorDescription {
-    /// Whether `byte` may appear in a description.
+    /// Whether `byte` may appear in a description: a space, or what a scope
+    /// token allows.
     const fn allowed(byte: u8) -> bool {
-        matches!(byte, 0x20 | 0x21 | 0x23..=0x5B | 0x5D..=0x7E)
+        byte == b' ' || Scopes::is_token_byte(byte)
     }
 
     /// Makes any text a valid description: `"` becomes `'`, and other forbidden
@@ -436,14 +443,7 @@ impl FromStr for ErrorDescription {
     }
 }
 
-text_conversions!(ErrorDescription);
-
-impl fmt::Display for ErrorDescription {
-    /// Writes the description.
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.0)
-    }
-}
+text_conversions!(ErrorDescription, display);
 
 /// JSON error body of auth's OAuth endpoints (RFC 6749 §5.2).
 ///
