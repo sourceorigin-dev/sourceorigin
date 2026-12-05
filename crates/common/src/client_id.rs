@@ -2,7 +2,7 @@
 
 use crate::protocol::constants::MAX_IDENTIFIER_BYTES;
 use serde::{Deserialize, Serialize};
-use std::{fmt, str::FromStr};
+use std::str::FromStr;
 use thiserror::Error;
 
 /// A registered OAuth client's identifier: 1 to 64 ASCII letters, digits, `.`, `_`
@@ -64,13 +64,6 @@ impl FromStr for ClientId {
     }
 }
 
-text_conversions!(ClientId);
-
-impl fmt::Display for ClientId {
-    /// Writes the identifier unchanged.
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.0)
-    }
-}
+text_conversions!(ClientId, display);
 
 crate::__str_enum_sqlx!(ClientId);

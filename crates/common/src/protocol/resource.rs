@@ -6,7 +6,7 @@ use super::{
     oauth::{Scope, Scopes},
 };
 use serde::{Deserialize, Serialize};
-use std::{fmt, str::FromStr};
+use std::str::FromStr;
 use thiserror::Error;
 use url::Url;
 
@@ -128,14 +128,7 @@ impl FromStr for ResourceIdentifier {
     }
 }
 
-text_conversions!(ResourceIdentifier);
-
-impl fmt::Display for ResourceIdentifier {
-    /// Writes the identifier unchanged.
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.0)
-    }
-}
+text_conversions!(ResourceIdentifier, display);
 
 crate::__str_enum_sqlx!(ResourceIdentifier);
 
@@ -194,13 +187,6 @@ impl FromStr for ResourceScope {
     }
 }
 
-text_conversions!(ResourceScope);
-
-impl fmt::Display for ResourceScope {
-    /// Writes the scope unchanged.
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.0)
-    }
-}
+text_conversions!(ResourceScope, display);
 
 crate::__str_enum_sqlx!(ResourceScope);

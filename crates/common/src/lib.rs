@@ -28,8 +28,20 @@
 
 /// Implements the conversions a text type's `#[serde(try_from = "String", into =
 /// "String")]` names: it reads owned text through its `FromStr`, and writes what its
-/// `Display` writes. Defined before the modules, so every one of them can use it.
+/// `Display` writes. With `display`, it also implements that `Display` for a type
+/// wrapping its text, `Name(String)`, writing the text as it is. Defined before the
+/// modules, so every one of them can use it.
 macro_rules! text_conversions {
+    ($name:ty, display) => {
+        text_conversions!($name);
+
+        impl ::std::fmt::Display for $name {
+            /// Writes the text as it is.
+            fn fmt(&self, formatter: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+                formatter.write_str(&self.0)
+            }
+        }
+    };
     ($name:ty) => {
         impl TryFrom<String> for $name {
             type Error = <$name as ::std::str::FromStr>::Err;

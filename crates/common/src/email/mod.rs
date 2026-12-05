@@ -1,7 +1,7 @@
 //! Conservative email equality policy; see `docs/dev/security/email-normalization.md`.
 
 use serde::{Deserialize, Serialize};
-use std::{fmt, str::FromStr};
+use std::str::FromStr;
 use thiserror::Error;
 use unicode_normalization::UnicodeNormalization;
 
@@ -167,14 +167,7 @@ impl FromStr for NormalizedEmail {
     }
 }
 
-text_conversions!(NormalizedEmail);
-
-impl fmt::Display for NormalizedEmail {
-    /// Writes the normalized address.
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.0)
-    }
-}
+text_conversions!(NormalizedEmail, display);
 
 #[cfg(test)]
 mod tests;

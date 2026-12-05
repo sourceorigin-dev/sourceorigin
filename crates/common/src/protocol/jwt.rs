@@ -1,7 +1,7 @@
 //! JWT claims and JOSE metadata shared by token issuers and verifiers.
 
 use serde::{Deserialize, Serialize};
-use std::{fmt, str::FromStr};
+use std::str::FromStr;
 use thiserror::Error;
 
 crate::str_enum! {
@@ -146,14 +146,7 @@ impl FromStr for KeyId {
     }
 }
 
-text_conversions!(KeyId);
-
-impl fmt::Display for KeyId {
-    /// Writes the identifier unchanged.
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.0)
-    }
-}
+text_conversions!(KeyId, display);
 
 crate::__str_enum_sqlx!(KeyId);
 
