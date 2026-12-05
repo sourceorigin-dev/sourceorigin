@@ -114,11 +114,11 @@ holds exactly `alg`, `kid` and `typ`.
 ## Token digest keys
 
 Opaque tokens are stored as HMAC digests, never as themselves: pending
-authorizations, authorization codes, refresh tokens and device codes
-([opaque tokens](oidc.md#opaque-tokens)), and device user codes, which are first
-derived into a secret of an opaque token's length. `TokenDigestKeys` holds the current key,
-which makes every new digest, and, during a change, an accepted one, which only
-checks digests. A presented token is looked up by its digest under each.
+authorizations, authorization codes, refresh tokens and device codes ([opaque
+tokens](oidc.md#opaque-tokens)), and device user codes, which are first derived
+into a secret of an opaque token's length. `TokenDigestKeys` holds the current
+key, which makes every new digest, and, during a change, an accepted one, which
+only checks digests. A presented token is looked up by its digest under each.
 
 `TokenDigestKey::derive` derives eight keys from the configured bytes, each with
 HMAC-SHA256 under a context of its own, so none can stand in for another:

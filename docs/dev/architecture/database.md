@@ -27,19 +27,18 @@ values before any SQL runs.
 
 ## Repositories and queries
 
-Each repository has its own module under `src/repositories/` (`users`, `handles`,
-`emails`, `sessions`, `events`, `audit`, `deliveries`, `passkeys`, `oidc`, `tokens`,
-`resources`, `federation`, `security`, `maintenance`, `administrators`, `recoveries`,
-`dashboard`, `signing_keys`, `deletions`, `pictures`, `notifications`, `alerts`,
-`announcements`, `exports`), holding its methods and the records they take and
-return.
-`repositories/mod.rs` holds only shared plumbing: the executor, the
-`repositories!` macro that declares every handle and its accessors on `Database`,
-`DatabaseTransaction` and `ExclusiveConnection`, the `run!` query macro and the
-column types that queries decode into. `run!(self, fetch_one, query)` (or
-`execute`, `fetch_optional`, `fetch_all`) dispatches to the pool or the bound
-connection and converts SQLx errors once. Dropping an
-unfinished `DatabaseTransaction` rolls it back.
+Each repository has its own module under `src/repositories/` (`users`,
+`handles`, `emails`, `sessions`, `events`, `audit`, `deliveries`, `passkeys`,
+`oidc`, `tokens`, `resources`, `federation`, `security`, `maintenance`,
+`administrators`, `recoveries`, `dashboard`, `signing_keys`, `deletions`,
+`pictures`, `notifications`, `alerts`, `announcements`, `exports`), holding its
+methods and the records they take and return. `repositories/mod.rs` holds only
+shared plumbing: the executor, the `repositories!` macro that declares every
+handle and its accessors on `Database`, `DatabaseTransaction` and
+`ExclusiveConnection`, the `run!` query macro and the column types that queries
+decode into. `run!(self, fetch_one, query)` (or `execute`, `fetch_optional`,
+`fetch_all`) dispatches to the pool or the bound connection and converts SQLx
+errors once. Dropping an unfinished `DatabaseTransaction` rolls it back.
 
 Every query is a checked SQLx macro: `query!`, `query_as!` or `query_scalar!`.
 The compiler checks its SQL, column names, nullability and bind types against the
@@ -140,23 +139,24 @@ Important invariants:
   and reads their session and confirmation without locking either, so it joins
   no lock cycle.
 - An account scheduled for deletion has status `deleting` and an
-  `account_deletions` row; it keeps its verified emails until it is purged, as
-  a disabled account does, so restoring it never collides. Scheduling and purging take
-  `administrators().lock()` before the account lock, as grants and disabling do,
-  so the last active administrator's account cannot be deleted. Callers end its sessions and
-  delete the clients it manages first. `deletions().purge` then deletes the rows
-  that reference the account without cascading, the announcements to chosen
-  accounts it was the last recipient of, its clients' related origins
-  from the events about them, the account itself, then the personal data of the
-  events it is the subject or actor of, in the same transaction. Its handles stay in `handles` without an owner, so nobody claims
-  them until cleanup deletes them a year later (see [Handles](#handles)). The personal data goes last: storing an event's personal data
-  key-share locks each account the event names (the
-  `event_personal_data_skip_purged_accounts` trigger), and only deleting the
-  account conflicts with that lock; the account lock's `FOR NO KEY UPDATE` does
-  not. So the
-  delete waits for every request that stored personal data while the account
-  existed, and the next statement erases it; a later one waits for the purge,
-  finds the account gone and stores none.
+  `account_deletions` row; it keeps its verified emails until it is purged, as a
+  disabled account does, so restoring it never collides. Scheduling and purging
+  take `administrators().lock()` before the account lock, as grants and
+  disabling do, so the last active administrator's account cannot be deleted.
+  Callers end its sessions and delete the clients it manages first.
+  `deletions().purge` then deletes the rows that reference the account without
+  cascading, the announcements to chosen accounts it was the last recipient of,
+  its clients' related origins from the events about them, the account itself,
+  then the personal data of the events it is the subject or actor of, in the
+  same transaction. Its handles stay in `handles` without an owner, so nobody
+  claims them until cleanup deletes them a year later (see [Handles](#handles)).
+  The personal data goes last: storing an event's personal data key-share locks
+  each account the event names (the `event_personal_data_skip_purged_accounts`
+  trigger), and only deleting the account conflicts with that lock; the account
+  lock's `FOR NO KEY UPDATE` does not. So the delete waits for every request
+  that stored personal data while the account existed, and the next statement
+  erases it; a later one waits for the purge, finds the account gone and stores
+  none.
 - A deleted client keeps its row, so its ID is never reused, but a trigger erases
   its name, redirect URIs and back-channel logout URI, which may name a person or
   their domain: only its ID, settings that identify nobody and lifecycle dates stay.

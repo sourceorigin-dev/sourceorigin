@@ -15,12 +15,14 @@ built yet are marked *(planned)*.
 The auth executable owns everything that authenticates someone or issues a
 credential: discovery, JWKS, authorization, token, userinfo, logout, and the
 pages a ceremony needs (login, signup, consent, passkey confirmation, account
-recovery at `/recover` and `/recover/undo`, device verification at `/device`). It
-also serves the account settings at `/settings`, an overview first, then the
-inbox at `/settings/notifications`, the sign-in methods at `/settings/sign-in` and
-the other pages under `/settings`, and redirects its root there, and the developer console, where
-accounts register their own OIDC clients and, under **Your APIs**, the APIs those clients call, at `/developers`. The admin dashboard is the same
-executable too, on another listener and host (see admin.sourceorigin.dev below).
+recovery at `/recover` and `/recover/undo`, device verification at `/device`).
+It also serves the account settings at `/settings`, an overview first, then the
+inbox at `/settings/notifications`, the sign-in methods at `/settings/sign-in`
+and the other pages under `/settings`, and redirects its root there, and the
+developer console, where accounts register their own OIDC clients and, under
+**Your APIs**, the APIs those clients call, at `/developers`. The admin
+dashboard is the same executable too, on another listener and host (see
+admin.sourceorigin.dev below).
 
 The pages' scripts call a few JSON routes under `/account/`, in the same
 executable: the passkey ceremonies that confirm a session, add a passkey and
