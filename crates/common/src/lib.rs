@@ -244,6 +244,7 @@ macro_rules! str_enum {
 /// `amr` or `acr`. Known spellings parse to their variant; anything else is kept
 /// verbatim in `Other` instead of failing. Build values with `From<&str>` or
 /// `parse`, never `Other` directly, so a known spelling cannot hide in `Other`.
+/// Its `KNOWN` and `as_str` take the enum's visibility.
 #[cfg_attr(feature = "server", macro_export)]
 macro_rules! open_str_enum {
     ($(#[$meta:meta])* $vis:vis enum $name:ident { $($(#[$variant_meta:meta])* $variant:ident = $value:literal),+ $(,)? }) => {
@@ -256,10 +257,10 @@ macro_rules! open_str_enum {
         }
         impl $name {
             /// Every known value in declaration order.
-            pub const KNOWN: [Self; $crate::str_enum!(@count $($variant),+)] = [$(Self::$variant),+];
+            $vis const KNOWN: [Self; $crate::str_enum!(@count $($variant),+)] = [$(Self::$variant),+];
             /// Returns the wire spelling.
             #[must_use]
-            pub fn as_str(&self) -> &str { match self { $(Self::$variant => $value,)+ Self::Other(value) => value } }
+            $vis fn as_str(&self) -> &str { match self { $(Self::$variant => $value,)+ Self::Other(value) => value } }
         }
         impl From<&str> for $name {
             /// Maps a known spelling to its variant and keeps any other value in `Other`.
