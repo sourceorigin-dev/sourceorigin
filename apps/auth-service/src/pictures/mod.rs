@@ -170,21 +170,23 @@ impl AccountService {
 /// which [`AccountService`] serves.
 #[derive(Clone)]
 pub(crate) struct PictureApplication {
-    /// Accounts and their pictures.
-    database: Database,
+    /// The operations behind the routes.
+    service: AccountService,
 }
 
 impl FromRef<PictureApplication> for Database {
     /// Shares persistence with the session extractors.
     fn from_ref(application: &PictureApplication) -> Self {
-        application.database.clone()
+        application.service.database.clone()
     }
 }
 
 impl PictureApplication {
     /// Serves the pictures in `database`.
     pub(crate) const fn new(database: Database) -> Self {
-        Self { database }
+        Self {
+            service: AccountService::new(database),
+        }
     }
 
     /// Returns the picture route and the upload route, with this application as
@@ -210,6 +212,7 @@ impl PictureApplication {
         )]
         let id: PictureId = id.parse().map_err(|_| missing())?;
         let image = app
+            .service
             .database
             .pictures()
             .image(id)
@@ -227,7 +230,8 @@ impl PictureApplication {
         Query(crop): Query<CropFields>,
         PictureUpload(turn, body): PictureUpload,
     ) -> Result<Json<PictureView>, ApiError> {
-        let picture = AccountService::new(app.database.clone())
+        let picture = app
+            .service
             .set_picture(&owner, (turn, body.into()), crop.crop()?)
             .await?;
         Ok(Json(picture))

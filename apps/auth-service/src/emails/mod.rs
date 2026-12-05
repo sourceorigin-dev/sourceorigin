@@ -78,8 +78,8 @@ impl VerificationKeys {
 /// The account's addresses and their verification.
 #[derive(Clone)]
 pub(crate) struct EmailApplication {
-    /// Addresses, sessions and events.
-    database: Database,
+    /// The operations behind the routes.
+    service: AccountService,
     /// Whether email is sent, and the verification key.
     config: EmailConfig,
 }
@@ -136,7 +136,7 @@ impl EmailApplication {
     /// Manages addresses in `database`, sending email as `config` says.
     pub(crate) fn new(database: Database, config: &EmailConfig) -> Self {
         Self {
-            database,
+            service: AccountService::new(database),
             config: config.clone(),
         }
     }
@@ -159,7 +159,8 @@ impl EmailApplication {
         owner: ConfirmedOwner,
         Json(body): Json<AddEmail>,
     ) -> Result<(StatusCode, Json<EmailView>), ApiError> {
-        let added = AccountService::new(app.database.clone())
+        let added = app
+            .service
             .add_email(&owner, &app.config, &body.email)
             .await?;
         Ok((StatusCode::CREATED, Json(added)))
@@ -173,7 +174,8 @@ impl EmailApplication {
         owner: Option<Owner>,
         Json(body): Json<VerifyEmail>,
     ) -> Result<Json<Verified>, ApiError> {
-        let verified = AccountService::new(app.database.clone())
+        let verified = app
+            .service
             .verify_email(&body.token, owner.as_ref(), context)
             .await?;
         Ok(Json(verified))
@@ -628,7 +630,7 @@ impl AccountService {
 impl axum::extract::FromRef<EmailApplication> for Database {
     /// Shares persistence with the session extractors.
     fn from_ref(application: &EmailApplication) -> Self {
-        application.database.clone()
+        application.service.database.clone()
     }
 }
 
