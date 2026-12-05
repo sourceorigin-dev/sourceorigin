@@ -152,8 +152,13 @@ pub enum ClaimsError {
         found: String,
     },
     /// `aud` does not name the expected recipient, or names others where it must
-    /// name that one alone.
-    #[error("token audience {found:?} does not contain {expected:?}")]
+    /// name that one alone. The message describes what [`Validation::check`]
+    /// refused.
+    #[error(
+        "token audience {:?} {} {expected:?}",
+        found.iter().collect::<Vec<_>>(),
+        if found.contains(expected) { "names others besides" } else { "does not name" }
+    )]
     WrongAudience {
         /// The resource or client this token must be for.
         expected: String,
