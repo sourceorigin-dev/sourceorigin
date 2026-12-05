@@ -3,7 +3,13 @@
  * then refresh, revocation, `UserInfo` and logout.
  */
 import * as base64 from './base64.ts';
-import { asciiLowercase, stepUpParameters, stepUpRequirement } from './challenge.ts';
+import {
+  asciiLowercase,
+  DESCRIPTION,
+  lossyDescription,
+  stepUpParameters,
+  stepUpRequirement
+} from './challenge.ts';
 import { CLIENT_ID, scope, userInfo } from './claims.ts';
 import { AuthError } from './error.ts';
 import type { Reply } from './http.ts';
@@ -121,10 +127,7 @@ export type Tokens = {
 
 const errorResponse: json.Decoder<ErrorResponse> = json.object({
   error: json.string,
-  // Printable ASCII without `"` or `\` (RFC 6749 §5.2).
-  error_description: json.optional(
-    json.matching(/^[\x20\x21\x23-\x5b\x5d-\x7e]*$/, 'a description')
-  )
+  error_description: json.optional(json.matching(DESCRIPTION, 'a description'))
 });
 
 const tokenResponse: json.Decoder<TokenResponse> = json.object({
@@ -438,7 +441,9 @@ export class Client {
     if (error !== null) {
       const description = callback.get('error_description');
       const response: ErrorResponse =
-        description === null ? { error } : { error, error_description: description };
+        description === null
+          ? { error }
+          : { error, error_description: lossyDescription(description) };
       throw new AuthError({ code: 'oauth', response }, `the authorization failed with ${error}`);
     }
     const [code, ...otherCodes] = callback.getAll('code');

@@ -1,0 +1,23 @@
+{
+  "description": "a description with characters RFC 6749 forbids is reported with `\"` as `'` and every other as `?`",
+  "input": {
+    "authorization_response_iss_parameter_supported": true,
+    "issuer": "https://auth.example.com",
+    "parameters": {
+      "error": "access_denied",
+      "error_description": "the \"user\" declined é",
+      "iss": "https://auth.example.com",
+      "state": "af0ifjsldkj"
+    },
+    "state": "af0ifjsldkj"
+  },
+  "expected": {
+    "error": {
+      "code": "oauth",
+      "response": {
+        "error": "access_denied",
+        "error_description": "the 'user' declined ?"
+      }
+    }
+  }
+}

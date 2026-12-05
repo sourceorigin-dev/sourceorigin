@@ -161,7 +161,9 @@ describe('callback vectors', () => {
         assert.deepEqual(result, vector.expected);
       } else {
         assert.deepEqual({ ok: { code: sent.form.code } }, vector.expected);
-        assert.deepEqual(result, { error: { code: 'oauth' } });
+        assert.deepEqual(result, {
+          error: { code: 'oauth', response: { error: 'invalid_grant' } }
+        });
       }
     });
   }

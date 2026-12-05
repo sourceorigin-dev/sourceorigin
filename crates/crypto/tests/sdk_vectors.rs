@@ -29,8 +29,8 @@ use sourceorigin_common::{
         jwt::{Algorithm, Claim, JwkSet, TokenType},
         metadata::ServerMetadata,
         oauth::{
-            ClientAuthMethod, CodeChallengeMethod, GrantType, ResponseMode, ResponseType, Scope,
-            SubjectType,
+            ClientAuthMethod, CodeChallengeMethod, ErrorCode, ErrorDescription, ErrorResponse,
+            GrantType, ResponseMode, ResponseType, Scope, SubjectType,
         },
         sdk::{ErrorCategory, ErrorReason, SdkError},
         step_up::StepUpRequirement,
@@ -96,8 +96,9 @@ struct Case {
 enum Expected {
     /// The operation succeeds with this value.
     Ok(Value),
-    /// The operation fails with this error: an [`SdkError`], or, for cookie keys,
-    /// the refusal's code and length.
+    /// The operation fails with this error: an [`SdkError`], with auth's
+    /// [`ErrorResponse`] for a denied authorization, or, for cookie keys, the
+    /// refusal's code and length.
     Error(Value),
 }
 
@@ -115,6 +116,19 @@ impl Expected {
     /// Failure with `error`, serialized.
     fn refused(error: &impl Serialize) -> Self {
         Self::Error(serde_json::to_value(error).expect("serialize expected error"))
+    }
+
+    /// An `oauth` failure: auth denied the authorization with `access_denied` and
+    /// `description`, which the SDK reports with the characters RFC 6749 forbids
+    /// replaced.
+    fn denied(description: &str) -> Self {
+        Self::refused(&json!({
+            "code": ErrorCategory::OAuth,
+            "response": ErrorResponse {
+                error: ErrorCode::AccessDenied,
+                error_description: Some(ErrorDescription::lossy(description)),
+            },
+        }))
     }
 }
 
@@ -1269,7 +1283,15 @@ impl Vectors {
                 "an error from the issuer is reported as an OAuth error",
                 true,
                 json!({ "error": "access_denied", "error_description": "the user denied the request", "state": STATE, "iss": ISSUER }),
-                Expected::refused(&SdkError::category(ErrorCategory::OAuth)),
+                Expected::denied("the user denied the request"),
+            ),
+            (
+                "error-response-lossy-description",
+                "a description with characters RFC 6749 forbids is reported with `\"` as `'` \
+                 and every other as `?`",
+                true,
+                json!({ "error": "access_denied", "error_description": "the \"user\" declined \u{e9}", "state": STATE, "iss": ISSUER }),
+                Expected::denied("the \"user\" declined \u{e9}"),
             ),
             (
                 "error-response-iss-mismatch",
