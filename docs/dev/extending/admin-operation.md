@@ -202,9 +202,12 @@ page converts it into the service's input. `sourceorigin_common::admin` holds
 views and the searches the service takes, never forms: a page's query is
 declared in ui too, as `UserSearch` is.
 
-The page's words are a `Change` variant in `crates/ui/src/admin/mod.rs`: its
-title, description, button, label, whether it takes something away, and the
-reason it asks for. Link the page from the list it belongs to, as the handles
+The page's words are a `Change`: one row of the `changes!` table in
+`crates/ui/src/admin/mod.rs`, with its title, description, button and the
+reason it asks for. The row sets a `label` only when the button opening the
+page says something other than its form's button, `danger: true` only when the
+change takes something away, and `confirms: false` only when it needs no
+passkey confirmation. Link the page from the list it belongs to, as the handles
 page links its changes with an `Action`.
 
 `AdminApplication::search_action`, beside it, decides whether the top bar's search
