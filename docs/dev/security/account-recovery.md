@@ -19,16 +19,15 @@ lockout that support can fix over takeover that nobody can.
 ## The idea: a recovered passkey is weaker until it settles
 
 Whoever uses a recovery link may not be the owner. Instead of letting them act
-as a fully confirmed owner and then trying to take back everything they did,
-**a recovery's passkey signs in like a social login until the recovery
-settles**: it never gives a passkey confirmation. Every way into an account
-already needs one: adding or removing a passkey, linking an identity, changing
-addresses or the primary, managing owned clients and APIs, and signing in to the admin
-dashboard. So do
-relying parties that ask for `phr`. Whoever used the link can therefore use the
-account, but can add no way into it. Undoing the recovery has a short, fixed list
-to take back: its passkey, every session and refresh grant, and every app
-consent. No list of what changed, and no timestamp comparisons.
+as a fully confirmed owner and then trying to take back everything they did, **a
+recovery's passkey signs in like a social login until the recovery settles**: it
+never gives a passkey confirmation. Every way into an account already needs one:
+adding or removing a passkey, linking an identity, changing addresses or the
+primary, managing owned clients and APIs, and signing in to the admin dashboard.
+So do relying parties that ask for `phr`. Whoever used the link can therefore
+use the account, but can add no way into it. Undoing the recovery has a short,
+fixed list to take back: its passkey, every session and refresh grant, and every
+app consent. No list of what changed, and no timestamp comparisons.
 
 A feature added later inherits this by needing a confirmation (P2). Nothing
 recovery-specific has to remember it.
