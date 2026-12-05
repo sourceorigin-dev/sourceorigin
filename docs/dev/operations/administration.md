@@ -598,10 +598,13 @@ Each alert says what to look at. Auth raises these:
     environment's audit key. `audit prune` connects as the schema owner when
     `AUTH_DATABASE_OWNER_URL` is set, since auth's own role may not delete
     events.
+  - `analytics report`, `analytics trace` and `analytics query` need
+    `ANALYTICS_READER_URL` and `ANALYTICS_READER_PASSWORD`, to read ClickHouse.
 - Commands that change a lot describe the change and ask for confirmation:
   `user disable`, `user delete`, `user recover`, `user undo-recovery`,
   `admin revoke`, `client disable`, `client suspend`,
-  `client delete`, `client rotate-secret --grace 0`, `keys revoke`, `keys rotate
+  `client delete`, `client rotate-secret --grace 0`, `resource delete`,
+  `keys revoke`, `keys rotate
   --now`, `keys rewrap`, `handle release`, `audit prune`, `announcement send`, and `account …
   message`, `passkeys revoke`,
   `identities unlink` and `sessions revoke-all`. Without a terminal, they

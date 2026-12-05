@@ -15,8 +15,9 @@ Anything else, such as a second newline or spaces, is part of the secret. The
 token digest keys are the one exception: their raw bytes are the key, trailing
 newline included, since reading them another way would change every stored
 digest. Auth zeroizes every secret it holds when it is done
-with it. The database and SMTP passwords are the exception once handed over: SQLx
-and lettre keep their own copies as plain strings.
+with it. The database, SMTP and analytics passwords are the exception once
+handed over: SQLx, lettre and the ClickHouse client keep their own copies as
+plain strings.
 
 There is no development mode. Every environment, a preview included, needs
 HTTPS URLs, a key-encryption key and a token digest key. To run your checkout,
@@ -78,8 +79,9 @@ a few standard OpenTelemetry variables, such as `OTEL_TRACES_SAMPLER`, and
 ## sourceorigin-web
 
 `sourceorigin-web` serves sourceorigin.dev: the homepage, the privacy policy at `/privacy`
-and the terms of service at `/terms`. It keeps no state, and needs no database
-or secret. It relies on auth only to sign people in: it links auth's pages, and
+and the terms of service at `/terms`. It keeps no state, and needs no database.
+Its one secret is the analytics writer's password, for its rows, spans and
+logs. It relies on auth only to sign people in: it links auth's pages, and
 redirects every other path, with its query, to the same one on auth (see
 [sourceorigin.dev](deploying.md#sourceorigindev)). Its `/health` answers `204` for piqueld's
 probe, and its telemetry's `service.name` is `sourceorigin-web`.

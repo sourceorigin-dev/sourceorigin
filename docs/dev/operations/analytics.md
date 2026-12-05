@@ -12,9 +12,10 @@ Every environment and preview runs `clickhouse`, beside `postgres`, from
 admin dashboard to be read, so it works when they don't.
 A deployment starts it before auth and waits for it to be healthy, so
 `migrate` can create its tables: while it is down, deployments wait for it too.
-A `migrate` that can't read its analytics variables, can't reach it, or can't
-bring a table or a user to its declaration fails, after PostgreSQL's
-migrations but before resetting its runtime role, and so stops the deployment:
+A `migrate` that can't read its analytics variables fails before anything
+else. One that can't reach it, or can't bring a table or a user to its
+declaration, fails after PostgreSQL's migrations but before resetting its
+runtime role. Either stops the deployment:
 auth would otherwise run without the tables its rows need, or the passwords its
 writer and reader use. Once auth runs,
 nothing waits on it: when it stops answering, auth signs people in as usual and
@@ -45,9 +46,13 @@ Then **Last 30 days**:
 
 - **Sign-ins per day**, with the failed sign-ins as columns below, and their
   share of the attempts;
-- how far sign-ins to apps got, step by step, each step's share of the
-  requests beside it, and which kinds of passkeys people used, with each
-  kind's share.
+- **Signing in to apps**: how far sign-ins to apps got, step by step, each
+  step's share of the requests beside it;
+- **Passkeys used**: which kinds of passkeys people used, with each kind's
+  share.
+
+Those two leave out people who left usage statistics, and browsers that send
+Global Privacy Control.
 
 Last, **Storage**: how many rows each table holds, and the disk they take.
 
@@ -256,6 +261,9 @@ This starts a throwaway ClickHouse in Docker, creates its tables, and serves
 auth with your own configuration, writing its spans, logs and rows there, and
 charting them on the dashboard's **Analytics** page. The
 container is deleted once auth stops. To point a local auth at a ClickHouse of
-your own, set `ANALYTICS_URL` and `ANALYTICS_PASSWORD`, and run
-`just db migrate` with `ANALYTICS_OWNER_URL` and `ANALYTICS_OWNER_PASSWORD`
-set to its owner. See [configuration](configuration.md).
+your own, set `ANALYTICS_URL` and `ANALYTICS_PASSWORD`, and
+`ANALYTICS_READER_URL` and `ANALYTICS_READER_PASSWORD` for the dashboard's
+pages. Then run `just db migrate` with `ANALYTICS_OWNER_URL` and
+`ANALYTICS_OWNER_PASSWORD` set to its owner, which creates the writer and the
+reader.
+See [configuration](configuration.md).
