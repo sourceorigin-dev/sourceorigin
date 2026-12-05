@@ -1,6 +1,6 @@
 # Getting started
 
-This page sets up a checkout of sourceorigin so you can build it, test it and run
+This page sets up a checkout of SourceOrigin so you can build it, test it and run
 your changes on a preview.
 
 ## Install the tools
@@ -17,6 +17,8 @@ your changes on a preview.
   workspace pins pnpm's version.
 - The PostgreSQL 18 server binaries (`initdb`, `pg_ctl`), for the database
   tests and `just coverage`.
+- Docker, for the scratch ClickHouse that `just db test`, `just analytics test`
+  and `just coverage` start, and for `just infra check` and `just auth mailpit`.
 - For previews, [piquelctl](https://docs.piqueld.dev), piqueld's CLI
   (`cargo install --locked piquelctl`), signed in to the daemon that runs
   SourceOrigin's previews with a token that has `previews:deploy` and
@@ -30,8 +32,8 @@ just install         # Prettier, ESLint, tsc, knip and Playwright
 just install-tools   # cargo-nextest, cargo-llvm-cov, cargo-deny, cargo-machete, cargo-semver-checks, cargo-dylint, dylint-link, sqlx-cli, mdBook and lychee
 ```
 
-Recipes are grouped into the `rust`, `web`, `db`, `auth`, `infra` and `docs`
-modules under `just/`. `just --list --list-submodules` shows every recipe.
+Recipes are grouped into the `rust`, `web`, `db`, `analytics`, `auth`, `infra`
+and `docs` modules under `just/`. `just --list --list-submodules` shows every recipe.
 
 ## Build
 

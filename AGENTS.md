@@ -14,8 +14,8 @@ This repository contains everything under the sourceorigin.dev domain:
   `crates/database`, `crates/telemetry` and `crates/ui`.
 - `packages/auth`: the TypeScript SDK.
 - `infra/`: Dockerfiles and piqueld deployments.
-- `tools/xtask`: `cargo xtask`, which publishes the SDKs and releases a version
-  (`just publish`, `just release`).
+- `tools/xtask`: `cargo xtask`, behind `just standard`, `just check-changed`,
+  `just publish` (the SDKs) and `just release` (a version).
 - `tests/browser` (Playwright) and `tests/sdk-vectors` (cases every SDK passes).
 - `docs/`: the documentation book, a user guide and a contributor guide.
 
@@ -50,10 +50,10 @@ can recognise a case it doesn't name.
 - **Permissions:** report a permission error to the owner. Never work around
   it with other credentials or tokens found on the machine: they grant what the
   owner chose not to give you.
-- **Databases:** `just db test` and `just coverage` make a scratch cluster and
-  delete it. Never point `TEST_DATABASE_URL` at a database, or a server, that
-  matters: the tests migrate it and leave accounts in it, and they create
-  databases and create and drop roles, which belong to the whole cluster.
+- **Databases:** `just db test` and `just coverage` make scratch PostgreSQL and
+  ClickHouse servers and delete them. Never point `TEST_DATABASE_URL` or
+  `TEST_ANALYTICS_URL` at a server that matters: the tests migrate it, leave
+  accounts, create databases and users, and create and drop roles, server-wide.
   `auth-service` commands, `just auth` included, act on whatever database their
   `AUTH_DATABASE_*` variables name: run them on your preview
   (`piquelctl preview exec sourceorigin <branch> auth -- auth-service --operator <you> …`).

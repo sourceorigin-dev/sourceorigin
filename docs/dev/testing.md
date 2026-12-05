@@ -144,11 +144,14 @@ just analytics test
 Tests that need ClickHouse are marked `#[ignore]`, with a reason that names
 `TEST_ANALYTICS_URL`, and have `analytics` in their names. `just analytics test`
 starts a throwaway ClickHouse in Docker, the image `infra/piqueld.toml` runs, on
-a free loopback port, runs them, and deletes it. It leaves out the admin
-dashboard's, under `web::`, which need PostgreSQL too. To run any command against
-one, use `just analytics scratch -- <command>`. `just db test` and
-`just coverage` run them too, in a scratch ClickHouse of their own unless
-`TEST_ANALYTICS_URL` names one, so they need Docker. A test
+a free loopback port, runs them, and deletes it. It leaves out the pages' tests,
+under `web::` (the dashboard's Analytics and trace pages and each app's
+Insights), which need PostgreSQL too: `just db test` runs them. To run any
+command against one, use `just analytics scratch -- <command>`. `just db test`
+and `just coverage` run them too, in a scratch ClickHouse of their own unless
+`TEST_ANALYTICS_URL` names one, so they need Docker. Never set
+`TEST_ANALYTICS_URL` to a ClickHouse that matters: the tests create tables in
+it, and create or reset ClickHouse users on its server. A test
 that only checks which rows a change records captures them instead, with
 `AnalyticsCapture` (see [analytics](architecture/analytics.md#testing)).
 
@@ -277,7 +280,7 @@ expressions included.
 | Browser tests, against a running deployment | `just web test-browser` |
 | Register the browser tests' clients with auth on `localhost` | `just web browser-client` |
 | Dependency audits: cargo-deny's advisories, licenses, `*` requirements, banned crates and sources other than crates.io, and pnpm's | `just audit` (`just rust audit` / `just web audit`) |
-| Validate the piqueld manifests with piquelctl, and the telemetry configs with the images that run them (needs Docker) | `just infra check` |
+| Validate the piqueld manifest with piquelctl, and ClickHouse's config with the image that runs it (needs Docker) | `just infra check` |
 | Regenerate the query cache, the SDK vectors, the TypeScript SDK's wire types and shared constants, or the generated documentation | `just db prepare` / `just sdk-vectors` / `just sdk-types` / `just docs reference` |
 | Build the book and check its links | `just docs` |
 | Package and build the SDKs as `just publish` publishes them, without uploading | `just publish --dry-run --allow-dirty` |
@@ -290,7 +293,7 @@ CI runs the same recipes, in these jobs:
 | --- | --- |
 | `checks` | `just rust fmt-check`, `just rust unused`, and `just rust audit` when dependencies change |
 | `web` | `just web fmt-check`, `check`, `lint`, `unused`, `test` and `smoke`, and `just web audit` when dependencies change |
-| `rust` | `just coverage` against a PostgreSQL 18 service, then `just db prepare-check` |
+| `rust` | `just coverage` against PostgreSQL 18 and ClickHouse services, then `just db prepare-check` |
 | `rust-lint` | `just rust lint`, `just doc` and `just doc-test` |
 | `package` | `just publish --dry-run`: see [releasing](releasing.md#what-gets-published) |
 | `msrv` | `cargo check` of the published crates with all their features, then `just rust features`, with their oldest supported Rust, the workspace's `rust-version` |
@@ -301,15 +304,16 @@ CI runs the same recipes, in these jobs:
 | `docs` | `just docs` |
 
 Every job but `msrv` builds with Rust stable, which `rust-toolchain.toml`
-selects, as the images do. A new stable release can bring new rustc and Clippy
+selects, as the images do; `rust-lint` also installs the nightly the standard's
+Dylint lints build with. A new stable release can bring new rustc and Clippy
 warnings, which then fail CI until fixed.
 
 A pull request runs only the jobs its changes can affect, by the paths it changes:
 Rust jobs for Rust code and the files it reads, such as the committed audit keys
 and the generated reference pages, the web job for files Prettier, ESLint or tsc
 can see, `e2e` and `docker` for anything the service, its images, the TypeScript
-SDK or the browser suite is built from, and `infra` for the manifests and the
-telemetry configs. Other Markdown changes run only `docs` and `standard`, which
+SDK or the browser suite is built from, and `infra` for the piqueld manifest and
+ClickHouse's config. Other Markdown changes run only `docs` and `standard`, which
 run on every pull request: a change anywhere can break a link, and the rules
 read more than the Rust sources. The `changes` job of
 [ci.yml](https://github.com/sourceorigin-dev/sourceorigin/blob/main/.github/workflows/ci.yml)
@@ -340,7 +344,7 @@ merge queue start from, since GitHub lets every branch read `main`'s caches:
   Dylint lints and rustdoc, and compiles the doc tests without running them.
   `rust` runs `just coverage-build` and `just db check`, `e2e` builds the binaries without
   starting the browser suite, and `infra` installs piquelctl without checking
-  the manifests. `rust` and `e2e` start no Postgres, ClickHouse or Mailpit.
+  the manifest. `rust` and `e2e` start no Postgres, ClickHouse or Mailpit.
 
 Steps marked `if: *tests` or `if: *builds` in `ci.yml` are the ones `main` skips:
 the first test what the queue tested, and the second build only when no cache
