@@ -360,7 +360,7 @@ export class KeyCache {
   constructor(keys: KeySet);
   constructor(source: string | KeySet, options: KeyCacheOptions = {}) {
     if (typeof source === 'string') {
-      if (asciiLowercase(source.slice(0, 8)) !== 'https://') {
+      if (!Http.isHttps(source)) {
         throw new AuthError(
           { code: 'keys' },
           `signing keys at ${source} must be fetched over https`

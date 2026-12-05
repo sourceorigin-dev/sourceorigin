@@ -46,6 +46,17 @@ export function parse(text: string): unknown {
   }
 }
 
+/** @internal Parses UTF-8 JSON bytes, throwing a {@link DecodeError} when they are not UTF-8 or not JSON. */
+export function parseBytes(bytes: Uint8Array): unknown {
+  let text: string;
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch (error) {
+    throw new DecodeError('the document is not UTF-8', { cause: error });
+  }
+  return parse(text);
+}
+
 /** A string. */
 export const string: Decoder<string> = (value, path) =>
   typeof value === 'string' ? value : fail(path, 'a string');
