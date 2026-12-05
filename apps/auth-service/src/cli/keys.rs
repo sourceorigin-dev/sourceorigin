@@ -6,7 +6,7 @@
 
 use super::{
     CliError, Confirm, Console, Why,
-    output::{Cell, Output, Single, report},
+    output::{Cell, Output, report},
 };
 use crate::{
     AuditConfig, KeyEncryptionKeys, KeyStore, PUBLIC_BASE_URL, TokenDigestKeys,
@@ -136,10 +136,7 @@ impl KeysCommand {
                 let id = service
                     .rotate_signing_key(operator, &store()?, now, why.reason)
                     .await?;
-                out.emit(&Single {
-                    name: "id",
-                    value: id,
-                })?;
+                out.single("id", id)?;
             }
             Self::Revoke { id, why, confirm } => {
                 let Console {
@@ -191,10 +188,7 @@ impl KeysCommand {
             }
             Self::Audit => {
                 let config = AuditConfig::from_environment(&PUBLIC_BASE_URL.parse()?)?;
-                out.emit(&Single {
-                    name: "verifier",
-                    value: config.verifier().to_string(),
-                })?;
+                out.single("verifier", config.verifier().to_string())?;
             }
         }
         Ok(())

@@ -3,7 +3,7 @@
 
 use super::{
     CliError, Confirm, Console,
-    output::{Cell, Single, Style, Time, report},
+    output::{Cell, Style, Time, report},
 };
 use crate::{AnnouncementDraft, AnnouncementRecipients, Letter, UserRef};
 use clap::{
@@ -163,10 +163,7 @@ impl AnnouncementCommand {
                 let id = service
                     .draft_announcement(operator, &draft.draft()?)
                     .await?;
-                out.emit(&Single {
-                    name: "id",
-                    value: id,
-                })?;
+                out.single("id", id)?;
             }
             Self::Edit { id, draft } => {
                 let revision = service

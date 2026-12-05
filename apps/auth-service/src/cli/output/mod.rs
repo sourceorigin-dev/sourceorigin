@@ -16,9 +16,10 @@ use super::CliError;
 use chrono::{DateTime, Utc};
 use serde::{Serialize, Serializer, ser::SerializeMap};
 use sourceorigin_common::{
-    AccountStatus,
+    AccountStatus, UserId,
     admin::{DeliveryStatus, Paging, SigningKeyState},
     alerts::AlertState,
+    clients::ClientStatus,
     config::Variable,
 };
 use std::{
@@ -58,12 +59,12 @@ pub(super) use report;
 
 /// One value a command makes, such as a link, a secret or an ID: alone on its
 /// line for people, so a script can capture it, and `{"<name>": value}` with
-/// `--json`.
-pub(super) struct Single<T> {
+/// `--json`. [`Output::single`] prints one.
+struct Single<T> {
     /// Its key in JSON.
-    pub(super) name: &'static str,
+    name: &'static str,
     /// The value.
-    pub(super) value: T,
+    value: T,
 }
 
 impl<T: Serialize> Serialize for Single<T> {
@@ -244,6 +245,16 @@ impl Output {
             stdout.human(|out| report.human(out))
         }
         .map_err(CliError::Output)
+    }
+
+    /// Prints one value a command makes, `value`, as its result: alone on its
+    /// line, or `{"<name>": value}` with `--json`.
+    pub(super) fn single(
+        &self,
+        name: &'static str,
+        value: impl Serialize + fmt::Display,
+    ) -> Result<(), CliError> {
+        self.emit(&Single { name, value })
     }
 
     /// Prints what a command shows before it asks to go ahead, such as the
@@ -579,6 +590,12 @@ impl Cell {
         Cell::new("-").style(Style::Muted)
     }
 
+    /// Who manages a client or resource: its `owner`'s account ID, or a muted
+    /// `operator` for one no account owns.
+    pub(super) fn owner(owner: Option<UserId>) -> Self {
+        owner.map_or_else(|| Self::new("operator").style(Style::Muted), Self::new)
+    }
+
     /// This value, in `style`.
     pub(super) const fn style(mut self, style: Style) -> Self {
         self.style = Some(style);
@@ -657,6 +674,17 @@ impl From<SigningKeyState> for Cell {
             SigningKeyState::Next => Style::Notice,
             SigningKeyState::Active => Style::Good,
             SigningKeyState::Retiring | SigningKeyState::Retired => Style::Muted,
+        })
+    }
+}
+
+impl From<ClientStatus> for Cell {
+    fn from(status: ClientStatus) -> Self {
+        Self::new(status).style(match status {
+            ClientStatus::Deleted { .. } => Style::Muted,
+            ClientStatus::Suspended { .. } => Style::Bad,
+            ClientStatus::Disabled => Style::Notice,
+            ClientStatus::Enabled => Style::Good,
         })
     }
 }
