@@ -2,7 +2,7 @@
 
 use super::{AdminApplication as App, ReasonForm, ReasonPage};
 use sourceorigin_common::{DeliveryId, admin::DeliveryStatus};
-use sourceorigin_ui::{Action, Change, DeliveryRow, Target};
+use sourceorigin_ui::{Change, DeliveryRow, Target};
 use topcoat::{
     Result,
     context::Cx,
@@ -52,8 +52,7 @@ pub(super) async fn list(cx: &Cx) -> Result<Response> {
         .service
         .list_deliveries(&admin.operator, status, channel, LIMIT)
         .await?;
-    let inline = admin.operator.is_confirmed(super::FORM_TIME);
-    let action = |href: String| Action { href, inline };
+    let action = App::actions(admin);
     let rows: Vec<_> = deliveries
         .iter()
         .map(|delivery| DeliveryRow {

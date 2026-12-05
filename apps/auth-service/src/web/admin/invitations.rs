@@ -10,7 +10,7 @@ use sourceorigin_common::{
     admin::{CreatedInvitation, InvitationState},
     email::NormalizedEmail,
 };
-use sourceorigin_ui::{Action, Change, InvitationRow, Target};
+use sourceorigin_ui::{Change, InvitationRow, Target};
 use topcoat::{
     Result,
     context::Cx,
@@ -44,12 +44,11 @@ pub(super) async fn list(cx: &Cx) -> Result<Response> {
     let admin = App::admin(cx).await?;
     let app = App::of(cx);
     let invitations = app.service.list_invitations(&admin.operator).await?;
-    let (inline, now) = (admin.operator.is_confirmed(super::FORM_TIME), Utc::now());
+    let (action, now) = (App::actions(admin), Utc::now());
     let rows: Vec<_> = invitations
         .iter()
         .map(|invitation| {
             let state = invitation.state(now);
-            let action = |href: String| Action { href, inline };
             InvitationRow {
                 invitation,
                 resend: (state == InvitationState::Open

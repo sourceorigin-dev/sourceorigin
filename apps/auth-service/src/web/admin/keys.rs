@@ -3,7 +3,7 @@
 use super::{AdminApplication as App, Administered, ReasonForm, ReasonPage, Refused};
 use serde::Deserialize;
 use sourceorigin_common::protocol::jwt::KeyId;
-use sourceorigin_ui::{Action, Change, Checkbox, SigningKeyRow, Target};
+use sourceorigin_ui::{Change, Checkbox, SigningKeyRow, Target};
 use topcoat::{
     Result,
     context::Cx,
@@ -29,15 +29,12 @@ pub(super) async fn list(cx: &Cx) -> Result<Response> {
         .service
         .list_signing_keys(&admin.operator)
         .await?;
-    let inline = admin.operator.is_confirmed(super::FORM_TIME);
+    let action = App::actions(admin);
     let rows: Vec<_> = keys
         .iter()
         .map(|key| SigningKeyRow {
             key,
-            revoke: Action {
-                href: href!(revoke, Key(key.id.clone())).resolve(cx),
-                inline,
-            },
+            revoke: action(href!(revoke, Key(key.id.clone())).resolve(cx)),
         })
         .collect();
     let (rows, rotating, rewrapping) = (

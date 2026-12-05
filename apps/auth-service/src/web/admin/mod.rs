@@ -71,7 +71,7 @@ use sourceorigin_crypto::NoteVerifier;
 use sourceorigin_repository::Database;
 use sourceorigin_telemetry::{HttpTelemetry, analytics::Store};
 use sourceorigin_ui::{
-    Change, Charted, Crumb, Dashboard, DashboardConfirmation, DashboardTab, Health,
+    Action, Change, Charted, Crumb, Dashboard, DashboardConfirmation, DashboardTab, Health,
     PreferenceChange, SearchAction, SearchPage, Shortcut, ShortcutKind, Target, Who,
 };
 use std::{
@@ -671,6 +671,14 @@ impl AdminApplication {
         let admin = Self::admin(cx).await?;
         Self::confirm(cx, admin)?;
         Ok(admin)
+    }
+
+    /// The buttons of a page `admin` reads, from the change's page each posts to:
+    /// each makes its change from a dialog on the page while the dashboard's
+    /// confirmation has [`FORM_TIME`] left, and links its page otherwise.
+    fn actions(admin: &SignedInAdmin) -> impl Fn(String) -> Action {
+        let inline = admin.operator.is_confirmed(FORM_TIME);
+        move |href| Action { href, inline }
     }
 
     /// Sends the browser through auth's handoff page, which signs it in or

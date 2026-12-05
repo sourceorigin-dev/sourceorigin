@@ -12,7 +12,7 @@ use sourceorigin_common::{
     admin::{EventSearch, Recovery, User},
 };
 use sourceorigin_ui::{
-    AccountPages, Action, Change, Crumb, MessageIntent, MessagePreview, MessageUser, Pager, Query,
+    AccountPages, Change, Crumb, MessageIntent, MessagePreview, MessageUser, Pager, Query,
     RecoveryKey, RecoveryRow, SessionRow, Target, UserRow, UserSearch,
 };
 use topcoat::{
@@ -84,8 +84,7 @@ pub(super) async fn detail(cx: &Cx) -> Result<Response> {
     let mut recent = service.events(&admin.operator, filter.clone()).await?;
     recent.events.truncate(RECENT_EVENTS);
     let changeable = !detail.administrator;
-    let inline = admin.operator.is_confirmed(super::FORM_TIME);
-    let action = |href: String| Action { href, inline };
+    let action = App::actions(admin);
     let links = [
         href!(recover, Account(id)).resolve(cx),
         href!(undo_recovery, Account(id)).resolve(cx),

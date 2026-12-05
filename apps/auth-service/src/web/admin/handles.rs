@@ -45,15 +45,12 @@ pub(super) async fn check(cx: &Cx) -> Result<Response> {
     let problems = service.check_handles(&admin.operator).await?;
     let reservations = service.list_reserved_handles(&admin.operator).await?;
     let released = service.list_released_handles(&admin.operator).await?;
-    let inline = admin.operator.is_confirmed(super::FORM_TIME);
-    let action = |page: String, handle: &Handle| -> Result<Action> {
-        Ok(Action {
-            href: HandleQuery {
-                handle: handle.clone(),
-            }
-            .on(&page)?,
-            inline,
-        })
+    let action = App::actions(admin);
+    let link = |page: String, handle: &Handle| -> Result<Action> {
+        let query = HandleQuery {
+            handle: handle.clone(),
+        };
+        Ok(action(query.on(&page)?))
     };
     let holders: Vec<_> = problems
         .iter()
@@ -69,7 +66,7 @@ pub(super) async fn check(cx: &Cx) -> Result<Response> {
         .map(|reservation| {
             Ok(ReservationRow {
                 reservation,
-                unreserve: action(href!(unreserve).resolve(cx), &reservation.handle)?,
+                unreserve: link(href!(unreserve).resolve(cx), &reservation.handle)?,
             })
         })
         .collect::<Result<Vec<_>>>()?;
@@ -79,7 +76,7 @@ pub(super) async fn check(cx: &Cx) -> Result<Response> {
             Ok(ReleasedRow {
                 released,
                 account: released.user_id.map(|user| App::account(cx, user)),
-                release: action(href!(release).resolve(cx), &released.handle)?,
+                release: link(href!(release).resolve(cx), &released.handle)?,
             })
         })
         .collect::<Result<Vec<_>>>()?;
