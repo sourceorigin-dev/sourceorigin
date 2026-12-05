@@ -436,14 +436,7 @@ impl FromStr for ErrorDescription {
     }
 }
 
-text_conversions!(ErrorDescription);
-
-impl fmt::Display for ErrorDescription {
-    /// Writes the description.
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.0)
-    }
-}
+text_conversions!(ErrorDescription, display);
 
 /// JSON error body of auth's OAuth endpoints (RFC 6749 §5.2).
 ///
