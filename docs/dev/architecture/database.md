@@ -29,7 +29,7 @@ values before any SQL runs.
 
 Each repository has its own module under `src/repositories/` (`users`, `handles`,
 `emails`, `sessions`, `events`, `audit`, `deliveries`, `passkeys`, `oidc`, `tokens`,
-`federation`, `security`, `maintenance`, `administrators`, `recoveries`,
+`resources`, `federation`, `security`, `maintenance`, `administrators`, `recoveries`,
 `dashboard`, `signing_keys`, `deletions`, `pictures`, `notifications`, `alerts`,
 `announcements`, `exports`), holding its methods and the records they take and
 return.
@@ -149,7 +149,7 @@ Important invariants:
   accounts it was the last recipient of, its clients' related origins
   from the events about them, the account itself, then the personal data of the
   events it is the subject or actor of, in the same transaction. Its handles stay in `handles` without an owner, so nobody claims
-  them again. The personal data goes last: storing an event's personal data
+  them until cleanup deletes them a year later (see [Handles](#handles)). The personal data goes last: storing an event's personal data
   key-share locks each account the event names (the
   `event_personal_data_skip_purged_accounts` trigger), and only deleting the
   account conflicts with that lock; the account lock's `FOR NO KEY UPDATE` does
@@ -270,8 +270,9 @@ sealing back.
 Tests that use `TEST_DATABASE_URL` are explicitly marked ignored by the ordinary
 unit test runner. Other crates' tests read stored state through helpers, and start
 from the crate's fixtures, behind the `test-util` feature. `just db test` runs
-them in a throwaway PostgreSQL cluster, or against an explicit, disposable
-`TEST_DATABASE_URL`.
+them in a throwaway PostgreSQL cluster, and auth's analytics tests in a
+throwaway ClickHouse, or against an explicit, disposable `TEST_DATABASE_URL`
+and `TEST_ANALYTICS_URL`.
 
 ## Time limits
 
@@ -448,11 +449,13 @@ so the release a deploy or rollback runs beside always reads it.
 ### Personal data
 
 - `domain_events` holds only non-identifying content: kind, versioned payload,
-  actor, subject, client and session IDs, and timestamps. Operator attribution
+  actor, subject, client and session IDs, the request's trace ID, and
+  timestamps. Operator attribution
   (`os_user`, `host`) is accountability data and stays there too. This is the
   content the audit chain covers; see [Audit chain](#audit-chain).
 - `event_personal_data`, one row per event, holds the client IP, the user agent
-  family and every `Personal` payload value, keyed by its JSON pointer. The
+  family, the reason an administrator or operator gave for the change, and every
+  `Personal` payload value, keyed by its JSON pointer. The
   family's browser is in `user_agent_family` and its platform in `platform`. On
   write
   the repository moves each `Personal` value there and leaves `"$erased"` in the

@@ -16,6 +16,7 @@ revocation, userinfo and logout work. Read it before changing anything under
 | `oidc/device.rs` | The device authorization grant: its endpoint, the user's decision and the device's polls |
 | `oidc/token.rs` | The token, revocation and userinfo endpoints |
 | `oidc/logout.rs` | RP-initiated logout, validated when its page asks to confirm it and again when the user confirms |
+| `oidc/hint.rs` | `id_token_hint`, read alike by authorization and logout |
 | `web/auth/` | The sign-in, consent, device and logout pages the flow sends the browser to |
 
 ```text
@@ -178,7 +179,8 @@ every active secret, so the previous secrets work during a rotation's grace
 period.
 
 Only then does it read `grant_type` and the grant's own parameters, each grant
-into a type of its own (`CodeExchange`, `Refresh`), so a failed authentication
+into a type of its own (`CodeExchange`, `Refresh`, `DeviceRedemption`,
+`ClientCredentials`), so a failed authentication
 answers before a bad grant. A parameter the grant needs and the request lacks
 is `invalid_request`. The handler matches `GrantType` exhaustively, so a grant
 the metadata advertises can't go unhandled.
@@ -211,7 +213,10 @@ include `openid`, with the request's nonce. Both last five minutes
 (`ACCESS_TOKEN_SECONDS`) and report the code's authentication, not the
 session's current one. Once the transaction commits, each response is a
 `tokens_issued` [analytics](analytics.md) row, with its grant type, its client
-and the tokens it carried.
+and the tokens it carried. Each step a request passes, from `requested` through
+`sign_in` and `consent` to `authorized` or `denied`, is an
+`authorization_steps` row (`AuthorizationStep`), counted only with the person's
+consent and never for `prompt=none`, which each app's Insights read.
 
 ### Client credentials
 
@@ -392,8 +397,9 @@ RP-initiated logout takes two requests:
    the app's page it was issued for. The browser goes on to the redirect URI
    with `state`, or to sign-in.
 
-A request with no parameters, as the settings and the admin dashboard post to
-`/logout`, signs the browser out of auth itself.
+A request with no parameters signs the browser out of auth itself: the settings
+post one to `/logout`, and the admin dashboard's signed-out page links to
+`/logout`, whose page asks first.
 
 Signing out revokes the session, which tells every app that received tokens from
 it ([back-channel logout](sessions.md#back-channel-logout)).
