@@ -122,7 +122,7 @@ Everything a span or log line holds is stored. Never record a secret
 (cookie, code, token, ceremony state, invitation, client secret), a query string,
 a request header, a request path, a client IP or a user agent. Events keep IPs
 and user agents under their own retention rules. User IDs are pseudonymous, so
-they are allowed on spans and log lines, which are kept about 30 days. The
+they are allowed on spans, kept 14 days, and log lines, kept 30. The
 exporters also drop `url.path`, `url.query`, `url.full`, `client.address` and
 `http.*.header.*` attributes, as a second line of defense.
 
@@ -150,8 +150,9 @@ The OpenTelemetry SDK's batch processors hand spans and log records to two
 exporters of `crates/telemetry/src/export`, which insert each batch into
 `spans` or `logs` as one `JSONEachRow` insert, through the analytics writer's
 `Store`, on the service's tokio runtime. `migrate` creates and extends both
-tables from their declarations, `SPANS` and `LOGS`, as it does the signals':
-by day, with a bloom filter on the trace ID, so a lookup by trace reads little.
+tables from their declarations, `SPANS` and `LOGS`, as it does the signals',
+but partitions them by day, with a bloom filter on the trace ID, so a lookup by
+trace reads little and a day's part is dropped whole once it expires.
 Each row struct's fields are its table's columns, which a test checks, so a
 column is added to both:
 

@@ -6,7 +6,7 @@ CSRF, rate and cache policy without code of its own.
 
 ```text
 TCP listener (HTTP/1.1, peer address attached, 10 s header and write timeouts)
- └─ HttpTelemetry::trace            span, access log, duration, X-Trace-Id
+ └─ HttpTelemetry::trace            span, access log, requests row, X-Trace-Id
      └─ HttpSecurity::protect       30 s deadline around everything below
          ├─ in-flight limit         64 requests per listener, else 503
          ├─ host check              admin listener only
@@ -33,7 +33,7 @@ the connection. On a stop, open requests get 6 seconds to finish
 The public router is `AuthConfig::router` (`src/lib.rs`). It merges every
 feature's `XApplication::routes()`: the health probes, passkeys, federation,
 history, notifications, audit checkpoints, account settings, email, pictures, the
-server-rendered pages and OIDC. Paths it doesn't match fall back to the embedded
+directory, the pages' own reports (vitals), the server-rendered pages and OIDC. Paths it doesn't match fall back to the embedded
 assets (`EmbeddedAssets::serve`). Every path is a constant in `src/routes.rs`,
 which the routers, the discovery document and the security layer all read, so
 they cannot disagree.
@@ -53,10 +53,11 @@ layers run after routing, so they know the route template a request matched
 `HttpTelemetry` (`crates/telemetry/src/http`) wraps everything, so a request the
 security layer throttles or refuses is still traced. Each request gets a root
 span named after its method and route template, an access log line and a
-duration measurement. A 5xx response marks the span failed and carries its trace
-ID in `X-Trace-Id`. The admin listener labels all of it
-`sourceorigin.listener = "admin"`. The health probes log at debug level only,
-and export no span.
+`requests` [analytics](analytics.md) row with its status and duration. A 5xx
+response marks the span failed and carries its trace ID in `X-Trace-Id`. The
+admin listener labels all of it `sourceorigin.listener = "admin"`, and its rows'
+`listener`. The health probes log at debug level only, and record no span or
+row.
 [Telemetry](telemetry.md) covers the rest.
 
 ## The security layer
@@ -83,7 +84,7 @@ read:
 
 | Class | Routes | Allowed origins | Rate category |
 | --- | --- | --- | --- |
-| `OAuthBackChannel` | token, revocation, PAR | auth, enabled public clients' redirect origins | `token` |
+| `OAuthBackChannel` | token, revocation, PAR, device authorization | auth, enabled public clients' redirect origins | `token` |
 | `UserInfo` | userinfo | auth, enabled public clients' redirect origins | `userinfo` |
 | `Discovery` | discovery, `/.well-known/oauth-authorization-server`, JWKS, `/.well-known/webauthn` | any | none |
 | `Checkpoints` | audit checkpoints | any | `audit` |
@@ -95,6 +96,7 @@ read:
 | `RelatedLogin` | `/webauthn/related/*` | approved related origins | `login` |
 | `Account` | `/account/…`, the passkey ceremonies auth's pages run to confirm a session, add a passkey and undo a recovery | auth | `account` |
 | `Unsubscribe` | `/unsubscribe` | auth | `page` |
+| `Beacon` | `/telemetry/page`, the report each of auth's pages sends of itself | auth | `beacon` |
 | `Page` | every other route in `routes::page::ALL`, and `/` | auth | `page` |
 | `Other` | passkey ceremonies, providers' callbacks, the rest | auth | `login` |
 
@@ -225,7 +227,7 @@ cause to the client:
 - **Provider callbacks** (`/login/{provider}/callback`) that the browser can
   start again from, such as one that expired, was replayed, or came back to
   another browser or session, redirect to the sign-in page with an `error` its
-  alert explains (`FederationError::callback_error`). Only internal failures
+  alert explains (`FederationApplication::refused`). Only internal failures
   answer as errors.
 
 A browser's navigation gets a page, never JSON or plain text. A navigation is a
