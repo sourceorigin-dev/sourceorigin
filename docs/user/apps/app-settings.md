@@ -19,8 +19,8 @@ signed in too.
 1. Change the settings in the form. [Settings](#settings) explains each one.
 2. Select **Save changes**.
 
-The page says **Your changes were saved.** A setting auth refuses is explained
-beside its input, and nothing is saved.
+The page says **Your changes were saved.** A setting Origin Auth refuses is
+explained beside its input, and nothing is saved.
 
 What a change does to users already signed in:
 
@@ -78,9 +78,9 @@ your 10 apps.
 ## Check that it works
 
 Open the app's **Overview** tab. It shows the app's scopes, redirect URIs and
-back-channel logout URI as auth now applies them, and says so when the app is
+back-channel logout URI as Origin Auth applies them, and says so when the app is
 disabled or suspended. Then sign in to your app. A disabled app's sign-in stops
-at auth, which answers instead of sending the browser back to your app:
+at Origin Auth, which answers instead of sending the browser back to your app:
 
 ```json
 {"error":"invalid_request","error_description":"client_id is not a registered, enabled client"}

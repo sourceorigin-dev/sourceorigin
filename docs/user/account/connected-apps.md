@@ -31,6 +31,8 @@ another Origin Account registered is marked **Unverified app, registered by**
 the handle of whoever registered it: SourceOrigin hasn't checked who runs it, so
 continue only if you trust it.
 
+![The consent page for an app called Notes, listing what it will receive](../../images/apps/consent.png)
+
 Select **Continue** to allow it, or **Cancel** to refuse. Once you allow it,
 the app doesn't ask again unless it asks for more. Each time you allow an app,
 you get a [security alert](security-alerts.md), so access given by someone
@@ -61,3 +63,8 @@ Removing an app's access signs out the devices you signed in to it with a
 code, and stops a code you approved that its device hasn't used yet. It
 doesn't sign out your browsers: other apps share them. To sign a browser out,
 see [devices](devices.md).
+
+## Check that it works
+
+The app no longer shows under **Connected apps**, and your
+[security history](security-history.md) lists **App access withdrawn**.
