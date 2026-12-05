@@ -18,10 +18,11 @@ import {
   administrator,
   authUrl,
   confirmThroughAuth,
-  grantAdmin,
   mailed,
   mailedAll,
   mailUrl,
+  needsDashboard,
+  needsMail,
   scrollsSideways,
   signedUp,
   signUp,
@@ -31,10 +32,7 @@ import {
 } from './helpers';
 
 /** Runs against a deployment with the dashboard, as CI's and previews have. */
-test.skip(
-  !adminUrl || !grantAdmin,
-  'Set E2E_ADMIN_URL and E2E_GRANT_ADMIN to run the dashboard tests.'
-);
+needsDashboard();
 
 /** Opens the dashboard's page of the account `handle`. */
 async function openAccount(admin: Page, handle: string): Promise<void> {
@@ -338,7 +336,7 @@ test('an invitation from the dashboard signs one person up, and a revoked one no
 });
 
 test('a mailed invitation starts its account with the address, verified', async ({ browser }) => {
-  test.skip(!mailUrl, 'Set E2E_MAIL_URL to the API of the Mailpit receiving the email.');
+  needsMail();
   const suffix = Date.now().toString(36);
   const address = `invited-${suffix}@e2e.test`;
   const admin = await administrator(browser, `mailer-${suffix}`);
@@ -375,7 +373,7 @@ test('a mailed invitation starts its account with the address, verified', async 
 test("an administrator changes an account's passkeys and addresses, and its owner sees why", async ({
   browser
 }) => {
-  test.skip(!mailUrl, 'Set E2E_MAIL_URL to the API of the Mailpit receiving the email.');
+  needsMail();
   const suffix = Date.now().toString(36);
   const handle = `behalf-${suffix}`;
   const [first, second] = [`first-${suffix}@e2e.test`, `second-${suffix}@e2e.test`];
