@@ -58,6 +58,8 @@ where you can sign in.
    **Continue**. The page says **Your device is signed in**, and the device
    carries on within a few seconds.
 
+![The device page asking to sign in to Notes on a device, with the code and the warning](../../images/apps/device-approval.png)
+
 Only approve a code that your own device shows you. If someone sends you a code
 or a link to this page, select **Cancel**: approving it would sign them in to
 your account. Every approval sends you a [security alert](security-alerts.md),
@@ -87,7 +89,7 @@ five minutes, even though you are signed in:
 - adding or removing a passkey,
 - linking or unlinking GitHub or Google,
 - adding an email address, choosing your primary address, or removing one,
-- registering an app in the developer console, or changing one,
+- registering an app or an API in the developer console, or changing one,
 - downloading your data or deleting your account.
 
 Signing in with a passkey counts. Signing in with GitHub or Google never does.
