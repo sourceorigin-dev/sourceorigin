@@ -28,7 +28,8 @@ The examples follow the `picture` claim, which apps read as
 ## 1. Define the wire type
 
 Add the field or type to `crates/common/src/protocol`, in the module of its
-document: `claims`, `metadata`, `jwt`, `oauth`, `challenge`, `step_up` or `sdk`.
+document, such as `claims`, `metadata`, `jwt`, `oauth`, `challenge`, `step_up`,
+`directory` or `sdk`.
 Its doc comment is also its documentation in TypeScript:
 
 ```rust

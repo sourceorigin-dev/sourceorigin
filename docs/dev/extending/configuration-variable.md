@@ -26,6 +26,7 @@ code that reads them:
 | Sign-in providers | `apps/auth-service/src/config/federation.rs` |
 | Email | `apps/auth-service/src/config/email.rs` |
 | sourceorigin-web | `apps/web/src/main.rs` |
+| Analytics: recording, auth's reading, and its migrations | `crates/telemetry/src/analytics/store.rs` |
 
 OIDC clients and signing keys are not configuration: they live in the database.
 
@@ -57,7 +58,8 @@ what it does, its format, and whether it is required. A blank comment line start
 a new paragraph. `default` names the `&str` constant the code falls back to,
 which the reference shows; leave it out when there is none.
 
-Name it `AUTH_…` for auth-service and `WEB_…` for sourceorigin-web.
+Name it `AUTH_…` for auth-service, `WEB_…` for sourceorigin-web, and
+`ANALYTICS_…` for a variable every service that records analytics reads.
 
 ## 2. Read it
 
@@ -127,7 +129,9 @@ which the configuration page includes. `just test` fails while they are stale.
 Set the variable in the service's `[spec.services.environment]` in
 [`infra/piqueld.toml`](https://github.com/sourceorigin-dev/sourceorigin/blob/main/infra/piqueld.toml).
 A required variable must be set in the same pull request, or the next deploy
-fails to start.
+fails to start. A variable `auth-service migrate` reads, such as an owner's URL,
+goes in the `migrate` job's `[spec.jobs.environment]` too, with its secret in
+`[[spec.jobs.secrets]]`.
 
 - A value that differs per environment is a variable of the manifest:
   a default in `[spec.variables]`, overridden in an environment's own
