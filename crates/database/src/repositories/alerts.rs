@@ -31,6 +31,18 @@ struct AlertRow {
     cleared_at: Option<DateTime<Utc>>,
 }
 
+/// A [`query_record!`] returning [`AlertRow`]s.
+macro_rules! alerts {
+    ($($query:tt)*) => {
+        query_record!(
+            AlertRow,
+            r#"id AS "id: AlertId", payload, version, raised_at, seen_at, acknowledged_at,
+            cleared_at"#,
+            $($query)*
+        )
+    };
+}
+
 impl TryFrom<AlertRow> for StoredAlert {
     type Error = DatabaseError;
 
@@ -119,13 +131,9 @@ impl AlertRepository<'_> {
         run!(
             self,
             fetch_optional,
-            sqlx::query_as!(
-                AlertRow,
-                r#"SELECT id AS "id: AlertId", payload, version, raised_at, seen_at,
-                    acknowledged_at, cleared_at
-                FROM alerts
-                WHERE payload ->> 'kind' = $1 AND cleared_at IS NULL
-                FOR UPDATE"#,
+            alerts!(
+                "SELECT",
+                "FROM alerts WHERE payload ->> 'kind' = $1 AND cleared_at IS NULL FOR UPDATE",
                 kind.as_str(),
             )
         )?
@@ -201,12 +209,11 @@ impl AlertRepository<'_> {
         run!(
             self,
             fetch_optional,
-            sqlx::query_as!(
-                AlertRow,
-                r#"UPDATE alerts SET acknowledged_at = coalesce(acknowledged_at, now())
+            alerts!(
+                "UPDATE alerts SET acknowledged_at = coalesce(acknowledged_at, now())
                 WHERE id = $1 AND cleared_at IS NULL
-                RETURNING id AS "id: AlertId", payload, version, raised_at, seen_at,
-                    acknowledged_at, cleared_at"#,
+                RETURNING",
+                "",
                 id.as_uuid(),
             )
         )?
@@ -257,14 +264,12 @@ impl AlertRepository<'_> {
         let rows = run!(
             self,
             fetch_all,
-            sqlx::query_as!(
-                AlertRow,
-                r#"SELECT id AS "id: AlertId", payload, version, raised_at, seen_at,
-                    acknowledged_at, cleared_at
-                FROM alerts
+            alerts!(
+                "SELECT",
+                "FROM alerts
                 WHERE (cleared_at IS NOT NULL) = $1
                 ORDER BY coalesce(cleared_at, raised_at) DESC, id DESC
-                LIMIT $2"#,
+                LIMIT $2",
                 shown == AlertsShown::Previous,
                 i64::from(limit),
             )

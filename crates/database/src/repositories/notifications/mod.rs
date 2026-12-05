@@ -3,10 +3,9 @@
 //! writes the notification an event gives its subject in the event's transaction.
 
 use super::{KindProbe, NotificationRepository, RepositoryExecutor, Unsigned};
-use crate::DatabaseError;
+use crate::{DatabaseError, NotificationRecord};
 use chrono::{DateTime, Utc};
 use serde::Serialize;
-use serde_json::Value;
 use sourceorigin_common::{
     EventId, NotificationId, UserId,
     notifications::{EmailCategory, Notification, NotificationPreference},
@@ -40,26 +39,25 @@ pub struct Notified {
     pub notification: Notification,
 }
 
-/// A notification as the queries return it, before its payload decodes.
-struct NotificationRow {
-    /// Notification identifier.
-    id: NotificationId,
-    /// The event it comes from.
-    event_id: Option<EventId>,
-    /// The serialized [`Notification`].
-    payload: Value,
-    /// When it was written.
-    created_at: DateTime<Utc>,
-    /// When it was read.
-    read_at: Option<DateTime<Utc>>,
+/// A [`query_record!`] returning [`NotificationRecord`]s, read as `n`.
+macro_rules! notifications {
+    ($($query:tt)*) => {
+        query_record!(
+            NotificationRecord,
+            r#"n.id AS "id: NotificationId", n.created_at, n.read_at,
+            n.event_id AS "event_id: EventId", n.payload"#,
+            $($query)*
+        )
+    };
 }
+pub(crate) use notifications;
 
-impl TryFrom<NotificationRow> for StoredNotification {
+impl TryFrom<NotificationRecord> for StoredNotification {
     type Error = DatabaseError;
 
     /// Decodes the payload. A kind this release does not know reads as `None`;
     /// a known one that does not decode fails.
-    fn try_from(row: NotificationRow) -> Result<Self, DatabaseError> {
+    fn try_from(row: NotificationRecord) -> Result<Self, DatabaseError> {
         let notification = KindProbe::known(row.payload)
             .transpose()
             .map_err(|source| DatabaseError::InvalidStoredData {
@@ -125,17 +123,15 @@ impl NotificationRepository<'_> {
         let rows = run!(
             self,
             fetch_all,
-            sqlx::query_as!(
-                NotificationRow,
-                r#"SELECT id AS "id: NotificationId", event_id AS "event_id: EventId",
-                    payload, created_at, read_at
-                FROM notifications
-                WHERE user_id = $1
-                    AND ($2::uuid IS NULL OR (created_at, id) < (
+            notifications!(
+                "SELECT",
+                "FROM notifications n
+                WHERE n.user_id = $1
+                    AND ($2::uuid IS NULL OR (n.created_at, n.id) < (
                         SELECT created_at, id FROM notifications WHERE id = $2 AND user_id = $1
                     ))
-                ORDER BY created_at DESC, id DESC
-                LIMIT $3"#,
+                ORDER BY n.created_at DESC, n.id DESC
+                LIMIT $3",
                 user_id.as_uuid(),
                 before.map(NotificationId::as_uuid),
                 i64::from(limit),
@@ -157,12 +153,9 @@ impl NotificationRepository<'_> {
         run!(
             self,
             fetch_optional,
-            sqlx::query_as!(
-                NotificationRow,
-                r#"SELECT id AS "id: NotificationId", event_id AS "event_id: EventId",
-                    payload, created_at, read_at
-                FROM notifications
-                WHERE user_id = $1 AND id = $2"#,
+            notifications!(
+                "SELECT",
+                "FROM notifications n WHERE n.user_id = $1 AND n.id = $2",
                 user_id.as_uuid(),
                 id.as_uuid(),
             )

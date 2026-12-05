@@ -111,6 +111,18 @@ pub struct Checkpoint {
     pub note: String,
 }
 
+/// A [`query_record!`] returning [`Checkpoint`]s, read as `c`.
+macro_rules! checkpoints {
+    ($($query:tt)*) => {
+        query_record!(
+            Checkpoint,
+            r#"c.position AS "position: Unsigned", c.head AS "head: Bytes32", c.created_at,
+            c.note"#,
+            $($query)*
+        )
+    };
+}
+
 /// A sealed event as chain reads return it.
 struct SealedRow {
     /// Its position.
@@ -401,13 +413,12 @@ impl AuditRepository<'_> {
         run!(
             self,
             fetch_all,
-            sqlx::query_as!(
-                Checkpoint,
-                r#"SELECT position AS "position: Unsigned", head AS "head: Bytes32", created_at, note
-                FROM audit_checkpoints
-                WHERE $1::bigint IS NULL OR position < $1
-                ORDER BY position DESC
-                LIMIT $2"#,
+            checkpoints!(
+                "SELECT",
+                "FROM audit_checkpoints c
+                WHERE $1::bigint IS NULL OR c.position < $1
+                ORDER BY c.position DESC
+                LIMIT $2",
                 before.map(Unsigned::bind).transpose()?,
                 i64::from(limit),
             )
@@ -456,13 +467,9 @@ impl AuditRepository<'_> {
         run!(
             self,
             fetch_all,
-            sqlx::query_as!(
-                Checkpoint,
-                r#"SELECT position AS "position: Unsigned", head AS "head: Bytes32", created_at, note
-                FROM audit_checkpoints
-                WHERE position > $1
-                ORDER BY position
-                LIMIT $2"#,
+            checkpoints!(
+                "SELECT",
+                "FROM audit_checkpoints c WHERE c.position > $1 ORDER BY c.position LIMIT $2",
                 Unsigned::bind(after)?,
                 i64::from(limit),
             )
@@ -478,11 +485,9 @@ impl AuditRepository<'_> {
         run!(
             self,
             fetch_optional,
-            sqlx::query_as!(
-                Checkpoint,
-                r#"SELECT c.position AS "position: Unsigned", c.head AS "head: Bytes32",
-                    c.created_at, c.note
-                FROM audit_anchor a JOIN audit_checkpoints c USING (position)"#
+            checkpoints!(
+                "SELECT",
+                "FROM audit_anchor a JOIN audit_checkpoints c USING (position)"
             )
         )
     }

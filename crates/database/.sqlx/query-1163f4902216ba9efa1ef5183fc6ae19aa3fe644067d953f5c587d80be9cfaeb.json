@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id AS \"id: AlertId\", payload, version, raised_at, seen_at,\n                    acknowledged_at, cleared_at\n                FROM alerts\n                WHERE payload ->> 'kind' = $1 AND cleared_at IS NULL\n                FOR UPDATE",
+  "query": "SELECT id AS \"id: AlertId\", payload, version, raised_at, seen_at, acknowledged_at,\n            cleared_at FROM alerts WHERE payload ->> 'kind' = $1 AND cleared_at IS NULL FOR UPDATE",
   "describe": {
     "columns": [
       {
@@ -54,5 +54,5 @@
       true
     ]
   },
-  "hash": "9fd3f350b40992650406447ce2aaa8cb2e3936388b8d8bad1194004c5697f364"
+  "hash": "1163f4902216ba9efa1ef5183fc6ae19aa3fe644067d953f5c587d80be9cfaeb"
 }

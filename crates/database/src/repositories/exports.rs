@@ -2,7 +2,10 @@
 //! included, where the other repositories read only what is in use. The export
 //! reads the rest through them.
 
-use super::{ExportRepository, JsonArray, RepositoryExecutor, passkeys::passkeys};
+use super::{
+    ExportRepository, JsonArray, RepositoryExecutor, notifications::notifications,
+    passkeys::passkeys,
+};
 use crate::{DatabaseError, StoredPasskey};
 use chrono::{DateTime, Utc};
 use serde::Serialize;
@@ -214,14 +217,9 @@ impl ExportRepository<'_> {
         run!(
             self,
             fetch_all,
-            sqlx::query_as!(
-                NotificationRecord,
-                r#"SELECT
-                    id AS "id: NotificationId", created_at, read_at,
-                    event_id AS "event_id: EventId", payload
-                FROM notifications
-                WHERE user_id = $1
-                ORDER BY created_at DESC, id DESC"#,
+            notifications!(
+                "SELECT",
+                "FROM notifications n WHERE n.user_id = $1 ORDER BY n.created_at DESC, n.id DESC",
                 user_id.as_uuid(),
             )
         )

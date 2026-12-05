@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT c.position AS \"position: Unsigned\", c.head AS \"head: Bytes32\",\n                    c.created_at, c.note\n                FROM audit_anchor a JOIN audit_checkpoints c USING (position)",
+  "query": "SELECT c.position AS \"position: Unsigned\", c.head AS \"head: Bytes32\", c.created_at,\n            c.note FROM audit_checkpoints c WHERE c.position > $1 ORDER BY c.position LIMIT $2",
   "describe": {
     "columns": [
       {
@@ -25,7 +25,10 @@
       }
     ],
     "parameters": {
-      "Left": []
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
     },
     "nullable": [
       false,
@@ -34,5 +37,5 @@
       false
     ]
   },
-  "hash": "2642e4e43922a0b3de996fcb13ac8a97e9e95936e950f9286b216700123f597f"
+  "hash": "2819fc7dd9465cc1f91b716caa7b10235ace53df8dd6dce1035d25275ed223bf"
 }
