@@ -10,8 +10,6 @@ use std::{fmt, num::NonZeroU32};
 /// `SCRAM-SHA-256$<iterations>:<salt>$<StoredKey>:<ServerKey>`, so a role's
 /// password can be set without the server, or its logs, ever seeing it.
 pub struct ScramVerifier {
-    /// PBKDF2 iterations.
-    iterations: NonZeroU32,
     /// Random salt.
     salt: [u8; Self::SALT_BYTES],
     /// `SHA-256(HMAC(SaltedPassword, "Client Key"))`.
@@ -21,7 +19,7 @@ pub struct ScramVerifier {
 }
 
 impl ScramVerifier {
-    /// `PostgreSQL`'s default iteration count and salt length.
+    /// `PostgreSQL`'s default iteration count.
     const ITERATIONS: NonZeroU32 = NonZeroU32::MIN.saturating_add(4095);
     /// Salt length in bytes.
     const SALT_BYTES: usize = 16;
@@ -33,22 +31,22 @@ impl ScramVerifier {
     /// # Errors
     /// Preserves failures from the random source and the cryptographic provider.
     pub fn new(password: &str) -> Result<Self, CryptoError> {
-        Ok(Self::salted(password, random_bytes()?, Self::ITERATIONS))
+        Ok(Self::with_salt(password, random_bytes()?))
     }
 
-    /// Derives the verifier of `password` with `salt`.
-    fn salted(password: &str, salt: [u8; Self::SALT_BYTES], iterations: NonZeroU32) -> Self {
+    /// Derives the verifier of `password` with `salt` and `PostgreSQL`'s
+    /// iteration count.
+    pub(crate) fn with_salt(password: &str, salt: [u8; Self::SALT_BYTES]) -> Self {
         let mut salted = Zeroizing::new([0; Digest::LENGTH]);
         pbkdf2::derive(
             pbkdf2::PBKDF2_HMAC_SHA256,
-            iterations,
+            Self::ITERATIONS,
             &salt,
             password.as_bytes(),
             salted.as_mut_slice(),
         );
         let client_key = Digest::hmac(salted.as_slice(), b"Client Key");
         Self {
-            iterations,
             salt,
             stored_key: Digest::sha256(client_key.as_bytes()),
             server_key: Digest::hmac(salted.as_slice(), b"Server Key"),
@@ -62,19 +60,10 @@ impl fmt::Display for ScramVerifier {
         write!(
             formatter,
             "SCRAM-SHA-256${}:{}${}:{}",
-            self.iterations,
+            Self::ITERATIONS,
             STANDARD.encode(self.salt),
             STANDARD.encode(self.stored_key.as_bytes()),
             STANDARD.encode(self.server_key.as_bytes()),
         )
-    }
-}
-
-#[cfg(test)]
-impl ScramVerifier {
-    /// The verifier of `password` with `salt` and `PostgreSQL`'s iteration count,
-    /// to compare with one the server derived.
-    pub(crate) fn with_salt(password: &str, salt: [u8; Self::SALT_BYTES]) -> Self {
-        Self::salted(password, salt, Self::ITERATIONS)
     }
 }

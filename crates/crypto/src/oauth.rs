@@ -2,7 +2,6 @@
 
 use super::{CryptoError, Digest, Secret};
 use secrecy::{ExposeSecret, SecretString, zeroize::Zeroizing};
-use std::fmt;
 
 /// Starts every generated client secret, so secret scanners can recognize leaked ones.
 pub(crate) const CLIENT_SECRET_PREFIX: &str = "socs_";
@@ -52,9 +51,4 @@ impl ClientSecret {
         Digest::sha256(secret.as_bytes())
     }
 }
-impl fmt::Debug for ClientSecret {
-    /// Renders a safe diagnostic representation without exposing the secret.
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str("ClientSecret(REDACTED)")
-    }
-}
+redacted_debug!(ClientSecret);
