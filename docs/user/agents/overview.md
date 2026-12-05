@@ -21,8 +21,8 @@ stays with you, and how to give it the four skills that teach it the steps.
 
 Registering an app, changing its settings and rotating its secret all need a
 [passkey confirmation](../introduction.md#words-this-guide-uses) in the
-developer console. Only you can give one, so an agent can't do any of these
-yet. The skills stop at those steps and ask you to do them, at
+developer console. Only you can give one, so an agent can't do any of these.
+The skills stop at those steps and ask you to do them, at
 `auth.sourceorigin.dev/developers`, as [registering an app](../apps/register-an-app.md)
 describes.
 
@@ -62,5 +62,5 @@ as "add sign-in with Origin Auth".
 This documentation is plain Markdown, in the repository's
 [`docs`](https://github.com/sourceorigin-dev/sourceorigin/tree/main/docs) directory, and
 published at <https://docs.sourceorigin.dev>. Give an agent a page's address, or a
-clone of the repository to read `docs/user/`. The skills link to the published
-pages rather than repeating them, so they stay short and current.
+clone of the repository to read `docs/user/`. The skills hold the steps an
+agent follows, and link to the published pages for the rest.

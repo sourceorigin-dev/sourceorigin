@@ -14,7 +14,10 @@ sign-in code comes from the sourceorigin-sign-in skill: `/auth/login`,
 `/auth/callback` and `/auth/logout`, configured by `SOURCEORIGIN_CLIENT_ID`,
 `SOURCEORIGIN_CLIENT_SECRET`, `SOURCEORIGIN_REDIRECT_URI` and `SOURCEORIGIN_COOKIE_KEY`.
 
-Registering an app: https://docs.sourceorigin.dev/user/apps/register-an-app.html
+The guides behind this skill:
+
+- Developing on your machine: https://docs.sourceorigin.dev/user/apps/local-development.html
+- Registering an app: https://docs.sourceorigin.dev/user/apps/register-an-app.html
 
 ## 1. Choose the local address
 

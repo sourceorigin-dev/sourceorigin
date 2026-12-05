@@ -28,7 +28,9 @@ disables their account. It follows OpenID Connect Back-Channel Logout 1.0.
    one gets no logout tokens.
 3. Select **Save changes**.
 
-Operators set it for SourceOrigin's own apps with
+An administrator sets it for any app on the admin dashboard: open the app on
+the **Clients** page, select **Edit settings**, fill in **Back-channel logout
+URI**, give a **Reason**, and select **Save changes**. Operators use
 `auth-service client update <id> --backchannel-logout-uri <uri> --reason "…"`: see
 [OIDC clients](../../dev/operations/clients.md).
 
@@ -60,7 +62,8 @@ shows what one holds.
 ## Stop receiving logout tokens
 
 Empty **Back-channel logout URI** on the app's **Settings** tab, and select
-**Save changes**. Operators use `--no-backchannel-logout-uri`.
+**Save changes**. On the admin dashboard, empty it the same way under **Edit
+settings**. Operators use `--no-backchannel-logout-uri`.
 
 ## Check that it works
 

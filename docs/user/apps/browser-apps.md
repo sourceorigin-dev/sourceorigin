@@ -9,7 +9,9 @@ The code on this page comes from the SDK's example,
 
 ## Before you start
 
-1. [Register](register-an-app.md) a **Browser or native app**.
+1. [Register](register-an-app.md) an app, answering **No, it runs in the
+   browser or on a device** to **Does your app have a backend that can keep a
+   secret?**.
 2. Add the page that finishes sign-in as a redirect URI, such as
    `https://<your app>/callback`. Pages on its origin may then call auth's token
    endpoints from the browser.

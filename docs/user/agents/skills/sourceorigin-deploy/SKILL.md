@@ -17,6 +17,7 @@ environment variable.
 
 The guides behind this skill:
 
+- Deploying with piqueld: https://docs.sourceorigin.dev/user/apps/deploying-with-piqueld.html
 - Registering an app: https://docs.sourceorigin.dev/user/apps/register-an-app.html
 - piqueld secrets: https://docs.piqueld.dev/user/applications/secrets-and-variables.html
 - piqueld environments: https://docs.piqueld.dev/user/applications/environments.html
@@ -106,8 +107,8 @@ visibility = "public"
 - The variables are runtime settings, not build arguments, so an environment
   promoted from staging can run staging's image.
 
-Check the manifest, then save it. Saving creates the environments it
-declares, without deploying them:
+Check the manifest, then ask the person before you save it. Saving creates the
+environments it declares, production included, without deploying them:
 
 ```console
 piquelctl app validate --file infra/piqueld.toml
@@ -122,7 +123,7 @@ showing it:
 
 ```console
 piquelctl app secret <app> set sourceorigin-client-secret-production --stdin --environments production --no-previews
-piquelctl app secret <app> set sourceorigin-client-secret-staging --stdin --environments staging
+piquelctl app secret <app> set sourceorigin-client-secret-staging --stdin --environments staging --no-previews
 ```
 
 The cookie key needs nothing stored: the manifest's generated
@@ -133,8 +134,15 @@ could forge its users' sessions.
 
 ## 4. Deploy
 
+Deploy staging, and check it as step 5 describes:
+
 ```console
 piquelctl env deploy <app> staging
+```
+
+Then ask the person before you deploy production, which their users reach:
+
+```console
 piquelctl env deploy <app> production
 ```
 

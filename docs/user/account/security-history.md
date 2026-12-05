@@ -79,3 +79,8 @@ until you remove it. After reporting:
 If you can't sign in any more, or need help, write to
 [contact@sourceorigin.dev](mailto:contact@sourceorigin.dev). To report a vulnerability in
 SourceOrigin, write to [security@sourceorigin.dev](mailto:security@sourceorigin.dev).
+
+## Check that it works
+
+After you report an entry, your history lists **You reported activity that
+wasn’t you**, and [devices](devices.md) shows only this device.

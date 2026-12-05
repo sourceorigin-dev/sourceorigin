@@ -59,6 +59,12 @@ You may keep an answer for a short while to save requests, but an account that
 is disabled or deleted should stop being named, so keep it for minutes, not
 days.
 
+## Check that it works
+
+1. Look up your own account's ID, the `sub` your app received when you signed
+   in.
+2. The answer lists that ID with your handle.
+
 ## Limits
 
 - A lookup names 1 to 100 accounts. More, none, or an `id` that isn't an
