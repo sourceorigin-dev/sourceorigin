@@ -4,12 +4,16 @@ use crate::analytics::AnalyticsCapture;
 use axum::{body::Body, http::StatusCode, routing::get};
 use tower::ServiceExt;
 
-/// Sends `uri` to a router with one route that fails.
-async fn send(uri: &str) -> Response {
-    let router = HttpTelemetry::default().wrap(Router::new().route(
+/// A router with one route, which fails.
+fn failing() -> Router {
+    HttpTelemetry::default().wrap(Router::new().route(
         "/items/{id}",
         get(|| async { StatusCode::INTERNAL_SERVER_ERROR }),
-    ));
+    ))
+}
+
+/// Sends `uri` to `router`.
+async fn send(router: Router, uri: &str) -> Response {
     router
         .oneshot(
             Request::builder()
@@ -28,7 +32,7 @@ async fn send(uri: &str) -> Response {
 async fn spans_name_the_route_and_mark_failures() {
     let capture = Telemetry::capture("info");
     let analytics = AnalyticsCapture::start();
-    let response = send("/items/secret-id?token=secret-token").await;
+    let response = send(failing(), "/items/secret-id?token=secret-token").await;
     let rows = analytics.rows("requests");
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0]["route"], "/items/{id}");
@@ -54,7 +58,7 @@ async fn spans_name_the_route_and_mark_failures() {
 async fn unmatched_requests_record_no_path() {
     let capture = Telemetry::capture("info");
     let analytics = AnalyticsCapture::start();
-    let response = send("/alice@example.com?token=secret-token").await;
+    let response = send(failing(), "/alice@example.com?token=secret-token").await;
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
     let rows = analytics.rows("requests");
     assert_eq!(rows.len(), 1);
@@ -90,15 +94,7 @@ async fn quiet_routes_export_no_span() {
                 tracing::info_span!("probe query").in_scope(|| StatusCode::SERVICE_UNAVAILABLE)
             }),
         ));
-    let response = router
-        .oneshot(
-            Request::builder()
-                .uri("/health")
-                .body(Body::empty())
-                .expect("request"),
-        )
-        .await
-        .expect("response");
+    let response = send(router, "/health").await;
     assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
     assert!(
         !response
