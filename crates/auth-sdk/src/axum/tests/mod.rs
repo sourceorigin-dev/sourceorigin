@@ -15,7 +15,7 @@ use crate::{
     AuthenticationPolicy, ClientConfig, ClientId, Credentials, Issuer, KeyCache, KeySet, Resource,
     StepUpRequirement,
     http::Http,
-    tests::{Case, KeyServer, ManualClock, issuer, metadata, serve, token_case, vector_token},
+    tests::{Case, KeyServer, ManualClock, issuer, metadata, serve, vector_token},
 };
 use ::axum::{
     Router,
@@ -234,7 +234,8 @@ impl TokenEndpoint {
         metadata.token_endpoint = self.url.clone();
         metadata.revocation_endpoint = self.revocation.clone();
         metadata.pushed_authorization_request_endpoint = None;
-        let jwks = serde_json::to_vec(token_case("access-valid").input("jwks")).expect("JWKS");
+        let jwks =
+            serde_json::to_vec(Case::named("tokens", "access-valid").input("jwks")).expect("JWKS");
         Issuer::with_keys(
             metadata,
             KeyCache::fixed(KeySet::parse(&jwks).expect("keys")),
@@ -277,7 +278,7 @@ fn id_claims(sub: &str) -> serde_json::Value {
     static AUTH_TIME: std::sync::LazyLock<i64> =
         std::sync::LazyLock::new(|| Utc::now().timestamp());
     let now = Utc::now().timestamp();
-    let mut claims = token_case("id-valid").json["expected"]["ok"].clone();
+    let mut claims = Case::named("tokens", "id-valid").json["expected"]["ok"].clone();
     claims["sub"] = json!(sub);
     claims["iat"] = json!(now);
     claims["exp"] = json!(now + 3600);
