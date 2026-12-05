@@ -157,3 +157,25 @@ fn issuers_audiences_and_nonces() {
         Err(ClaimsError::NonceMismatch)
     );
 }
+
+/// A refused `aud` reads as its values, and says whether it misses the expected
+/// recipient or names others besides it.
+#[test]
+fn wrong_audience_says_why() {
+    for (aud, message) in [
+        (
+            json!(["client", "other"]),
+            r#"token audience ["client", "other"] names others besides "client""#,
+        ),
+        (
+            json!("other"),
+            r#"token audience ["other"] does not name "client""#,
+        ),
+    ] {
+        let refused = validation().check(&id_token(&json!({"aud": aud})));
+        assert_eq!(
+            refused.map_err(|error| error.to_string()),
+            Err(message.to_owned())
+        );
+    }
+}
