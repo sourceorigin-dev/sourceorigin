@@ -22,10 +22,11 @@ Fix failures before deploying: a preview build costs minutes.
 
 ## 2. Deploy a preview
 
-Follow the `preview` skill: `just preview` in the background, then note the
-URLs it prints. Below, `$auth` is `https://auth-<slug>.dev.sourceorigin.dev`, which
-serves the settings at `/settings`. `$web`, `https://<slug>.dev.sourceorigin.dev`, serves
-sourceorigin.dev's homepage and policies, and redirects every other path to it.
+Follow the `preview` skill: `just preview` in the background, then note the URLs
+it prints. Below, `$auth` is `https://auth-<slug>.dev.sourceorigin.dev`, which
+serves the settings at `/settings`. `$web`,
+`https://<slug>.dev.sourceorigin.dev`, serves sourceorigin.dev's homepage and
+policies, and redirects every other path to it.
 
 ## 3. Smoke-test the deployment
 

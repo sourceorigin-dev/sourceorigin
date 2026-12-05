@@ -191,10 +191,10 @@ with a code or a refresh token the app was given.
 The `token-digest-key` secret, `AUTH_TOKEN_DIGEST_KEY`, appears outside the
 environment: in a backup, a log, or on a compromised host.
 
-Auth stores refresh tokens, authorization codes, pending logins and device
-codes as HMAC digests under this key, and the links of its emails derive from it: email
-verification, recovery, invitation, unsubscribe and sign-out links. With the key
-and the ID of an address, a recovery, an invitation, an account or a
+Auth stores refresh tokens, authorization codes, pending logins and device codes
+as HMAC digests under this key, and the links of its emails derive from it:
+email verification, recovery, invitation, unsubscribe and sign-out links. With
+the key and the ID of an address, a recovery, an invitation, an account or a
 notification, someone can rebuild the link auth sent for it. An unsubscribe link
 only turns that account's announcements' email off, but it never expires. A
 sign-out link only signs its account out everywhere. Each app's Insights round

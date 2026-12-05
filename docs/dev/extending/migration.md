@@ -140,9 +140,9 @@ query or the cache holds a query the code no longer uses.
 A migration that changes existing rows gets a test of its own: it migrates a
 scratch schema up to the migration before it, writes rows in the old shape,
 applies the migration and checks the result. It finds the migration in
-`MIGRATOR` by its name, so renumbering needs no change. The database crate has no helper for this: write
-one that runs `MIGRATOR`'s migrations up to the one before yours on a scratch
-schema.
+`MIGRATOR` by its name, so renumbering needs no change. The database crate has
+no helper for this: write one that runs `MIGRATOR`'s migrations up to the one
+before yours on a scratch schema.
 
 To look at the migrated schema yourself:
 

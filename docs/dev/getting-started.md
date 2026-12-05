@@ -33,7 +33,8 @@ just install-tools   # cargo-nextest, cargo-llvm-cov, cargo-deny, cargo-machete,
 ```
 
 Recipes are grouped into the `rust`, `web`, `db`, `analytics`, `auth`, `infra`
-and `docs` modules under `just/`. `just --list --list-submodules` shows every recipe.
+and `docs` modules under `just/`. `just --list --list-submodules` shows every
+recipe.
 
 ## Build
 
