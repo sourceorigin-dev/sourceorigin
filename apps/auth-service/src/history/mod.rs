@@ -37,8 +37,8 @@ const MAX_BATCHES: usize = 10;
 /// The account's security history and its reports.
 #[derive(Clone)]
 pub(crate) struct HistoryApplication {
-    /// Events, sessions, refresh families and client names.
-    database: Database,
+    /// The operations behind the routes.
+    service: AccountService,
 }
 
 /// The query of [`routes::history::LIST`].
@@ -262,7 +262,9 @@ impl AccountService {
 impl HistoryApplication {
     /// Serves the history from `database`.
     pub(crate) const fn new(database: Database) -> Self {
-        Self { database }
+        Self {
+            service: AccountService::new(database),
+        }
     }
 
     /// Returns the report endpoint with this application as state. Only the owner
@@ -280,9 +282,7 @@ impl HistoryApplication {
         owner: Owner,
         Path(event_id): Path<EventId>,
     ) -> Result<Json<Report>, ApiError> {
-        let follow_up = AccountService::new(app.database.clone())
-            .report(&owner, event_id)
-            .await?;
+        let follow_up = app.service.report(&owner, event_id).await?;
         Ok(Json(Report { follow_up }))
     }
 }
@@ -454,7 +454,7 @@ impl AccountService {
 impl axum::extract::FromRef<HistoryApplication> for Database {
     /// Shares persistence with the session extractors.
     fn from_ref(application: &HistoryApplication) -> Self {
-        application.database.clone()
+        application.service.database.clone()
     }
 }
 

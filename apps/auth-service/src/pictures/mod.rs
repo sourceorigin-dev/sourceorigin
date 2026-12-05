@@ -10,14 +10,17 @@
 
 /// Turning an upload into the stored JPEG.
 mod encoding;
+/// Picture failures and their response mapping.
+mod error;
 #[cfg(test)]
 mod tests;
 
 pub(crate) use encoding::{Crop, CropFields, DecodeTurn, MAX_UPLOAD_BYTES, SIDE};
+pub(crate) use error::PictureError;
 
 use crate::{
     account::{AccountError, AccountService, Owner, Subject, Viewer},
-    deliveries::{DeliveryError, OutboundClient},
+    deliveries::OutboundClient,
     federation::ProviderPicture,
     routes,
     security::{ApiError, CacheClass, Cached},
@@ -38,87 +41,6 @@ use sourceorigin_common::{
     events::{DomainEvent, EventContext, ProfileEvent},
 };
 use sourceorigin_repository::{Database, DatabaseError, DatabaseTransaction, StoredPicture};
-use std::time::Duration;
-use thiserror::Error;
-
-/// When an upload refused because another holds the [`DecodeTurn`] may try again.
-const BUSY_RETRY: Duration = Duration::from_secs(5);
-
-/// Why a picture could not be set, removed or served.
-#[derive(Debug, Error)]
-pub(crate) enum PictureError {
-    /// The upload is over [`MAX_UPLOAD_BYTES`].
-    #[error("the upload is over {MAX_UPLOAD_BYTES} bytes")]
-    TooLarge,
-    /// The upload is not a PNG, JPEG or GIF.
-    #[error("the upload is not a PNG, JPEG or GIF image")]
-    Unsupported,
-    /// The square to keep names only some of its left edge, top edge and side.
-    #[error("the crop names only some of x, y and size")]
-    PartialCrop,
-    /// The upload declares more pixels, or a longer side, than may be decoded.
-    #[error("the image's dimensions are over the limits")]
-    Dimensions,
-    /// The upload is in a known format, but damaged.
-    #[error("the image could not be decoded")]
-    Unreadable(#[source] image::ImageError),
-    /// Even the lowest quality is over the stored size: almost only noise is.
-    #[error("the image does not fit the stored size at any quality")]
-    TooDetailed,
-    /// Encoding the stored JPEG failed.
-    #[error("the picture could not be encoded")]
-    Encoding(#[source] image::ImageError),
-    /// Another upload holds the [`DecodeTurn`].
-    #[error("another upload holds the decode turn")]
-    Busy(#[from] tokio::sync::TryAcquireError),
-    /// The decoding task panicked or was cancelled.
-    #[error("the decoding task failed")]
-    Task(#[from] tokio::task::JoinError),
-    /// A provider's picture could not be fetched.
-    #[error("the provider's picture could not be fetched")]
-    Fetch(#[source] DeliveryError),
-    /// The account has no picture to remove.
-    #[error("the account has no profile picture")]
-    Missing,
-    /// Persistence failed.
-    #[error(transparent)]
-    Database(#[from] DatabaseError),
-}
-
-impl From<PictureError> for ApiError {
-    /// Says what to choose instead. Failures of auth's own are internal.
-    fn from(error: PictureError) -> Self {
-        let size = MAX_UPLOAD_BYTES / (1024 * 1024);
-        match error {
-            PictureError::TooLarge => {
-                Self::bad_request(format!("Choose an image of at most {size} MB."))
-            }
-            PictureError::Unsupported => Self::bad_request("Choose a PNG, JPEG or GIF image."),
-            PictureError::PartialCrop => {
-                Self::bad_request("Give the square to keep as all of x, y and size, or none.")
-            }
-            PictureError::Dimensions => Self::bad_request(
-                "This image is too large to process. Choose one under 24 megapixels.",
-            ),
-            PictureError::Unreadable(_) => {
-                Self::bad_request("This image could not be read. It may be damaged.")
-            }
-            PictureError::TooDetailed => Self::bad_request(
-                "This image has too much fine detail to store. Choose another one.",
-            ),
-            PictureError::Busy(_) => Self::busy(
-                "Another picture is being processed. Try again in a moment.",
-                BUSY_RETRY,
-            ),
-            PictureError::Missing => Self::not_found("The account has no profile picture."),
-            PictureError::Database(error) => error.into(),
-            error
-            @ (PictureError::Encoding(_) | PictureError::Fetch(_) | PictureError::Task(_)) => {
-                Self::internal(error)
-            }
-        }
-    }
-}
 
 /// The account's picture, as the account API and the CLI show it.
 #[derive(Clone, Debug, Serialize)]
@@ -248,21 +170,23 @@ impl AccountService {
 /// which [`AccountService`] serves.
 #[derive(Clone)]
 pub(crate) struct PictureApplication {
-    /// Accounts and their pictures.
-    database: Database,
+    /// The operations behind the routes.
+    service: AccountService,
 }
 
 impl FromRef<PictureApplication> for Database {
     /// Shares persistence with the session extractors.
     fn from_ref(application: &PictureApplication) -> Self {
-        application.database.clone()
+        application.service.database.clone()
     }
 }
 
 impl PictureApplication {
     /// Serves the pictures in `database`.
     pub(crate) const fn new(database: Database) -> Self {
-        Self { database }
+        Self {
+            service: AccountService::new(database),
+        }
     }
 
     /// Returns the picture route and the upload route, with this application as
@@ -288,6 +212,7 @@ impl PictureApplication {
         )]
         let id: PictureId = id.parse().map_err(|_| missing())?;
         let image = app
+            .service
             .database
             .pictures()
             .image(id)
@@ -305,7 +230,8 @@ impl PictureApplication {
         Query(crop): Query<CropFields>,
         PictureUpload(turn, body): PictureUpload,
     ) -> Result<Json<PictureView>, ApiError> {
-        let picture = AccountService::new(app.database.clone())
+        let picture = app
+            .service
             .set_picture(&owner, (turn, body.into()), crop.crop()?)
             .await?;
         Ok(Json(picture))
