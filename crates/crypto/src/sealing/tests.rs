@@ -44,4 +44,6 @@ fn sealed_values_open_only_with_their_key_and_associated_data() {
         ));
     }
     assert_eq!(format!("{kek:?}"), "KeyEncryptionKey(REDACTED)");
+    let key = SealingKey::new(&Secret::generate().expect("secret")).expect("sealing key");
+    assert_eq!(format!("{key:?}"), "SealingKey(REDACTED)");
 }
