@@ -37,7 +37,7 @@ impl PasskeyApplication {
         let account = recovery.account();
         let (challenge, state) = app.registration(
             user_id,
-            account.handle.as_str(),
+            &account.handle,
             &account.display_name,
             Some(exclusions),
             input.passkey_kind,
@@ -86,15 +86,8 @@ impl PasskeyApplication {
             context,
         )
         .await?;
-        let session = security::Session::sign_in_anew(
-            &mut tx,
-            context,
-            &headers,
-            user_id,
-            Credential::Probation(probation),
-        )
-        .await?;
-        Ok(Self::signed_in(tx, &session).await?)
+        let credential = Credential::Probation(probation);
+        Ok(Self::complete_sign_up(tx, context, &headers, user_id, credential).await?)
     }
 
     /// Starts undoing the recovery the undo page names, challenging every passkey

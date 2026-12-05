@@ -227,6 +227,28 @@ ceremony_state!(RecoveryCeremony, Recover, Enrollment);
 ceremony_state!(UndoCeremony, Undo, PurposeAuthentication);
 ceremony_state!(AdminProofCeremony, AdminProof, PurposeAuthentication);
 
+/// A ceremony a signed-in session started, which only that session of the same
+/// account may finish ([`PasskeyApplication::consume_bound`]).
+pub(super) trait SessionBound: CeremonyState {
+    /// The account and the session that started it.
+    fn binding(&self) -> (UserId, SessionId);
+}
+
+/// Implements `SessionBound` for payloads holding their `user_id` and `session_id`.
+macro_rules! session_bound {
+    ($($state:ident),+) => {
+        $(
+            impl SessionBound for $state {
+                /// Returns the payload's account and session.
+                fn binding(&self) -> (UserId, SessionId) {
+                    (self.user_id, self.session_id)
+                }
+            }
+        )+
+    };
+}
+session_bound!(ConfirmationCeremony, EnrollmentCeremony, AdminProofCeremony);
+
 /// Either supported account sign-in payload, sharing one database purpose.
 #[derive(Serialize, Deserialize)]
 pub(super) enum AuthenticationCeremony {
@@ -363,5 +385,21 @@ impl PasskeyApplication {
             return Err(PasskeyError::BrowserMismatch);
         }
         T::extract(bound.ceremony).ok_or(PasskeyError::WrongCeremony)
+    }
+
+    /// Consumes the expected payload once, as [`Self::consume`] does, then
+    /// requires `binding`, the account and session finishing it, to be the ones
+    /// that started it.
+    pub(super) async fn consume_bound<T: SessionBound>(
+        &self,
+        headers: &HeaderMap,
+        id: TokenId,
+        binding: (UserId, SessionId),
+    ) -> Result<T, PasskeyError> {
+        let ceremony = self.consume::<T>(headers, id).await?;
+        if ceremony.binding() != binding {
+            return Err(PasskeyError::SessionChanged);
+        }
+        Ok(ceremony)
     }
 }
