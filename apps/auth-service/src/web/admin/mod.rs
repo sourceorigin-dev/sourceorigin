@@ -673,9 +673,9 @@ impl AdminApplication {
         Ok(admin)
     }
 
-    /// The buttons of a page `admin` reads, from the change's page each posts to:
-    /// each makes its change from a dialog on the page while the dashboard's
-    /// confirmation has [`FORM_TIME`] left, and links its page otherwise.
+    /// Writes a change's button from the page it posts to: it opens inline while
+    /// `admin`'s passkey confirmation has [`FORM_TIME`] left, and links that page
+    /// otherwise.
     fn actions(admin: &SignedInAdmin) -> impl Fn(String) -> Action {
         let inline = admin.operator.is_confirmed(FORM_TIME);
         move |href| Action { href, inline }
