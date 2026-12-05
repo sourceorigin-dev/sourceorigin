@@ -2,8 +2,8 @@
  * Requests to auth's endpoints: the SDK's transport policy, bounded bodies, and
  * errors that name the URL.
  */
-import { AuthError } from './error.ts';
 import { asciiLowercase, readUnsigned } from './challenge.ts';
+import { AuthError } from './error.ts';
 import { parseBytes } from './json.ts';
 import { MAX_RESPONSE_BYTES, REQUEST_DEADLINE } from './protocol.ts';
 
@@ -63,7 +63,7 @@ export class Reply {
     );
   }
 
-  /** The body as JSON, or a {@link DecodeError} when it is not UTF-8 JSON. */
+  /** The body as JSON; throws a `DecodeError` when it is not UTF-8 JSON. */
   json(): unknown {
     return parseBytes(this.#body);
   }

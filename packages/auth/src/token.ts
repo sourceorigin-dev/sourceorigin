@@ -382,7 +382,7 @@ export class TokenValidator {
     let decoded: C;
     let extra: X;
     try {
-      const raw = json.parseBytes(jws.payload);
+      const raw = json.parse(new TextDecoder('utf-8', { fatal: true }).decode(jws.payload));
       decoded = kind.claims(raw, 'claims');
       // The claims decoded, so `raw` is an object.
       extra = read === undefined ? (undefined as X) : read(raw as Record<string, unknown>);

@@ -100,7 +100,7 @@ export class Jws {
     let raw: unknown;
     let parsed: JwsHeader;
     try {
-      raw = json.parseBytes(headerBytes);
+      raw = json.parse(new TextDecoder('utf-8', { fatal: true }).decode(headerBytes));
       parsed = jwsHeader(raw, 'header');
     } catch (error) {
       throw AuthError.invalidToken('malformed', 'the header is not a JWS header', error);
