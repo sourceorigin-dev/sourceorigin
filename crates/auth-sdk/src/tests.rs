@@ -81,7 +81,7 @@ impl Case {
         cases
     }
 
-    /// The case of `category` in `name.json`.
+    /// The case of `category` in `name.json`; panics when there is none.
     pub(crate) fn named(category: &str, name: &str) -> Self {
         Self::all(category)
             .into_iter()
