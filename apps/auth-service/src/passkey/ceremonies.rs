@@ -204,7 +204,16 @@ pub(super) trait CeremonyState: Sized {
     fn extract(ceremony: Ceremony) -> Option<Self>;
 }
 
-/// Implements `CeremonyState` for a payload stored in exactly one `Ceremony` variant.
+/// A ceremony a signed-in session started, which only that session of the same
+/// account may finish ([`PasskeyApplication::consume_bound`]).
+pub(super) trait SessionBound: CeremonyState {
+    /// The account and the session that started it.
+    fn binding(&self) -> (UserId, SessionId);
+}
+
+/// Implements `CeremonyState` for a payload stored in exactly one `Ceremony`
+/// variant, and `SessionBound` too when marked `bound`: its payload holds the
+/// `user_id` and `session_id` that started it.
 macro_rules! ceremony_state {
     ($state:ident, $variant:ident, $kind:ident) => {
         impl CeremonyState for $state {
@@ -219,35 +228,22 @@ macro_rules! ceremony_state {
             }
         }
     };
-}
-ceremony_state!(RegistrationCeremony, Register, Registration);
-ceremony_state!(ConfirmationCeremony, Confirm, PurposeAuthentication);
-ceremony_state!(EnrollmentCeremony, Enroll, Enrollment);
-ceremony_state!(RecoveryCeremony, Recover, Enrollment);
-ceremony_state!(UndoCeremony, Undo, PurposeAuthentication);
-ceremony_state!(AdminProofCeremony, AdminProof, PurposeAuthentication);
-
-/// A ceremony a signed-in session started, which only that session of the same
-/// account may finish ([`PasskeyApplication::consume_bound`]).
-pub(super) trait SessionBound: CeremonyState {
-    /// The account and the session that started it.
-    fn binding(&self) -> (UserId, SessionId);
-}
-
-/// Implements `SessionBound` for payloads holding their `user_id` and `session_id`.
-macro_rules! session_bound {
-    ($($state:ident),+) => {
-        $(
-            impl SessionBound for $state {
-                /// Returns the payload's account and session.
-                fn binding(&self) -> (UserId, SessionId) {
-                    (self.user_id, self.session_id)
-                }
+    ($state:ident, $variant:ident, $kind:ident, bound) => {
+        ceremony_state!($state, $variant, $kind);
+        impl SessionBound for $state {
+            /// Returns the payload's account and session.
+            fn binding(&self) -> (UserId, SessionId) {
+                (self.user_id, self.session_id)
             }
-        )+
+        }
     };
 }
-session_bound!(ConfirmationCeremony, EnrollmentCeremony, AdminProofCeremony);
+ceremony_state!(RegistrationCeremony, Register, Registration);
+ceremony_state!(ConfirmationCeremony, Confirm, PurposeAuthentication, bound);
+ceremony_state!(EnrollmentCeremony, Enroll, Enrollment, bound);
+ceremony_state!(RecoveryCeremony, Recover, Enrollment);
+ceremony_state!(UndoCeremony, Undo, PurposeAuthentication);
+ceremony_state!(AdminProofCeremony, AdminProof, PurposeAuthentication, bound);
 
 /// Either supported account sign-in payload, sharing one database purpose.
 #[derive(Serialize, Deserialize)]

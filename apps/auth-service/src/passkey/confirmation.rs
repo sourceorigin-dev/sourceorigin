@@ -292,9 +292,12 @@ impl PasskeyApplication {
     ) -> Result<StatusCode, ApiError> {
         let friendly_name = PasskeyName::parse(&input.friendly_name)?;
 
-        let binding = (owner.user(), owner.session_id());
         let EnrollmentCeremony { state, .. } = app
-            .consume_bound(&headers, input.ceremony_id, binding)
+            .consume_bound(
+                &headers,
+                input.ceremony_id,
+                (owner.user(), owner.session_id()),
+            )
             .await?;
         let key = app
             .webauthn
