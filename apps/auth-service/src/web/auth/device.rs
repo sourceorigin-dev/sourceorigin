@@ -98,11 +98,8 @@ impl WebApplication {
     /// Sends a browser that is not signed in to sign in, then back to the device
     /// page with the code of `query`.
     fn sign_in_for_device(cx: &Cx, query: &DeviceCodeQuery) -> Result<Response, Failure> {
-        let login = LoginQuery {
-            return_to: Some(query.on(routes::page::DEVICE)?),
-            ..LoginQuery::default()
-        }
-        .on(routes::page::LOGIN)?;
+        let login =
+            LoginQuery::returning_to(query.on(routes::page::DEVICE)?).on(routes::page::LOGIN)?;
         Ok(see_other(login).into_response(cx)?)
     }
 
@@ -138,11 +135,7 @@ impl WebApplication {
                     user_code: Some(code.to_string()),
                 }
                 .on(routes::page::DEVICE)?;
-                let sign_in = LoginQuery {
-                    return_to: Some(here),
-                    ..LoginQuery::default()
-                }
-                .on(routes::page::LOGIN)?;
+                let sign_in = LoginQuery::returning_to(here).on(routes::page::LOGIN)?;
                 let code = code.to_string();
                 let page = view! { cx =>
                     sourceorigin_ui::device_approval(

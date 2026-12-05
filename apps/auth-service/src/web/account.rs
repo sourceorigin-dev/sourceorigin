@@ -590,11 +590,7 @@ impl WebApplication {
         let here = uri(cx)
             .path_and_query()
             .map_or(page::settings::HOME, |path| path.as_str());
-        let sign_in = LoginQuery {
-            return_to: Some(here.to_owned()),
-            ..LoginQuery::default()
-        }
-        .on(page::LOGIN)?;
+        let sign_in = LoginQuery::returning_to(here.to_owned()).on(page::LOGIN)?;
         let page = view! { cx => sourceorigin_ui::signed_out(section: section, sign_in: &sign_in) };
         Ok(self.render(cx, status, title, &[], page).await?)
     }
