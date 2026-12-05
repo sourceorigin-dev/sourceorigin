@@ -43,7 +43,9 @@ Keep implementations simple. Follow neighbouring modules and share repeated logi
   `sourceorigin-crypto`, with no features, since it is published.
 - `sourceorigin-repository` (`crates/database`): the only SQLx consumer; PostgreSQL
   connections, migrations, typed repositories, transactions and storage
-  vocabulary.
+  vocabulary. It depends on `sourceorigin-telemetry`, to report each committed
+  event as a log line and an analytics row, and samples of its pool's
+  connections.
 - `sourceorigin-telemetry` (`crates/telemetry`): logs and traces, following
   [telemetry.md](architecture/telemetry.md), and analytics signals, following
   [analytics.md](architecture/analytics.md).
@@ -85,8 +87,8 @@ Keep implementations simple. Follow neighbouring modules and share repeated logi
   links, under paths naming their version, which the admin dashboard serves
   with its own, and the document sourceorigin.dev's pages share. It depends only on
   `sourceorigin-common` (with `admin`, `events` and `server`), `chrono`, `serde`, `serde_json`,
-  `serde_urlencoded`, `url` and Topcoat's `view`, so it compiles beside the
-  database crate.
+  `serde_urlencoded`, `tracing`, `url` and Topcoat's `view`, so it compiles
+  beside the database crate.
 
 Application code uses `Secret`, `Digest`, `Pkce`, `Rs256Key`, `SigningKeySet`,
 `KeyEncryptionKey`, `NoteKey` and `ScramVerifier` instead of calling

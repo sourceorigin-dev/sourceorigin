@@ -149,8 +149,8 @@ one per settings tab. Each renders the owner's own `sourceorigin-ui` section wit
 ```rust
 let (admin, user) = App::settings(cx).await?;
 let form = App::posted::<Administered<ConnectedAppChange>>(cx, body).await?;
-let refused = App::submit(cx, form, App::here(cx), |posted| async move {
-    let subject = App::subject(user, admin, posted.reason)?;
+let refused = App::submit_reason(cx, form, App::here(cx), |change, reason| async move {
+    let subject = App::subject(user, admin, reason);
     // Call the service with `subject`, mapping its error with `Refusal::from`.
 })
 .await?;

@@ -24,7 +24,9 @@ A feature reaches every surface it applies to:
   [test vectors](testing.md#sdk-test-vectors);
 - for what an account holds, its history, its data export and its purge;
 - the browser tests' accessibility pass, for a new page;
-- the documentation, in the [user guide](../user/introduction.md) and this one.
+- the documentation, in the same pull request: the
+  [user guide](../user/introduction.md), this guide, the screenshots and the
+  agent skills in `docs/user/agents/skills`.
 
 Every way in needs a way out and a way to see it, on the same surfaces: create
 needs delete, enable needs disable, grant needs revoke, and each state shows
@@ -47,6 +49,12 @@ in the same commit as their source:
 | `tests/sdk-vectors/` | `crates/crypto/tests/sdk_vectors.rs` | `just sdk-vectors` |
 | `packages/auth/src/protocol.ts` | the wire types and SDK constants in `crates/common` | `just sdk-types` |
 | `docs/dev/operations/variables/`, `docs/dev/operations/cli-commands.md` | the variables' doc comments, and the CLI's clap definitions | `just docs reference` |
+| `**/snapshots/*.snap` | the output of the snapshot tests beside them | the test, with `INSTA_UPDATE=always` ([snapshot tests](testing.md#snapshot-tests)) |
+| `.agents/skills/{cleanup,docs,standard}/` | the sourceorigin-standard crate, which `just standard` checks them against | `cargo xtask standard skills` |
+| `docs/images/` | auth's pages, through `tests/browser/screenshots/` | `just docs screenshots` ([screenshots](documentation.md#screenshots)) |
+
+CI doesn't retake the screenshots, so it can't tell when one is stale: retake
+them after changing a page they show.
 
 List a new generated file in `.gitattributes`, so GitHub collapses it in diffs.
 

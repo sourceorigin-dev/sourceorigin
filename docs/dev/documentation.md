@@ -19,6 +19,9 @@ root, configures it.
   tests, may stay a `README.md` in that directory, where GitHub shows it.
   `packages/auth/README.md` also introduces the TypeScript SDK wherever the
   package is read on its own.
+- `docs/user/agents/skills/<name>/SKILL.md` are the skills app developers give
+  their coding agents. The page beside each, in `docs/user/agents/`, includes
+  it, so the book publishes it. Change a skill with the feature it teaches.
 
 Some pages are generated from the code, so they can't fall behind it. Change
 their source, then run `just docs reference`; `just test` fails while they are
@@ -28,11 +31,13 @@ stale:
   line's clap definitions in `apps/auth-service/src/cli`: their doc comments are
   also what `--help` prints.
 - `docs/dev/operations/variables/` comes from the doc comments of the variables
-  that `sourceorigin_common::variables!` declares, in `apps/auth-service/src/config`
-  and `apps/web/src/main.rs`. The configuration page includes them with
-  `{{#include}}`. Write those doc comments for operators: what the variable
-  does, its format, and whether it is required. The default is added from the
-  code.
+  that `sourceorigin_common::variables!` declares, in
+  `apps/auth-service/src/config`, `apps/web/src/main.rs` and, for the
+  `ANALYTICS_*` variables every service that records analytics reads,
+  `crates/telemetry/src/analytics/store.rs`. The configuration page includes
+  them with `{{#include}}`. Write those doc comments for operators: what the
+  variable does, its format, and whether it is required. The default is added
+  from the code.
 
 `.gitattributes` marks every generated file, so GitHub collapses it in pull
 request diffs: list a new one there too.
@@ -45,8 +50,8 @@ doc comment. Commit history records how things changed.
 
 - Update the documentation in the same pull request as the change it
   describes.
-- Describe a feature through each of its surfaces: the settings or developer
-  console, the admin dashboard, the `auth-service` CLI and the SDKs. When a
+- Describe a feature through each of its surfaces: the `auth-service` CLI, the
+  settings or developer console, the admin dashboard and the SDKs. When a
   task can be done on more than one, show each way, and never present one as
   the only way. If a surface can't do it, say so.
 - Keep a page to one task or topic, and link to the reference rather than
