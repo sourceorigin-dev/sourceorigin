@@ -7,7 +7,7 @@
  * script-less browser then holds.
  */
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { mailed, mailUrl, signUp, withPasskeys } from './helpers';
+import { mailed, needsMail, signUp, withPasskeys } from './helpers';
 
 /**
  * A page with JavaScript disabled, signed in to an account `handle` that a browser
@@ -57,7 +57,7 @@ test('the account data downloads again and again', async ({ browser }) => {
 });
 
 test('an address is confirmed by pasting its link', async ({ browser }) => {
-  test.skip(!mailUrl, 'needs E2E_MAIL_URL, to read the confirmation link');
+  needsMail();
   const page = await signedInWithoutScripts(browser, `noscript-${Date.now().toString(36)}`);
   const address = `noscript-${Date.now().toString(36)}@example.com`;
   await page.goto('/settings/emails');

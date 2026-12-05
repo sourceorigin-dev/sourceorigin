@@ -3,6 +3,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import {
   expect,
+  test,
   type Browser,
   type BrowserContext,
   type BrowserContextOptions,
@@ -238,7 +239,19 @@ export const adminUrl = process.env.E2E_ADMIN_URL ?? '';
  * for the reason before it, e.g. `just auth admin grant` or
  * `piquelctl app exec … -- auth-service --operator <you> admin grant`.
  */
-export const grantAdmin = process.env.E2E_GRANT_ADMIN ?? '';
+const grantAdmin = process.env.E2E_GRANT_ADMIN ?? '';
+
+/**
+ * Skips the test it is called in, or every test of the file it is called at the
+ * top of, unless the deployment serves the dashboard and `E2E_GRANT_ADMIN` makes
+ * administrators.
+ */
+export function needsDashboard(): void {
+  test.skip(
+    !adminUrl || !grantAdmin,
+    'Set E2E_ADMIN_URL and E2E_GRANT_ADMIN to run the dashboard tests.'
+  );
+}
 
 /** A browser of its own, signed up as `handle`, an administrator. */
 export async function administrator(browser: Browser, handle: string): Promise<Page> {
@@ -304,6 +317,11 @@ export async function serveClient(
 
 /** The origin of Mailpit's API, which receives the deployment's email. */
 export const mailUrl = process.env.E2E_MAIL_URL ?? '';
+
+/** Skips the test it is called in unless `E2E_MAIL_URL` names a Mailpit. */
+export function needsMail(): void {
+  test.skip(!mailUrl, 'Set E2E_MAIL_URL to the API of the Mailpit receiving the email.');
+}
 
 /**
  * The first match of `pattern` in the plain text of each email Mailpit received
