@@ -14,7 +14,9 @@ pub struct ClientId(String);
 
 /// A client ID outside `[A-Za-z0-9._-]{1,64}`.
 #[derive(Clone, Debug, PartialEq, Eq, Error)]
-#[error("client ID {0:?} must be 1 to 64 characters from A-Z, a-z, 0-9, '.', '_' and '-'")]
+#[error(
+    "client ID {0:?} must be 1 to {MAX_IDENTIFIER_BYTES} characters from A-Z, a-z, 0-9, '.', '_' and '-'"
+)]
 pub struct InvalidClientId(String);
 
 impl ClientId {

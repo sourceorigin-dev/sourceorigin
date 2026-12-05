@@ -121,7 +121,7 @@ pub struct KeyId(String);
 
 /// A key identifier that is empty, longer than 128 bytes or contains whitespace.
 #[derive(Clone, Debug, PartialEq, Eq, Error)]
-#[error("key ID {0:?} must contain 1 to 128 characters without whitespace")]
+#[error("key ID {0:?} must contain 1 to {MAX_KEY_ID_LENGTH} characters without whitespace")]
 pub struct InvalidKeyId(String);
 
 impl KeyId {

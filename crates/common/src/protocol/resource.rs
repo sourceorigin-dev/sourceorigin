@@ -157,7 +157,7 @@ pub struct ResourceScope(String);
 pub enum InvalidResourceScope {
     /// The value is not a scope token of at most 64 characters.
     #[error(
-        "scope {0:?} must be 1 to 64 printable ASCII characters other than space, '\"' and '\\'"
+        "scope {0:?} must be 1 to {MAX_IDENTIFIER_BYTES} printable ASCII characters other than space, '\"' and '\\'"
     )]
     Syntax(String),
     /// The value is one of auth's own scopes.

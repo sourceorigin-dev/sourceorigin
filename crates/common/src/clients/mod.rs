@@ -330,7 +330,7 @@ pub struct ScopeDescription(String);
 /// A scope description that is blank or longer than 200 characters.
 #[derive(Clone, Debug, PartialEq, Eq, Error)]
 #[error(
-    "scope description {0:?} must be nonblank, at most 200 characters and have no control characters"
+    "scope description {0:?} must be nonblank, at most {MAX_SCOPE_DESCRIPTION_CHARS} characters and have no control characters"
 )]
 pub struct InvalidScopeDescription(String);
 
