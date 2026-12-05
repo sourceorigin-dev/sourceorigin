@@ -70,6 +70,23 @@ pub(super) enum Endpoint {
     Other,
 }
 
+/// Which browser origins an [`Endpoint`] serves, besides the listener's own
+/// pages, which reach every endpoint: what its origin check allows, and what
+/// its CORS grant names.
+#[derive(Clone, Copy)]
+pub(super) enum Audience {
+    /// Any origin, without credentials: public data, granted to all.
+    Anyone,
+    /// The redirect origins of enabled public clients, which call without the
+    /// browser's cookies.
+    PublicClients,
+    /// The approved related origins of trusted clients, whose pages sign users
+    /// in with passkeys.
+    RelatedOrigins,
+    /// No other origin.
+    OwnPages,
+}
+
 impl Endpoint {
     /// Classifies `request` by the template of the route it matched, so that a page
     /// whose path names an app is a page, or by its path when no route matched.
@@ -118,6 +135,27 @@ impl Endpoint {
             _ if page::ALL.contains(&path.strip_suffix('/').unwrap_or(path)) => Self::Page,
             _ if path.starts_with(ACCOUNT_PREFIX) => Self::Account,
             _ => Self::Other,
+        }
+    }
+
+    /// The browser origins it serves besides the listener's own pages.
+    pub(super) const fn audience(self) -> Audience {
+        match self {
+            Self::Discovery | Self::Checkpoints | Self::Picture | Self::Directory => {
+                Audience::Anyone
+            }
+            Self::OAuthBackChannel | Self::UserInfo => Audience::PublicClients,
+            Self::RelatedLogin => Audience::RelatedOrigins,
+            Self::Health
+            | Self::Authorize
+            | Self::Logout
+            | Self::Account
+            | Self::Page
+            | Self::Dashboard
+            | Self::DashboardSearch
+            | Self::Unsubscribe
+            | Self::Beacon
+            | Self::Other => Audience::OwnPages,
         }
     }
 
