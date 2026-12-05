@@ -1,9 +1,9 @@
 # Protecting an API
 
-An API protected by Origin Auth accepts the access tokens auth issues, and checks
-on each request that the token is valid and grants what the request needs. Both
-SDKs do this for you, with the API's scopes declared as types, so a misspelled
-scope doesn't compile.
+An API protected by Origin Auth accepts the access tokens Origin Auth issues,
+and checks on each request that the token is valid and grants what the request
+needs. Both SDKs do this for you, with the API's scopes declared as types, so a
+misspelled scope doesn't compile.
 
 The code on this page comes from the SDKs' examples,
 [`examples/notes.rs`](https://github.com/sourceorigin-dev/sourceorigin/blob/main/crates/auth-sdk/examples/notes.rs)
@@ -14,10 +14,10 @@ and
 
 - Know which tokens your API accepts: those whose `aud` is its identifier. For
   an [API you registered](apis.md), that is the `https` address you gave it,
-  and apps ask for its tokens by naming it. Otherwise an app's tokens are
-  addressed to the app itself, so an API that serves only your own app uses the
-  app's client ID as its identifier, as the examples below do with `notes-api`.
-  [How sign-in works](how-sign-in-works.md#tokens) explains the tokens.
+  and apps ask for its tokens by naming it. The tokens an app gets without
+  naming an API are addressed to its client ID, and carry only Origin Auth's
+  own four scopes. [How sign-in works](how-sign-in-works.md#tokens) explains
+  the tokens.
 - Add an SDK to your API, as [signing in with Rust](sign-in-rust.md#before-you-start)
   or [with TypeScript](sign-in-typescript.md#before-you-start) shows. The Rust
   layer and extractors below need its `axum` feature.
@@ -25,9 +25,9 @@ and
 ## Validate tokens
 
 Each request sends its access token as `Authorization: Bearer <token>`. The SDKs
-read it from that header only. They check the token's signature against auth's
-keys, its issuer, its `aud` and its times, with 30 seconds of leeway for clock
-skew.
+read it from that header only. They check the token's signature against Origin
+Auth's keys, its issuer, its `aud` and its times, with 30 seconds of leeway for
+clock skew.
 
 ### Rust
 
@@ -91,11 +91,13 @@ Then authenticate each request:
 
 ## Scopes
 
-Besides `openid`, `profile`, `email` and `offline_access`, an API's own scopes,
-such as `notes:read`, are granted only to clients SourceOrigin's operators register
-with them. Apps registered in the developer console can't request them, so an API
-that serves those apps checks the user, not a scope: take `Authenticated` in
-Rust, and `authenticate(request)` without scopes in TypeScript.
+An API's own scopes, such as `notes:read`, are the ones you define when you
+[register it](apis.md#define-its-scopes). An app gets them only once you
+[give it access](apis.md#give-an-app-access) with them, and names your API when
+it signs in. Tokens addressed to an app's own client ID carry only `openid`,
+`profile`, `email` and `offline_access`. An API that accepts those checks the
+user, not a scope: take `Authenticated` in Rust, and `authenticate(request)`
+without scopes in TypeScript.
 
 ## Ask for a recent passkey
 
@@ -108,8 +110,8 @@ how clients answer the challenge.
 
 ## Read your own claims
 
-A resource can also read claims that auth doesn't define, such as a tenant, from
-the tokens it validates:
+A resource can also read claims that Origin Auth doesn't define, such as a
+tenant, from the tokens it validates:
 
 - In Rust, `issuer.resource(...).with_claims::<X>()` deserializes them into `X`,
   which the token holds as `extra()`.
@@ -153,11 +155,12 @@ lacks fails with `unknown_key`.
 ## Troubleshooting
 
 - **Every token is refused with `invalid_token`:** check the identifier. It must
-  equal the token's `aud` exactly: your app's client ID, for an app registered in
-  the console.
-- **The API answers `503`:** it could not fetch auth's signing keys. While auth
-  is unreachable, the SDKs keep verifying with the keys they last fetched, for up
-  to 15 minutes after those keys' cache lifetime ends. Past that, they refuse
-  every token until auth is reachable again, since the old keys may include a
-  revoked one.
+  equal the token's `aud` exactly: your API's identifier for a
+  [registered API](apis.md), or your app's client ID for tokens the app got for
+  itself.
+- **The API answers `503`:** it could not fetch Origin Auth's signing keys.
+  While Origin Auth is unreachable, the SDKs keep verifying with the keys they
+  last fetched, for up to 15 minutes after those keys' cache lifetime ends. Past
+  that, they refuse every token until Origin Auth is reachable again, since the
+  old keys may include a revoked one.
 - **A Rust handler answers `500`:** the route is missing `BearerLayer`.
