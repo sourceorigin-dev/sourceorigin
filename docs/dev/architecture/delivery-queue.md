@@ -70,7 +70,7 @@ page.
      the receiver's `Retry-After` asks. A shorter `Retry-After` never skips the
      backoff, so a receiver cannot make workers retry it constantly.
    - Permanent error, or a retry later than the channel's `MAX_AGE` after
-     creation: `failed`.
+     creation or an operator's last retry: `failed`.
 5. The cleanup job deletes `succeeded` deliveries after 7 days and `failed` or
    `cancelled` ones after 30.
 
