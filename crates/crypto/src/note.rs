@@ -187,17 +187,10 @@ impl FromStr for NoteVerifier {
         let key = STANDARD
             .decode(key)
             .map_err(CryptoError::NoteVerifierKeyEncoding)?;
-        let Some((&ED25519_ID, public)) = key.split_first() else {
+        let Some(([ED25519_ID], public)) = key.split_last_chunk::<PUBLIC_KEY_BYTES>() else {
             return Err(CryptoError::NoteVerifierKey);
         };
-        #[expect(
-            clippy::map_err_ignore,
-            reason = "`TryFromSliceError` carries nothing beyond the length mismatch `NoteVerifierKey` names"
-        )]
-        let public = public
-            .try_into()
-            .map_err(|_| CryptoError::NoteVerifierKey)?;
-        let verifier = Self::new(name, public)?;
+        let verifier = Self::new(name, *public)?;
         if id.len() != KEY_ID_BYTES * 2 || u32::from_str_radix(id, 16).ok() != Some(verifier.id) {
             return Err(CryptoError::NoteVerifierKey);
         }
@@ -287,15 +280,13 @@ impl NoteVerifiers {
             let signature = STANDARD
                 .decode(signature)
                 .map_err(CryptoError::NoteSignatureEncoding)?;
-            if signature.len() <= KEY_ID_BYTES {
+            let Some((id, signature)) = signature
+                .split_first_chunk::<KEY_ID_BYTES>()
+                .filter(|(_, signature)| !signature.is_empty())
+            else {
                 return Err(CryptoError::NoteFormat);
-            }
-            let (id, signature) = signature.split_at(KEY_ID_BYTES);
-            #[expect(
-                clippy::map_err_ignore,
-                reason = "`TryFromSliceError` carries nothing beyond the length mismatch `NoteFormat` names"
-            )]
-            let id = u32::from_be_bytes(id.try_into().map_err(|_| CryptoError::NoteFormat)?);
+            };
+            let id = u32::from_be_bytes(*id);
             for verifier in self.0.iter().filter(|key| key.name == name && key.id == id) {
                 if !verifier.verifies(text, signature) {
                     return Err(CryptoError::NoteSignature);
