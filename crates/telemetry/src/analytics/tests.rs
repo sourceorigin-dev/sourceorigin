@@ -122,18 +122,50 @@ fn product_rows_go_once_after_a_pause() {
     assert!(due.reached(late + PRODUCT_INTERVAL));
 }
 
+/// A store of a ClickHouse nothing listens on.
+fn unreachable() -> super::Store {
+    super::Store::new(
+        sourceorigin_common::config::Variable::new("TEST"),
+        "http://writer@127.0.0.1:9/analytics",
+        "password".into(),
+    )
+    .expect("a valid URL")
+}
+
+/// An insert, a read, an operator's query and a statement to a ClickHouse
+/// nothing listens on each say it is unreachable.
+#[tokio::test]
+async fn an_unreachable_clickhouse_is_unreachable_to_every_request() {
+    let store = unreachable();
+    let inserted = store
+        .insert("throttled", bytes::Bytes::from_static(b"{}"))
+        .await;
+    let read = store
+        .query("SELECT ?fields FROM throttled")
+        .rows::<Refused>()
+        .await
+        .map(drop);
+    let rows = store.rows("SELECT 1").await.map(drop);
+    let migrated = store.migrate(&[], None, None).await;
+    for (request, result) in [
+        ("insert", inserted),
+        ("read", read),
+        ("rows", rows),
+        ("migrate", migrated),
+    ] {
+        assert!(
+            matches!(result, Err(super::StoreError::Unreachable(_))),
+            "{request}: {result:?}"
+        );
+    }
+}
+
 /// A table at its limit drops its own rows, while another table's still queue.
 #[tokio::test]
 async fn a_full_table_drops_only_its_own_rows() {
     use super::writer::{DROPPED, QUEUE, QUEUED};
     use std::sync::atomic::Ordering;
-    let unreachable = super::Store::new(
-        sourceorigin_common::config::Variable::new("TEST"),
-        "http://writer@127.0.0.1:9/analytics",
-        "password".into(),
-    )
-    .expect("a valid URL");
-    let _writer = super::Writer::start(unreachable).expect("the first writer");
+    let _writer = super::Writer::start(unreachable()).expect("the first writer");
     for _ in 0..=QUEUE {
         Throttled::new("login", 1).record();
     }

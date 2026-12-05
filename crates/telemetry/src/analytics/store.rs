@@ -157,6 +157,20 @@ pub enum StoreError {
     },
 }
 
+impl StoreError {
+    /// `error`, as [`StoreError::Unreachable`] when the request did not
+    /// complete, or else as `refused` makes it.
+    fn unreachable_or(
+        error: clickhouse::error::Error,
+        refused: impl FnOnce(clickhouse::error::Error) -> Self,
+    ) -> Self {
+        match error {
+            clickhouse::error::Error::Network(_) => Self::Unreachable(error),
+            error => refused(error),
+        }
+    }
+}
+
 impl Store {
     /// The connection `ANALYTICS_URL` and `ANALYTICS_PASSWORD` configure, if any.
     ///
@@ -356,9 +370,11 @@ impl Store {
     /// What ClickHouse answers `statement` with, in `format`, which the
     /// statement can't change: one that names a `FORMAT` of its own is refused.
     async fn answer(&self, statement: &str, format: &str) -> Result<String, StoreError> {
-        let refused = |source| StoreError::Statement {
-            statement: statement.to_owned(),
-            source,
+        let refused = |source| {
+            StoreError::unreachable_or(source, |source| StoreError::Statement {
+                statement: statement.to_owned(),
+                source,
+            })
         };
         let mut cursor = self
             .client
@@ -403,12 +419,11 @@ impl Store {
             insert.end().await
         })
         .await?;
-        sent.map_err(|error| match error {
-            clickhouse::error::Error::Network(_) => StoreError::Unreachable(error),
-            error => StoreError::Insert {
+        sent.map_err(|error| {
+            StoreError::unreachable_or(error, |error| StoreError::Insert {
                 table,
                 code: Self::code(&error),
-            },
+            })
         })
     }
 
@@ -474,9 +489,11 @@ impl Store {
                 statement: statement.to_owned(),
                 source,
             })?
-            .map_err(|source| StoreError::Statement {
-                statement: statement.to_owned(),
-                source,
+            .map_err(|source| {
+                StoreError::unreachable_or(source, |source| StoreError::Statement {
+                    statement: statement.to_owned(),
+                    source,
+                })
             })
     }
 
@@ -604,7 +621,9 @@ impl Read {
         let query = self.query;
         Store::within(self.request.fetch_all())
             .await?
-            .map_err(|source| StoreError::Query { query, source })
+            .map_err(|source| {
+                StoreError::unreachable_or(source, |source| StoreError::Query { query, source })
+            })
     }
 }
 
