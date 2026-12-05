@@ -9,6 +9,20 @@ import { Scopes } from './scope.ts';
 /** The authentication scheme of every challenge here. */
 const SCHEME = 'bearer';
 
+/** An `error_description`: printable ASCII without `"` or `\` (RFC 6749 §5.2, RFC 6750 §3). */
+export const DESCRIPTION = /^[\x20\x21\x23-\x5b\x5d-\x7e]*$/;
+
+/**
+ * Makes any text a valid `error_description`, as the Rust SDK's
+ * `ErrorDescription::lossy`: `"` becomes `'`, and other forbidden characters `?`.
+ */
+export function lossyDescription(text: string): string {
+  return Array.from(text, (character) => {
+    if (character === '"') return "'";
+    return DESCRIPTION.test(character) ? character : '?';
+  }).join('');
+}
+
 /** Lowercases ASCII letters only, as HTTP's case-insensitive comparisons do. */
 export function asciiLowercase(value: string): string {
   return value.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
@@ -157,8 +171,7 @@ class ChallengeParser {
           challenge.error = value;
           break;
         case 'error_description':
-          // Printable ASCII without `"` or `\` (RFC 6750 §3).
-          if (!/^[\x20\x21\x23-\x5b\x5d-\x7e]*$/.test(value)) return undefined;
+          if (!DESCRIPTION.test(value)) return undefined;
           challenge.error_description = value;
           break;
         case 'scope': {

@@ -104,8 +104,8 @@ impl Case {
         ManualClock::at(self.json["now"].as_i64().expect("now"))
     }
 
-    /// Compares a result with the expected value or error code.
-    fn assert<T: serde::Serialize>(&self, result: Result<T, SdkError>) {
+    /// Compares a result with the expected value or error.
+    fn assert<T: serde::Serialize, E: serde::Serialize>(&self, result: Result<T, E>) {
         let expected = &self.json["expected"];
         match result {
             Ok(value) => assert_eq!(
@@ -182,11 +182,11 @@ async fn token_vectors() {
             "access" => {
                 let resource = Resource::new(audience).expect("vector resource");
                 match issuer.resource(resource).validate::<Scopes>(token).await {
-                    Ok(_) => case.assert::<AccessTokenClaims>(Ok(issuer
+                    Ok(_) => case.assert::<AccessTokenClaims, SdkError>(Ok(issuer
                         .decode(token, audience, None)
                         .await
                         .expect("decode a token that validated"))),
-                    Err(error) => case.assert::<()>(Err(error.code())),
+                    Err(error) => case.assert::<(), _>(Err(error.code())),
                 }
             }
             "id" => {
@@ -308,41 +308,15 @@ fn callback_vectors() {
             pending
                 .check(&parameters, advertised)
                 .map(|code| serde_json::json!({ "code": code }))
-                .map_err(|error| error.code()),
+                .map_err(|error| {
+                    let mut refusal = serde_json::to_value(error.code()).expect("serialize code");
+                    if let LoginError::Denied(response) = error {
+                        refusal["response"] = serde_json::json!(response);
+                    }
+                    refusal
+                }),
         );
     }
-}
-
-/// A denied authorization keeps auth's error, typed, and a description with
-/// characters RFC 6749 forbids, with them replaced rather than lost.
-#[test]
-fn a_denial_keeps_the_error_auth_redirected_with() {
-    let pending: PendingLogin = serde_json::from_value(serde_json::json!({
-        "issuer": "https://auth.example",
-        "client_id": "notes-web",
-        "state": "state",
-        "nonce": "unused",
-        "verifier": "unused",
-        "redirect_uri": "https://client.example.com/callback",
-        "step_up": {},
-    }))
-    .expect("pending login");
-    let callback = CallbackParams::from_query(
-        "state=state&iss=https%3A%2F%2Fauth.example&error=access_denied\
-         &error_description=the+%22user%22+declined+%C3%A9",
-    )
-    .expect("callback parameters");
-    let Err(LoginError::Denied(response)) = pending.check(&callback, true) else {
-        panic!("the denial is not kept");
-    };
-    assert_eq!(response.error, protocol::oauth::ErrorCode::AccessDenied);
-    assert_eq!(
-        response
-            .error_description
-            .as_ref()
-            .map(protocol::oauth::ErrorDescription::as_str),
-        Some("the 'user' declined ?")
-    );
 }
 
 /// The CSRF check of logout and of reading a session, against the client's redirect
