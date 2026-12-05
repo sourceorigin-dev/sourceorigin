@@ -26,7 +26,7 @@ use sourceorigin_common::ErrorChain;
 use sourceorigin_telemetry::HttpTelemetry;
 use sourceorigin_ui::{
     AccountNav, Alert, AppLink, Crumb, FieldError, LoginQuery, Messages, Notice, PasskeySignal,
-    Query, Recovery, Section, Tab, Who,
+    Query, QueryError, Recovery, Section, Tab, Who,
 };
 use topcoat::{
     Error,
@@ -600,12 +600,18 @@ impl WebApplication {
         let here = uri(cx)
             .path_and_query()
             .map_or(page::settings::HOME, |path| path.as_str());
-        let sign_in = LoginQuery {
-            return_to: Some(here.to_owned()),
-            ..LoginQuery::default()
-        }
-        .on(page::LOGIN)?;
+        let sign_in = Self::sign_in_returning_to(here.to_owned())?;
         let page = view! { cx => sourceorigin_ui::signed_out(section: section, sign_in: &sign_in) };
         Ok(self.render(cx, status, title, &[], page).await?)
+    }
+
+    /// The sign-in page's link that comes back to `here`, a path on auth, once
+    /// the browser is signed in.
+    pub(in crate::web) fn sign_in_returning_to(here: String) -> Result<String, QueryError> {
+        LoginQuery {
+            return_to: Some(here),
+            ..LoginQuery::default()
+        }
+        .on(page::LOGIN)
     }
 }
