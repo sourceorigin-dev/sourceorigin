@@ -255,7 +255,9 @@ impl KeyStore {
     pub(crate) async fn start(&self) -> Result<SigningKeys, KeyError> {
         self.change(None, None, async |change| change.advance().await)
             .await?;
-        Ok(SigningKeys::new(self.key_set(&self.list().await?)?))
+        Ok(SigningKeys::new(
+            self.key_set(&self.list().await?, Self::left_out)?,
+        ))
     }
 
     /// Every [`RELOAD_EVERY`], advances rotation unless another replica is, then
@@ -278,7 +280,11 @@ impl KeyStore {
     /// Reloads `keys` from the database. A failure is logged, and leaves the
     /// current key set in use while it is fresh.
     async fn reload(&self, keys: &SigningKeys) {
-        match self.list().await.and_then(|stored| self.key_set(&stored)) {
+        match self
+            .list()
+            .await
+            .and_then(|stored| self.key_set(&stored, Self::left_out))
+        {
             Ok(set) => keys.replace(set),
             Err(error) => {
                 tracing::error!(error = %ErrorChain(&error), "could not reload signing keys");
@@ -329,7 +335,7 @@ impl KeyStore {
         if Change::find(&stored, SigningKeyState::Active)
             .is_some_and(|active| Some(&active.id) != revoking)
         {
-            self.key_set(&stored)?;
+            self.key_set(&stored, |_, _| {})?;
         }
         Ok(())
     }
@@ -364,9 +370,13 @@ impl KeyStore {
     /// `retiring` ones verify and are published with it, retired ones verify hints.
     /// Each key with a private key is opened first, so only public keys matching
     /// the private keys sealed with them are trusted. A `next` or `retiring` one
-    /// that fails is left out and logged, rather than failing the whole set: it
-    /// signs nothing, and promotion refuses it.
-    fn key_set(&self, stored: &[StoredSigningKey]) -> Result<SigningKeySet, KeyError> {
+    /// that fails is left out and passed to `left_out` with why, rather than
+    /// failing the whole set: it signs nothing, and promotion refuses it.
+    fn key_set(
+        &self,
+        stored: &[StoredSigningKey],
+        mut left_out: impl FnMut(&StoredSigningKey, &KeyError),
+    ) -> Result<SigningKeySet, KeyError> {
         let mut signer = None;
         let (mut published, mut retired) = (Vec::new(), Vec::new());
         for key in stored {
@@ -378,12 +388,7 @@ impl KeyStore {
                 }
                 SigningKeyState::Next | SigningKeyState::Retiring => match self.open(key) {
                     Ok(private) => published.push(private.public_key().clone()),
-                    Err(error) => tracing::error!(
-                        error = %ErrorChain(&error),
-                        key_id = %key.id,
-                        state = %key.state,
-                        "leaving out a signing key that cannot be opened",
-                    ),
+                    Err(error) => left_out(key, &error),
                 },
                 SigningKeyState::Retired => retired.push(
                     PublicKey::from_jwk(key.public_jwk.clone()).map_err(|source| {
@@ -400,6 +405,18 @@ impl KeyStore {
             published,
             retired,
         )?)
+    }
+
+    /// Logs, as an error, that the key set leaves out `key`, which cannot be
+    /// opened for `error`, with what to do about it. A reload passes it to
+    /// [`Self::key_set`].
+    fn left_out(key: &StoredSigningKey, error: &KeyError) {
+        tracing::error!(
+            error = %ErrorChain(error),
+            key_id = %key.id,
+            state = %key.state,
+            "leaving out a signing key that cannot be opened, which is never promoted; revoke it",
+        );
     }
 
     /// Opens `key`'s sealed private key, under either key-encryption key and
@@ -617,15 +634,13 @@ impl<'t, 'c> Change<'t, 'c> {
         Ok(())
     }
 
-    /// Logs `error` if it refuses a promotion, which writes nothing, so rotation
-    /// still ends expired keys while the active key keeps signing. Any other
+    /// Succeeds if `error` refuses a promotion, which writes nothing, so rotation
+    /// still ends expired keys while the active key keeps signing; the reload
+    /// after every step logs the key (see [`KeyStore::left_out`]). Any other
     /// error stays one.
     fn refused(error: KeyError) -> Result<(), KeyError> {
         match error {
-            KeyError::Stored { .. } | KeyError::Mismatched(_) => {
-                tracing::error!(error = %ErrorChain(&error), "next signing key cannot sign; revoke it");
-                Ok(())
-            }
+            KeyError::Stored { .. } | KeyError::Mismatched(_) => Ok(()),
             error @ (KeyError::Database(_)
             | KeyError::Crypto(_)
             | KeyError::Unknown(_)

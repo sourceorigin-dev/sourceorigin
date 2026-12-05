@@ -87,7 +87,7 @@ async fn changes(tx: &mut DatabaseTransaction<'_>, key: &KeyId) -> Vec<SigningKe
 /// The key set built from the keys in `tx`.
 async fn key_set(store: &KeyStore, tx: &mut DatabaseTransaction<'_>) -> SigningKeySet {
     store
-        .key_set(&tx.signing_keys().list().await.expect("list"))
+        .key_set(&tx.signing_keys().list().await.expect("list"), |_, _| {})
         .expect("key set")
 }
 
@@ -385,7 +385,7 @@ async fn another_key_encryption_key_neither_opens_nor_changes_the_keys() {
         )),
     );
     assert!(matches!(
-        other.key_set(&tx.signing_keys().list().await.expect("list")),
+        other.key_set(&tx.signing_keys().list().await.expect("list"), |_, _| {}),
         Err(KeyError::Stored {
             source: CryptoError::Unsealable,
             ..
@@ -444,7 +444,7 @@ async fn rewrapping_seals_every_key_under_the_current_key_encryption_key() {
     let signer = key_set(&changing, &mut tx).await.signer().kid().to_owned();
     let stored = tx.signing_keys().list().await.expect("list");
     assert!(matches!(
-        changed.key_set(&stored),
+        changed.key_set(&stored, |_, _| {}),
         Err(KeyError::Stored {
             source: CryptoError::Unsealable,
             ..
@@ -461,7 +461,10 @@ async fn rewrapping_seals_every_key_under_the_current_key_encryption_key() {
         "the active and next keys are published"
     );
     let stored = tx.signing_keys().list().await.expect("list");
-    assert!(matches!(old.key_set(&stored), Err(KeyError::Stored { .. })));
+    assert!(matches!(
+        old.key_set(&stored, |_, _| {}),
+        Err(KeyError::Stored { .. })
+    ));
     for id in &sealed {
         assert_eq!(
             changes(&mut tx, id).await.last(),
@@ -544,6 +547,54 @@ async fn a_next_key_that_cannot_sign_is_never_promoted() {
         assert_eq!(change.revoke(&next).await.expect("revoke"), None);
     }
     tx.rollback().await.expect("rollback");
+}
+
+/// A `next` key that cannot be opened, once due for promotion, is logged once
+/// per step and reload: by the reload, with the key, its state and why, and not
+/// again by the check before the step or by the promotion it refuses.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn a_next_key_that_cannot_be_opened_is_logged_once() {
+    let (store, database) = store().await;
+    let keys = store.start().await.expect("keys");
+    let key = Rs256Key::generate("unsealable").expect("key");
+    let mut tx = database.begin().await.expect("transaction");
+    let next = insert(
+        &store,
+        &mut tx,
+        &key,
+        SigningKeyState::Next,
+        (Binding::Record, Some(vec![0; 64])),
+        key.public_key().jwk().clone(),
+        Utc::now() - PRE_PUBLICATION,
+    )
+    .await;
+    tx.commit().await.expect("commit");
+
+    let capture = sourceorigin_telemetry::Telemetry::capture(crate::TELEMETRY_FILTER);
+    store.tick().await.expect("tick");
+    store.reload(&keys).await;
+    let logged: Vec<String> = capture
+        .logs()
+        .iter()
+        .map(|log| {
+            let body = log.body().map(|body| format!("{body:?}"));
+            let attributes = log
+                .attributes_iter()
+                .map(|(key, value)| format!("{key}={value:?}"));
+            body.into_iter()
+                .chain(attributes)
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
+        .filter(|line| line.contains(next.as_str()))
+        .collect();
+    let [line] = &logged[..] else {
+        panic!("the key is logged once: {logged:#?}");
+    };
+    for part in ["revoke it", "key_id=", "state=", "next", "cannot be used: "] {
+        assert!(line.contains(part), "{part:?} in {line}");
+    }
 }
 
 /// New keys are sealed with their public key bound, and a key sealed before
