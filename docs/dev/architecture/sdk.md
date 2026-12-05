@@ -13,7 +13,7 @@ behavior and names.
 
 | Path | Package | Published | Role |
 | --- | --- | --- | --- |
-| `crates/common` | `sourceorigin-common` | crates.io | Shared types; with no features, the IDs and wire types shared by auth and the Rust SDK |
+| `crates/common` | `sourceorigin-common` | crates.io | Shared types: the IDs and wire types shared by auth and the Rust SDK, which adds only `client-spans`, the spans around its HTTP requests |
 | `crates/crypto` | `sourceorigin-crypto` | crates.io | The cryptography auth and the Rust SDK share, so both judge keys and signatures alike |
 | `crates/auth-sdk` | `sourceorigin-auth` | crates.io | Rust SDK; the `axum` feature adds the axum integration |
 | `packages/auth` | `@sourceorigin/auth` | npm | TypeScript SDK, ESM only, with no runtime dependencies: `fetch` and WebCrypto, so it runs in browsers, Node, Bun and Workers; `@sourceorigin/auth/server` is its server-side login over standard `Request` and `Response`, and `@sourceorigin/auth/browser` its public client for apps without a server, passkey sign-in on the app's page included |
@@ -250,8 +250,9 @@ every SDK produces identical headers. `error_description` is printable ASCII wit
 follow the RFC 9110 §11 grammar: any parameter order, token or quoted values, and
 other challenges in the same header, including `token68` ones. A header that breaks
 the grammar, or a Bearer challenge with an invalid parameter, holds no challenge.
-`resource_metadata` is added once resources publish protected resource metadata
-(RFC 9728).
+A resource that serves protected resource metadata (RFC 9728) names its URL
+(`Resource::with_metadata` in Rust, `metadata` in TypeScript), and every
+challenge then carries it as `resource_metadata`.
 
 ## Login
 
@@ -416,8 +417,9 @@ Whoever holds a leaked key can open captured cookies and read their refresh toke
 which stay valid until auth's session ends and do not rotate, so only the
 client secret then stands between them and new tokens. So after a leak, change the
 key and rotate the client secret with no grace period too: `just auth client
-rotate-secret <id> --grace 0`, or "at once" on the app's Secrets tab in the
-developer console.
+rotate-secret <id> --grace 0 --reason "<why>"`, or **Rotate secret** with
+**Earlier secrets keep working** set to **Stop them now** on the app's
+**Secrets** tab in the developer console.
 
 `SameSite=Lax` keeps the session cookie off other sites' posts, but not off a
 sibling site's under the same domain: any `*.sourceorigin.dev` page could post to an app as

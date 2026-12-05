@@ -265,7 +265,8 @@ The owner's data export includes the inbox, with when each was read
 ## Adding a notification
 
 1. Add the variant to `Notification` (`crates/common/src/notifications`), with
-   its `subject`, its `body`, its `audience` and its `addressees`. The inbox,
+   its `subject`, its `body`, its `audience`, its `addressees`, whether it is
+   about the account's `security`, and its `action`, if any. The inbox,
    the dashboard and
    the email all show the subject and the body, so none needs a view of its own.
 2. Return it from `DomainEvent::notification` for the events that give it.

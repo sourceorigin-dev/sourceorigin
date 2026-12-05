@@ -65,6 +65,11 @@ also run, with the same notices
   otherwise unverified, with a link, since it may have changed owners. An address
   another account verified, one too many, or one whose link can't be sent now is
   skipped: signing in matters more.
+- **Invitation** (`Emails::invited`), during a sign-up that redeems a mailed
+  invitation, adds the address the invitation was mailed to, verified and
+  primary: opening the mailed link proved what a verification link would. An
+  address another account verified since is skipped, and the account starts
+  without one.
 
 ### Limits
 
@@ -95,12 +100,14 @@ Auth sends email only through the [delivery queue](delivery-queue.md#email),
 never from a request. A verification link's delivery stores the address's ID,
 not the address: the sender reads it when it sends, so a link to an address
 removed, replaced or verified meanwhile, or of an account no longer active, is
-not sent. Notices about addresses are [notifications](notifications.md), emailed
-to the address they concern.
+not sent. Notices about addresses are [notifications](notifications.md): a
+change of primary address, or a removal, is emailed to the address it replaced
+or removed, and an addition to the primary address.
 
 Messages are transactional security notices: no tracking, no remote images, and
 links only to auth's pages. Without `AUTH_SMTP_URL`, adding an address is refused,
-an import skips its address, and the delivery workers drop what is queued. Any
+an import skips an address it would have to verify by link, and the delivery
+workers drop what is queued. Any
 SMTP provider works, as long as it does not depend on SourceOrigin's own sign-in;
 [email](../operations/email.md) describes the deployments' relay and its DNS
 records. For development, `just auth mailpit` runs a local Mailpit: set
