@@ -100,7 +100,7 @@ export class Jws {
     let raw: unknown;
     let parsed: JwsHeader;
     try {
-      raw = json.parse(new TextDecoder('utf-8', { fatal: true }).decode(headerBytes));
+      raw = json.parseBytes(headerBytes);
       parsed = jwsHeader(raw, 'header');
     } catch (error) {
       throw AuthError.invalidToken('malformed', 'the header is not a JWS header', error);
@@ -359,7 +359,7 @@ export class KeyCache {
   constructor(keys: KeySet);
   constructor(source: string | KeySet, options: KeyCacheOptions = {}) {
     if (typeof source === 'string') {
-      if (asciiLowercase(source.slice(0, 8)) !== 'https://') {
+      if (!Http.isHttps(source)) {
         throw new AuthError(
           { code: 'keys' },
           `signing keys at ${source} must be fetched over https`
