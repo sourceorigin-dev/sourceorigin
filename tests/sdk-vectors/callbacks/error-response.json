@@ -13,7 +13,11 @@
   },
   "expected": {
     "error": {
-      "code": "oauth"
+      "code": "oauth",
+      "response": {
+        "error": "access_denied",
+        "error_description": "the user denied the request"
+      }
     }
   }
 }
