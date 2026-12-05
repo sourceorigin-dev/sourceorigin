@@ -532,358 +532,419 @@ pub async fn dashboard_frame<'a>(
     })
 }
 
-/// A change the dashboard makes, after a confirmation unless it changes only an
-/// administrators' draft: what it does, in the words its form and its row's
-/// button use.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Change {
+/// Declares [`Change`] and the words and flags of each change, one row per
+/// change: its doc comment and name, then its `title`, `description`,
+/// `button`, the `label` of the button opening it when that is not its
+/// button (`label: title` for its title), the `reason` its form asks for, and
+/// `danger: true` when it takes something away.
+macro_rules! changes {
+    (@or $default:literal) => { $default };
+    (@or $default:literal, $value:literal) => { $value };
+    (@label $title:literal, $button:literal) => { $button };
+    (@label $title:literal, $button:literal, title) => { $title };
+    (@label $title:literal, $button:literal, $label:literal) => { $label };
+    ($(
+        $(#[doc = $doc:literal])+
+        $change:ident {
+            title: $title:literal,
+            description: $description:literal,
+            button: $button:literal,
+            $(label: $label:tt,)?
+            reason: $reason:expr,
+            $(danger: $danger:literal,)?
+        },
+    )+) => {
+        /// A change the dashboard makes, after a confirmation unless it changes only an
+        /// administrators' draft: what it does, in the words its form and its row's
+        /// button use.
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub enum Change {
+            $($(#[doc = $doc])+ $change,)+
+        }
+
+        impl Change {
+            /// Its title, on its page and its dialog.
+            #[must_use]
+            pub const fn title(self) -> &'static str {
+                match self {
+                    $(Self::$change => $title,)+
+                }
+            }
+
+            /// What it does, below the title.
+            pub(crate) const fn description(self) -> &'static str {
+                match self {
+                    $(Self::$change => $description,)+
+                }
+            }
+
+            /// Its button, on its form.
+            pub(crate) const fn button(self) -> &'static str {
+                match self {
+                    $(Self::$change => $button,)+
+                }
+            }
+
+            /// The button opening it, on the row or page it belongs to.
+            const fn label(self) -> &'static str {
+                match self {
+                    $(Self::$change => changes!(@label $title, $button $(, $label)?),)+
+                }
+            }
+
+            /// Whether it takes something away, which its buttons show.
+            const fn danger(self) -> bool {
+                match self {
+                    $(Self::$change => changes!(@or false $(, $danger)?),)+
+                }
+            }
+
+            /// The label of the reason its form asks for: every change's but an
+            /// announcement's or a message's, whose text says why, and an alert update's,
+            /// whose note is its reason.
+            const fn reason(self) -> Option<&'static str> {
+                match self {
+                    $(Self::$change => $reason,)+
+                }
+            }
+        }
+    };
+}
+
+changes! {
     /// Disabling an account, with a reason.
-    Disable,
+    Disable {
+        title: "Disable this account",
+        description: "The account can no longer sign in, and every session and refresh grant ends now.",
+        button: "Disable",
+        reason: Some(OWNER_REASON),
+        danger: true,
+    },
     /// Enabling a disabled account again.
-    Enable,
+    Enable {
+        title: "Enable this account",
+        description: "The account can sign in again with its passkeys.",
+        button: "Enable",
+        reason: Some(OWNER_REASON),
+    },
     /// Scheduling an account's deletion, with a reason.
-    Delete,
+    Delete {
+        title: "Delete this account",
+        description: "The account can no longer sign in, and every session and refresh grant ends now. It is purged with its apps and personal data after 30 days, unless it is restored first; its owner can restore it by signing in with a passkey. To purge at once, use auth-service user delete --immediately, at the terminal.",
+        button: "Schedule the deletion",
+        label: "Delete",
+        reason: Some(OWNER_REASON),
+        danger: true,
+    },
     /// Restoring an account scheduled for deletion, with a reason.
-    Restore,
+    Restore {
+        title: "Restore this account",
+        description: "The account is no longer scheduled for deletion and can sign in again with its passkeys.",
+        button: "Restore",
+        reason: Some(OWNER_REASON),
+    },
     /// Ending every session of an account.
-    RevokeSessions,
+    RevokeSessions {
+        title: "Revoke every session",
+        description: "Every browser signed in to this account is signed out, and its applications lose their refresh grants.",
+        button: "Revoke all",
+        reason: Some(OWNER_REASON),
+        danger: true,
+    },
     /// Ending one session.
-    RevokeSession,
+    RevokeSession {
+        title: "Revoke this session",
+        description: "The browser is signed out, and applications signed in through it lose their refresh grants.",
+        button: "Revoke",
+        reason: Some(OWNER_REASON),
+        danger: true,
+    },
     /// Sending an account a message.
-    Message,
+    Message {
+        title: "Send a message",
+        description: "It lands in the account's inbox, and is emailed to its primary verified address whatever the owner's email preferences. The owner cannot reply, so say how to reach support. Nobody can change or take it back once it is sent.",
+        button: "Send",
+        reason: None,
+    },
     /// Revoking an administrator's rights.
-    RevokeAdministrator,
+    RevokeAdministrator {
+        title: "Revoke administrator rights",
+        description: "The account keeps its sessions, but can no longer use this dashboard.",
+        button: "Revoke",
+        label: title,
+        reason: Some(OWNER_REASON),
+        danger: true,
+    },
     /// Granting administrator rights.
-    GrantAdministrator,
+    GrantAdministrator {
+        title: "Grant administrator rights",
+        description: "The account can use this dashboard and every admin operation. The dashboard cannot change it afterwards, until its rights are revoked.",
+        button: "Grant",
+        label: title,
+        reason: Some(OWNER_REASON),
+    },
     /// Revoking an invitation.
-    RevokeInvitation,
+    RevokeInvitation {
+        title: "Revoke this invitation",
+        description: "Its link stops working.",
+        button: "Revoke",
+        reason: Some(REASON),
+        danger: true,
+    },
     /// Mailing an invitation's link again.
-    ResendInvitation,
+    ResendInvitation {
+        title: "Send this invitation again",
+        description: "Mails the same link to the address it invites again. It still expires when it did: to give more time, revoke it and invite again.",
+        button: "Resend",
+        reason: Some(REASON),
+    },
     /// Creating an invitation, mailed or to pass on.
-    Invite,
+    Invite {
+        title: "Invite someone",
+        description: "Creates a single-use signup link, whether or not signup needs one. Given an address, Origin Auth mails it the link, and the account created with it starts with that address, verified. Without one, the link is shown once, for you to pass on.",
+        button: "Invite",
+        label: title,
+        reason: Some(REASON),
+    },
     /// Starting an account's recovery, with a reason.
-    Recover,
+    Recover {
+        title: "Recover this account",
+        description: "For an owner who lost every passkey. Ends every session, removes the account's unverified addresses, and emails its primary verified address a link that enrolls one passkey, once, within a day. For 15 days after, that passkey signs in but confirms no change, and any older passkey can undo the recovery. Follow the evidence policy first. An account that was in someone else's hands needs auth-service user recover --revoke, at the terminal.",
+        button: "Send the recovery link",
+        label: "Recover",
+        reason: Some("Reason, shown to the owner in their history: what was asked, never the evidence"),
+        danger: true,
+    },
     /// Undoing an account's recovery, with a reason.
-    UndoRecovery,
+    UndoRecovery {
+        title: "Undo this account's recovery",
+        description: "For an owner support has confirmed, who has no passkey left from before the recovery, or whose account is disabled. In probation, removes the recovery's passkey, even the last, withdraws every consent and ends every session; its link unused, cancels the link.",
+        button: "Undo the recovery",
+        label: "Undo recovery",
+        reason: Some("Reason, shown to the owner in their history: what was asked, never the evidence"),
+        danger: true,
+    },
     /// Approving an origin for a client's pages to sign users in with passkeys.
-    ApproveOrigin,
+    ApproveOrigin {
+        title: "Add approved origin",
+        description: "Pages of the client on this origin sign users in with their Origin Account passkeys. It must be the origin of one of the client's redirect URIs, and browsers honour approved origins on a few domains only, across every client.",
+        button: "Add",
+        reason: Some(REASON),
+    },
     /// Removing an approved origin.
-    RemoveOrigin,
+    RemoveOrigin {
+        title: "Remove approved origin",
+        description: "Pages of the client on this origin stop signing users in, and send them to Origin Auth's pages instead. Users stay signed in.",
+        button: "Remove",
+        reason: Some(REASON),
+        danger: true,
+    },
     /// Changing an account's handle, with a reason.
-    ChangeHandle,
+    ChangeHandle {
+        title: "Change this account's handle",
+        description: "The account signs in and is shown under the new handle at once. Its old handle stays reserved for it: no other account can take it unless it is released on the Handles page, and the account can take it back.",
+        button: "Change handle",
+        reason: Some(OWNER_REASON),
+    },
     /// Letting a disabled client sign users in again.
-    EnableClient,
+    EnableClient {
+        title: "Enable this client",
+        description: "It can sign users in, exchange codes and refresh tokens again.",
+        button: "Enable",
+        reason: Some(REASON),
+    },
     /// Stopping a client signing users in, until it is enabled again.
-    DisableClient,
+    DisableClient {
+        title: "Disable this client",
+        description: "It stops signing users in, exchanging codes and refreshing tokens at once. Its owner can enable it again.",
+        button: "Disable",
+        reason: Some(REASON),
+        danger: true,
+    },
     /// Suspending a client, so that its owner cannot enable it.
-    SuspendClient,
+    SuspendClient {
+        title: "Suspend this client",
+        description: "It stops working at once, and its owner cannot enable it again until an administrator lifts the suspension. Its owner sees that it was suspended.",
+        button: "Suspend",
+        reason: Some(REASON),
+        danger: true,
+    },
     /// Lifting a client's suspension.
-    UnsuspendClient,
+    UnsuspendClient {
+        title: "Lift this client's suspension",
+        description: "Its owner can enable it again. It stays disabled until someone does.",
+        button: "Lift the suspension",
+        label: "Lift suspension",
+        reason: Some(REASON),
+    },
     /// Deleting a client for good.
-    DeleteClient,
+    DeleteClient {
+        title: "Delete this client",
+        description: "It stops working at once: its refresh tokens are revoked, and its secrets and the consents users gave it are removed. Its ID can never be registered again. This cannot be undone.",
+        button: "Delete for good",
+        label: "Delete",
+        reason: Some(REASON),
+        danger: true,
+    },
     /// Registering an API as a resource operators manage.
-    RegisterResource,
+    RegisterResource {
+        title: "Register a resource",
+        description: "An API that access tokens are issued for. Its identifier is the aud of those tokens: an absolute https URI, written as the API checks it, which cannot change later. Operators manage it; no account owns it.",
+        button: "Register",
+        reason: Some(REASON),
+    },
     /// Giving a resource another name.
-    RenameResource,
+    RenameResource {
+        title: "Rename this resource",
+        description: "Consent screens and connected apps show the new name at once.",
+        button: "Rename",
+        reason: Some(REASON),
+    },
     /// Defining a scope of a resource, or describing it anew.
-    DefineScope,
+    DefineScope {
+        title: "Define a scope",
+        description: "Clients given the scope can request it for this resource, and the consent screen shows its description. Defining a scope the resource already has describes it anew.",
+        button: "Define",
+        reason: Some(REASON),
+    },
     /// Removing a scope from a resource.
-    RemoveScope,
+    RemoveScope {
+        title: "Remove this scope",
+        description: "No client can request it any more, and a refresh token that holds it is refused at its next use.",
+        button: "Remove",
+        reason: Some(REASON),
+        danger: true,
+    },
     /// Letting a client ask for a resource's tokens.
-    GrantAccess,
+    GrantAccess {
+        title: "Grant a client access",
+        description: "The client can ask for this resource's tokens with these scopes, which replace any it could request before. Users still consent, unless the client is trusted.",
+        button: "Grant access",
+        reason: Some(REASON),
+    },
     /// Ending a client's access to a resource.
-    RevokeAccess,
+    RevokeAccess {
+        title: "Revoke this client's access",
+        description: "The client gets no more tokens for this resource, and its refresh tokens for it are revoked. Access tokens already issued work until they expire, within five minutes.",
+        button: "Revoke access",
+        reason: Some(REASON),
+        danger: true,
+    },
     /// Deleting a resource for good.
-    DeleteResource,
+    DeleteResource {
+        title: "Delete this resource",
+        description: "No client gets tokens for it any more: every refresh token and consent for it ends, with its scopes and the access clients had. Its identifier can be registered again. This cannot be undone.",
+        button: "Delete for good",
+        label: "Delete",
+        reason: Some(REASON),
+        danger: true,
+    },
     /// Changing an account's display name, with a reason.
-    ChangeDisplayName,
+    ChangeDisplayName {
+        title: "Change this account's display name",
+        description: "The account is shown under the new name at once. Applications receive it as its name once they refresh its profile.",
+        button: "Change",
+        reason: Some(OWNER_REASON),
+    },
     /// Freeing a released handle for anyone to claim.
-    ReleaseHandle,
+    ReleaseHandle {
+        title: "Release this handle",
+        description: "Anyone can claim the handle again, such as after a trademark dispute. It is no longer kept for the account that held it.",
+        button: "Release",
+        reason: Some(REASON),
+        danger: true,
+    },
     /// Reserving a handle, with who or what it is kept for.
-    ReserveHandle,
+    ReserveHandle {
+        title: "Reserve a handle",
+        description: "Nobody can take the handle, or one that looks like it, at signup or in their settings. Give it to the account it is kept for with Change handle and “Allow a reserved handle”. An account that already holds it keeps it.",
+        button: "Reserve",
+        reason: Some("Who or what it is kept for"),
+    },
     /// Removing a handle from the reserved list.
-    UnreserveHandle,
+    UnreserveHandle {
+        title: "Remove this reservation",
+        description: "Anyone can claim the handle again, unless an account holds or held it.",
+        button: "Remove",
+        reason: Some(REASON),
+        danger: true,
+    },
     /// Attempting a failed or cancelled delivery again.
-    RetryDelivery,
+    RetryDelivery {
+        title: "Retry this delivery",
+        description: "It is attempted again now.",
+        button: "Retry",
+        reason: Some(REASON),
+    },
     /// Cancelling a pending or failed delivery.
-    CancelDelivery,
+    CancelDelivery {
+        title: "Cancel this delivery",
+        description: "It is not attempted again unless it is retried.",
+        button: "Cancel delivery",
+        reason: Some(REASON),
+        danger: true,
+    },
     /// Publishing a new signing key.
-    RotateSigningKey,
+    RotateSigningKey {
+        title: "Rotate the signing key",
+        description: "Publishes a new key, which signs after a day, once verifiers have fetched it; the current key signs until then. A key already waiting is kept. Every replica picks up the change within a minute.",
+        button: "Rotate",
+        reason: Some(REASON),
+    },
     /// Deleting a signing key at once.
-    RevokeSigningKey,
+    RevokeSigningKey {
+        title: "Revoke this signing key",
+        description: "For a compromised key. It leaves the key set at once, and every replica stops accepting its tokens within a minute; apps verifying with the SDKs keep accepting them for up to 90 minutes. Revoking the key that signs also deletes the waiting and retiring keys, whose private keys were stored beside it, and a new key signs at once.",
+        button: "Revoke",
+        reason: Some(REASON),
+        danger: true,
+    },
     /// Sealing every signing key again under the current key-encryption key.
-    RewrapSigningKeys,
+    RewrapSigningKeys {
+        title: "Rewrap the signing keys",
+        description: "Seals every signing key's private key again under this deployment's key-encryption key, so the key it accepts during a change of key-encryption key can be removed. Every replica must open keys under it first: one that has it neither as its key nor as its accepted one can no longer open them. If a key opens under neither, nothing changes: revoke that key first.",
+        button: "Rewrap",
+        reason: Some(REASON),
+    },
     /// Drafting an announcement, which needs no confirmation.
-    DraftAnnouncement,
+    DraftAnnouncement {
+        title: "New announcement",
+        description: "Save it as a draft to check its email first, or send it now.",
+        button: "Save draft",
+        reason: None,
+    },
     /// Changing a draft announcement, which needs no confirmation.
-    EditAnnouncement,
+    EditAnnouncement {
+        title: "Edit the draft",
+        description: "Nothing is sent until you send it.",
+        button: "Save draft",
+        reason: None,
+    },
     /// Sending a draft announcement.
-    SendAnnouncement,
+    SendAnnouncement {
+        title: "Send this announcement",
+        description: "Puts it in every recipient's inbox, and emails it to each with a primary verified address who receives announcements by email, or to all of them if it is essential. Nobody can change or take it back once it is sent.",
+        button: "Send",
+        reason: None,
+    },
     /// Deleting a draft announcement, which needs no confirmation.
-    DiscardAnnouncement,
+    DiscardAnnouncement {
+        title: "Discard this draft",
+        description: "It is deleted, and goes to nobody.",
+        button: "Discard",
+        reason: None,
+        danger: true,
+    },
     /// Posting an update on a current alert, saying where its handling stands.
-    UpdateAlert,
+    UpdateAlert {
+        title: "Post an update",
+        description: "Say who is handling it and how. The first update acknowledges it: it stops counting as a warning, though it stays current while its condition holds. If the condition changes, or clears and comes back, a new alert is raised.",
+        button: "Post an update",
+        reason: None,
+    },
 }
 
 impl Change {
-    /// Its title, on its page and its dialog.
-    #[must_use]
-    pub const fn title(self) -> &'static str {
-        match self {
-            Self::Disable => "Disable this account",
-            Self::Enable => "Enable this account",
-            Self::Delete => "Delete this account",
-            Self::Restore => "Restore this account",
-            Self::RevokeSessions => "Revoke every session",
-            Self::RevokeSession => "Revoke this session",
-            Self::Message => "Send a message",
-            Self::RevokeAdministrator => "Revoke administrator rights",
-            Self::GrantAdministrator => "Grant administrator rights",
-            Self::RevokeInvitation => "Revoke this invitation",
-            Self::ResendInvitation => "Send this invitation again",
-            Self::Invite => "Invite someone",
-            Self::Recover => "Recover this account",
-            Self::UndoRecovery => "Undo this account's recovery",
-            Self::ApproveOrigin => "Add approved origin",
-            Self::RemoveOrigin => "Remove approved origin",
-            Self::ChangeHandle => "Change this account's handle",
-            Self::EnableClient => "Enable this client",
-            Self::DisableClient => "Disable this client",
-            Self::SuspendClient => "Suspend this client",
-            Self::UnsuspendClient => "Lift this client's suspension",
-            Self::DeleteClient => "Delete this client",
-            Self::RegisterResource => "Register a resource",
-            Self::RenameResource => "Rename this resource",
-            Self::DefineScope => "Define a scope",
-            Self::RemoveScope => "Remove this scope",
-            Self::GrantAccess => "Grant a client access",
-            Self::RevokeAccess => "Revoke this client's access",
-            Self::DeleteResource => "Delete this resource",
-            Self::ChangeDisplayName => "Change this account's display name",
-            Self::ReleaseHandle => "Release this handle",
-            Self::ReserveHandle => "Reserve a handle",
-            Self::UnreserveHandle => "Remove this reservation",
-            Self::RetryDelivery => "Retry this delivery",
-            Self::CancelDelivery => "Cancel this delivery",
-            Self::RotateSigningKey => "Rotate the signing key",
-            Self::RevokeSigningKey => "Revoke this signing key",
-            Self::RewrapSigningKeys => "Rewrap the signing keys",
-            Self::DraftAnnouncement => "New announcement",
-            Self::EditAnnouncement => "Edit the draft",
-            Self::SendAnnouncement => "Send this announcement",
-            Self::DiscardAnnouncement => "Discard this draft",
-            Self::UpdateAlert => "Post an update",
-        }
-    }
-
-    /// What it does, below the title.
-    #[expect(clippy::too_many_lines, reason = "One arm per change.")]
-    pub(crate) const fn description(self) -> &'static str {
-        match self {
-            Self::Disable => {
-                "The account can no longer sign in, and every session and refresh grant ends now."
-            }
-            Self::Enable => "The account can sign in again with its passkeys.",
-            Self::Delete => {
-                "The account can no longer sign in, and every session and refresh grant ends now. It is purged with its apps and personal data after 30 days, unless it is restored first; its owner can restore it by signing in with a passkey. To purge at once, use auth-service user delete --immediately, at the terminal."
-            }
-            Self::Restore => {
-                "The account is no longer scheduled for deletion and can sign in again with its passkeys."
-            }
-            Self::RevokeSessions => {
-                "Every browser signed in to this account is signed out, and its applications lose their refresh grants."
-            }
-            Self::RevokeSession => {
-                "The browser is signed out, and applications signed in through it lose their refresh grants."
-            }
-            Self::Message => {
-                "It lands in the account's inbox, and is emailed to its primary verified address whatever the owner's email preferences. The owner cannot reply, so say how to reach support. Nobody can change or take it back once it is sent."
-            }
-            Self::RevokeAdministrator => {
-                "The account keeps its sessions, but can no longer use this dashboard."
-            }
-            Self::GrantAdministrator => {
-                "The account can use this dashboard and every admin operation. The dashboard cannot change it afterwards, until its rights are revoked."
-            }
-            Self::RevokeInvitation => "Its link stops working.",
-            Self::ResendInvitation => {
-                "Mails the same link to the address it invites again. It still expires when it did: to give more time, revoke it and invite again."
-            }
-            Self::Invite => {
-                "Creates a single-use signup link, whether or not signup needs one. Given an address, Origin Auth mails it the link, and the account created with it starts with that address, verified. Without one, the link is shown once, for you to pass on."
-            }
-            Self::Recover => {
-                "For an owner who lost every passkey. Ends every session, removes the account's unverified addresses, and emails its primary verified address a link that enrolls one passkey, once, within a day. For 15 days after, that passkey signs in but confirms no change, and any older passkey can undo the recovery. Follow the evidence policy first. An account that was in someone else's hands needs auth-service user recover --revoke, at the terminal."
-            }
-            Self::UndoRecovery => {
-                "For an owner support has confirmed, who has no passkey left from before the recovery, or whose account is disabled. In probation, removes the recovery's passkey, even the last, withdraws every consent and ends every session; its link unused, cancels the link."
-            }
-            Self::ApproveOrigin => {
-                "Pages of the client on this origin sign users in with their Origin Account passkeys. It must be the origin of one of the client's redirect URIs, and browsers honour approved origins on a few domains only, across every client."
-            }
-            Self::RemoveOrigin => {
-                "Pages of the client on this origin stop signing users in, and send them to Origin Auth's pages instead. Users stay signed in."
-            }
-            Self::ChangeHandle => {
-                "The account signs in and is shown under the new handle at once. Its old handle stays reserved for it: no other account can take it unless it is released on the Handles page, and the account can take it back."
-            }
-            Self::ChangeDisplayName => {
-                "The account is shown under the new name at once. Applications receive it as its name once they refresh its profile."
-            }
-            Self::ReleaseHandle => {
-                "Anyone can claim the handle again, such as after a trademark dispute. It is no longer kept for the account that held it."
-            }
-            Self::ReserveHandle => {
-                "Nobody can take the handle, or one that looks like it, at signup or in their settings. Give it to the account it is kept for with Change handle and “Allow a reserved handle”. An account that already holds it keeps it."
-            }
-            Self::UnreserveHandle => {
-                "Anyone can claim the handle again, unless an account holds or held it."
-            }
-            Self::RetryDelivery => "It is attempted again now.",
-            Self::CancelDelivery => "It is not attempted again unless it is retried.",
-            Self::RotateSigningKey => {
-                "Publishes a new key, which signs after a day, once verifiers have fetched it; the current key signs until then. A key already waiting is kept. Every replica picks up the change within a minute."
-            }
-            Self::RevokeSigningKey => {
-                "For a compromised key. It leaves the key set at once, and every replica stops accepting its tokens within a minute; apps verifying with the SDKs keep accepting them for up to 90 minutes. Revoking the key that signs also deletes the waiting and retiring keys, whose private keys were stored beside it, and a new key signs at once."
-            }
-            Self::RewrapSigningKeys => {
-                "Seals every signing key's private key again under this deployment's key-encryption key, so the key it accepts during a change of key-encryption key can be removed. Every replica must open keys under it first: one that has it neither as its key nor as its accepted one can no longer open them. If a key opens under neither, nothing changes: revoke that key first."
-            }
-            Self::EnableClient => "It can sign users in, exchange codes and refresh tokens again.",
-            Self::DisableClient => {
-                "It stops signing users in, exchanging codes and refreshing tokens at once. Its owner can enable it again."
-            }
-            Self::SuspendClient => {
-                "It stops working at once, and its owner cannot enable it again until an administrator lifts the suspension. Its owner sees that it was suspended."
-            }
-            Self::UnsuspendClient => {
-                "Its owner can enable it again. It stays disabled until someone does."
-            }
-            Self::DeleteClient => {
-                "It stops working at once: its refresh tokens are revoked, and its secrets and the consents users gave it are removed. Its ID can never be registered again. This cannot be undone."
-            }
-            Self::RegisterResource => {
-                "An API that access tokens are issued for. Its identifier is the aud of those tokens: an absolute https URI, written as the API checks it, which cannot change later. Operators manage it; no account owns it."
-            }
-            Self::RenameResource => "Consent screens and connected apps show the new name at once.",
-            Self::DefineScope => {
-                "Clients given the scope can request it for this resource, and the consent screen shows its description. Defining a scope the resource already has describes it anew."
-            }
-            Self::RemoveScope => {
-                "No client can request it any more, and a refresh token that holds it is refused at its next use."
-            }
-            Self::GrantAccess => {
-                "The client can ask for this resource's tokens with these scopes, which replace any it could request before. Users still consent, unless the client is trusted."
-            }
-            Self::RevokeAccess => {
-                "The client gets no more tokens for this resource, and its refresh tokens for it are revoked. Access tokens already issued work until they expire, within five minutes."
-            }
-            Self::DeleteResource => {
-                "No client gets tokens for it any more: every refresh token and consent for it ends, with its scopes and the access clients had. Its identifier can be registered again. This cannot be undone."
-            }
-            Self::DraftAnnouncement => {
-                "Save it as a draft to check its email first, or send it now."
-            }
-            Self::EditAnnouncement => "Nothing is sent until you send it.",
-            Self::SendAnnouncement => {
-                "Puts it in every recipient's inbox, and emails it to each with a primary verified address who receives announcements by email, or to all of them if it is essential. Nobody can change or take it back once it is sent."
-            }
-            Self::DiscardAnnouncement => "It is deleted, and goes to nobody.",
-            Self::UpdateAlert => {
-                "Say who is handling it and how. The first update acknowledges it: it stops counting as a warning, though it stays current while its condition holds. If the condition changes, or clears and comes back, a new alert is raised."
-            }
-        }
-    }
-
-    /// Its button, on its form.
-    pub(crate) const fn button(self) -> &'static str {
-        match self {
-            Self::Disable | Self::DisableClient => "Disable",
-            Self::Enable | Self::EnableClient => "Enable",
-            Self::Delete => "Schedule the deletion",
-            Self::Restore => "Restore",
-            Self::RevokeSessions => "Revoke all",
-            Self::RevokeSession
-            | Self::RevokeAdministrator
-            | Self::RevokeInvitation
-            | Self::RevokeSigningKey => "Revoke",
-            Self::GrantAdministrator => "Grant",
-            Self::Invite => "Invite",
-            Self::ResendInvitation => "Resend",
-            Self::Recover => "Send the recovery link",
-            Self::UndoRecovery => "Undo the recovery",
-            Self::ApproveOrigin => "Add",
-            Self::RemoveOrigin | Self::UnreserveHandle | Self::RemoveScope => "Remove",
-            Self::ChangeHandle => "Change handle",
-            Self::SuspendClient => "Suspend",
-            Self::UnsuspendClient => "Lift the suspension",
-            Self::DeleteClient | Self::DeleteResource => "Delete for good",
-            Self::RegisterResource => "Register",
-            Self::RenameResource => "Rename",
-            Self::DefineScope => "Define",
-            Self::GrantAccess => "Grant access",
-            Self::RevokeAccess => "Revoke access",
-            Self::ChangeDisplayName => "Change",
-            Self::ReleaseHandle => "Release",
-            Self::ReserveHandle => "Reserve",
-            Self::RetryDelivery => "Retry",
-            Self::CancelDelivery => "Cancel delivery",
-            Self::RotateSigningKey => "Rotate",
-            Self::RewrapSigningKeys => "Rewrap",
-            Self::DraftAnnouncement | Self::EditAnnouncement => "Save draft",
-            Self::SendAnnouncement | Self::Message => "Send",
-            Self::DiscardAnnouncement => "Discard",
-            Self::UpdateAlert => "Post an update",
-        }
-    }
-
-    /// The button opening it, on the row or page it belongs to.
-    const fn label(self) -> &'static str {
-        match self {
-            Self::Delete | Self::DeleteClient | Self::DeleteResource => "Delete",
-            Self::UnsuspendClient => "Lift suspension",
-            Self::Recover => "Recover",
-            Self::UndoRecovery => "Undo recovery",
-            Self::GrantAdministrator | Self::RevokeAdministrator => self.title(),
-            Self::Invite => "Invite someone",
-            Self::Disable
-            | Self::Enable
-            | Self::Restore
-            | Self::RevokeSessions
-            | Self::RevokeSession
-            | Self::Message
-            | Self::RevokeInvitation
-            | Self::ResendInvitation
-            | Self::ApproveOrigin
-            | Self::RemoveOrigin
-            | Self::ChangeHandle
-            | Self::EnableClient
-            | Self::DisableClient
-            | Self::SuspendClient
-            | Self::RegisterResource
-            | Self::RenameResource
-            | Self::DefineScope
-            | Self::RemoveScope
-            | Self::GrantAccess
-            | Self::RevokeAccess
-            | Self::ChangeDisplayName
-            | Self::ReleaseHandle
-            | Self::ReserveHandle
-            | Self::UnreserveHandle
-            | Self::RetryDelivery
-            | Self::CancelDelivery
-            | Self::RotateSigningKey
-            | Self::RevokeSigningKey
-            | Self::RewrapSigningKeys
-            | Self::DraftAnnouncement
-            | Self::EditAnnouncement
-            | Self::SendAnnouncement
-            | Self::DiscardAnnouncement
-            | Self::UpdateAlert => self.button(),
-        }
-    }
-
     /// What it is, acting on `target` if it names one, as a row's button is
     /// named: "Remove this scope: notes:read".
     pub(crate) fn confirming(self, target: Option<&str>) -> String {
@@ -896,85 +957,6 @@ impl Change {
     /// Its page, as the top bar's search finds it, by its title and `terms`.
     const fn spot(self, terms: &'static str) -> Spot {
         Spot::action(self.title(), terms)
-    }
-
-    /// Whether it takes something away, which its buttons show.
-    const fn danger(self) -> bool {
-        matches!(
-            self,
-            Self::Disable
-                | Self::Delete
-                | Self::RevokeSessions
-                | Self::RevokeSession
-                | Self::RevokeAdministrator
-                | Self::RevokeInvitation
-                | Self::Recover
-                | Self::UndoRecovery
-                | Self::RemoveOrigin
-                | Self::DisableClient
-                | Self::SuspendClient
-                | Self::DeleteClient
-                | Self::RemoveScope
-                | Self::RevokeAccess
-                | Self::DeleteResource
-                | Self::ReleaseHandle
-                | Self::UnreserveHandle
-                | Self::CancelDelivery
-                | Self::RevokeSigningKey
-                | Self::DiscardAnnouncement
-        )
-    }
-
-    /// The label of the reason its form asks for: every change's but an
-    /// announcement's or a message's, whose text says why, and an alert update's,
-    /// whose note is its reason.
-    const fn reason(self) -> Option<&'static str> {
-        match self {
-            Self::Disable
-            | Self::Enable
-            | Self::Delete
-            | Self::Restore
-            | Self::RevokeSessions
-            | Self::RevokeSession
-            | Self::RevokeAdministrator
-            | Self::GrantAdministrator
-            | Self::ChangeHandle
-            | Self::ChangeDisplayName => Some(OWNER_REASON),
-            Self::ReserveHandle => Some("Who or what it is kept for"),
-            Self::Recover | Self::UndoRecovery => Some(
-                "Reason, shown to the owner in their history: what was asked, never the evidence",
-            ),
-            Self::RevokeInvitation
-            | Self::ResendInvitation
-            | Self::Invite
-            | Self::ApproveOrigin
-            | Self::RemoveOrigin
-            | Self::EnableClient
-            | Self::DisableClient
-            | Self::SuspendClient
-            | Self::UnsuspendClient
-            | Self::DeleteClient
-            | Self::RegisterResource
-            | Self::RenameResource
-            | Self::DefineScope
-            | Self::RemoveScope
-            | Self::GrantAccess
-            | Self::RevokeAccess
-            | Self::DeleteResource
-            | Self::ReleaseHandle
-            | Self::UnreserveHandle
-            | Self::RetryDelivery
-            | Self::CancelDelivery
-            | Self::RotateSigningKey
-            | Self::RevokeSigningKey
-            | Self::RewrapSigningKeys => Some(REASON),
-            Self::Message
-            | Self::DraftAnnouncement
-            | Self::EditAnnouncement
-            | Self::SendAnnouncement
-            | Self::DiscardAnnouncement
-            | Self::UpdateAlert => None,
-        }
     }
 }
 
