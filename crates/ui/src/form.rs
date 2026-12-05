@@ -13,6 +13,7 @@ use crate::{
     EmailChange, EmailsState, FieldError, HistoryChange, HistoryState, InboxChange, LoginChange,
     LoginQuery, NewAppChange, NotificationState, ProfileChange, RecoverChange, ResourceChange,
     ResourcesChange, SecretsChange, SignInChange, SignInState, UndoChange,
+    admin::OWNER_REASON,
     icons::{Glyph, Icon, icon},
     layout::alert_notice,
 };
@@ -584,7 +585,7 @@ pub(crate) async fn change_form<'a>(
             (child)
             if let Some(reason) = reason {
                 <label>
-                    "Reason, shown to the owner in their history"
+                    (OWNER_REASON)
                     <input name="reason" required="" maxlength="500" value=(reason)>
                 </label>
             }

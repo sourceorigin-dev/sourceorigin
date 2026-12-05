@@ -712,7 +712,7 @@ changes! {
         description: "For an owner who lost every passkey. Ends every session, removes the account's unverified addresses, and emails its primary verified address a link that enrolls one passkey, once, within a day. For 15 days after, that passkey signs in but confirms no change, and any older passkey can undo the recovery. Follow the evidence policy first. An account that was in someone else's hands needs auth-service user recover --revoke, at the terminal.",
         button: "Send the recovery link",
         label: "Recover",
-        reason: Some("Reason, shown to the owner in their history: what was asked, never the evidence"),
+        reason: Some(RECOVERY_REASON),
         danger: true,
     },
     /// Undoing an account's recovery, with a reason.
@@ -721,7 +721,7 @@ changes! {
         description: "For an owner support has confirmed, who has no passkey left from before the recovery, or whose account is disabled. In probation, removes the recovery's passkey, even the last, withdraws every consent and ends every session; its link unused, cancels the link.",
         button: "Undo the recovery",
         label: "Undo recovery",
-        reason: Some("Reason, shown to the owner in their history: what was asked, never the evidence"),
+        reason: Some(RECOVERY_REASON),
         danger: true,
     },
     /// Approving an origin for a client's pages to sign users in with passkeys.
@@ -963,7 +963,10 @@ impl Change {
 /// The label of the reason a change that concerns no account asks for.
 pub(crate) const REASON: &str = "Reason";
 /// The label of the reason a change to an account asks for.
-const OWNER_REASON: &str = "Reason, shown to the owner in their history";
+pub(crate) const OWNER_REASON: &str = "Reason, shown to the owner in their history";
+/// The label of the reason starting or undoing an account's recovery asks for.
+const RECOVERY_REASON: &str =
+    "Reason, shown to the owner in their history: what was asked, never the evidence";
 
 /// A change's button on a row, with where it posts: its page, at `href`. A
 /// dashboard confirmed with a passkey makes the change `inline`, from a dialog
