@@ -28,7 +28,9 @@ const REFUSED_V4: [Ipv4Net; 15] = [
 /// IPv6 ranges a destination may not use: the ranges IANA's IPv6
 /// Special-Purpose Address Registry marks not globally reachable (`2001::/23`
 /// whole, the globally reachable blocks inside it included), the deprecated
-/// IPv4-compatible addresses (`::/96`), site-local and multicast.
+/// IPv4-compatible addresses (`::/96`), site-local and multicast. IPv4-mapped
+/// addresses (`::ffff:0:0/96`) are not listed: they are checked as the IPv4
+/// address they reach.
 const REFUSED_V6: [Ipv6Net; 12] = [
     Ipv6Net::new_assert(Ipv6Addr::UNSPECIFIED, 96),
     Ipv6Net::new_assert(Ipv6Addr::new(0x100, 0, 0, 0, 0, 0, 0, 0), 64),
