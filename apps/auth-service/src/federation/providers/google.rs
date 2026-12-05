@@ -96,7 +96,6 @@ impl FederationApplication {
     /// Takes Google's identity only from an `RS256` ID token signed by a published key,
     /// looked up in the protocol's key cache.
     pub(in crate::federation) async fn google_identity(
-        &self,
         response: reqwest::Response,
         client_id: &str,
         nonce: &str,
