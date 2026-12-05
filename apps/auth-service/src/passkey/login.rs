@@ -72,7 +72,7 @@ impl PasskeyApplication {
         let user_id = UserId::new();
         let (challenge, state) = app.registration(
             user_id,
-            handle.as_str(),
+            &handle,
             display_name.as_str(),
             None,
             input.passkey_kind,
