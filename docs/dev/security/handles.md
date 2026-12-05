@@ -87,17 +87,15 @@ doesn't hide the old handle unless the owner also replaces their passkeys.
 
 ## From an ID to a handle
 
-Before the lookup, a handle led to nothing else, and nothing led to a handle:
-an account's ID reached only the relying parties its owner signed in to, as
-`sub`, and they learned a new handle only at the owner's next sign-in. The
-lookup adds the other direction. Whoever holds an account's ID can ask for its
-current handle at any time, without the owner signing in anywhere.
+An account's ID reaches the relying parties its owner signs in to, as `sub`.
+Through the lookup, whoever holds an account's ID can ask for its current
+handle at any time, without the owner signing in anywhere.
 
-**A rename no longer hides from someone who holds the ID.** The section above
+**A rename doesn't hide from someone who holds the ID.** The section above
 keeps credential IDs private so that nobody can link an old handle to a new
-one. That still holds for someone who knows only the old handle: no endpoint
-takes a handle and answers an ID. It doesn't hold for someone who holds the
-account's ID, who now follows every rename. Who holds an ID:
+one. That holds for someone who knows only the old handle: no endpoint takes a
+handle and answers an ID. It doesn't hold for someone who holds the account's
+ID, who follows every rename. Who holds an ID:
 
 - every relying party the owner signed in to, which also receives the handle
   at each sign-in;

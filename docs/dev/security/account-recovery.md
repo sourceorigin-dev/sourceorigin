@@ -23,7 +23,7 @@ as a fully confirmed owner and then trying to take back everything they did,
 **a recovery's passkey signs in like a social login until the recovery
 settles**: it never gives a passkey confirmation. Every way into an account
 already needs one: adding or removing a passkey, linking an identity, changing
-addresses or the primary, managing owned clients, and signing in to the admin
+addresses or the primary, managing owned clients and APIs, and signing in to the admin
 dashboard. So do
 relying parties that ask for `phr`. Whoever used the link can therefore use the
 account, but can add no way into it. Undoing the recovery has a short, fixed list
@@ -238,7 +238,7 @@ link is only mailed, so `--revoke` stays at the terminal.
   it for every writer (B1).
 - **P2.** **Every feature must keep this:** anything that adds a way into an
   account, grants something that outlives a session, or ends the owner's
-  ability to undo (a future account deletion, for example) needs a passkey
+  ability to undo (deleting the account, for example) needs a passkey
   confirmation. App consents are the one exception, and undo withdraws all of
   them (U2). Restoring an account scheduled for deletion takes back a deletion
   that only a confirmed session or support could make, so a recovery's passkey
