@@ -44,6 +44,11 @@ Add a `BearerLayer` for the API's identifier, the `aud` its tokens carry:
 {{#include ../../../crates/auth-sdk/examples/notes.rs:api}}
 ```
 
+Replace the example's `notes-api` with your [registered API's](apis.md)
+`https` identifier: only tokens addressed to it carry its scopes, such as
+`notes:read`
+([#893](https://github.com/sourceorigin-dev/sourceorigin/issues/893)).
+
 Then take what each handler needs:
 
 ```rust
@@ -72,6 +77,11 @@ import { AuthError, Issuer, defineScopes } from '@sourceorigin/auth';
 
 {{#include ../../../packages/auth/examples/resource.ts:resource}}
 ```
+
+Replace the example's `notes-api` with your [registered API's](apis.md)
+`https` identifier: only tokens addressed to it carry its scopes, such as
+`notes:read`
+([#893](https://github.com/sourceorigin-dev/sourceorigin/issues/893)).
 
 Then authenticate each request:
 
