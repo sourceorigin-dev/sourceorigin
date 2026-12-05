@@ -3,7 +3,7 @@
 
 use super::{
     CliError, Confirm, Console, WhyOwnerSees,
-    output::{Cell, Joined, Single, Style, Time, report},
+    output::{Cell, Joined, Style, Time, report},
 };
 use crate::{
     AdminError, AuthConfig, Reason, UserRef, deletion::GRACE_PERIOD_DAYS, recovery::Revoke,
@@ -244,10 +244,7 @@ impl UserCommand {
             .recover_account(operator, id, reason, &links, revoke)
             .await?
         {
-            Some(link) => out.emit(&Single {
-                name: "link",
-                value: link,
-            }),
+            Some(link) => out.single("link", link),
             None => out.info(format_args!(
                 "Recovering {user}: its primary verified address was sent the link."
             )),
