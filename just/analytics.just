@@ -16,7 +16,6 @@ test *ARGS:
 # `migrate` creates. The container has a name of its own, so worktrees
 # never share one. Needs Docker.
 # Run a command against a throwaway ClickHouse, e.g. `just analytics scratch -- just coverage`.
-[doc("Run a command against a throwaway ClickHouse, e.g. `just analytics scratch -- just coverage`.")]
 [positional-arguments]
 scratch *ARGS:
     #!/usr/bin/env bash
