@@ -25,7 +25,7 @@ check:
     #!/usr/bin/env bash
     set -euo pipefail
     piquelctl app validate --file infra/piqueld.toml
-    clickhouse=$(grep -o 'image = "clickhouse/clickhouse-server:[^"]*"' infra/piqueld.toml | cut -d '"' -f 2)
+    clickhouse=$(sed -n 's/^image = "\(clickhouse\/clickhouse-server:[^"]*\)"$/\1/p' infra/piqueld.toml)
     docker run --rm --volume "$PWD/infra/clickhouse/config.xml:/etc/clickhouse-server/config.d/sourceorigin.xml:ro" \
         --entrypoint clickhouse "$clickhouse" extract-from-config \
         --config-file /etc/clickhouse-server/config.xml --key=max_server_memory_usage_to_ram_ratio >/dev/null

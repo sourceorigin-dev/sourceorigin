@@ -52,10 +52,9 @@ check:
 # DATABASE_URL, TEST_DATABASE_URL and libpq's PG* variables point at the cluster,
 # which listens only on a socket under /tmp (socket paths are limited to about 100
 # bytes, which a long TMPDIR can exceed). Needs the PostgreSQL 18 server binaries.
-# Run a command against a throwaway migrated cluster, e.g. `just db scratch -- psql`.
 # Every test fixture pools a few connections, and nextest runs one test per core,
 # so the cluster allows more than PostgreSQL's hundred.
-[doc("Run a command against a throwaway migrated cluster, e.g. `just db scratch -- psql`.")]
+# Run a command against a throwaway migrated cluster, e.g. `just db scratch -- psql`.
 [positional-arguments]
 scratch *ARGS:
     #!/usr/bin/env bash
