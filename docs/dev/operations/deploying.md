@@ -18,11 +18,11 @@ read from this repository. It runs five services in every environment:
 The environments and previews share the manifest. Its variables give each
 deployment its own hostnames:
 
-| Deployment | Source | Web | Auth | Admin | Docs | Reachable from |
-| --- | --- | --- | --- | --- | --- | --- |
-| `production` | promoted from staging | `sourceorigin.dev` | `auth.sourceorigin.dev` | `admin.sourceorigin.dev` | `docs.sourceorigin.dev` | internet; admin from the tailnet |
-| `staging` | `main`, on every push | `staging.sourceorigin.dev` | `auth.staging.sourceorigin.dev` | `admin.staging.sourceorigin.dev` | `docs.staging.sourceorigin.dev` | tailnet |
-| previews | a branch or a local worktree | `<slug>.dev.sourceorigin.dev` | `auth-<slug>.dev.sourceorigin.dev` | `admin-<slug>.dev.sourceorigin.dev` | `docs-<slug>.dev.sourceorigin.dev` | tailnet |
+| Deployment | Source | Web | Auth | Admin | Docs | Analytics | Reachable from |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `production` | promoted from staging | `sourceorigin.dev` | `auth.sourceorigin.dev` | `admin.sourceorigin.dev` | `docs.sourceorigin.dev` | `analytics.sourceorigin.dev` | internet; admin and analytics from the tailnet |
+| `staging` | `main`, on every push | `staging.sourceorigin.dev` | `auth.staging.sourceorigin.dev` | `admin.staging.sourceorigin.dev` | `docs.staging.sourceorigin.dev` | `analytics.staging.sourceorigin.dev` | tailnet |
+| previews | a branch or a local worktree | `<slug>.dev.sourceorigin.dev` | `auth-<slug>.dev.sourceorigin.dev` | `admin-<slug>.dev.sourceorigin.dev` | `docs-<slug>.dev.sourceorigin.dev` | `analytics-<slug>.dev.sourceorigin.dev` | tailnet |
 
 Each environment keeps its own traces, logs and analytics in its `clickhouse`:
 see [the analytics database](analytics.md).
@@ -100,7 +100,8 @@ administrator the same way.
 
 Merge to `main`. The push reaches piqueld through the webhook, and staging
 builds and deploys that commit. Every deployment runs one job before its
-rollout: `migrate`, which applies migrations.
+rollout: `migrate`, which applies the database's migrations, creates or extends
+the analytics tables, and resets the role and users auth connects as.
 
 To follow it:
 
@@ -226,8 +227,8 @@ sourceorigin --branch-gone` deletes the previews whose branch is gone.
 
 A preview's database starts empty, and anyone may register without an
 invitation. Previews send mail with the development key (see
-[email](email.md)), have no GitHub or Google sign-in, keep their telemetry on
-stderr, and sign audit checkpoints with a key they generate. The daemon's
+[email](email.md)), have no GitHub or Google sign-in, and sign audit
+checkpoints with a key they generate. The daemon's
 `[previews]` settings bound their number, CPU, memory and replicas.
 
 Agents follow the
@@ -365,8 +366,9 @@ always exits within 9 seconds:
 The `web` service (`apps/web`, built by the `web` target of
 `infra/rust.Dockerfile`) serves sourceorigin.dev's homepage at `/`, the privacy
 policy at `/privacy` and the terms of service at `/terms`. Google's OAuth branding links the policies, and so do
-auth's pages (`AUTH_WEB_ORIGIN`). It keeps no state, so it has no database or
-secret, and any number of replicas can serve it.
+auth's pages (`AUTH_WEB_ORIGIN`). It keeps no state, so it has no database, and
+its one secret is the analytics writer's password: any number of replicas can
+serve it.
 
 Every other path redirects, temporarily (`307`) and with its query, to the same
 path on auth. So links to sourceorigin.dev's settings paths (`/settings`,
