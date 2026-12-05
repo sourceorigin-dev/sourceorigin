@@ -15,8 +15,10 @@ apply them in.
 
 ## Before you start
 
-You need PostgreSQL 18's server binaries and sqlx-cli for the database recipes:
-`just install-tools` installs sqlx-cli. Every recipe below runs against a scratch
+You need PostgreSQL 18's server binaries, sqlx-cli and Docker for the database
+recipes: `just install-tools` installs sqlx-cli, and `just db test` runs auth's
+analytics tests against a scratch ClickHouse container unless
+`TEST_ANALYTICS_URL` names one. Every recipe below runs against a scratch
 cluster it creates and deletes, so you need no database of your own.
 
 Read the paragraphs on migrations in
@@ -102,6 +104,12 @@ and `notifications` do, or delete the rows in `deletions().purge`. If the rows
 are the account's data, the owner's export includes them: see
 [adding an account setting](account-setting.md#7-add-it-to-the-data-export).
 
+Name a new table in `Table` (`crates/database/src/inventory/mod.rs`), and say in
+`Table::holds` what it holds about the person behind an account:
+`Holds::Nothing`, `Holds::Exported("<path>")` at its path in the export, or
+`Holds::Withheld("<reason>")`. The inventory's tests fail until you do, and
+auth's export and purge tests check what it says.
+
 ## 7. Query it
 
 Write the queries in the repository of the table, under
@@ -132,9 +140,9 @@ query or the cache holds a query the code no longer uses.
 A migration that changes existing rows gets a test of its own: it migrates a
 scratch schema up to the migration before it, writes rows in the old shape,
 applies the migration and checks the result. It finds the migration in
-`MIGRATOR` by its name, so renumbering needs no change. The helpers for this,
-`Database::scratch_schema` and `Database::apply_migrations`, went with the last
-such test; bring them back from git history.
+`MIGRATOR` by its name, so renumbering needs no change. The database crate has no helper for this: write
+one that runs `MIGRATOR`'s migrations up to the one before yours on a scratch
+schema.
 
 To look at the migrated schema yourself:
 

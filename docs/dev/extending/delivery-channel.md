@@ -1,7 +1,7 @@
 # Adding a delivery channel
 
 This guide adds a channel to the outbound delivery queue: a kind of message auth
-sends to another system, such as an audit witness's checkpoints. The queue
+sends to another system, such as an app's back-channel logout token. The queue
 already gives every channel its guarantees, retries, leases, analytics and
 operations; a channel supplies what it stores and how it sends.
 [The delivery queue](../architecture/delivery-queue.md) describes how the queue
@@ -85,8 +85,8 @@ Add the channel to `Registered` in `deliveries/mod.rs`, a nested list that
 pub(crate) type Registered = (BackchannelLogout, (Email, (Announcement, (Invitation, ()))));
 ```
 
-A delivery that no event causes, such as a witness's checkpoint, is inserted
-with `tx.deliveries().insert(None, delivery)` instead, and its channel needs no
+A delivery that no event causes is inserted with
+`tx.deliveries().insert(None, delivery)` instead, and its channel needs no
 registration.
 
 ## 3. Send it
@@ -109,7 +109,7 @@ In `Jobs::start` (`apps/auth-service/src/jobs/mod.rs`), start the channel's
 workers and its backlog count on every replica:
 
 ```rust
-jobs.deliveries(WitnessSender::new(/* … */), database);
+jobs.deliveries(BackchannelLogoutSender::new(/* … */), database);
 ```
 
 ## 5. Handle duplicates
