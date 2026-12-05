@@ -147,17 +147,16 @@ async fn an_unreachable_clickhouse_is_unreachable_to_every_request() {
         .map(drop);
     let rows = store.rows("SELECT 1").await.map(drop);
     let migrated = store.migrate(&[], None, None).await;
-    for (request, result) in [
+    let answered: Vec<_> = [
         ("insert", inserted),
         ("read", read),
         ("rows", rows),
         ("migrate", migrated),
-    ] {
-        assert!(
-            matches!(result, Err(super::StoreError::Unreachable(_))),
-            "{request}: {result:?}"
-        );
-    }
+    ]
+    .into_iter()
+    .filter(|(_, result)| !matches!(result, Err(super::StoreError::Unreachable(_))))
+    .collect();
+    assert!(answered.is_empty(), "{answered:?}");
 }
 
 /// A table at its limit drops its own rows, while another table's still queue.
