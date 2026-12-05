@@ -7,7 +7,7 @@
  */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { adminUrl, administrator, grantAdmin, openDashboard, signedUp } from './helpers';
+import { administrator, needsDashboard, openDashboard, signedUp } from './helpers';
 
 // Each test checks many pages, twice.
 test.describe.configure({ timeout: 180_000 });
@@ -86,7 +86,7 @@ test("auth's pages, signed in", async ({ browser }) => {
 });
 
 test("the dashboard's pages", async ({ browser }) => {
-  test.skip(!adminUrl || !grantAdmin, 'Set E2E_ADMIN_URL and E2E_GRANT_ADMIN.');
+  needsDashboard();
   const handle = `axe-admin-${Date.now().toString(36)}`;
   const admin = await administrator(browser, handle);
   for (const path of [
