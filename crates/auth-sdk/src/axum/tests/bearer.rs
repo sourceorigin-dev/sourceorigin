@@ -6,10 +6,7 @@ use sourceorigin_common::protocol::challenge::BearerChallenge;
 /// The status and header of a challenge vector, without its `error_description`,
 /// which the extractors do not send.
 fn expected(name: &str) -> (StatusCode, String) {
-    let case = Case::all("challenges")
-        .into_iter()
-        .find(|case| case.name.ends_with(&format!("/{name}.json")))
-        .expect("challenge vector");
+    let case = Case::named("challenges", name);
     let challenge: BearerChallenge =
         serde_json::from_value(case.input("challenge").clone()).expect("vector challenge");
     let challenge = BearerChallenge {
@@ -32,7 +29,7 @@ fn challenge(response: &Response) -> (StatusCode, String) {
 
 /// Routes behind a bearer layer for `resource`, at the vectors' clock.
 fn bearer_app(resource: Resource) -> Router {
-    let validator = issuer(&token_case("access-valid")).resource(resource);
+    let validator = issuer(&Case::named("tokens", "access-valid")).resource(resource);
     Router::new()
         .route("/me", get(|_: Authenticated| async {}))
         .route("/public", get(|| async {}))
@@ -122,7 +119,7 @@ async fn scoped_write_rejects_a_read_only_token() {
 #[tokio::test]
 async fn unavailable_keys_answer_503() {
     let server = KeyServer::start(Vec::new(), None).await;
-    let clock = token_case("access-valid").clock();
+    let clock = Case::named("tokens", "access-valid").clock();
     let issuer = Issuer::with_keys(
         metadata(),
         server.keys(&clock),
