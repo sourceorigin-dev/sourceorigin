@@ -36,7 +36,7 @@ use sourceorigin_repository::{
     CodeRedemptionError, ConsumedAuthorizationCode, DatabaseTransaction, InsertRefreshFamily,
     InsertRefreshToken, RedeemedRefreshToken, RefreshOutcome, RefreshRedemption,
     RefreshRedemptionError, RefreshSuccessor, SessionAuthentication, SessionScope,
-    StoredOidcClient, StoredSession,
+    StoredOidcClient, StoredSession, StoredUser,
 };
 use sourceorigin_telemetry::analytics::Signal;
 
@@ -251,27 +251,27 @@ impl AccessGrant<'_> {
 
 /// Client-bound claim policy shared by every grant a user approved: code
 /// exchanges, refreshes and device authorizations.
-pub(super) struct TokenGrant<'a> {
+struct TokenGrant<'a> {
     /// Client identifier bound into the token claims.
-    pub(super) client: &'a ClientId,
+    client: &'a ClientId,
     /// The client itself, or the resource, the access token is for.
-    pub(super) audience: &'a str,
+    audience: &'a str,
     /// Granted or requested scope set.
-    pub(super) scopes: &'a Scopes,
+    scopes: &'a Scopes,
     /// Client nonce echoed only in the ID token.
-    pub(super) nonce: Option<&'a str>,
+    nonce: Option<&'a str>,
     /// Session that authorized the grant: a browser's, or a device's own.
-    pub(super) session: SessionId,
+    session: SessionId,
     /// How that session had authenticated when the grant was approved.
-    pub(super) authentication: &'a SessionAuthentication,
+    authentication: &'a SessionAuthentication,
 }
 
 impl TokenGrant<'_> {
     /// Signs access and optional ID tokens with only the claims allowed by granted scopes.
-    pub(super) fn issue(
+    fn issue(
         &self,
         app: &OidcApplication,
-        user: &sourceorigin_repository::StoredUser,
+        user: &StoredUser,
         email: Option<&str>,
     ) -> Result<TokenResponse, OAuthError> {
         let Self {
@@ -492,37 +492,54 @@ impl OidcApplication {
         policy
             .allows_code(&code)
             .map_err(|refusal| refusal.reject(OAuthCode::InvalidGrant))?;
-        let client = policy.client();
-        if !client.trusted
-            && !tx
-                .oidc()
-                .consented(user.id, &client.id, &code.audience, &code.scopes)
-                .await?
-        {
-            return Err(OAuthCode::InvalidGrant.reject(CONSENT_WITHDRAWN));
-        }
-        let email = tx.oidc().primary_email(user.id).await?;
-        let scopes = Scopes::from_stored(&code.scopes)?;
-        let tokens = TokenGrant {
-            client: &client.id,
-            audience: &code.audience,
-            scopes: &scopes,
-            nonce: code.nonce.as_deref(),
-            session: session.id,
-            authentication: &code.authentication,
-        }
-        .issue(self, &user, email.as_deref())?;
         let family = InsertRefreshFamily {
             id: TokenId::new(),
             user_id: code.user_id,
             client_id: code.client_id.into(),
-            session_id: code.session_id,
+            session_id: session.id,
             authorization_code_id: Some(code.id),
             audience: code.audience,
             scopes: code.scopes,
             authentication: code.authentication,
         };
-        let (family_id, refresh) = self
+        self.issue_approved(tx, &policy, &user, family, code.nonce.as_deref(), context)
+            .await
+    }
+
+    /// Issues the tokens of the grant `family` that `user` approved, from a code
+    /// or a device authorization, inside `tx`, and commits: the client's
+    /// `policy`, share-locked in `tx`, must still have the user's consent unless
+    /// it is trusted. The ID token echoes `nonce`. The family is created when the
+    /// grant gets a refresh token ([`Self::create_refresh`]), and the grant is
+    /// recorded as issued in `context`.
+    pub(super) async fn issue_approved(
+        &self,
+        mut tx: DatabaseTransaction<'_>,
+        policy: &ClientPolicy,
+        user: &StoredUser,
+        family: InsertRefreshFamily,
+        nonce: Option<&str>,
+        context: &EventContext,
+    ) -> Result<TokenResponse, OAuthError> {
+        if !policy
+            .consented(tx.oidc(), user.id, &family.audience, &family.scopes)
+            .await?
+        {
+            return Err(OAuthCode::InvalidGrant.reject(CONSENT_WITHDRAWN));
+        }
+        let client = policy.client();
+        let email = tx.oidc().primary_email(user.id).await?;
+        let scopes = Scopes::from_stored(&family.scopes)?;
+        let tokens = TokenGrant {
+            client: &client.id,
+            audience: &family.audience,
+            scopes: &scopes,
+            nonce,
+            session: family.session_id,
+            authentication: &family.authentication,
+        }
+        .issue(self, user, email.as_deref())?;
+        let (family_id, refresh_token) = self
             .create_refresh(&mut tx, client, &scopes, family)
             .await?
             .unzip();
@@ -538,7 +555,7 @@ impl OidcApplication {
         .await?;
         tx.commit().await?;
         Ok(TokenResponse {
-            refresh_token: refresh,
+            refresh_token,
             ..tokens
         })
     }
@@ -654,7 +671,7 @@ impl OidcApplication {
     /// client has the refresh token grant and the scopes include
     /// `offline_access`. Returns the family and the encoded token, or `None`
     /// when the grant gets no refresh token.
-    pub(super) async fn create_refresh(
+    async fn create_refresh(
         &self,
         tx: &mut DatabaseTransaction<'_>,
         client: &StoredOidcClient,
@@ -959,7 +976,7 @@ const TOKEN_REQUEST: &str = "token request";
 /// Rejection of a grant whose account was disabled.
 pub(super) const ACCOUNT_DISABLED: &str = "the account is disabled";
 /// Rejection of a grant whose consent the user withdrew since they approved it.
-pub(super) const CONSENT_WITHDRAWN: &str = "the user withdrew consent for this application";
+const CONSENT_WITHDRAWN: &str = "the user withdrew consent for this application";
 /// Rejection of a grant whose session ended.
 pub(super) const SESSION_ENDED: &str = "the sign-in session behind this grant has ended";
 
