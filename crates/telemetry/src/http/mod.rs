@@ -12,7 +12,7 @@ use axum::{
     response::Response,
 };
 use opentelemetry::{
-    Context, KeyValue,
+    Context,
     trace::{SpanContext, TraceContextExt, TraceFlags, TraceState},
 };
 use opentelemetry_sdk::trace::{IdGenerator, RandomIdGenerator};
@@ -175,25 +175,16 @@ impl HttpTelemetry {
         if let Some(trace_id) = trace_id {
             span.record("trace_id", tracing::field::display(trace_id));
         }
-        let mut labels = vec![KeyValue::new("http.request.method", method)];
-        labels.extend(
-            this.listener
-                .map(|listener| KeyValue::new("sourceorigin.listener", listener)),
-        );
-        labels.extend(
-            route
-                .as_ref()
-                .map(|route| KeyValue::new("http.route", route.as_str().to_owned())),
-        );
         let mut response = next.run(request).instrument(span.clone()).await;
         let status = response.status().as_u16();
-        labels.push(KeyValue::new(
-            "http.response.status_code",
-            i64::from(status),
-        ));
-        for label in &labels {
-            span.set_attribute(label.key.clone(), label.value.clone());
+        span.set_attribute("http.request.method", method);
+        if let Some(listener) = this.listener {
+            span.set_attribute("sourceorigin.listener", listener);
         }
+        if let Some(route) = &route {
+            span.set_attribute("http.route", route.as_str().to_owned());
+        }
+        span.set_attribute("http.response.status_code", i64::from(status));
         if response.status().is_server_error() {
             span.record("otel.status_code", "ERROR");
             if let Some(value) = trace_id
