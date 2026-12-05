@@ -174,14 +174,16 @@ impl OpaqueToken {
             .and_then(|rest| rest.strip_prefix('_'))
             .and_then(|rest| rest.split_once('.'))
             .ok_or_else(|| OAuthCode::InvalidGrant.reject(malformed()))?;
-        Ok(Self {
-            id: id
-                .parse()
-                .map_err(|error| OAuthCode::InvalidGrant.reject_with(malformed(), error))?,
-            secret: Secret::parse(secret)
-                .map_err(|error| OAuthCode::InvalidGrant.reject_with(malformed(), error))?,
-            prefix,
-        })
+        let id = id
+            .parse()
+            .map_err(|error| OAuthCode::InvalidGrant.reject_with(malformed(), error))?;
+        #[expect(
+            clippy::map_err_ignore,
+            reason = "Secret::parse names a byte of the token, a secret"
+        )]
+        let secret =
+            Secret::parse(secret).map_err(|_| OAuthCode::InvalidGrant.reject(malformed()))?;
+        Ok(Self { id, secret, prefix })
     }
 
     /// Encodes the token for the client.

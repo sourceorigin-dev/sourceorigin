@@ -198,6 +198,30 @@ fn opaque_tokens_preserve_envelopes_and_reject_wrong_purpose() {
     }
 }
 
+/// A secret part base64 can't decode is the same `invalid_grant` as any malformed
+/// token, with no cause to log, since the decode error names a symbol of the secret.
+#[test]
+fn a_malformed_secret_is_rejected_without_its_decode_error() {
+    use std::error::Error;
+    let mut token = OpaqueToken::new(TokenPrefix::RefreshToken)
+        .expect("random token")
+        .encoded();
+    token.pop();
+    token.push('_');
+    let error = OpaqueToken::parse(TokenPrefix::RefreshToken, &token)
+        .err()
+        .expect("a last symbol base64 can't end on");
+    assert!(error.source().is_none());
+    assert_eq!(
+        error.public(),
+        (
+            StatusCode::BAD_REQUEST,
+            OAuthCode::InvalidGrant,
+            "refresh_token is malformed"
+        )
+    );
+}
+
 /// Checks that protocol failures retain both internal and rejected-input source
 /// chains. A rejection's description is what a browser navigating to it, as to the
 /// authorization endpoint, reads on its error page.
