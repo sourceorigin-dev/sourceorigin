@@ -53,8 +53,8 @@ crate::str_enum! {
         UnknownKey = "unknown_key",
         /// The signature does not verify.
         BadSignature = "bad_signature",
-        /// `aud` does not contain the expected value, or an ID token's `aud` names
-        /// another client too.
+        /// `aud` does not contain the expected value, or an ID or logout token's `aud`
+        /// names another client too.
         WrongAudience = "wrong_audience",
         /// `exp` has passed, beyond the leeway.
         Expired = "expired",
