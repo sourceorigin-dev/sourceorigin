@@ -36,9 +36,14 @@ export function readAcrValues(value: string): Acr | undefined {
   return value.split(/[\t\n\f\r ]+/).find((acr) => includes(ACR, acr));
 }
 
+/** @internal `value` as Rust parses an unsigned integer up to `max`: ASCII digits after an optional `+`. */
+export function readUnsigned(value: string, max: bigint): number | undefined {
+  return /^\+?[0-9]+$/.test(value) && BigInt(value) <= max ? Number(value) : undefined;
+}
+
 /** A `max_age` in seconds: a `u32`, as Rust parses it. */
 export function readMaxAge(value: string): number | undefined {
-  return /^\+?[0-9]+$/.test(value) && Number(value) <= 0xffff_ffff ? Number(value) : undefined;
+  return readUnsigned(value, 0xffff_ffffn);
 }
 
 /** A challenge's status and `WWW-Authenticate` value. */
