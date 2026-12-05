@@ -83,10 +83,10 @@ use topcoat::{
     Error, Result,
     context::{Cx, app_context, memoize},
     router::{
-        Body, BodyLimit, HeaderValue, Method, Next, OriginPolicy, Route, Router, StatusCode,
-        content::{Form, Json},
+        Body, BodyLimit, Method, Next, OriginPolicy, Route, Router, StatusCode,
+        content::{Form, Html, Json},
         error::see_other,
-        header, href, layer, parse_query_params,
+        href, layer, parse_query_params,
         request::{extensions, headers, method, uri},
         response::{IntoResponse, Response},
         route,
@@ -1276,15 +1276,7 @@ impl AdminApplication {
         .single()
         .await?
         .render(cx);
-        (
-            status,
-            [(
-                header::CONTENT_TYPE,
-                HeaderValue::from_static("text/html; charset=utf-8"),
-            )],
-            html,
-        )
-            .into_response(cx)
+        (status, Html(html)).into_response(cx)
     }
 
     /// What a page that failed with `error` answers: the redirect a [`HandOff`] makes,
