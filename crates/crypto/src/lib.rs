@@ -9,8 +9,7 @@
 #![warn(clippy::print_stdout, clippy::print_stderr)]
 
 /// Implements `Debug` for a type that holds a secret as its name followed by
-/// `(REDACTED)`, such as `Secret(REDACTED)`. Defined before the modules, so every
-/// one of them can use it.
+/// `(REDACTED)`, such as `Secret(REDACTED)`.
 macro_rules! redacted_debug {
     ($name:ident) => {
         impl ::std::fmt::Debug for $name {
