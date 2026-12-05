@@ -120,7 +120,7 @@ created with the value it mounts.
 | `analytics-writer-password` | `auth`, `web` | `sourceorigin_writer`'s password, which `migrate` sets | takes effect on the next deployment, like [the database runtime password](#the-database-runtime-password) |
 | `analytics-reader-password` | `auth` | `sourceorigin_reader`'s password, which `migrate` sets | takes effect on the next deployment, like [the database runtime password](#the-database-runtime-password): see [users and secrets](analytics.md#users-and-secrets) |
 | `key-encryption-key` | `auth` | `AUTH_KEY_ENCRYPTION_KEY`, which seals the signing keys in the database | don't: the stored signing keys would no longer open. Change it with a new secret instead, in two deployments and a `keys rewrap`, as [changing the key-encryption key](signing-keys.md#change-the-key-encryption-key) describes |
-| `token-digest-key` | `auth` | `AUTH_TOKEN_DIGEST_KEY` | ends every refresh token and login in progress under it: change it in two deployments instead, as [changing the token digest key](signing-keys.md#change-the-token-digest-key) describes |
+| `token-digest-key` | `auth` | `AUTH_TOKEN_DIGEST_KEY` | ends every refresh token, device sign-in and login in progress under it: change it in two deployments instead, as [changing the token digest key](signing-keys.md#change-the-token-digest-key) describes |
 | `audit-key` | `auth`, in previews | the seed that signs a preview's audit checkpoints | makes the preview's earlier checkpoints fail verification |
 | `no-provider-secret` | `auth` | the placeholder mounted for a sign-in provider that's off | nothing: auth never reads it |
 

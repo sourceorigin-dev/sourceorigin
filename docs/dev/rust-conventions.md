@@ -87,8 +87,8 @@ Keep implementations simple. Follow neighbouring modules and share repeated logi
   links, under paths naming their version, which the admin dashboard serves
   with its own, and the document sourceorigin.dev's pages share. It depends only on
   `sourceorigin-common` (with `admin`, `events` and `server`), `chrono`, `serde`, `serde_json`,
-  `serde_urlencoded`, `tracing`, `url` and Topcoat's `view`, so it compiles beside the
-  database crate.
+  `serde_urlencoded`, `tracing`, `url` and Topcoat's `view`, so it compiles
+  beside the database crate.
 
 Application code uses `Secret`, `Digest`, `Pkce`, `Rs256Key`, `SigningKeySet`,
 `KeyEncryptionKey`, `NoteKey` and `ScramVerifier` instead of calling
@@ -437,9 +437,9 @@ it built there. The workspace warns on `unsafe` (`unsafe_code`), which fails the
 ## Documentation and tests
 
 Give every item a concise, useful doc comment, private items included, a
-component's parameters too: it says what goes in and what comes out or happens,
-including errors, panics and the locks it takes
-(`missing_docs_in_private_items` enforces it).
+component's parameters too: it says what goes in and what comes out or happens
+(`missing_docs_in_private_items` enforces it). Explain
+security reasoning, protocol quirks, ordering and locking where they are not obvious.
 Keep documentation current. Tests should cover meaningful logic and boundaries;
 avoid repeated smoke tests. Run checks relevant to changed code while iterating,
 then the required workspace checks before handing over an integration change.
