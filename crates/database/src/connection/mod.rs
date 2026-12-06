@@ -1,6 +1,7 @@
 //! Validated `PostgreSQL` transport, bounded pools and explicit maintenance.
 
 use crate::{DatabaseConnectionError, DatabaseError, DatabaseTransaction, LockKey};
+use percent_encoding::percent_decode_str;
 use secrecy::{ExposeSecret, SecretString};
 use sourceorigin_crypto::ScramVerifier;
 use sqlx::{
@@ -131,9 +132,12 @@ impl DatabaseConfig {
         {
             return Err(DatabaseConnectionError::AmbiguousTransport);
         }
-        if socket_path.as_ref().is_some_and(|path| {
-            host != SOCKET_HOST || !path.starts_with('/') || path.contains('\0')
-        }) {
+        let socket_host = percent_decode_str(host).next() == Some(b'/');
+        if socket_host
+            || socket_path.as_ref().is_some_and(|path| {
+                host != SOCKET_HOST || !path.starts_with('/') || path.contains('\0')
+            })
+        {
             return Err(DatabaseConnectionError::InvalidSocket);
         }
         let plaintext = ssl_mode.as_deref() == Some(PLAINTEXT_SSL_MODE);

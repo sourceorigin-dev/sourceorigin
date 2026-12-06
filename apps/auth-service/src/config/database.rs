@@ -23,6 +23,7 @@ sourceorigin_common::variables! {
     /// private network. For a local Unix socket, use `localhost` as the host and
     /// the socket's absolute directory as the `host` parameter, such as
     /// `postgres://USER:PASSWORD@localhost/sourceorigin?host=/run/postgresql&sslmode=disable`.
+    /// A socket path as the URL's host, percent-encoded or not, is refused.
     /// Required.
     const DATABASE_URL = "AUTH_DATABASE_URL";
     /// Where to read the database password, through `env://NAME` or
