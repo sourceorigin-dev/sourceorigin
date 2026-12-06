@@ -1,7 +1,8 @@
-//! Name validation, typed ceremony payloads and the account states a passkey
-//! is accepted for.
+//! Name validation, typed ceremony payloads, the account states a passkey
+//! is accepted for, and a relying party that cannot be built.
 
 use super::*;
+use crate::security::ApiError;
 
 /// Names count Unicode characters and reject blank/control input. A name from a
 /// request is trimmed; one read back from stored ceremony state keeps its text.
@@ -95,4 +96,22 @@ fn only_an_undo_accepts_a_disabled_accounts_passkey() {
         undoes(AccountStatus::Deleting),
         Err(PasskeyError::AccountInactive)
     ));
+}
+
+/// A relying party `WebAuthn` refuses to build, as for an IP origin with no
+/// domain, is a server fault: a 500 that records no sign-in failure, not the
+/// 400 that blames the passkey.
+#[test]
+fn a_relying_party_that_cannot_be_built_is_a_server_error() {
+    let origin: Origin = "https://127.0.0.1".parse().expect("origin");
+    let related = Url::parse("https://notes.example").expect("related origin");
+    let Err(error) = PasskeyApplication::relying_party(&origin, &related) else {
+        panic!("WebAuthn refuses an origin without a domain");
+    };
+    assert!(matches!(error, PasskeyError::RelyingParty(_)));
+    assert_eq!(error.sign_in_failure(), None);
+    assert_eq!(
+        ApiError::from(error).into_response().status(),
+        StatusCode::INTERNAL_SERVER_ERROR
+    );
 }
