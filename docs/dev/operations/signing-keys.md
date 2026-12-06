@@ -82,8 +82,10 @@ someone else's hands, follow
 ## Replace a key that doesn't open
 
 A `next` key signs only once its private key opens and matches its public key,
-which the promotion checks. Otherwise the active key keeps signing, and every
-rotation attempt logs the failure.
+which the promotion checks. Otherwise the active key keeps signing, and each
+replica logs the key every minute as it reloads its key set: one error line,
+`leaving out a signing key that cannot be opened; revoke it`, with the key's ID, its state
+and why it fails.
 
 1. Find the key in `auth-service keys list`, and the failure in auth's logs.
 2. Revoke it with `auth-service keys revoke <id> --reason "…"`, so rotation can publish
