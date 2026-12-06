@@ -187,8 +187,9 @@ label:
 | **Undo the recovery**, the recovery's undo page | `RecoveryStarted`, `Recovered`, and `AccountSecured` when support kept a passkey | a passkey from before the recovery can still undo it |
 | **See the alerts**, the dashboard's Alerts tab | `AlertRaised` | auth serves a dashboard |
 
-`auth-service account <user> notifications list` and `show` name it too, as `action`
-(`undo_recovery`, `see_alerts`), whether or not it can still be done.
+With `--json`, `auth-service account <user> notifications list` and `show` name
+it too, as `action` (`undo_recovery`, `see_alerts`), whether or not it can still
+be done. Without it, `show` prints the action's label after `Offers`.
 [The delivery queue](delivery-queue.md#email) describes how it is sent.
 
 ## Email preferences
