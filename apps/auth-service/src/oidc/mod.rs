@@ -22,7 +22,7 @@ mod token;
 use crate::config::{OidcConfig, TokenDigestKeys};
 use crate::keys::SigningKeys;
 use crate::routes;
-use crate::security::{CacheClass, Cached};
+use crate::security::{CacheClass, Cached, PresentedSecret};
 pub(crate) use authorize::AuthorizationStep;
 pub(crate) use authorize::{
     AuthorizationDecision, AuthorizationView, RecoveryQuestion, TransactionQuery,
@@ -177,12 +177,8 @@ impl OpaqueToken {
         let id = id
             .parse()
             .map_err(|error| OAuthCode::InvalidGrant.reject_with(malformed(), error))?;
-        #[expect(
-            clippy::map_err_ignore,
-            reason = "Secret::parse names a byte of the token, a secret"
-        )]
         let secret =
-            Secret::parse(secret).map_err(|_| OAuthCode::InvalidGrant.reject(malformed()))?;
+            Secret::parse(secret).or_reject(|| OAuthCode::InvalidGrant.reject(malformed()))?;
         Ok(Self { id, secret, prefix })
     }
 
@@ -620,11 +616,11 @@ impl OidcApplication {
         }
         let bytes = base64::engine::general_purpose::STANDARD
             .decode(encoded)
-            .map_err(|error| {
-                OAuthCode::InvalidClient.reject_with(
-                    format!("{} credentials are not valid base64", AuthScheme::Basic),
-                    error,
-                )
+            .or_reject(|| {
+                OAuthCode::InvalidClient.reject(format!(
+                    "{} credentials are not valid base64",
+                    AuthScheme::Basic
+                ))
             })?;
         let decoded = String::from_utf8(bytes).map_err(|error| {
             OAuthCode::InvalidClient.reject_with(
