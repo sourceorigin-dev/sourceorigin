@@ -198,6 +198,58 @@ fn opaque_tokens_preserve_envelopes_and_reject_wrong_purpose() {
     }
 }
 
+/// A secret part base64 can't decode is the same `invalid_grant` as any malformed
+/// token, with no cause to log, since the decode error names a symbol of the secret.
+/// A malformed ID part, which holds no secret, keeps its cause.
+#[test]
+fn a_malformed_secret_is_rejected_without_its_decode_error() {
+    use std::error::Error;
+    let mut token = OpaqueToken::new(TokenPrefix::RefreshToken)
+        .expect("random token")
+        .encoded();
+    token.pop();
+    token.push('_');
+    let error = OpaqueToken::parse(TokenPrefix::RefreshToken, &token)
+        .err()
+        .expect("a last symbol base64 can't end on");
+    assert!(error.source().is_none());
+    assert_eq!(
+        error.public(),
+        (
+            StatusCode::BAD_REQUEST,
+            OAuthCode::InvalidGrant,
+            "refresh_token is malformed"
+        )
+    );
+    let id = format!(
+        "{}_x.{}",
+        TokenPrefix::RefreshToken,
+        Secret::generate().expect("random secret").encoded()
+    );
+    let error = OpaqueToken::parse(TokenPrefix::RefreshToken, &id)
+        .err()
+        .expect("an ID that doesn't parse");
+    assert!(error.source().is_some());
+}
+
+/// Basic credentials base64 can't decode are the same `invalid_client`, with no
+/// cause to log, since the decode error names a symbol of the client's secret.
+#[test]
+fn malformed_basic_credentials_are_rejected_without_their_decode_error() {
+    use std::error::Error;
+    let error = OidcApplication::basic_credentials(&HeaderValue::from_static("Basic Zm9vOmJhch=="))
+        .expect_err("a last symbol base64 can't end on");
+    assert!(error.source().is_none());
+    assert_eq!(
+        error.public(),
+        (
+            StatusCode::BAD_REQUEST,
+            OAuthCode::InvalidClient,
+            "Basic credentials are not valid base64"
+        )
+    );
+}
+
 /// Checks that protocol failures retain both internal and rejected-input source
 /// chains. A rejection's description is what a browser navigating to it, as to the
 /// authorization endpoint, reads on its error page.

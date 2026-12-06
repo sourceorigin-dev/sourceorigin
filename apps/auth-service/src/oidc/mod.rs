@@ -22,7 +22,7 @@ mod token;
 use crate::config::{OidcConfig, TokenDigestKeys};
 use crate::keys::SigningKeys;
 use crate::routes;
-use crate::security::{CacheClass, Cached};
+use crate::security::{CacheClass, Cached, PresentedSecret};
 pub(crate) use authorize::AuthorizationStep;
 pub(crate) use authorize::{
     AuthorizationDecision, AuthorizationView, RecoveryQuestion, TransactionQuery,
@@ -44,7 +44,6 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{get, post},
 };
-use base64::Engine;
 use serde::Serialize;
 use sourceorigin_common::{
     TokenId,
@@ -174,14 +173,12 @@ impl OpaqueToken {
             .and_then(|rest| rest.strip_prefix('_'))
             .and_then(|rest| rest.split_once('.'))
             .ok_or_else(|| OAuthCode::InvalidGrant.reject(malformed()))?;
-        Ok(Self {
-            id: id
-                .parse()
-                .map_err(|error| OAuthCode::InvalidGrant.reject_with(malformed(), error))?,
-            secret: Secret::parse(secret)
-                .map_err(|error| OAuthCode::InvalidGrant.reject_with(malformed(), error))?,
-            prefix,
-        })
+        let id = id
+            .parse()
+            .map_err(|error| OAuthCode::InvalidGrant.reject_with(malformed(), error))?;
+        let secret =
+            PresentedSecret(secret).secret(|| OAuthCode::InvalidGrant.reject(malformed()))?;
+        Ok(Self { id, secret, prefix })
     }
 
     /// Encodes the token for the client.
@@ -616,14 +613,12 @@ impl OidcApplication {
                 AuthScheme::Basic
             )));
         }
-        let bytes = base64::engine::general_purpose::STANDARD
-            .decode(encoded)
-            .map_err(|error| {
-                OAuthCode::InvalidClient.reject_with(
-                    format!("{} credentials are not valid base64", AuthScheme::Basic),
-                    error,
-                )
-            })?;
+        let bytes = PresentedSecret(encoded).base64(|| {
+            OAuthCode::InvalidClient.reject(format!(
+                "{} credentials are not valid base64",
+                AuthScheme::Basic
+            ))
+        })?;
         let decoded = String::from_utf8(bytes).map_err(|error| {
             OAuthCode::InvalidClient.reject_with(
                 format!("{} credentials are not UTF-8", AuthScheme::Basic),

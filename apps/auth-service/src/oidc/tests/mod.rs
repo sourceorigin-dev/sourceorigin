@@ -12,6 +12,7 @@ use axum::{
     http::{Method, Request, StatusCode},
     response::Response,
 };
+use base64::Engine;
 use chrono::Utc;
 use serde_json::{Value, json};
 use sourceorigin_common::{
