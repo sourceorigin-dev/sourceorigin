@@ -221,8 +221,7 @@ impl PasskeyApplication {
                         .await
                         .into());
                 }
-                Self::webauthn(&self.origin, Some(origin))
-                    .map_err(PasskeyError::from)?
+                Self::relying_party(&self.origin, origin)?
                     .finish_passkey_authentication(&input.credential, &started.state)
             }
             None => self

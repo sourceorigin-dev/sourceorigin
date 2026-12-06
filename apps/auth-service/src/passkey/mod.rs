@@ -137,6 +137,16 @@ impl PasskeyApplication {
         builder.build()
     }
 
+    /// A request's verifier for auth's RP ID at `origin` that also accepts
+    /// assertions signed for `related`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PasskeyError::RelyingParty`] if `WebAuthn` refuses `origin`.
+    fn relying_party(origin: &Origin, related: &Url) -> Result<Webauthn, PasskeyError> {
+        Self::webauthn(origin, Some(related)).map_err(PasskeyError::RelyingParty)
+    }
+
     /// Returns the passkey ceremonies. Listing, renaming and removing passkeys are
     /// shared settings, which [`AccountService`] serves.
     pub(crate) fn routes(self) -> Router {
