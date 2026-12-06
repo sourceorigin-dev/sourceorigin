@@ -66,6 +66,10 @@ pub(crate) enum PasskeyError {
     /// `WebAuthn` rejected the challenge, credential or authenticator options.
     #[error("WebAuthn operation rejected")]
     Webauthn(#[source] WebauthnError),
+    /// The relying party for a related origin could not be built from auth's
+    /// configured origin: a server fault, not the person's passkey.
+    #[error("could not build the WebAuthn relying party")]
+    RelyingParty(#[source] WebauthnError),
     /// A discoverable credential returned an invalid account handle.
     #[error("invalid discoverable account handle")]
     InvalidUserHandle(#[source] InvalidValue),
@@ -204,6 +208,7 @@ impl From<PasskeyError> for ApiError {
             | PasskeyError::StoredCredential(_)
             | PasskeyError::StoredCeremony(_)
             | PasskeyError::Serialization(_)
+            | PasskeyError::RelyingParty(_)
             | PasskeyError::CookieHeader(_)
             | PasskeyError::Crypto(_)) => Self::internal(error),
         }
@@ -248,6 +253,7 @@ impl PasskeyError {
             | Self::StoredCredential(_)
             | Self::StoredCeremony(_)
             | Self::Serialization(_)
+            | Self::RelyingParty(_)
             | Self::CookieHeader(_)
             | Self::Database(_)
             | Self::Session(_)
