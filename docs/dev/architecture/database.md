@@ -107,9 +107,15 @@ Important invariants:
 - A deleted client stays as a disabled tombstone (a check constraint keeps it
   disabled), so its ID, which tokens carry as `aud`, is never reused. Deleting it
   revokes its refresh families and removes its secrets and consents in the same
-  statement. It first ends the sessions of the devices that signed in to it with
-  a code, after locking its families and before the client, since a device
-  collecting its tokens locks its session, then share-locks the client. A suspended client is likewise always disabled. Registering a client
+  statement, then ends the sessions of the devices that signed in to it with a
+  code, once the tombstone hides it from their logout tokens. It locks those
+  devices' accounts first, in ID order, then its families, then the client: a
+  device's refresh and sign-out take its account before its session and family,
+  so holding the account keeps either from holding the session the deletion
+  ends. RP-initiated logout locks the account before it ends a device's session
+  for the same reason, and purging an account locks the device accounts of all
+  its clients before their families. A suspended client is likewise always
+  disabled. Registering a client
   for an account locks the account first, then counts its live clients and
   those it registered that day, deleted ones included, so concurrent
   registrations cannot exceed the quota, and tombstones stay bounded. Purging

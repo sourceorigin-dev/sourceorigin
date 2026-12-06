@@ -434,10 +434,13 @@ impl<'a, 't> ClientRegistry<'a, 't> {
     /// Fails if the client does not exist or was already deleted, or the database
     /// fails.
     pub(crate) async fn delete(&mut self, id: &ClientId) -> Result<(), ClientRegistryError> {
+        let devices = self.lock_for_deletion(std::slice::from_ref(id)).await?;
+        self.locked(id).await?;
         self.tx
-            .tokens()
-            .lock_client_families(std::slice::from_ref(id))
-            .await?;
+            .oidc()
+            .delete_client(id)
+            .await
+            .map_err(ClientRegistryError::lookup(id))?;
         let client = EventContext {
             actor: Actor::Client {
                 client_id: id.clone(),
@@ -448,17 +451,28 @@ impl<'a, 't> ClientRegistry<'a, 't> {
         let reason = RevocationReason::RelyingPartyLogout {
             client_id: id.clone(),
         };
-        (self.tx.revoke_device_sessions(&client, id, None, &reason)).await?;
-        self.locked(id).await?;
-        self.tx
-            .oidc()
-            .delete_client(id)
-            .await
-            .map_err(ClientRegistryError::lookup(id))?;
+        for user in devices {
+            (self.tx.revoke_device_sessions(&client, id, user, &reason)).await?;
+        }
         self.record(DomainEvent::Client(ClientEvent::Deleted {
             client_id: id.clone(),
         }))
         .await
+    }
+
+    /// Locks what deleting `clients` changes before the clients themselves: the
+    /// accounts signed in to them on a device, in ID order, then the clients'
+    /// refresh families. Returns the accounts.
+    ///
+    /// # Errors
+    /// Fails if the database fails.
+    pub(crate) async fn lock_for_deletion(
+        &mut self,
+        clients: &[ClientId],
+    ) -> Result<Vec<UserId>, ClientRegistryError> {
+        let devices = self.tx.sessions().lock_device_accounts(clients).await?;
+        self.tx.tokens().lock_client_families(clients).await?;
+        Ok(devices)
     }
 
     /// Makes `secret` the locked confidential client `id`'s secret without an end,

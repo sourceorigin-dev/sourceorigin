@@ -237,6 +237,7 @@ impl OidcApplication {
         }) = &request.hint
         {
             let mut tx = self.database.begin().await?;
+            tx.users().find_by_id_for_update(*user).await?;
             if tx.sessions().is_inline_for(*session, client).await? {
                 tx.revoke_sessions(
                     &context.client(client),

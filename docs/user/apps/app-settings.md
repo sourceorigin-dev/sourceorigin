@@ -72,9 +72,9 @@ users who consented aren't asked again.
 The console goes back to **Your apps** and says **The app was deleted.** The app
 stops working at once: its refresh tokens are revoked, its secrets and the
 consents users gave it are removed, and the devices users
-[signed in to it with a code](device-sign-in.md) are signed out. Its name and URIs are erased, so users'
-security histories show it only as an app. Deleting it frees its place among
-your 10 apps.
+[signed in to it with a code](device-sign-in.md) are signed out. Its name and
+URIs are erased, so users' security histories show it only as an app. Deleting
+it frees its place among your 10 apps.
 
 ## Check that it works
 

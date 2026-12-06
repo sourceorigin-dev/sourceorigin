@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT u.id AS \"id: UserId\"\n                FROM users u\n                WHERE u.id IN (\n                    SELECT s.user_id FROM sessions s\n                    WHERE s.client_id = ANY($1)\n                    AND s.revoked_at IS NULL\n                    AND s.expires_at > now()\n                )\n                ORDER BY u.id\n                FOR NO KEY UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: UserId",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "fc95b426cecf6a8897c4ebb47e93ded957f026ee4effac88b49edef710a57dbe"
+}

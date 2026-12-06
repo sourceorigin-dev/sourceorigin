@@ -522,11 +522,17 @@ async fn a_device_signs_out_with_its_app() {
 
 /// Deleting an app signs out the devices that signed in to it, as removing it
 /// from an account does. The account's history says its device signed out, by
-/// the app, so it never names whoever deleted it.
+/// the app, so it never names whoever deleted it, and the deleted app is sent no
+/// logout token.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn a_device_signs_out_when_its_app_is_deleted() {
-    let flow = device_flow(false).await;
+    let mut flow = device_flow(false).await;
+    let uri = "https://deleted-device-app.example/backchannel-logout";
+    flow.client.backchannel_logout_uri = Some(uri.parse().expect("logout URI"));
+    crate::tests::replace(&flow.app.database, &flow.client)
+        .await
+        .expect("register the logout URI");
     flow.signed_in_device().await;
     let devices = flow.device_sessions().await;
     assert_eq!(devices.len(), 1);
@@ -555,6 +561,11 @@ async fn a_device_signs_out_when_its_app_is_deleted() {
         .find(|stored| stored.event.known() == Some(&signed_out))
         .expect("recorded");
     assert_eq!(stored.actor.known(), Some(&Actor::Client { client_id }));
+    let queued = (flow.app.database.deliveries()).payloads(uri).await;
+    assert!(
+        queued.expect("deliveries").is_empty(),
+        "a logout was queued"
+    );
 }
 
 /// Reporting a device's approval as not the owner's withdraws the consent it

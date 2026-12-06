@@ -2,8 +2,10 @@
 //! without deadlocking.
 use super::*;
 use crate::tests::{refresh_grant, sign_out};
+use crate::{account::Subject, sessions::SessionsError};
+use chrono::Utc;
 use sourceorigin_common::{
-    TokenId,
+    SessionId, TokenId,
     events::{Actor, ClientEvent},
 };
 use sourceorigin_repository::{RefreshRedemption, RefreshRedemptionError};
@@ -46,6 +48,22 @@ impl Granting {
             family,
         )
         .await
+    }
+
+    /// Signs a device in to the client from the account's session, as approving a
+    /// code does, and issues it the refresh grant `family`. Returns the device's
+    /// session and its first refresh token's ID and digest.
+    async fn device(&self, family: TokenId) -> (SessionId, TokenId, Vec<u8>) {
+        let ends = Utc::now() + chrono::Duration::hours(1);
+        let device = (self.database.sessions())
+            .insert_for_device(SessionId::new(), self.user.session_id, &self.client, ends)
+            .await
+            .expect("insert")
+            .expect("device session");
+        let user = self.user.user_id;
+        let (token, digest) =
+            refresh_grant(&self.database, user, device.id, &self.client, family).await;
+        (device.id, token, digest)
     }
 
     /// Deletes the client as an operator, in a task of its own.
@@ -253,6 +271,75 @@ async fn deletion_skips_families_granted_while_it_waits() {
                 RefreshRedemption::Rotate
             )
             .await,
+        Err(RefreshRedemptionError::Invalid)
+    ));
+}
+
+/// A deletion locks the accounts of the client's devices before its families, as
+/// a device's sign-out does, so the two never deadlock. Here a transaction holds
+/// the device's family while the deletion, then the owner signing the device out
+/// from their devices, queue for it: the sign-out finds the device signed out.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn deletion_and_a_devices_sign_out_never_deadlock() {
+    let granting = Granting::new().await;
+    let family = TokenId::new();
+    let (device, _, _) = granting.device(family).await;
+    let owner = Subject::from(granting.user.owner(&granting.database).await);
+
+    let mut holder = granting.database.begin().await.expect("transaction");
+    holder
+        .tokens()
+        .lock_family(family)
+        .await
+        .expect("hold the device's family");
+    let deletion = granting.delete();
+    holder.until_blocked(1).await;
+    let service = AccountService::new(granting.database.clone());
+    let sign_out = tokio::spawn(async move { service.revoke_session(&owner, device).await });
+    holder.until_blocked(2).await;
+    holder.commit().await.expect("commit");
+    deletion.await.expect("task").expect("deletion");
+    assert!(matches!(
+        sign_out.await.expect("task"),
+        Err(AccountError::Session(SessionsError::NotFound))
+    ));
+}
+
+/// A deletion locks the accounts of the client's devices before its families, as
+/// a device's refresh does, so the two never deadlock. Here a transaction holds
+/// the device's family while the deletion, then the refresh, queue for it: the
+/// refresh finds its grant revoked.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn deletion_and_a_devices_refresh_never_deadlock() {
+    let granting = Granting::new().await;
+    let family = TokenId::new();
+    let (_, token, digest) = granting.device(family).await;
+
+    let mut holder = granting.database.begin().await.expect("transaction");
+    holder
+        .tokens()
+        .lock_family(family)
+        .await
+        .expect("hold the device's family");
+    let deletion = granting.delete();
+    holder.until_blocked(1).await;
+    let refresh = tokio::spawn({
+        let (database, client) = (granting.database.clone(), granting.client.clone());
+        async move {
+            let mut tx = database.begin().await.expect("transaction");
+            (tx.tokens())
+                .redeem_refresh(token, &[digest], client.as_str(), RefreshRedemption::Rotate)
+                .await
+                .map(drop)
+        }
+    });
+    holder.until_blocked(2).await;
+    holder.commit().await.expect("commit");
+    deletion.await.expect("task").expect("deletion");
+    assert!(matches!(
+        refresh.await.expect("task"),
         Err(RefreshRedemptionError::Invalid)
     ));
 }

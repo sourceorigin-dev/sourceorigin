@@ -644,7 +644,7 @@ impl EventRow<'_> {
                 "the browser signed in to another account".to_owned()
             }
             RevocationReason::RelyingPartyLogout { client_id } => {
-                format!("{client_id} asked to sign the user out")
+                format!("{client_id} ended the session")
             }
             RevocationReason::CredentialRemoved => "a passkey was removed".to_owned(),
             RevocationReason::IdentityUnlinked => "a social sign-in was unlinked".to_owned(),

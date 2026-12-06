@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT s.id AS \"id: SessionId\", s.user_id AS \"user_id: UserId\",\n            s.authentication_methods AS \"authentication_methods: JsonArray<AuthenticationMethod>\",\n            s.authenticated_at, s.expires_at, s.last_seen_at, s.revoked_at,\n            s.passkey_confirmed_at, s.user_agent_family AS \"user_agent_family: UserAgentFamily\",\n            s.last_seen_ip AS \"last_seen_ip: IpAddr\", s.client_id AS \"client_id: ClientId\" FROM sessions s\n                WHERE s.client_id = $1\n                AND ($2::uuid IS NULL OR s.user_id = $2)\n                AND s.revoked_at IS NULL\n                AND s.expires_at > now()\n                ORDER BY s.id",
+  "query": "SELECT s.id AS \"id: SessionId\", s.user_id AS \"user_id: UserId\",\n            s.authentication_methods AS \"authentication_methods: JsonArray<AuthenticationMethod>\",\n            s.authenticated_at, s.expires_at, s.last_seen_at, s.revoked_at,\n            s.passkey_confirmed_at, s.user_agent_family AS \"user_agent_family: UserAgentFamily\",\n            s.last_seen_ip AS \"last_seen_ip: IpAddr\", s.client_id AS \"client_id: ClientId\" FROM sessions s\n                WHERE s.client_id = $1\n                AND s.user_id = $2\n                AND s.revoked_at IS NULL\n                AND s.expires_at > now()\n                ORDER BY s.id",
   "describe": {
     "columns": [
       {
@@ -79,5 +79,5 @@
       true
     ]
   },
-  "hash": "10973a965c1f240657343f9677330b66a2e507df9a681e70b774deb5e8080b0f"
+  "hash": "007e68b5578d0c7686dc784f9bace22571ec424f9c1755e8b887198f6141551c"
 }

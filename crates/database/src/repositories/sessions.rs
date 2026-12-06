@@ -589,8 +589,8 @@ impl SessionRepository<'_> {
         )
     }
 
-    /// Lists the unrevoked, unexpired sessions of the devices that signed in to `client`
-    /// with a code, of `user_id` alone if given, in ID order.
+    /// Lists `user_id`'s unrevoked, unexpired sessions of the devices that signed in to
+    /// `client` with a code, in ID order.
     ///
     /// # Errors
     ///
@@ -598,7 +598,7 @@ impl SessionRepository<'_> {
     pub(crate) async fn list_active_devices(
         &mut self,
         client: &ClientId,
-        user_id: Option<UserId>,
+        user_id: UserId,
     ) -> Result<Vec<StoredSession>, DatabaseError> {
         run!(
             self,
@@ -607,12 +607,43 @@ impl SessionRepository<'_> {
                 "SELECT",
                 "FROM sessions s
                 WHERE s.client_id = $1
-                AND ($2::uuid IS NULL OR s.user_id = $2)
+                AND s.user_id = $2
                 AND s.revoked_at IS NULL
                 AND s.expires_at > now()
                 ORDER BY s.id",
                 client.as_str(),
-                user_id.map(UserId::as_uuid),
+                user_id.as_uuid(),
+            )
+        )
+    }
+
+    /// Locks, in ID order, the accounts with an unrevoked, unexpired session of a device
+    /// that signed in to one of `clients` with a code, and returns them.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DatabaseError`] if the query fails.
+    pub async fn lock_device_accounts(
+        &mut self,
+        clients: &[ClientId],
+    ) -> Result<Vec<UserId>, DatabaseError> {
+        self.executor.require_transaction()?;
+        let clients: Vec<&str> = clients.iter().map(ClientId::as_str).collect();
+        run!(
+            self,
+            fetch_all,
+            sqlx::query_scalar!(
+                r#"SELECT u.id AS "id: UserId"
+                FROM users u
+                WHERE u.id IN (
+                    SELECT s.user_id FROM sessions s
+                    WHERE s.client_id = ANY($1)
+                    AND s.revoked_at IS NULL
+                    AND s.expires_at > now()
+                )
+                ORDER BY u.id
+                FOR NO KEY UPDATE"#,
+                &clients as &[&str],
             )
         )
     }
@@ -907,10 +938,9 @@ impl DatabaseTransaction<'_> {
         Ok(revoked)
     }
 
-    /// Signs out the devices that signed in to `client` with a code, of `user_id` alone if
-    /// given: ends each one's session with [`Self::revoke_sessions`], caused as `context` says,
-    /// for `reason`. A device's session is its client's alone, so removing the client's access
-    /// or the client itself leaves it nothing to sign in with. Returns the revoked sessions.
+    /// Ends `user_id`'s sessions of the devices that signed in to `client` with a code, with
+    /// [`Self::revoke_sessions`], caused as `context` says, for `reason`. The caller holds the
+    /// account's lock.
     ///
     /// # Errors
     ///
@@ -919,17 +949,14 @@ impl DatabaseTransaction<'_> {
         &mut self,
         context: &EventContext,
         client: &ClientId,
-        user_id: Option<UserId>,
+        user_id: UserId,
         reason: &RevocationReason,
-    ) -> Result<Vec<SessionId>, DatabaseError> {
-        let mut revoked = Vec::new();
+    ) -> Result<(), DatabaseError> {
         for device in self.sessions().list_active_devices(client, user_id).await? {
             let scope = SessionScope::One(device.id);
-            revoked.extend(
-                self.revoke_sessions(context, device.user_id, scope, reason)
-                    .await?,
-            );
+            self.revoke_sessions(context, user_id, scope, reason)
+                .await?;
         }
-        Ok(revoked)
+        Ok(())
     }
 }
