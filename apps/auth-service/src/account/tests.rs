@@ -811,8 +811,8 @@ impl Confirming {
 }
 
 /// Every operation that needs the owner's recent confirmation checks it itself,
-/// not only through its route's early check: called directly from a session that
-/// never confirmed one, each answers `step_up_required` and changes nothing.
+/// whatever its caller checked: called directly from a session that never
+/// confirmed one, each answers `step_up_required` and changes nothing.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn every_confirmed_operation_checks_the_owner_itself() {

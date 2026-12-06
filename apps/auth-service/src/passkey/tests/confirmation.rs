@@ -222,6 +222,33 @@ async fn ceremonies_require_browser_binding_and_confirmation_belongs_to_one_sess
     );
 }
 
+/// Adding a passkey asks an unconfirmed session to confirm before anything else,
+/// so the browser confirms first: even a body the route refuses from a confirmed
+/// session answers `step_up_required`.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn enrolling_asks_for_confirmation_first() {
+    let mut fixture = Fixture::new().await;
+    let confirmed = fixture.login().await;
+    let social = fixture.social_sign_in().await.cookie;
+    let enroll = async |cookie: &str| {
+        let unreadable = json!({"passkey_kind": 7});
+        fixture
+            .request(
+                routes::passkey::ENROLL_START,
+                Method::POST,
+                cookie,
+                unreadable,
+            )
+            .await
+    };
+    assert_eq!(
+        enroll(&confirmed).await.status(),
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    security::tests::assert_step_up_required(enroll(&social).await).await;
+}
+
 /// A passkey proof of a handoff to the admin dashboard counts for that handoff
 /// only: its ceremony is bound to the browser and session that started it, is
 /// used once, and leaves the session's own confirmation as it was. A ceremony

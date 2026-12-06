@@ -104,6 +104,17 @@ the passkey ceremonies at `/account/passkeys/confirm/*` and
 3. Call it from the script with the `x-sourceorigin-csrf: 1` header, as
    `Passkeys.#post` in `apps/auth-service/assets/passkey.js` does.
 
+A route whose change needs a recent passkey confirmation extracts `Confirmed`
+first, before its path and its body, as `PasskeyApplication::start_enrollment`
+does. It then answers `step_up_required` before any other error, so the script
+confirms the session and sends the same request again. Checked later, a mistake
+in the request is answered first, and the person is asked to confirm only after
+correcting it. The operation checks the confirmation again under the account
+lock, with `lock_confirmed`.
+
+A JSON API over the account operations must keep this order, whatever identifies
+its caller: the confirmation first, then the path and the body.
+
 ## 4. Add it to the settings page
 
 The owner's settings page calls the same method: its `AccountPage::apply` passes
