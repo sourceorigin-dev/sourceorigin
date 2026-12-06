@@ -127,8 +127,8 @@ impl SessionItem {
 /// must be able to act at once.
 impl AccountService {
     /// Lists the account's active sessions, most recently active first, each with
-    /// the dashboard sessions resting on it. On the owner's routes, the extractor
-    /// has just recorded the owner's own activity.
+    /// the dashboard sessions resting on it. Finding the owner from their cookie
+    /// has just recorded their own activity.
     pub(crate) async fn sessions(&self, viewer: &Viewer) -> Result<Vec<SessionItem>, AccountError> {
         viewer.authorize(&self.database).await?;
         let user = viewer.user();

@@ -6,7 +6,7 @@ use crate::{
     account::AccountService,
     admin::{AdminError, DashboardSignIn, InviteExpiry, Operator, Reason},
     config::TokenLink,
-    emails::EmailApplication,
+    emails::Emails,
     invitations::InvitationLinks,
 };
 use chrono::Utc;
@@ -48,7 +48,7 @@ impl AdminService {
             if !self.mails {
                 return Err(AdminError::InvitationNeedsEmail);
             }
-            EmailApplication::sendable(email).map_err(AdminError::InvitationUnsendable)?;
+            Emails::sendable(email).map_err(AdminError::InvitationUnsendable)?;
         }
         let id = TokenId::new();
         let token = links.token(id);

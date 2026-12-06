@@ -4,7 +4,7 @@
 use crate::{
     AuthConfig, ClientRegistry, ClientRegistryError, KeyEncryptionKeys, KeyStore, Operator, Reason,
     SigningKeys,
-    account::{AccountService, Owner},
+    account::{AccountError, AccountService, Owner},
     clients::{ClientSettings, NewClient},
     config::{
         AuditConfig, EmailConfig, FederationConfig, LinkKeys, OidcConfig, PasskeyConfig,
@@ -14,16 +14,17 @@ use crate::{
     recovery::RecoveryLinks,
     resources::{ResourceEdit, ResourceRegistry, ResourceRegistryError},
     routes,
-    security::{BrowserCookie, Credential, RequestContext, Session},
+    security::{ApiError, BrowserCookie, Credential, RequestContext, Session},
 };
 use axum::{
     Extension, Router,
     body::{Body, to_bytes},
     extract::ConnectInfo,
     http::{HeaderMap, Method, Request, StatusCode, header},
-    response::Response,
+    response::{IntoResponse, Response},
 };
 use chrono::{Duration, Utc};
+use serde::Serialize;
 use serde_json::Value;
 use sourceorigin_common::{
     AuthenticationMethod, ClientId, EmailId, PasskeyId, Provider, ResourceId, SessionId, TokenId,
@@ -317,40 +318,12 @@ impl Browser {
         method: Method,
         path: &str,
     ) -> (StatusCode, Value) {
-        self.send(router, method, path, None).await
-    }
-
-    /// Like [`Self::call`], sending `body`, if any, as JSON.
-    pub(crate) async fn send(
-        &self,
-        router: &Router,
-        method: Method,
-        path: &str,
-        body: Option<Value>,
-    ) -> (StatusCode, Value) {
-        let response = self
-            .send_from(router, RequestContext::TEST, method, path, body)
-            .await;
-        reply(response).await
-    }
-
-    /// Like [`Self::send`], with `context` attached instead, such as a client
-    /// address of a test's own, and returns the whole response.
-    pub(crate) async fn send_from(
-        &self,
-        router: &Router,
-        context: RequestContext,
-        method: Method,
-        path: &str,
-        body: Option<Value>,
-    ) -> Response {
         let request = self
             .request(method, path)
-            .extension(context)
-            .header(header::CONTENT_TYPE, "application/json")
-            .body(body.map_or_else(Body::empty, |body| Body::from(body.to_string())))
+            .extension(RequestContext::TEST)
+            .body(Body::empty())
             .expect("request");
-        Self::dispatch(router, request).await
+        reply(Self::dispatch(router, request).await).await
     }
 
     /// Navigates to `path` on the whole service as this browser, and returns the
@@ -509,6 +482,17 @@ pub(crate) async fn reply(response: Response) -> (StatusCode, Value) {
         status,
         serde_json::from_slice(&body(response).await).unwrap_or(Value::Null),
     )
+}
+
+/// An account operation's `result`, as JSON, or the status and JSON body of the
+/// answer that refuses it, as a page or route would send it.
+pub(crate) async fn answer<T: Serialize>(
+    result: Result<T, AccountError>,
+) -> Result<Value, (StatusCode, Value)> {
+    match result {
+        Ok(value) => Ok(serde_json::to_value(value).expect("JSON")),
+        Err(error) => Err(reply(ApiError::from(error).into_response()).await),
+    }
 }
 
 /// A passkey of `user_id`'s account whose credential no ceremony can use, for the

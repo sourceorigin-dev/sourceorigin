@@ -28,7 +28,7 @@ fn paths_match_only_their_page_routes() {
         ("/oidc/logout", Some("/logout")),
         ("/settings/", None),
         ("/", None),
-        ("/account/passkeys", None),
+        ("/account/passkeys/confirm/start", None),
         ("/unknown", None),
         ("", None),
         ("/settings?tab=1", None),

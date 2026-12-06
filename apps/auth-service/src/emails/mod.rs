@@ -10,14 +10,12 @@
 //! derived from the address's ID with [`VerificationKeys`], once here to store its
 //! digest, and again by the email sender. See `docs/dev/architecture/delivery-queue.md`.
 use crate::{
-    account::{AccountError, AccountService, Authorized, ConfirmedOwner, Owner, Subject, Viewer},
+    account::{AccountError, AccountService, Authorized, Owner, Subject, Viewer},
     config::{EmailConfig, LinkKeys},
-    routes,
-    security::{ApiError, RequestContext},
+    security::RequestContext,
 };
-use axum::{Json, Router, extract::State, http::StatusCode, routing::post};
 use chrono::{Duration, Utc};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use sourceorigin_common::{
     EmailId, ErrorChain, Personal, Provider, UserId,
     email::NormalizedEmail,
@@ -25,7 +23,7 @@ use sourceorigin_common::{
 };
 use sourceorigin_crypto::{Digest, Secret};
 use sourceorigin_repository::{
-    Database, DatabaseError, DatabaseTransaction, InsertUnverifiedEmail, InsertVerifiedEmail,
+    DatabaseError, DatabaseTransaction, InsertUnverifiedEmail, InsertVerifiedEmail,
     PendingFederation, StoredEmail,
 };
 use std::{net::IpAddr, time::Duration as StdDuration};
@@ -75,15 +73,6 @@ impl VerificationKeys {
     }
 }
 
-/// The account's addresses and their verification.
-#[derive(Clone)]
-pub(crate) struct EmailApplication {
-    /// Addresses, sessions and events.
-    database: Database,
-    /// Whether email is sent, and the verification key.
-    config: EmailConfig,
-}
-
 /// An address as the account sees it.
 #[derive(Serialize)]
 pub(crate) struct EmailView {
@@ -109,20 +98,6 @@ impl From<StoredEmail> for EmailView {
     }
 }
 
-/// The body of [`routes::emails::LIST`] mutations.
-#[derive(Deserialize)]
-struct AddEmail {
-    /// The address to add.
-    email: String,
-}
-
-/// The body of [`routes::emails::VERIFY`].
-#[derive(Deserialize)]
-struct VerifyEmail {
-    /// The token from the verification link.
-    token: String,
-}
-
 /// The answer to a verification.
 #[derive(Serialize)]
 pub(crate) struct Verified {
@@ -130,61 +105,6 @@ pub(crate) struct Verified {
     pub(crate) address: String,
     /// Whether it became the primary address, being the account's first.
     pub(crate) primary: bool,
-}
-
-impl EmailApplication {
-    /// Manages addresses in `database`, sending email as `config` says.
-    pub(crate) fn new(database: Database, config: &EmailConfig) -> Self {
-        Self {
-            database,
-            config: config.clone(),
-        }
-    }
-
-    /// Returns the routes that add and verify addresses, with this application as
-    /// state. Only the owner can add a channel that receives the account's email;
-    /// listing, changing the primary address and removing are shared settings,
-    /// which [`AccountService`] serves.
-    pub(crate) fn routes(self) -> Router {
-        Router::new()
-            .route(routes::emails::LIST, post(Self::add))
-            .route(routes::emails::VERIFY, post(Self::verify))
-            .with_state(self)
-    }
-
-    /// Adds an unverified address to the owner's account, and queues its
-    /// verification email.
-    async fn add(
-        State(app): State<Self>,
-        owner: ConfirmedOwner,
-        Json(body): Json<AddEmail>,
-    ) -> Result<(StatusCode, Json<EmailView>), ApiError> {
-        let added = AccountService::new(app.database.clone())
-            .add_email(&owner, &app.config, &body.email)
-            .await?;
-        Ok((StatusCode::CREATED, Json(added)))
-    }
-
-    /// Verifies the address whose link holds the body's token, whether this
-    /// browser is signed out or signed in to the account the address joins.
-    async fn verify(
-        State(app): State<Self>,
-        context: RequestContext,
-        owner: Option<Owner>,
-        Json(body): Json<VerifyEmail>,
-    ) -> Result<Json<Verified>, ApiError> {
-        let verified = AccountService::new(app.database.clone())
-            .verify_email(&body.token, owner.as_ref(), context)
-            .await?;
-        Ok(Json(verified))
-    }
-
-    /// Checks that the sender can send to `address`, which is stricter than
-    /// [`NormalizedEmail::parse`]: a link mailed to an address it can't send to
-    /// would never arrive.
-    pub(crate) fn sendable(address: &NormalizedEmail) -> Result<(), lettre::address::AddressError> {
-        address.as_str().parse::<lettre::Address>().map(drop)
-    }
 }
 
 /// Account `user_id`'s addresses in `tx`, changed as `context`'s. Every
@@ -197,6 +117,15 @@ pub(crate) struct Emails<'a, 'tx> {
     context: &'a EventContext,
     /// The account whose addresses they are.
     user_id: UserId,
+}
+
+impl Emails<'_, '_> {
+    /// Checks that the sender can send to `address`, which is stricter than
+    /// [`NormalizedEmail::parse`]: a link mailed to an address it can't send to
+    /// would never arrive.
+    pub(crate) fn sendable(address: &NormalizedEmail) -> Result<(), lettre::address::AddressError> {
+        address.as_str().parse::<lettre::Address>().map(drop)
+    }
 }
 
 impl<'a, 'tx> Emails<'a, 'tx> {
@@ -384,7 +313,7 @@ impl<'a, 'tx> Emails<'a, 'tx> {
         if config.smtp.is_none() {
             return Err(EmailError::Disabled);
         }
-        EmailApplication::sendable(address).map_err(EmailError::Unsendable)?;
+        Emails::sendable(address).map_err(EmailError::Unsendable)?;
         self.limit(client_ip, address).await?;
         let id = EmailId::new();
         let digest = config.verification_keys.token(id).digest();
@@ -621,14 +550,6 @@ impl AccountService {
             .delete(id)
             .await?;
         subject.commit(tx).await
-    }
-}
-
-/// Supplies the shared database boundary to browser-session extractors.
-impl axum::extract::FromRef<EmailApplication> for Database {
-    /// Shares persistence with the session extractors.
-    fn from_ref(application: &EmailApplication) -> Self {
-        application.database.clone()
     }
 }
 

@@ -33,10 +33,6 @@ pub(crate) mod passkey {
     pub(crate) const ENROLL_START: &str = "/account/passkeys/enroll/start";
     /// Finishes adding another passkey.
     pub(crate) const ENROLL_FINISH: &str = "/account/passkeys/enroll/finish";
-    /// Lists the account's passkeys.
-    pub(crate) const LIST: &str = "/account/passkeys";
-    /// Renames or removes one passkey.
-    pub(crate) const ITEM: &str = "/account/passkeys/{id}";
     /// The passkey proof the admin dashboard's handoff page posts, which counts
     /// for that handoff only: the passkey script starts it at
     /// [`ADMIN_PROOF_START`].
@@ -45,26 +41,10 @@ pub(crate) mod passkey {
     pub(crate) const ADMIN_PROOF_START: &str = "/admin/proof/start";
 }
 
-/// Social sign-in and linked identities.
+/// Social sign-in.
 pub(crate) mod federation {
     /// Receives the provider's redirect back.
     pub(crate) const CALLBACK: &str = "/login/{provider}/callback";
-    /// Lists the account's linked identities.
-    pub(crate) const IDENTITIES: &str = "/account/social-identities";
-    /// Unlinks one provider.
-    pub(crate) const IDENTITY: &str = "/account/social-identities/{provider}";
-}
-
-/// The account's email addresses.
-pub(crate) mod emails {
-    /// Lists the account's addresses, or adds one.
-    pub(crate) const LIST: &str = "/account/emails";
-    /// Verifies an address with the token of its verification link.
-    pub(crate) const VERIFY: &str = "/account/emails/verify";
-    /// Makes a verified address the primary one.
-    pub(crate) const PRIMARY: &str = "/account/emails/{id}/primary";
-    /// Removes an address.
-    pub(crate) const ITEM: &str = "/account/emails/{id}";
 }
 
 /// Account recoveries: their link's page, and undoing one.
@@ -73,8 +53,6 @@ pub(crate) mod recovery {
     pub(crate) const START: &str = "/recovery/start";
     /// Finishes enrolling it, which uses the link and signs the browser in.
     pub(crate) const FINISH: &str = "/recovery/finish";
-    /// Describes the account's recovery that can still be undone.
-    pub(crate) const STATUS: &str = "/account/recovery";
     /// Starts undoing it with any passkey but its own; needs no session.
     pub(crate) const UNDO_START: &str = "/account/recovery/undo/start";
     /// Finishes the undo, and signs the browser in with that passkey unless the
@@ -89,8 +67,6 @@ pub(crate) mod pictures {
     /// A picture, by the ID of its upload. No file extension, so the edge, which
     /// caches static files by extension, keeps no copy past its removal.
     pub(crate) const IMAGE: &str = "/pictures/{id}";
-    /// The account's own picture: viewing, setting and removing it.
-    pub(crate) const OWN: &str = "/account/picture";
 
     /// The path of the picture `id`. IDs need no escaping in a path segment.
     pub(crate) fn of(id: PictureId) -> String {
@@ -101,61 +77,6 @@ pub(crate) mod pictures {
     pub(crate) fn url(origin: &Origin, id: PictureId) -> String {
         origin.join(&of(id))
     }
-}
-
-/// The account's security history.
-pub(crate) mod history {
-    /// Pages through the account's history, newest first.
-    pub(crate) const LIST: &str = "/account/history";
-    /// Reports one entry as not the user's, ending their other sessions.
-    pub(crate) const REPORT: &str = "/account/history/{event_id}/report";
-}
-
-/// The account's inbox. Listing and reading, its notifications and email
-/// preferences, are shared settings operations; marking read or unread, and
-/// changing a preference, the owner's alone.
-pub(crate) mod notifications {
-    /// Lists the account's notifications, newest first.
-    pub(crate) const LIST: &str = "/account/notifications";
-    /// How many are unread.
-    pub(crate) const UNREAD: &str = "/account/notifications/unread";
-    /// Marks every one read.
-    pub(crate) const READ_ALL: &str = "/account/notifications/read";
-    /// One notification.
-    pub(crate) const ITEM: &str = "/account/notifications/{id}";
-    /// Marks one read.
-    pub(crate) const READ: &str = "/account/notifications/{id}/read";
-    /// Marks one unread.
-    pub(crate) const MARK_UNREAD: &str = "/account/notifications/{id}/unread";
-    /// Whether each category's notifications are emailed: read as a shared
-    /// operation, changed by the owner alone.
-    pub(crate) const PREFERENCES: &str = "/account/notifications/preferences";
-}
-
-/// The account's sessions, one per signed-in browser.
-pub(crate) mod sessions {
-    /// Lists the account's active sessions, most recently active first.
-    pub(crate) const LIST: &str = "/account/sessions";
-    /// The browsers the account knows.
-    pub(crate) const DEVICES: &str = "/account/devices";
-    /// Signs one other session out.
-    pub(crate) const ITEM: &str = "/account/sessions/{id}";
-    /// Signs every other session out.
-    pub(crate) const REVOKE_OTHERS: &str = "/account/sessions/revoke-others";
-}
-
-/// The apps that keep access to the account.
-pub(crate) mod apps {
-    /// Lists the apps that keep access to the account.
-    pub(crate) const LIST: &str = "/account/apps";
-    /// Removes one app's access.
-    pub(crate) const ITEM: &str = "/account/apps/{client_id}";
-}
-
-/// The account's profile, which relying parties receive.
-pub(crate) mod profile {
-    /// Changes the display name.
-    pub(crate) const ITEM: &str = "/account/profile";
 }
 
 /// The audit chain's signed checkpoints, public so anyone can keep copies.
@@ -399,5 +320,6 @@ pub(crate) mod page {
     }
 }
 
-/// Prefix shared by the account JSON APIs.
+/// Prefix of the account's JSON routes: the passkey ceremonies its pages' script
+/// runs.
 pub(crate) const ACCOUNT_PREFIX: &str = "/account/";

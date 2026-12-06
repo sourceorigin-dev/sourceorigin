@@ -2,15 +2,8 @@
 //! not theirs. Any administrator may also read the history, which
 //! [`AccountService`] serves; only the owner can report an entry.
 use crate::account::{AccountError, AccountService, Owner, Viewer};
-use crate::routes;
-use crate::security::ApiError;
-use axum::{
-    Json, Router,
-    extract::{Path, State},
-    routing::post,
-};
 use chrono::{DateTime, Utc};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use sourceorigin_common::{
     ClientId, EventId, Personal, UserId,
     events::{
@@ -33,20 +26,6 @@ const PAGE_SIZE: u16 = 50;
 /// Batches of [`PAGE_SIZE`] events one page reads at most, visible or not, so a
 /// long run of hidden events cannot hold a request.
 const MAX_BATCHES: usize = 10;
-
-/// The account's security history and its reports.
-#[derive(Clone)]
-pub(crate) struct HistoryApplication {
-    /// Events, sessions, refresh families and client names.
-    database: Database,
-}
-
-/// The query of [`routes::history::LIST`].
-#[derive(Deserialize)]
-pub(crate) struct HistoryQuery {
-    /// The previous page's [`HistoryPage::next`], to continue with older entries.
-    pub(crate) before: Option<EventId>,
-}
 
 /// One page of the account's history, newest first.
 #[derive(Serialize)]
@@ -94,13 +73,6 @@ pub(crate) struct ClientView {
     pub(crate) id: ClientId,
     /// The name its consent screen shows; `None` if it is not registered.
     pub(crate) name: Option<String>,
-}
-
-/// The answer to a report.
-#[derive(Serialize)]
-struct Report {
-    /// What the user should still do to undo the entry. It needs a passkey confirmation.
-    follow_up: Option<FollowUp>,
 }
 
 impl<E> HistoryItem<E> {
@@ -256,34 +228,6 @@ impl AccountService {
             .administrators()
             .contains(viewer.user())
             .await?)
-    }
-}
-
-impl HistoryApplication {
-    /// Serves the history from `database`.
-    pub(crate) const fn new(database: Database) -> Self {
-        Self { database }
-    }
-
-    /// Returns the report endpoint with this application as state. Only the owner
-    /// can say an entry was not theirs.
-    pub(crate) fn routes(self) -> Router {
-        Router::new()
-            .route(routes::history::REPORT, post(Self::report))
-            .with_state(self)
-    }
-
-    /// Reports an entry the owner's account caused as not theirs, and returns the
-    /// action that undoes it, if any.
-    async fn report(
-        State(app): State<Self>,
-        owner: Owner,
-        Path(event_id): Path<EventId>,
-    ) -> Result<Json<Report>, ApiError> {
-        let follow_up = AccountService::new(app.database.clone())
-            .report(&owner, event_id)
-            .await?;
-        Ok(Json(Report { follow_up }))
     }
 }
 
@@ -447,14 +391,6 @@ impl AccountService {
             entries,
             next: filter.before,
         })
-    }
-}
-
-/// Supplies the shared database boundary to browser-session extractors.
-impl axum::extract::FromRef<HistoryApplication> for Database {
-    /// Shares persistence with the session extractors.
-    fn from_ref(application: &HistoryApplication) -> Self {
-        application.database.clone()
     }
 }
 

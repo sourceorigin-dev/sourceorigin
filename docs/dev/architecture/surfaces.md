@@ -6,7 +6,7 @@ built yet are marked *(planned)*.
 
 | Host | Serves | Used by |
 | --- | --- | --- |
-| `auth.sourceorigin.dev` | OIDC/OAuth endpoints, ceremony pages, account settings, the developer console and the JSON APIs; security center *(planned)* | every application and user |
+| `auth.sourceorigin.dev` | OIDC/OAuth endpoints, ceremony pages, account settings and the developer console; security center *(planned)* | every application and user |
 | `sourceorigin.dev` | Its own web server: the homepage and SourceOrigin's policies, and a redirect to auth.sourceorigin.dev that keeps every other path; public profiles *(planned)* | visitors, old links and bookmarks |
 | `admin.sourceorigin.dev` | The admin dashboard, which auth serves on a listener of its own | administrators |
 
@@ -22,9 +22,11 @@ the other pages under `/settings`, and redirects its root there, and the develop
 accounts register their own OIDC clients, at `/developers`. The admin dashboard is the same
 executable too, on another listener and host (see admin.sourceorigin.dev below).
 
-The account API is routes in the same executable. It is small next to the pages
-that use it, and keeping it there keeps one binary, one database owner and one
-policy layer per listener. Auth keeps its state in PostgreSQL, so it runs
+The pages' scripts call a few JSON routes under `/account/`, in the same
+executable: the passkey ceremonies that confirm a session, add a passkey and
+undo a recovery. Every other change is a page's: a form, or opening a
+notification, which marks it read. Keeping them there keeps
+one binary, one database owner and one policy layer per listener. Auth keeps its state in PostgreSQL, so it runs
 as several replicas (see [running several replicas](../operations/replicas.md)). Every page it
 serves, sign-in, consent, logout, account recovery, the settings and the
 developer console, is server-rendered in the executable, with plain forms, and
@@ -248,8 +250,8 @@ Administrators change other users' settings with the owner's own operations,
 never by signing in as them. Each setting an administrator may share with the
 owner is an `AccountService` operation: a change takes a `Subject`, the account and
 who acts on it, and a read a `Viewer`, the account and who reads it. The owner's
-settings pages and `/account` routes run them as the owner of the session cookie,
-the only way to act as an owner. The `auth-service account <user> …`
+settings pages run them as the owner of the session cookie, the only way to act as
+an owner. The `auth-service account <user> …`
 command runs them as the operator at the terminal, and the dashboard's display
 name, sign-in methods, profile picture, email addresses, connected apps,
 security history and notifications pages call them in-process as an
@@ -373,19 +375,17 @@ changed in a dialog the popover API opens with no script; the picture's is a
 `multipart/form-data` form. There the picture script shows the chosen image under
 a circle, as apps show it, to drag and zoom; the form sends the square under the
 circle in the image's upright pixels (`crop_x`, `crop_y`, `crop_size`), and
-without the script auth keeps the centred square. `PUT /account/picture` sets it
-too, taking the square as `?x=…&y=…&size=…`. Administrators
+without the script auth keeps the centred square. Administrators
 may view and remove it, with a reason, such as one that impersonates someone,
 but never set one; their Profile tab links the dashboard's own pages for the
 name and the handle.
 
 - **One upload at a time.** Each replica has one turn to take an upload and
   decode it (`DecodeTurn`), which an upload takes before auth reads any of it:
-  the account API's extractor before the body, the Profile tab before the form's
-  first field, a social signup's import before the fetch. Nothing waits for the
-  turn. While another upload holds it, the API answers `503` with
-  `Retry-After: 5`, the Profile tab says "Another picture is being processed.
-  Try again in a moment.", and a signup goes without its picture. A replica so
+  the Profile tab before the form's first field, a social signup's import before
+  the fetch. Nothing waits for the turn. While another upload holds it, the
+  Profile tab answers `503` and says "Another picture is being processed. Try
+  again in a moment.", and a signup goes without its picture. A replica so
   holds at most one upload of 10 MiB, and about 400 MiB to decode it.
 - **Only auth's own image.** Auth decodes an upload of at most 10 MiB, a PNG, JPEG
   or GIF recognized by its content. It refuses one
@@ -424,8 +424,9 @@ name and the handle.
 ## Contracts
 
 Third-party applications integrate only through open standards: OIDC, OAuth and
-their registration, discovery and token RFCs. The account API is first-party; it
-changes together with auth's pages in this repository.
+their registration, discovery and token RFCs. The JSON routes under `/account/`
+are first-party: only auth's own pages call them, and they change together in
+this repository.
 
 ## Recovering auth
 

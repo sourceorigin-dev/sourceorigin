@@ -3,10 +3,10 @@
 
 use super::*;
 use crate::{
-    account::AccountApplication,
-    tests::{Browser, Replicas},
+    routes,
+    tests::{Browser, Replicas, answer},
 };
-use axum::http::{Method, StatusCode};
+use axum::http::StatusCode;
 use serde_json::Value;
 use sourceorigin_common::{
     UserId,
@@ -14,24 +14,24 @@ use sourceorigin_common::{
         AccountEvent, Actor, DomainEvent, EventContext, NotificationPreferenceEvent, RequestOrigin,
         SessionEvent,
     },
+    notifications::EmailCategory,
 };
+use sourceorigin_repository::Database;
 
-/// The inbox routes, shared and the owner's, over the test database.
+/// The inbox operations over the test database.
 struct Harness {
-    /// Routes under test.
-    router: Router,
+    /// The operations under test.
+    service: AccountService,
     /// The scenario database.
     database: Database,
 }
 
 impl Harness {
-    /// Builds the inbox routes over a migrated test database.
+    /// Builds the inbox operations over a migrated test database.
     async fn new() -> Self {
         let database = Replicas::database().await;
         Self {
-            router: NotificationApplication::new(database.clone())
-                .routes()
-                .merge(AccountApplication::new(database.clone()).routes()),
+            service: AccountService::new(database.clone()),
             database,
         }
     }
@@ -57,39 +57,70 @@ impl Harness {
         tx.commit().await.expect("commit");
     }
 
-    /// `account`'s inbox, through the API.
+    /// `account`'s owner, as their settings find them.
+    async fn owner(&self, account: &Browser) -> Owner {
+        account.owner(&self.database).await
+    }
+
+    /// `account`'s owner, as their settings read their inbox.
+    async fn viewer(&self, account: &Browser) -> Viewer {
+        Viewer::from(&self.owner(account).await)
+    }
+
+    /// `account`'s inbox, in JSON.
     async fn inbox(&self, account: &Browser) -> Value {
-        let (status, page) = account
-            .call(&self.router, Method::GET, routes::notifications::LIST)
-            .await;
-        assert_eq!(status, StatusCode::OK, "{page}");
-        page
+        let viewer = self.viewer(account).await;
+        let page = answer(self.service.notifications(&viewer, None).await).await;
+        page.expect("inbox")
     }
 
-    /// How many of `account`'s notifications are unread, through the API.
+    /// How many of `account`'s notifications are unread.
     async fn unread(&self, account: &Browser) -> u64 {
-        let (status, unread) = account
-            .call(&self.router, Method::GET, routes::notifications::UNREAD)
-            .await;
-        assert_eq!(status, StatusCode::OK, "{unread}");
-        unread["unread"].as_u64().expect("count")
+        let viewer = self.viewer(account).await;
+        let unread = self.service.unread_notifications(&viewer).await;
+        unread.expect("unread count")
     }
 
-    /// Calls `template`'s route for the notification `id` as `account`.
-    async fn on(
+    /// `account`'s notification `id`, in JSON, or the status of why it was not
+    /// shown.
+    async fn view(&self, account: &Browser, id: NotificationId) -> Result<Value, StatusCode> {
+        let viewer = self.viewer(account).await;
+        let shown = answer(self.service.notification(&viewer, id).await).await;
+        shown.map_err(|(status, _)| status)
+    }
+
+    /// Marks `account`'s notification `id` read or unread as its owner, or says
+    /// the status of why it was refused.
+    async fn mark(
         &self,
         account: &Browser,
-        method: Method,
-        template: &str,
-        id: &str,
-    ) -> (StatusCode, Value) {
-        let path = template.replace("{id}", id);
-        account.call(&self.router, method, &path).await
+        id: NotificationId,
+        read: bool,
+    ) -> Result<(), StatusCode> {
+        let owner = self.owner(account).await;
+        let marked = answer(self.service.mark_notification(&owner, id, read).await).await;
+        marked.map(drop).map_err(|(status, _)| status)
+    }
+
+    /// Marks every notification of `account`'s read, as its owner.
+    async fn read_all(&self, account: &Browser) {
+        let owner = self.owner(account).await;
+        let read = self.service.read_all_notifications(&owner).await;
+        read.expect("read all");
     }
 }
 
+/// The ID of the notification `item`, a notification in JSON.
+fn id_of(item: &Value) -> NotificationId {
+    item["id"]
+        .as_str()
+        .expect("id")
+        .parse()
+        .expect("notification ID")
+}
+
 /// An event that tells its owner lands in their inbox, unread, with what it
-/// says and the event it came from. Reading it through the API marks nothing;
+/// says and the event it came from. Reading it marks nothing;
 /// the owner marks it read and unread, one at a time or all at once.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
@@ -109,33 +140,17 @@ async fn owners_read_and_mark_their_notifications() {
     );
     assert!(notifications[0]["event_id"].is_string());
     assert!(notifications[0]["read_at"].is_null());
-    let id = notifications[0]["id"].as_str().expect("id");
+    let id = id_of(&notifications[0]);
 
-    let (status, shown) = harness
-        .on(&alice, Method::GET, routes::notifications::ITEM, id)
-        .await;
-    assert_eq!(status, StatusCode::OK, "{shown}");
+    let shown = harness.view(&alice, id).await.expect("shown");
     assert_eq!(shown["history"]["kind"], "account.enabled");
     assert_eq!(harness.unread(&alice).await, 2, "reading marks nothing");
 
-    let (status, _) = harness
-        .on(&alice, Method::POST, routes::notifications::READ, id)
-        .await;
-    assert_eq!(status, StatusCode::NO_CONTENT);
+    harness.mark(&alice, id, true).await.expect("read");
     assert_eq!(harness.unread(&alice).await, 1);
-    let (status, _) = harness
-        .on(&alice, Method::POST, routes::notifications::MARK_UNREAD, id)
-        .await;
-    assert_eq!(status, StatusCode::NO_CONTENT);
+    harness.mark(&alice, id, false).await.expect("unread");
     assert_eq!(harness.unread(&alice).await, 2);
-    let (status, _) = alice
-        .call(
-            &harness.router,
-            Method::POST,
-            routes::notifications::READ_ALL,
-        )
-        .await;
-    assert_eq!(status, StatusCode::NO_CONTENT);
+    harness.read_all(&alice).await;
     assert_eq!(harness.unread(&alice).await, 0);
 }
 
@@ -149,28 +164,21 @@ async fn notifications_stay_their_owners() {
     let mallory = Browser::new_account(&harness.database).await;
     harness.enable(&alice).await;
     let inbox = harness.inbox(&alice).await;
-    let id = inbox["notifications"][0]["id"].as_str().expect("id");
+    let id = id_of(&inbox["notifications"][0]);
 
     assert_eq!(
         harness.inbox(&mallory).await["notifications"],
         serde_json::json!([])
     );
-    for (method, template) in [
-        (Method::GET, routes::notifications::ITEM),
-        (Method::POST, routes::notifications::READ),
-        (Method::POST, routes::notifications::MARK_UNREAD),
-    ] {
-        let (status, _) = harness.on(&mallory, method, template, id).await;
-        assert_eq!(status, StatusCode::NOT_FOUND, "{template}");
+    assert_eq!(harness.view(&mallory, id).await, Err(StatusCode::NOT_FOUND));
+    for read in [true, false] {
+        assert_eq!(
+            harness.mark(&mallory, id, read).await,
+            Err(StatusCode::NOT_FOUND),
+            "marking it read: {read}"
+        );
     }
-    let (status, _) = mallory
-        .call(
-            &harness.router,
-            Method::POST,
-            routes::notifications::READ_ALL,
-        )
-        .await;
-    assert_eq!(status, StatusCode::NO_CONTENT);
+    harness.read_all(&mallory).await;
     assert_eq!(harness.unread(&alice).await, 1);
 }
 
@@ -189,23 +197,15 @@ async fn notifications_outlive_their_event() {
         .await
         .expect("insert")
         .expect("the account exists");
-    let (status, shown) = harness
-        .on(
-            &alice,
-            Method::GET,
-            routes::notifications::ITEM,
-            &id.to_string(),
-        )
-        .await;
-    assert_eq!(status, StatusCode::OK, "{shown}");
+    let shown = harness.view(&alice, id).await.expect("shown");
     assert_eq!(shown["body"], "It is no longer scheduled for deletion.");
     assert!(shown["history"].is_null());
 }
 
-/// The owner turns a category's email off and on through the API, each change
-/// recorded once, and anyone who may read the inbox reads the preferences. An
-/// unsubscribe link works only for its own account, and turns the email off as
-/// the owner, without a session.
+/// The owner turns a category's email off and on, each change recorded once,
+/// and anyone who may read the inbox reads the preferences. An unsubscribe link
+/// works only for its own account, and turns the email off as the owner,
+/// without a session.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn owners_choose_which_notifications_are_emailed() {
@@ -213,10 +213,9 @@ async fn owners_choose_which_notifications_are_emailed() {
     let alice = Browser::new_account(&harness.database).await;
     let bob = Browser::new_account(&harness.database).await;
     let preferences = async |account: &Browser| {
-        let path = routes::notifications::PREFERENCES;
-        let (status, preferences) = account.call(&harness.router, Method::GET, path).await;
-        assert_eq!(status, StatusCode::OK, "{preferences}");
-        preferences
+        let viewer = harness.viewer(account).await;
+        let preferences = harness.service.notification_preferences(&viewer).await;
+        answer(preferences).await.expect("preferences")
     };
     let announcements = |email| serde_json::json!([{"category": "announcements", "email": email}]);
     assert_eq!(
@@ -224,17 +223,17 @@ async fn owners_choose_which_notifications_are_emailed() {
         announcements(true),
         "on by default"
     );
+    let owner = harness.owner(&alice).await;
     for email in [false, false, true] {
-        let preference = serde_json::json!({"category": "announcements", "email": email});
-        let (status, _) = alice
-            .send(
-                &harness.router,
-                Method::PUT,
-                routes::notifications::PREFERENCES,
-                Some(preference),
-            )
-            .await;
-        assert_eq!(status, StatusCode::NO_CONTENT);
+        let preference = NotificationPreference {
+            category: EmailCategory::Announcements,
+            email,
+        };
+        harness
+            .service
+            .set_notification_preference(&owner, preference)
+            .await
+            .expect("preference");
     }
     let changes = async |user: UserId| -> Vec<(bool, Actor)> {
         harness
@@ -335,10 +334,8 @@ async fn the_sign_out_link_works_once_within_seven_days() {
             .expect("sign out")
     );
     for browser in [&alice, &other] {
-        let (status, _) = browser
-            .call(&harness.router, Method::GET, routes::notifications::UNREAD)
-            .await;
-        assert_eq!(status, StatusCode::UNAUTHORIZED, "every session ended");
+        let owner = service.owner(context, &browser.headers()).await;
+        assert!(owner.expect("lookup").is_none(), "every session ended");
     }
     assert_eq!(
         harness

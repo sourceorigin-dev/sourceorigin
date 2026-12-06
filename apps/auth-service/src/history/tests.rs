@@ -2,11 +2,8 @@
 //! continue, and what a report changes.
 
 use super::*;
-use crate::{
-    account::AccountApplication,
-    tests::{Browser, Replicas},
-};
-use axum::http::{Method, StatusCode};
+use crate::tests::{Browser, Replicas, answer};
+use axum::http::StatusCode;
 use serde_json::{Value, json};
 use sourceorigin_common::{
     PasskeyId, TokenId,
@@ -15,22 +12,20 @@ use sourceorigin_common::{
 };
 use sourceorigin_repository::{RefreshRedemption, RefreshRedemptionError};
 
-/// The history routes over the test database.
+/// The history operations over the test database.
 struct Harness {
-    /// Routes under test.
-    router: Router,
+    /// The operations under test.
+    service: AccountService,
     /// The scenario database.
     database: Database,
 }
 
 impl Harness {
-    /// Builds the history routes over a migrated test database.
+    /// Builds the history operations over a migrated test database.
     async fn new() -> Self {
         let database = Replicas::database().await;
         Self {
-            router: HistoryApplication::new(database.clone())
-                .routes()
-                .merge(AccountApplication::new(database.clone()).routes()),
+            service: AccountService::new(database.clone()),
             database,
         }
     }
@@ -61,21 +56,23 @@ impl Harness {
             .id
     }
 
-    /// Reads `account`'s history page that continues `before`.
+    /// Reads `account`'s history page that continues `before`, as its settings
+    /// page does, in JSON.
     async fn page(&self, account: &Browser, before: Option<&Value>) -> Value {
-        let path = match before.and_then(Value::as_str) {
-            Some(before) => format!("{}?before={before}", routes::history::LIST),
-            None => routes::history::LIST.to_owned(),
-        };
-        let (status, page) = account.call(&self.router, Method::GET, &path).await;
-        assert_eq!(status, StatusCode::OK, "{page}");
-        page
+        let before = before
+            .and_then(Value::as_str)
+            .map(|id| id.parse().expect("cursor"));
+        let viewer = Viewer::from(&account.owner(&self.database).await);
+        let page = answer(self.service.history(&viewer, before).await).await;
+        page.expect("page")
     }
 
-    /// Reports `event_id` as `account`'s browser.
-    async fn report(&self, account: &Browser, event_id: EventId) -> (StatusCode, Value) {
-        let path = routes::history::REPORT.replace("{event_id}", &event_id.to_string());
-        account.call(&self.router, Method::POST, &path).await
+    /// Reports `event_id` as `account`'s owner: what undoes it, in JSON, or the
+    /// status of why it was refused.
+    async fn report(&self, account: &Browser, event_id: EventId) -> Result<Value, StatusCode> {
+        let owner = account.owner(&self.database).await;
+        let report = answer(self.service.report(&owner, event_id).await).await;
+        report.map_err(|(status, _)| status)
     }
 
     /// Issues a refresh grant to a new client from `account`'s session, and returns
@@ -241,8 +238,8 @@ async fn events_a_newer_release_wrote_are_hidden() {
     assert_eq!(page["entries"].as_array().expect("entries").len(), 1);
     assert_eq!(page["entries"][0]["kind"], "session.signed_in");
     assert_eq!(
-        harness.report(&alice, unknown).await.0,
-        StatusCode::NOT_FOUND
+        harness.report(&alice, unknown).await,
+        Err(StatusCode::NOT_FOUND)
     );
 }
 
@@ -306,20 +303,18 @@ async fn reporting_ends_other_sessions_and_every_grant() {
     let added = harness.latest(&alice).await;
 
     assert_eq!(
-        harness.report(&bob, added).await.0,
-        StatusCode::NOT_FOUND,
+        harness.report(&bob, added).await,
+        Err(StatusCode::NOT_FOUND),
         "another account's entry"
     );
     assert_eq!(
-        harness.report(&alice, system).await.0,
-        StatusCode::BAD_REQUEST,
+        harness.report(&alice, system).await,
+        Err(StatusCode::BAD_REQUEST),
         "an entry the user did not cause"
     );
-    let (status, report) = harness.report(&alice, added).await;
-    assert_eq!(status, StatusCode::OK, "{report}");
     assert_eq!(
-        report,
-        json!({"follow_up": {"action": "remove_passkey", "passkey_id": passkey_id}})
+        harness.report(&alice, added).await,
+        Ok(json!({"action": "remove_passkey", "passkey_id": passkey_id}))
     );
 
     let mut sessions = harness.database.sessions();

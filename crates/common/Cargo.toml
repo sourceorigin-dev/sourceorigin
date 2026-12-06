@@ -14,7 +14,7 @@ categories = ["authentication", "data-structures"]
 [features]
 # What auth and sourceorigin.dev share beyond the SDKs: accounts' identifiers and
 # vocabularies, handles, client registrations, the public IP ranges, auth's
-# settings API bodies, the headers of every response and the vocabulary macros.
+# views of an account, the headers of every response and the vocabulary macros.
 # `admin`, `events` and `similarity` enable it.
 server = ["dep:ipnet"]
 # The views of administration, for auth and its dashboard.

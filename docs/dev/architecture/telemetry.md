@@ -23,7 +23,7 @@ telemetry for free and adds the rest in one line.
   `traceparent` headers are ignored: a public caller must not choose the trace IDs
   that events keep.
 - **An access log line** with status and duration, such as `GET
-  /account/passkeys/{id}`, and a `requests` [analytics](analytics.md) row with
+  /pictures/{id}`, and a `requests` [analytics](analytics.md) row with
   the service, listener, method, route template, status, duration and trace. A
   request that matches no route logs `GET unmatched`, and its row has no route:
   its path is whatever the client sent, so it is never recorded. Health probes

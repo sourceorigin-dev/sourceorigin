@@ -84,7 +84,7 @@ async fn every_response_carries_the_listener_s_policy() {
     for (path, origin, status) in [
         ("/oauth/token", None, StatusCode::ACCEPTED),
         (
-            "/account/passkeys",
+            "/account/passkeys/confirm/start",
             Some("https://evil.example"),
             StatusCode::FORBIDDEN,
         ),

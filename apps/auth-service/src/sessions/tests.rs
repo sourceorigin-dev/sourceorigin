@@ -3,14 +3,10 @@
 
 use super::*;
 use crate::{
-    account::AccountApplication,
-    routes,
-    tests::{Browser, Replicas, refresh_grant, register, registration},
+    account::Owner,
+    tests::{Browser, Replicas, answer, refresh_grant, register, registration},
 };
-use axum::{
-    Router,
-    http::{Method, StatusCode},
-};
+use axum::http::StatusCode;
 use chrono::Duration;
 use serde_json::{Value, json};
 use sourceorigin_common::{
@@ -20,41 +16,62 @@ use sourceorigin_common::{
 };
 use sourceorigin_repository::{Database, InsertSession};
 
-/// The session routes over the test database.
+/// The session operations over the test database.
 struct Harness {
-    /// Routes under test.
-    router: Router,
+    /// The operations under test.
+    service: AccountService,
     /// The scenario database.
     database: Database,
 }
 
 impl Harness {
-    /// Builds the session routes over a migrated test database.
+    /// Builds the session operations over a migrated test database.
     async fn new() -> Self {
         let database = Replicas::database().await;
         Self {
-            router: AccountApplication::new(database.clone()).routes(),
+            service: AccountService::new(database.clone()),
             database,
         }
     }
 
+    /// `browser`'s owner, as their settings find them.
+    async fn owner(&self, browser: &Browser) -> Owner {
+        browser.owner(&self.database).await
+    }
+
+    /// `browser`'s session list, in JSON.
+    async fn sessions(&self, browser: &Browser) -> Value {
+        let viewer = Viewer::from(&self.owner(browser).await);
+        answer(self.service.sessions(&viewer).await)
+            .await
+            .expect("sessions")
+    }
+
     /// The `(id, current)` pairs of `browser`'s session list, in its order.
     async fn list(&self, browser: &Browser) -> Vec<(Value, bool)> {
-        let (status, list) = browser
-            .call(&self.router, Method::GET, routes::sessions::LIST)
-            .await;
-        assert_eq!(status, StatusCode::OK, "{list}");
-        list.as_array()
+        self.sessions(browser)
+            .await
+            .as_array()
             .expect("a list")
             .iter()
             .map(|item| (item["id"].clone(), item["current"] == true))
             .collect()
     }
 
-    /// Signs `session` out as `browser`.
-    async fn revoke(&self, browser: &Browser, session: SessionId) -> StatusCode {
-        let path = routes::sessions::ITEM.replace("{id}", &session.to_string());
-        browser.call(&self.router, Method::DELETE, &path).await.0
+    /// Signs `session` out as `browser`'s owner, or says the status of why it
+    /// was refused.
+    async fn revoke(&self, browser: &Browser, session: SessionId) -> Result<(), StatusCode> {
+        let subject = Subject::from(self.owner(browser).await);
+        let revoked = answer(self.service.revoke_session(&subject, session).await).await;
+        revoked.map(drop).map_err(|(status, _)| status)
+    }
+
+    /// Signs every other session out as `browser`'s owner, and says how many,
+    /// in JSON.
+    async fn revoke_others(&self, browser: &Browser) -> Value {
+        let subject = Subject::from(self.owner(browser).await);
+        let revoked = answer(self.service.revoke_other_sessions(&subject).await).await;
+        revoked.expect("revoked")
     }
 
     /// Whether `session` is still active.
@@ -85,9 +102,7 @@ async fn the_list_shows_only_the_callers_sessions() {
             (json!(laptop.session_id), true)
         ]
     );
-    let (_, list) = laptop
-        .call(&harness.router, Method::GET, routes::sessions::LIST)
-        .await;
+    let list = harness.sessions(&laptop).await;
     assert_eq!(
         list[0]["device"],
         json!({"browser": "firefox", "platform": "linux"})
@@ -112,23 +127,20 @@ async fn signing_out_one_session_ends_only_that_one() {
 
     assert_eq!(
         harness.revoke(&laptop, laptop.session_id).await,
-        StatusCode::BAD_REQUEST
+        Err(StatusCode::BAD_REQUEST)
     );
     assert_eq!(
         harness.revoke(&laptop, stranger.session_id).await,
-        StatusCode::NOT_FOUND
+        Err(StatusCode::NOT_FOUND)
     );
     assert!(harness.active(stranger.session_id).await);
 
-    assert_eq!(
-        harness.revoke(&laptop, phone.session_id).await,
-        StatusCode::NO_CONTENT
-    );
+    assert_eq!(harness.revoke(&laptop, phone.session_id).await, Ok(()));
     assert!(!harness.active(phone.session_id).await);
     assert!(harness.active(laptop.session_id).await);
     assert_eq!(
         harness.revoke(&laptop, phone.session_id).await,
-        StatusCode::NOT_FOUND,
+        Err(StatusCode::NOT_FOUND),
         "a signed-out session is gone"
     );
     let latest = harness
@@ -165,15 +177,7 @@ async fn signing_out_others_keeps_the_current_session() {
     let tablet = Browser::sign_in(&harness.database, laptop.user_id).await;
     let stranger = Browser::new_account(&harness.database).await;
 
-    let (status, body) = laptop
-        .call(
-            &harness.router,
-            Method::POST,
-            routes::sessions::REVOKE_OTHERS,
-        )
-        .await;
-    assert_eq!(status, StatusCode::OK, "{body}");
-    assert_eq!(body, json!({"revoked": 2}));
+    assert_eq!(harness.revoke_others(&laptop).await, json!({"revoked": 2}));
     for session in [phone.session_id, tablet.session_id] {
         assert!(!harness.active(session).await);
     }
@@ -223,14 +227,7 @@ async fn signing_out_others_ends_the_grants_of_expired_sessions() {
         .await;
     }
 
-    let (status, body) = laptop
-        .call(
-            &harness.router,
-            Method::POST,
-            routes::sessions::REVOKE_OTHERS,
-        )
-        .await;
-    assert_eq!(status, StatusCode::OK, "{body}");
+    harness.revoke_others(&laptop).await;
     let grants = harness
         .database
         .tokens()

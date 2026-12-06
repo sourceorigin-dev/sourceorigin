@@ -1,7 +1,7 @@
-//! One authentication authority: browser flows, settings API, OIDC, and the admin
+//! One authentication authority: browser flows, account settings, OIDC, and the admin
 //! dashboard on a listener of its own.
-/// Settings any administrator may also change, as operations both the owner's
-/// routes and the CLI run.
+/// Settings any administrator may also change, as operations the settings pages,
+/// the dashboard and the CLI run.
 mod account;
 /// The operations the admin dashboard and the CLI share, and signing
 /// administrators in to the dashboard.
@@ -85,12 +85,9 @@ pub(crate) use config::{
     AuditConfig, AuthConfig, DashboardConfig, KeyEncryptionKeys, PUBLIC_BASE_URL, TokenDigestKeys,
 };
 use directory::DirectoryApplication;
-use emails::EmailApplication;
 use federation::FederationApplication;
-use history::HistoryApplication;
 pub(crate) use jobs::Jobs;
 pub(crate) use keys::{KeyError, KeyStore, SigningKeys};
-use notifications::NotificationApplication;
 use oidc::OidcApplication;
 use passkey::PasskeyApplication;
 use pictures::PictureApplication;
@@ -98,7 +95,6 @@ use service::ServiceApplication;
 use vitals::VitalsApplication;
 use web::{AdminApplication, WebApplication};
 
-use account::AccountApplication;
 use assets::EmbeddedAssets;
 use axum::{Router, extract::DefaultBodyLimit, http::Uri, middleware, routing::get};
 use sourceorigin_repository::Database;
@@ -168,11 +164,7 @@ impl AuthConfig {
             .merge(ServiceApplication::new(database.clone(), keys.clone()).routes())
             .merge(passkeys.routes())
             .merge(federation.clone().routes())
-            .merge(HistoryApplication::new(database.clone()).routes())
-            .merge(NotificationApplication::new(database.clone()).routes())
             .merge(AuditApplication::new(database.clone(), self.audit.keys.clone()).routes())
-            .merge(AccountApplication::new(database.clone()).routes())
-            .merge(EmailApplication::new(database.clone(), &self.email).routes())
             .merge(PictureApplication::new(database.clone()).routes())
             .merge(DirectoryApplication::new(database.clone()).routes())
             .merge(VitalsApplication::routes())

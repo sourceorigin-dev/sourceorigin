@@ -29,16 +29,19 @@ async fn undo_takes_back_the_passkey_sessions_grants_and_consents() {
     )
     .await;
 
-    let status = scenario.status(&cookie).await;
-    assert_eq!(status["state"], "probation");
-    assert_eq!(status["passkey"]["id"], json!(recovered));
-    let undo_with: Vec<_> = status["undo_with"]
-        .as_array()
-        .expect("undo_with")
-        .iter()
-        .map(|passkey| passkey["id"].clone())
-        .collect();
-    assert_eq!(undo_with, [json!(scenario.keys.key_id)]);
+    let notice = scenario.status(&cookie).await.expect("undoable");
+    assert!(
+        matches!(
+            notice.stage,
+            RecoveryStage::Probation {
+                passkey: Some(EnrolledPasskey { id, .. }),
+                ..
+            } if id == recovered
+        ),
+        "{:?}",
+        notice.stage
+    );
+    assert!(notice.undoable, "an older passkey may undo it");
 
     let (status, body, signed_in) = scenario.undo(recovery.id).await;
     assert_eq!(
@@ -66,11 +69,7 @@ async fn undo_takes_back_the_passkey_sessions_grants_and_consents() {
         }))
     );
     let signed_in = signed_in.expect("signed in");
-    assert_eq!(
-        scenario.status(&signed_in).await,
-        Value::Null,
-        "nothing left"
-    );
+    assert!(scenario.status(&signed_in).await.is_none(), "nothing left");
 }
 
 /// An undo and a client's deletion lock the account's refresh families before

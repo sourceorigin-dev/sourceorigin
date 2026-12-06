@@ -184,10 +184,9 @@ link is only mailed, so `--revoke` stays at the terminal.
   carries the undo page too, so an owner who still has a passkey can cancel
   (`a_link_enrolls_one_passkey_that_signs_in_without_confirming`,
   `deliveries::email::tests::a_recovery_link_is_sent_while_it_works`).
-- **C3.** `GET /account/recovery` describes the undoable recovery to any
-  session, and auth's pages read, in-process, a projection of it that carries no
-  passkey names; the signed-out undo page reads that projection by the
-  recovery's ID, on a disabled account too
+- **C3.** Auth's pages read the undoable recovery of a session's account, as a
+  projection that carries no passkey names; the signed-out undo page reads that
+  projection by the recovery's ID, on a disabled account too
   (`pages_read_an_undoable_recovery_by_session_or_id`). Every settings and
   developer console page asks "Your account was recovered on … Was this you?"
   ("SourceOrigin support started a recovery of your account on …" while its link is
