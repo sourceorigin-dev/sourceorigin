@@ -447,6 +447,42 @@ async fn removing_the_app_stops_an_approved_device() {
     );
 }
 
+/// A device whose user withdrew consent after approving it is refused at every
+/// poll, and none of them changes anything: the authorization stays approved, so
+/// the next poll gives the same answer, and the device's session neither starts
+/// nor lists the app among those holding its tokens.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn polls_after_consent_was_withdrawn_change_nothing() {
+    let flow = device_flow(false).await;
+    let started = flow.device_authorization(REFRESH_SCOPES).await;
+    let user_code = started["user_code"].as_str().expect("user code");
+    flow.device_page(user_code, Some("approve")).await;
+    let approved = flow.device_sessions().await.pop().expect("device session");
+    (flow.app.database.oidc())
+        .revoke_consents(flow.user_id, Some(&flow.client.id))
+        .await
+        .expect("withdraw");
+    let device_code = started["device_code"].as_str().expect("device code");
+    for poll in 1..=2 {
+        let refused = flow.poll(device_code).await;
+        assert_eq!(refused.status(), StatusCode::BAD_REQUEST, "poll {poll}");
+        let refused = json(refused).await;
+        assert_eq!(refused["error"], OAuthCode::InvalidGrant.as_str());
+        assert_eq!(
+            refused["error_description"], "the user withdrew consent for this application",
+            "poll {poll}"
+        );
+    }
+    let device = flow.device_sessions().await.pop().expect("device session");
+    assert_eq!(device.expires_at, approved.expires_at, "not started");
+    let listed = (flow.app.database.sessions())
+        .is_inline_for(device.id, &flow.client.id)
+        .await
+        .expect("the session's clients");
+    assert!(!listed, "the app is not among the session's clients");
+}
+
 /// A device is signed out when its app revokes its refresh token, and when its
 /// user removes the app: its session is the app's alone, so it is not left
 /// listed among the user's devices with nothing to sign in with.

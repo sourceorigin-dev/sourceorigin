@@ -339,8 +339,16 @@ poll locks the row and records itself: one that comes sooner than the row's
 interval after the last, while the user hasn't decided, adds five seconds to
 that interval and answers `slow_down`. The other answers are
 `authorization_pending`, `access_denied`, `expired_token`, and `invalid_grant`
-for an unknown code, another client's, or one already redeemed. A poll that
-fails commits all the same, so the next one is judged against it.
+for an unknown code, another client's, or one already redeemed. Those answers
+commit the poll, so the next one is judged against it.
+
+Some polls record nothing: one with another client's code, one naming another
+`resource` (`invalid_target`), and one of an approved authorization whose tokens
+can no longer be issued, which answers `invalid_grant` (see below). Such an
+authorization stays approved, so every later poll gets the same answer. Each of
+these answers tells the device to stop polling (RFC 8628 §3.5), and the interval
+only grows while the user hasn't decided, so recording them would change no
+later answer.
 
 A poll reads who approved before it locks anything, and locks that account
 first, as a code exchange does. An approval that lands between that read and
