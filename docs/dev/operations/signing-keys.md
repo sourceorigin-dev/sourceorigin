@@ -90,7 +90,8 @@ replica logs the key every minute as it reloads its key set: one error line,
 ID, its state and why it fails.
 
 `auth-service keys rotate`, with or without `--now`, and **Rotate** on the
-dashboard refuse such a key too, and say why.
+dashboard refuse such a key too. The command prints why. The dashboard names
+the key, and auth's logs say why.
 
 1. Find the key in `auth-service keys list`, and the failure in auth's logs.
 2. Revoke it with `auth-service keys revoke <id> --reason "…"`, so rotation can publish
