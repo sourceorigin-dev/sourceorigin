@@ -8,7 +8,7 @@
 //! - `server`: what auth and sourceorigin.dev share beyond the SDKs: accounts'
 //!   identifiers and vocabularies, handles, the rule names follow, client
 //!   registrations, the public IP
-//!   ranges, auth's settings API bodies, the headers of every response, and the
+//!   ranges, auth's views of an account, the headers of every response, and the
 //!   `str_enum!` and `open_str_enum!` macros. `admin`, `events` and `similarity`
 //!   enable it.
 //! - `admin`: the views of administration.

@@ -462,7 +462,7 @@ handler fails, so auth retries. Every answer has `Cache-Control: no-store`.
 
 What an operation needs from the user's authentication is a
 `step_up::StepUpRequirement`: an `acr` to meet, a maximum age of `auth_time`, or
-both. Auth checks its own account APIs and authorization requests with the same
+both. Auth checks its own settings changes and authorization requests with the same
 type's `check`, and the SDK checks tokens with it too:
 
 - `acr` classes are ordered: `phr` meets every class, and

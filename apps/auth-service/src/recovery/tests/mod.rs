@@ -177,15 +177,12 @@ impl Scenario {
             .await
     }
 
-    /// The account's recovery that can still be undone, as the browser holding
-    /// `cookie` sees it.
-    async fn status(&self, cookie: &str) -> Value {
-        let response = self
-            .keys
-            .request(routes::recovery::STATUS, Method::GET, cookie, Value::Null)
-            .await;
-        assert_eq!(response.status(), StatusCode::OK);
-        json(response).await
+    /// The account's recovery that can still be undone, as the pages of the
+    /// browser holding `cookie` show it.
+    async fn status(&self, cookie: &str) -> Option<RecoveryNotice> {
+        let viewer = Viewer::from(&self.keys.owner(cookie).await);
+        let service = AccountService::new(self.database().clone());
+        service.recovery_notice(&viewer).await.expect("recovery")
     }
 
     /// The account's latest recovery.
@@ -233,12 +230,9 @@ impl Scenario {
         (status, json(response).await, cookie)
     }
 
-    /// Removes `passkey` from the browser holding `cookie`.
-    async fn remove(&self, cookie: &str, passkey: PasskeyId) -> Response {
-        let path = routes::passkey::ITEM.replace("{id}", &passkey.to_string());
-        self.keys
-            .request(&path, Method::DELETE, cookie, Value::Null)
-            .await
+    /// Removes `passkey` as the owner of the browser holding `cookie`.
+    async fn remove(&self, cookie: &str, passkey: PasskeyId) -> Result<(), AccountError> {
+        self.keys.revoke(cookie, passkey).await
     }
 
     /// Signs a browser in with `passkey`, which confirms its session, and returns

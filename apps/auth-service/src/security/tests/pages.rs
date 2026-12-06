@@ -75,7 +75,7 @@ fn navigations_are_told_from_fetches() {
         (Method::POST, oidc::TOKEN),
         (Method::GET, oidc::USERINFO),
         (Method::POST, "/webauthn/authenticate/start"),
-        (Method::GET, "/account/passkeys"),
+        (Method::GET, "/account/passkeys/confirm/start"),
     ] {
         assert!(!navigation(&accepting, method, path), "{path}");
     }

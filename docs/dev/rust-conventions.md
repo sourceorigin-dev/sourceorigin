@@ -16,8 +16,8 @@ Keep implementations simple. Follow neighbouring modules and share repeated logi
   authentication methods, providers, `Personal<T>`, the rule every name a person
   chooses follows (`is_valid_name` and `MAX_NAME_CHARS`), `str_enum!` and
   `open_str_enum!`, the client registration types (`clients`), the public IP
-  ranges, the only ones auth delivers to (`net`), and under `protocol` the bodies
-  of auth's settings API (`api`) and the security, isolation and `Cache-Control`
+  ranges, the only ones auth delivers to (`net`), and under `protocol` auth's views
+  of an account (`api`) and the security, isolation and `Cache-Control`
   headers every response of auth and sourceorigin.dev carries (`headers`,
   `isolation`). The rest are features, `admin`, `events` and `similarity`
   enabling `server`: `admin` (the views of administration, which the admin dashboard
@@ -330,18 +330,17 @@ on it:
   `AccountService::holdings` reads the passkeys, addresses and identities a
   page's history names.
 
-Only the extractors and `AccountService::owner`, which pages call, build an owner's
-`Owner`, from the session cookie; their `Subject` and `Viewer` come from it, or
-from the extractors. Only `DashboardSignIn`, from the dashboard's session cookie,
-builds an `Operator::Admin`. Routes whose operation needs a recent confirmation extract
-`ConfirmedOwner` or `ConfirmedSubject` instead, which check it before the path and
-body, so the browser is asked to confirm before any other error. Each operation says what it needs: it locks with `lock`, or
+Only the `Owner` extractor and `AccountService::owner`, which pages call, build an
+owner's `Owner`, from the session cookie; their `Subject` and `Viewer` come from
+it. Only `DashboardSignIn`, from the dashboard's session cookie, builds an
+`Operator::Admin`. A page asks for a recent passkey confirmation before it
+offers a change that needs one. Each operation says what it needs: it locks with `lock`, or
 `lock_confirmed` when the owner must have confirmed with a passkey recently
 (operators confirm their own before committing), records events with `context`,
 and ends a `Subject`'s change with `Subject::commit`, which checks an
-administrator again. The owner's router serves each shared `AccountOperation`, and
-the `account` command has a command for each, under the same exhaustive matches and
-test as `AdminOperation`. A new setting either joins `AccountOperation`, if it only
+administrator again. The settings pages serve each shared `AccountOperation`, which
+nothing checks, and the `account` command has a command for each, which
+`every_operation_has_its_command` checks. A new setting either joins `AccountOperation`, if it only
 views, edits or removes, or takes an `Owner`.
 
 `ClientRegistry` (`src/clients/mod.rs`) is the only code that changes OIDC clients: it

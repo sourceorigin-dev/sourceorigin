@@ -52,8 +52,7 @@ impl From<RecoveryError> for ApiError {
             .with_code(ErrorCode::RecoveryProbation { settles_at }),
             RecoveryError::InProgress => Self::conflict(
                 "Your account has a recovery that can still be undone. Until it settles, only the recovery's passkey can be removed.",
-            )
-            .with_code(ErrorCode::RecoveryInProgress),
+            ),
         }
     }
 }

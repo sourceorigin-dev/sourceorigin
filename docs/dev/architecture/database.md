@@ -506,14 +506,14 @@ as long as the row: the cleanup pass deletes an expired session, and a revoked o
 a day after revocation, once no refresh family or authorization code references
 it.
 
-The account API lists the caller's active sessions (`GET /account/sessions`),
-signs one other out (`DELETE /account/sessions/{id}`; `404` for an unknown or
-foreign ID, `400` for the caller's own) and signs every other out
-(`POST /account/sessions/revoke-others`, answering the count). Both record
+The **Devices** settings tab lists the caller's active sessions
+(`AccountService::sessions`), signs one other out (`revoke_session`; refused for
+an unknown or foreign ID, and for the caller's own) and signs every other out
+(`revoke_other_sessions`, which counts them). Both record
 `RevocationReason::UserRevoked`. They need a session but no passkey confirmation:
 signing out only removes access, and a user who suspects a stolen cookie must be
-able to act at once. `GET /account/devices` lists the browsers the account
-knows, from `known_devices` (see [known devices](sessions.md#known-devices)).
+able to act at once. The tab also lists the browsers the account knows, from
+`known_devices` (see [known devices](sessions.md#known-devices)).
 
 ### Handles
 
@@ -589,8 +589,8 @@ applies the changes an attacker could make, with the triggers disabled.
 
 ### Security history
 
-The account API serves each user their own history (`GET /account/history`): the
-events whose subject is the caller, read with `list` filtered on that subject, so
+The **Security history** settings tab shows each user their own history
+(`AccountService::history`): the events whose subject is the caller, read with `list` filtered on that subject, so
 the query itself excludes other accounts. `DomainEvent::history_entry` decides
 what a user sees. It names every variant, under
 `#[deny(clippy::wildcard_enum_match_arm)]`, so a new event cannot be added without
@@ -600,10 +600,10 @@ An administrator's views of the account are hidden too: a read may be a misclick
 or a confidential inquiry, so the owner sees changes, each with its reason, and
 only the audit keeps the views.
 
-`POST /account/history/{event_id}/report` reports an entry the user caused as not
-theirs. One transaction records `CompromiseReported`, ends the account's other
-sessions with `RevocationReason::CompromiseReported` and revokes every refresh
-family. The answer names the action that undoes the entry, such as removing the
+Its **This wasn’t me** button reports an entry the user caused as not theirs
+(`AccountService::report`). One transaction records
+`AccountEvent::CompromiseReported`, ends the account's other sessions with
+`RevocationReason::CompromiseReported` and revokes every refresh family. The answer names the action that undoes the entry, such as removing the
 passkey it added, which still needs a passkey confirmation.
 
 ### Notifications

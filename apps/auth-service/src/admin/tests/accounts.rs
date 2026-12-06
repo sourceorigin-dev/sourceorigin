@@ -1,8 +1,10 @@
 //! Disabling and enabling an account, and reading its event history.
 
 use super::*;
-use crate::account::{AccountService, Subject};
-use axum::http::{Method, StatusCode};
+use crate::{
+    account::{AccountService, Subject, Viewer},
+    tests::answer,
+};
 use serde_json::json;
 use sourceorigin_common::events::{AccountEvent, RevocationReason, SessionEvent};
 
@@ -165,11 +167,10 @@ async fn every_change_to_an_account_shows_its_reason_to_the_owner() {
         .expect("revoke rights");
 
     let browser = Browser::sign_in(&harness.database, id).await;
-    let routes = crate::account::AccountApplication::new(harness.database.clone()).routes();
-    let (status, page) = browser
-        .call(&routes, Method::GET, crate::routes::history::LIST)
-        .await;
-    assert_eq!(status, StatusCode::OK);
+    let owner = Viewer::from(&browser.owner(&harness.database).await);
+    let account = AccountService::new(harness.database.clone());
+    let page = answer(account.history(&owner, None).await).await;
+    let page = page.expect("the owner's history");
     let entries = page["entries"].as_array().expect("entries");
     let reasons = |kind: &str| {
         entries

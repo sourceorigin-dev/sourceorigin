@@ -1,5 +1,5 @@
-//! Bodies of auth's first-party JSON API, the account API, for the signed-in
-//! user, which the admin dashboard's views share.
+//! Auth's views of the signed-in user's account, which the admin dashboard's
+//! views share, and the error body of its first-party JSON routes.
 //!
 //! ```
 //! use sourceorigin_common::protocol::api::{ErrorBody, ErrorCode};
@@ -62,9 +62,6 @@ pub enum ErrorCode {
         /// When the probation ends.
         settles_at: DateTime<Utc>,
     },
-    /// A recovery of the account can still be undone, so no passkey but the
-    /// recovery's own is removed until it settles or is undone.
-    RecoveryInProgress,
     /// An application page cannot sign the user in itself, because the browser or
     /// the authorization request needs auth's own pages. It sends the user through
     /// the redirect flow instead: with the same request when the sign-in's start

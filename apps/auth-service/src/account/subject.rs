@@ -7,7 +7,7 @@ use crate::{
     security::{ApiError, Confirmed, RequestContext, Session, SessionError},
 };
 use axum::{
-    extract::{FromRef, FromRequestParts, OptionalFromRequestParts},
+    extract::{FromRef, FromRequestParts},
     http::{HeaderMap, request::Parts},
 };
 use sourceorigin_common::{
@@ -15,10 +15,9 @@ use sourceorigin_common::{
     events::{EventContext, RevocationReason},
 };
 use sourceorigin_repository::{Database, DatabaseTransaction, SessionScope, StoredSession};
-use std::ops::Deref;
 
 /// The signed-in owner of an account, acting through their browser session. Its
-/// fields are private and only the extractors and [`Self::resolve`] build one,
+/// fields are private and only its extractor and [`Self::resolve`] build one,
 /// from the session cookie, so an operation only the owner may run, such as adding
 /// a passkey or an address, takes an `Owner`: no administrator or operator can
 /// call it. A clone is the same owner, as the same request found them.
@@ -59,7 +58,7 @@ enum ActingAs {
 
 /// The account a settings read shows, and who reads it. A read changes nothing,
 /// so it needs no reason. Its fields are private, like [`Subject`]'s: an owner's
-/// comes only from their session cookie, through the extractor or their [`Owner`].
+/// comes only from their [`Owner`], which only their session cookie builds.
 pub(crate) struct Viewer {
     /// The account.
     user: UserId,
@@ -78,18 +77,6 @@ pub(crate) struct Authorized {
     user: UserId,
 }
 
-/// An [`Owner`] whose session the request's cookie showed confirmed with a passkey
-/// recently, for routes whose operation needs it. Checked when extracted, before
-/// the path and body, so such a route answers `step_up_required` before any other
-/// error and the browser confirms first. It only gates the request: the
-/// operation takes the [`Owner`] and checks the confirmation again under the
-/// account lock.
-pub(crate) struct ConfirmedOwner(Owner);
-
-/// A [`Subject`] whose owner's session was confirmed when extracted, as
-/// [`ConfirmedOwner`]'s, for the routes of changes that need it.
-pub(crate) struct ConfirmedSubject(Subject);
-
 /// Who reads a [`Viewer`]'s account.
 enum Reading {
     /// The account's own user, signed in with this session.
@@ -99,22 +86,9 @@ enum Reading {
 }
 
 impl Owner {
-    /// The owner signed in with `session`, acting from the request `parts`
-    /// describes. Only the extractors call it, with the session of the request's
-    /// cookie.
-    async fn new<S>(parts: &mut Parts, state: &S, session: StoredSession) -> Result<Self, ApiError>
-    where
-        S: Send + Sync,
-    {
-        Ok(Self {
-            session,
-            context: RequestContext::from_request_parts(parts, state).await?,
-        })
-    }
-
     /// The owner of the browser session the request's `headers` carry, if any,
-    /// acting from `context`, recording the session's activity: how the optional
-    /// extractor and [`AccountService::owner`] find who acts.
+    /// acting from `context`, recording the session's activity: how the extractor
+    /// and [`AccountService::owner`] find who acts.
     ///
     /// [`AccountService::owner`]: crate::account::AccountService::owner
     pub(super) async fn resolve(
@@ -347,8 +321,8 @@ impl Viewer {
     /// ([`Operator::authorize_read`]), and an administrator's or operator's
     /// read is recorded as a view, as `user show` is, since settings hold personal
     /// data: once an hour ([`Operator::record_view`]), so a page reading several
-    /// settings records one. The extractor already checked an owner's session,
-    /// and an owner's reads of their own are not recorded.
+    /// settings records one. Finding the [`Owner`] already checked an owner's
+    /// session, and an owner's reads of their own are not recorded.
     pub(crate) async fn authorize(&self, database: &Database) -> Result<Authorized, AccountError> {
         if let Reading::Operator(operator) = &self.by {
             operator.authorize_read(database).await?;
@@ -375,96 +349,9 @@ where
     type Rejection = ApiError;
     /// The owner of the request's browser session.
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
-        <Self as OptionalFromRequestParts<S>>::from_request_parts(parts, state)
+        let context = RequestContext::from_request_parts(parts, state).await?;
+        Self::resolve(&Database::from_ref(state), context, &parts.headers)
             .await?
             .ok_or_else(|| SessionError::Missing.into())
-    }
-}
-
-impl<S> OptionalFromRequestParts<S> for Owner
-where
-    Database: FromRef<S>,
-    S: Send + Sync,
-{
-    type Rejection = ApiError;
-    /// The owner of the request's browser session, if it has one.
-    async fn from_request_parts(
-        parts: &mut Parts,
-        state: &S,
-    ) -> Result<Option<Self>, Self::Rejection> {
-        let context = RequestContext::from_request_parts(parts, state).await?;
-        Ok(Self::resolve(&Database::from_ref(state), context, &parts.headers).await?)
-    }
-}
-
-impl<S> FromRequestParts<S> for ConfirmedOwner
-where
-    Database: FromRef<S>,
-    S: Send + Sync,
-{
-    type Rejection = ApiError;
-    /// The owner of the request's browser session, confirmed recently.
-    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
-        let Confirmed(session) = <Confirmed>::from_request_parts(parts, state).await?;
-        Owner::new(parts, state, session).await.map(Self)
-    }
-}
-
-impl<S> FromRequestParts<S> for ConfirmedSubject
-where
-    Database: FromRef<S>,
-    S: Send + Sync,
-{
-    type Rejection = ApiError;
-    /// The owner of the request's browser session, confirmed recently.
-    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
-        let ConfirmedOwner(owner) = ConfirmedOwner::from_request_parts(parts, state).await?;
-        Ok(Self(Subject::from(owner)))
-    }
-}
-
-impl Deref for ConfirmedOwner {
-    type Target = Owner;
-    /// The owner, whose session was confirmed when extracted.
-    fn deref(&self) -> &Owner {
-        &self.0
-    }
-}
-
-impl Deref for ConfirmedSubject {
-    type Target = Subject;
-    /// The subject, whose owner's session was confirmed when extracted.
-    fn deref(&self) -> &Subject {
-        &self.0
-    }
-}
-
-impl<S> FromRequestParts<S> for Subject
-where
-    Database: FromRef<S>,
-    S: Send + Sync,
-{
-    type Rejection = ApiError;
-    /// The owner of the request's browser session.
-    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
-        <Owner as FromRequestParts<S>>::from_request_parts(parts, state)
-            .await
-            .map(Self::from)
-    }
-}
-
-impl<S> FromRequestParts<S> for Viewer
-where
-    Database: FromRef<S>,
-    S: Send + Sync,
-{
-    type Rejection = ApiError;
-    /// The owner of the request's browser session.
-    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
-        let Session(session) = Session::from_request_parts(parts, state).await?;
-        Ok(Self {
-            user: session.user_id,
-            by: Reading::Owner(session.id),
-        })
     }
 }

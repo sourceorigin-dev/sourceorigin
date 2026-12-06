@@ -187,9 +187,9 @@ label:
 | **Undo the recovery**, the recovery's undo page | `RecoveryStarted`, `Recovered`, and `AccountSecured` when support kept a passkey | a passkey from before the recovery can still undo it |
 | **See the alerts**, the dashboard's Alerts tab | `AlertRaised` | auth serves a dashboard |
 
-`GET /account/notifications`, `…/{id}` and
-`auth-service account <user> notifications show` name it too, as `action`
-(`undo_recovery`, `see_alerts`), whether or not it can still be done.
+With `--json`, `auth-service account <user> notifications list` and `show` name
+it too, as `action` (`undo_recovery`, `see_alerts`), whether or not it can still
+be done. Without it, `show` prints the action's label after `Offers`.
 [The delivery queue](delivery-queue.md#email) describes how it is sent.
 
 ## Email preferences
@@ -205,12 +205,9 @@ sent; an essential one goes to every recipient with a primary verified address
 (see [the delivery queue](delivery-queue.md#announcements)).
 
 The owner turns a category on or off in the inbox's **Email preferences**
-dialog, which a change reopens, or with
-`PUT /account/notifications/preferences` and a body such as
-`{"category": "announcements", "email": false}`; their session is enough. A
-change records `NotificationPreferenceEvent::Changed`, which the security history
-shows, and a choice that changes nothing records nothing.
-`GET /account/notifications/preferences` lists every category. Administrators
+dialog, which a change reopens; their session is enough. A change records
+`NotificationPreferenceEvent::Changed`, which the security history shows, and a
+choice that changes nothing records nothing. Administrators
 see them, read-only, on the account's Notifications page of the dashboard, and
 operators with `account <user> notifications preferences`: an operator turning
 email off could hide a notice from the owner. The data export includes them.
@@ -240,10 +237,8 @@ Reading and marking are split by who may do them:
   A notification's own read also returns its event's security history entry,
   while the history keeps it.
 - **Marking** read or unread is the owner's alone, and takes an `Owner`, so no
-  administrator can call it. The routes are `NotificationApplication`'s:
-  `POST /account/notifications/{id}/read`, `…/{id}/unread` and
-  `/account/notifications/read` for all. `GET /account/notifications`, `…/{id}`
-  and `…/unread` read without marking.
+  administrator can call it. The owner marks one unread, or every one read, in
+  their inbox.
 
 The settings page of one notification (`src/web/settings/notifications.rs`)
 marks it read when opened with `GET` and a `Sec-Fetch-Site` of `same-origin` or

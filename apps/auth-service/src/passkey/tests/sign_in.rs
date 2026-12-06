@@ -196,7 +196,8 @@ async fn sign_in_and_logout_span_replicas() {
     assert_eq!(finished.status(), StatusCode::NO_CONTENT);
     let session = Fixture::cookie(&finished);
     fixture.on(&replicas.a);
-    let read = fixture.request(routes::passkey::LIST, Method::GET, &session, json!({}));
+    let confirm = routes::passkey::CONFIRM_START;
+    let read = fixture.request(confirm, Method::POST, &session, json!({}));
     assert_eq!(read.await.status(), StatusCode::OK);
     let browser = Browser {
         cookie: session.clone(),
@@ -207,7 +208,7 @@ async fn sign_in_and_logout_span_replicas() {
         .await;
     assert_eq!(logout.status(), StatusCode::SEE_OTHER);
     fixture.on(&replicas.b);
-    let read = fixture.request(routes::passkey::LIST, Method::GET, &session, json!({}));
+    let read = fixture.request(confirm, Method::POST, &session, json!({}));
     assert_eq!(read.await.status(), StatusCode::UNAUTHORIZED);
 }
 

@@ -53,7 +53,7 @@ pub(crate) use error::PasskeyConfigError;
 pub(crate) use error::PasskeyError;
 pub(crate) use recovery::VerifiedRecoveryUndo;
 use types::PasskeyKind;
-pub(crate) use types::{AuthenticationFinish, DisplayName, PasskeyName, Rename};
+pub(crate) use types::{AuthenticationFinish, DisplayName, PasskeyName};
 
 /// Browser passkey ceremonies, passkey management and session confirmation.
 #[derive(Clone)]
@@ -138,7 +138,7 @@ impl PasskeyApplication {
     }
 
     /// Returns the passkey ceremonies. Listing, renaming and removing passkeys are
-    /// shared settings, which [`AccountService`] serves.
+    /// shared settings, which [`AccountService`] serves to the settings pages.
     pub(crate) fn routes(self) -> Router {
         Router::new()
             .route(
@@ -178,7 +178,6 @@ impl PasskeyApplication {
             )
             .route(routes::recovery::START, post(Self::start_recovery))
             .route(routes::recovery::FINISH, post(Self::finish_recovery))
-            .route(routes::recovery::STATUS, get(Self::recovery))
             .route(routes::recovery::UNDO_START, post(Self::start_undo))
             .route(routes::recovery::UNDO_FINISH, post(Self::finish_undo))
             .route(

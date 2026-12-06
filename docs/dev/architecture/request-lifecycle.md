@@ -93,7 +93,7 @@ read:
 | `Authorize` | `/oauth/authorize` | auth | `login` |
 | `Logout` | `/oidc/logout` | auth | `login` |
 | `RelatedLogin` | `/webauthn/related/*` | approved related origins | `login` |
-| `Account` | `/account/…` JSON APIs | auth | `account` |
+| `Account` | `/account/…`, the passkey ceremonies auth's pages run to confirm a session, add a passkey and undo a recovery | auth | `account` |
 | `Unsubscribe` | `/unsubscribe` | auth | `page` |
 | `Page` | every other route in `routes::page::ALL`, and `/` | auth | `page` |
 | `Other` | passkey ceremonies, providers' callbacks, the rest | auth | `login` |
@@ -135,7 +135,7 @@ otherwise. Then `check_browser` applies the CSRF rule of the endpoint's class:
   browser sends it, otherwise an `Origin` equal to the site's. A plain form
   cannot send a custom header, and sends `Origin: null` under
   `Referrer-Policy: no-referrer`, so the CSRF header would not work there.
-- **Every other route**, the account APIs and ceremonies included, refuses an
+- **Every other route**, the `/account/` routes and ceremonies included, refuses an
   origin that is not allowed, and a mutation (any method but `GET` and `HEAD`)
   without an allowed `Origin` or without the `x-sourceorigin-csrf` header. The passkey
   script sends the header; a cross-site form cannot.
@@ -183,8 +183,8 @@ handler runs:
   (`src/security/session.rs`): the browser's session, required, or required with
   a recent passkey confirmation. Resolving one records its activity. See
   [sessions](sessions.md).
-- `Owner`, `ConfirmedOwner` and `ConfirmedSubject` (`src/account/subject.rs`): the
-  account's owner, acting through their session cookie, for settings operations.
+- `Owner` (`src/account/subject.rs`): the account's owner, acting through their
+  session cookie, for the operations only they may run.
 
 Pages are different. `WebApplication::routes` (`src/web/mod.rs`) mounts one
 Topcoat router on each page's route and its trailing-slash twin, answering `GET`
