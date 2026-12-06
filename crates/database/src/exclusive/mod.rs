@@ -41,6 +41,10 @@ pub enum LockKey {
     /// [`AlertRepository::current`](crate::AlertRepository::current), so two
     /// changes to the same kind never both find none current.
     Alerts = 9,
+    /// Client deletions, taken per transaction by
+    /// [`OidcRepository::lock_client_deletions`](crate::OidcRepository::lock_client_deletions),
+    /// so two deletions never lock each other's device accounts.
+    ClientDeletion = 10,
     /// The job runner panic test; no release takes it.
     #[cfg(any(test, feature = "test-util"))]
     Test = -1,

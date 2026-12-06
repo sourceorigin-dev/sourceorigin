@@ -113,10 +113,14 @@ Important invariants:
   device's refresh and sign-out take its account before its session and family,
   so holding the account keeps either from holding the session the deletion
   ends. RP-initiated logout locks the account before it ends a device's session
-  for the same reason, and purging an account locks the device accounts of all
-  its clients before their families. A suspended client is likewise always
-  disabled. Registering a client
-  for an account locks the account first, then counts its live clients and
+  for the same reason. Client deletions take `LockKey::ClientDeletion` before any
+  account, so they run one at a time. An owner deleting their app in the console
+  locks their own account first, and a purge the purged one, before the device
+  accounts, out of ID order. That is safe because every other transaction locks
+  one account, and the advisory lock keeps two deletions from holding each
+  other's. A purge locks the device accounts of all the account's clients before
+  their families. A suspended client is likewise always disabled. Registering a
+  client for an account locks the account first, then counts its live clients and
   those it registered that day, deleted ones included, so concurrent
   registrations cannot exceed the quota, and tombstones stay bounded. Purging
   an account keeps its tombstones without their owner, but a check constraint

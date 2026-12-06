@@ -873,6 +873,17 @@ impl OidcRepository<'_> {
         self.executor.lock(LockKey::RelatedOrigins).await
     }
 
+    /// Locks client deletions until the transaction ends, so they run one at a time.
+    /// A deletion takes it before any account it locks.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DatabaseError::OutsideTransaction`] outside a transaction, or
+    /// another [`DatabaseError`] if the query fails.
+    pub async fn lock_client_deletions(&mut self) -> Result<(), DatabaseError> {
+        self.executor.lock(LockKey::ClientDeletion).await
+    }
+
     /// Every approved related origin, by origin.
     ///
     /// # Errors

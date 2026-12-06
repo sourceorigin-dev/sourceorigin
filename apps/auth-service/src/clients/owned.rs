@@ -404,7 +404,19 @@ impl AccountService {
     where
         AccountError: From<E>,
     {
-        let mut tx = self.database.begin().await?;
+        Self::change_clients_in(self.database.begin().await?, owner, change).await
+    }
+
+    /// [`Self::change_clients`], in `tx`, which may hold locks taken before the
+    /// owner's account.
+    async fn change_clients_in<T, E>(
+        mut tx: DatabaseTransaction<'_>,
+        owner: &Owner,
+        change: impl AsyncFnOnce(&mut ClientRegistry<'_, '_>) -> Result<T, E>,
+    ) -> Result<T, AccountError>
+    where
+        AccountError: From<E>,
+    {
         owner.lock_confirmed(&mut tx).await?;
         let value = change(&mut ClientRegistry::new(&mut tx, owner.context())).await?;
         tx.commit().await?;
@@ -487,9 +499,13 @@ impl AccountService {
     }
 
     /// Deletes an owner's client for good, once they confirmed with a
-    /// passkey: it stops working at once, and its ID is never used again.
+    /// passkey: it stops working at once, and its ID is never used again. Client
+    /// deletions are locked before the owner's account, as a deletion locks them
+    /// before the accounts of the client's devices.
     pub(crate) async fn delete_client(&self, owned: &OwnedClient) -> Result<(), AccountError> {
-        self.change_clients(&owned.owner, async |clients| {
+        let mut tx = self.database.begin().await?;
+        tx.oidc().lock_client_deletions().await?;
+        Self::change_clients_in(tx, &owned.owner, async |clients| {
             clients.delete(&owned.client.id).await
         })
         .await

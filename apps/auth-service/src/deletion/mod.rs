@@ -78,9 +78,11 @@ pub(crate) struct RestoreOffer {
 pub(crate) struct RestoreSettled(Option<SignedIn>);
 
 impl<'a, 't> Deletions<'a, 't> {
-    /// Locks the administrator list, then the account, in any status, to delete or
-    /// purge it: the order grants take them in. Refuses the last active
-    /// administrator's account, so someone is always left to administer.
+    /// Locks client deletions, the administrator list, then the account, in any
+    /// status, to delete or purge it: a purge deletes the account's clients, and
+    /// grants take the list before the account. Refuses the last active
+    /// administrator's account, so someone is always left to administer. Call it
+    /// before anything else in the transaction.
     ///
     /// # Errors
     /// Fails when the account does not exist or is the last active administrator's.
@@ -88,6 +90,7 @@ impl<'a, 't> Deletions<'a, 't> {
         tx: &mut DatabaseTransaction<'_>,
         user_id: UserId,
     ) -> Result<StoredUser, DeletionError> {
+        tx.oidc().lock_client_deletions().await?;
         let locked = tx.administrators().lock().await?;
         let user = tx
             .users()

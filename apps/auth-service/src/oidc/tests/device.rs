@@ -568,6 +568,46 @@ async fn a_device_signs_out_when_its_app_is_deleted() {
     );
 }
 
+/// A deletion locks a device's account before its family, as the app's logout of
+/// the device does, so the two never deadlock. Here a transaction holds the
+/// device's family while the deletion, then the app's logout naming the device's
+/// session in its `id_token_hint`, queue for it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn deletion_and_an_rp_logout_never_deadlock() {
+    let flow = device_flow(false).await;
+    let tokens = flow.signed_in_device().await;
+    let hint = tokens["id_token"].as_str().expect("ID token").to_owned();
+    let database = flow.app.database.clone();
+    let grants = database.tokens().list_for_user(flow.user_id).await;
+    let family = grants.expect("grants")[0].id;
+
+    let mut holder = database.begin().await.expect("transaction");
+    holder
+        .tokens()
+        .lock_family(family)
+        .await
+        .expect("hold the device's family");
+    let client = flow.client.id.clone();
+    let deletion = tokio::spawn({
+        let database = database.clone();
+        async move {
+            crate::tests::change(&database, async |registry| registry.delete(&client).await).await
+        }
+    });
+    holder.until_blocked(1).await;
+    let app = Flow {
+        cookie: String::new(),
+        ..flow.clone()
+    };
+    let logout =
+        tokio::spawn(async move { app.log_out(&[("id_token_hint", &hint)]).await.status() });
+    holder.until_blocked(2).await;
+    holder.commit().await.expect("commit");
+    deletion.await.expect("task").expect("deletion");
+    assert_eq!(logout.await.expect("task"), StatusCode::SEE_OTHER);
+}
+
 /// Reporting a device's approval as not the owner's withdraws the consent it
 /// saved, as reporting any consent does: the app asks again before it signs the
 /// owner in, rather than getting a code with no screen.

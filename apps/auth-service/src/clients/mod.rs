@@ -422,13 +422,12 @@ impl<'a, 't> ClientRegistry<'a, 't> {
         Ok(secret)
     }
 
-    /// Deletes a client. Its row stays, disabled, so its ID, which tokens carry as
-    /// `aud`, is never given to another client. Its refresh families are revoked,
-    /// its secrets and consents removed, and the devices that signed in to it with
-    /// a code signed out, each recorded as [`RevocationReason::RelyingPartyLogout`]
-    /// caused by the client, so it stops working at once. A family a code exchange
-    /// creates meanwhile is revoked too if it commits first, and otherwise never
-    /// works: refreshing needs an enabled client.
+    /// Deletes a client, keeping its row disabled so its ID, tokens' `aud`, is never
+    /// reused. It stops working at once: its refresh families are revoked, its
+    /// secrets and consents removed, and its devices signed out, each recorded as
+    /// [`RevocationReason::RelyingPartyLogout`] caused by the client. A family or
+    /// device approval made meanwhile never works: refreshing and collecting
+    /// tokens need an enabled client, and the device's session ends with its code.
     ///
     /// # Errors
     /// Fails if the client does not exist or was already deleted, or the database
@@ -460,9 +459,12 @@ impl<'a, 't> ClientRegistry<'a, 't> {
         .await
     }
 
-    /// Locks what deleting `clients` changes before the clients themselves: the
-    /// accounts signed in to them on a device, in ID order, then the clients'
-    /// refresh families. Returns the accounts.
+    /// Locks what deleting `clients` changes before the clients themselves: client
+    /// deletions, then the accounts signed in to them on a device, in ID order,
+    /// then the clients' refresh families. Returns the accounts. A transaction that
+    /// locks an account before deleting a client takes
+    /// [`OidcRepository::lock_client_deletions`](sourceorigin_repository::OidcRepository::lock_client_deletions)
+    /// before that account.
     ///
     /// # Errors
     /// Fails if the database fails.
@@ -470,6 +472,7 @@ impl<'a, 't> ClientRegistry<'a, 't> {
         &mut self,
         clients: &[ClientId],
     ) -> Result<Vec<UserId>, ClientRegistryError> {
+        self.tx.oidc().lock_client_deletions().await?;
         let devices = self.tx.sessions().lock_device_accounts(clients).await?;
         self.tx.tokens().lock_client_families(clients).await?;
         Ok(devices)
