@@ -450,11 +450,11 @@ impl OidcApplication {
     }
 
     /// Answers one poll of the authenticated client `client_id`'s device: the
-    /// tokens once the user approved, or why not yet. A poll that collects the
-    /// tokens, or finds the user undecided, refusing, too late or the code used,
-    /// is recorded, so one that comes too soon slows the device down. One that
-    /// finds an approval whose tokens can no longer be issued answers
-    /// `invalid_grant` and records nothing, so the next poll answers the same.
+    /// tokens once the user approved, or why not yet. A poll is recorded when it
+    /// collects the tokens or finds the user undecided, refusing, too late or the
+    /// code used, so one that comes too soon slows the device down. Any other
+    /// poll, such as one of an approval whose tokens can no longer be issued,
+    /// records nothing: the next one gets the same answer.
     ///
     /// It locks the account that approved before the authorization, as a code
     /// exchange locks its own, so a poll never waits for an account while it
