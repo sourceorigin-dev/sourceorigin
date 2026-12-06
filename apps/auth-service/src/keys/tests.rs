@@ -28,6 +28,9 @@ use tower::ServiceExt;
 /// The issuer the test tokens name.
 const ISSUER: &str = "https://auth.example";
 
+/// Whether a change's error is the refusal a test expects.
+type Refusal = fn(&KeyError) -> bool;
+
 /// A store over a database of its own, sealing with the tests' key-encryption key.
 async fn store() -> (KeyStore, Database) {
     let database = Database::isolated(Database::test_config(5))
@@ -502,11 +505,12 @@ async fn a_next_key_that_cannot_sign_is_never_promoted() {
     let other = Rs256Key::generate("other").expect("another key");
     let unsealable = Rs256Key::generate("unsealable").expect("key");
     let mismatched = Rs256Key::generate("mismatched").expect("key");
-    let cases = [
+    let cases: [(_, _, _, Refusal); 2] = [
         (
             &unsealable,
             (Binding::Record, Some(vec![0; 64])),
             unsealable.public_key().jwk().clone(),
+            |error| matches!(error, KeyError::Stored { .. }),
         ),
         (
             &mismatched,
@@ -515,9 +519,10 @@ async fn a_next_key_that_cannot_sign_is_never_promoted() {
                 kid: mismatched.kid().to_owned(),
                 ..other.public_key().jwk().clone()
             },
+            |error| matches!(error, KeyError::Mismatched(_)),
         ),
     ];
-    for (key, sealing, public) in cases {
+    for (key, sealing, public, refusal) in cases {
         let next = insert(
             &store,
             &mut tx,
@@ -535,12 +540,14 @@ async fn a_next_key_that_cannot_sign_is_never_promoted() {
             "{next} is left out"
         );
         let mut change = Change::new(&mut tx, &store, start, None);
+        let refused = change
+            .rotate(false)
+            .await
+            .expect_err("a rotation refuses to keep it");
         assert!(
-            matches!(
-                change.rotate(false).await,
-                Err(KeyError::Stored { .. } | KeyError::Mismatched(_))
-            ),
-            "a rotation refuses to keep {next}"
+            refusal(&refused),
+            "{next} refused for its own fault: {}",
+            ErrorChain(&refused)
         );
         let states = advance(&store, &mut tx, due).await;
         assert!(
