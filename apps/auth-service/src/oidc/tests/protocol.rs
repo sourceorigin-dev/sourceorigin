@@ -172,6 +172,22 @@ fn scope_sets_preserve_existing_wire_semantics() {
     Scopes::parse(&too_many).expect_err("should be rejected");
 }
 
+/// Checks that an Authorization header naming Basic with nothing after it is
+/// refused as holding no Basic credentials.
+#[test]
+fn basic_without_credentials_holds_none() {
+    let error = OidcApplication::basic_credentials(&HeaderValue::from_static("Basic "))
+        .expect_err("no credentials");
+    assert_eq!(
+        error.public(),
+        (
+            StatusCode::BAD_REQUEST,
+            OAuthCode::InvalidClient,
+            "the Authorization header must hold Basic credentials"
+        )
+    );
+}
+
 /// Checks purpose binding, the length bound and exact opaque envelope/secret round
 /// trips.
 #[test]
