@@ -14,7 +14,10 @@ use crate::{
     federation::ReturnTo,
     passkey::AdminProof,
     routes,
-    security::{BrowserCookie, DASHBOARD_IDLE_MINUTES, DASHBOARD_LIFETIME_HOURS, RequestContext},
+    security::{
+        BrowserCookie, DASHBOARD_IDLE_MINUTES, DASHBOARD_LIFETIME_HOURS, PresentedSecret,
+        RequestContext,
+    },
 };
 use axum::http::{HeaderMap, header::InvalidHeaderValue};
 use chrono::{DateTime, Duration, Utc};
@@ -150,11 +153,7 @@ impl DashboardSignIn {
         if proof.session_id() != session.id {
             return Err(AdminError::SessionEnded);
         }
-        #[expect(
-            clippy::map_err_ignore,
-            reason = "Secret::parse names a byte of the handoff's state, a secret"
-        )]
-        let state = Secret::parse(&handoff.state).map_err(|_| AdminError::InvalidHandoff)?;
+        let state = PresentedSecret(&handoff.state).secret(|| AdminError::InvalidHandoff)?;
         let return_to = Self::path(&handoff.return_to)?;
         let code = Secret::generate()?;
         let mut tx = self.database.begin().await?;
@@ -191,11 +190,7 @@ impl DashboardSignIn {
         let state = BrowserCookie::DashboardState
             .read(headers)
             .ok_or(AdminError::InvalidHandoff)?;
-        #[expect(
-            clippy::map_err_ignore,
-            reason = "Secret::parse names a byte of the handoff's code, a secret"
-        )]
-        let code = Secret::parse(code).map_err(|_| AdminError::InvalidHandoff)?;
+        let code = PresentedSecret(code).secret(|| AdminError::InvalidHandoff)?;
         let mut tx = self.database.begin().await?;
         let user_id = (tx
             .dashboard()
