@@ -98,7 +98,7 @@ the passkey ceremonies at `/account/passkeys/confirm/*` and
 `/account/passkeys/enroll/*`:
 
 1. Name its path under `/account/` in `apps/auth-service/src/routes.rs`. The
-   security layer gives every path under `ACCOUNT_PREFIX` the account's rate
+   security layer gives every route under `ACCOUNT_PREFIX` the account's rate
    budget, and accepts it only from auth's origin with the CSRF header.
 2. Route it in its feature's application, such as `PasskeyApplication::routes`,
    with a handler that extracts the `Owner` and calls the service method.
@@ -107,13 +107,14 @@ the passkey ceremonies at `/account/passkeys/confirm/*` and
 
 A route whose change needs a recent passkey confirmation extracts `Confirmed`
 first, before its path and its body. `PasskeyApplication::start_enrollment`
-does, before its body. A signed-in request the security layer lets through is
-then answered `step_up_required` before any refusal of its path or its body, so
-the script confirms the session and sends the same request again. Checked
-later, a mistake in the request is answered first, and the person is asked to
-confirm only after correcting it. The early check only orders the answers: an
-operation that needs the confirmation when it commits still checks it under the
-account lock, with `lock_confirmed`.
+does, before its body. Once the security layer lets a request through, a
+session without a recent confirmation is then answered `step_up_required`
+before any refusal of the path or the body, so the script confirms the session
+and sends the same request again. Checked later, a mistake in the request is
+answered first, and the person is asked to confirm only after correcting it.
+The early check only orders the answers: an operation that needs the
+confirmation when it commits still checks it under the account lock, with
+`lock_confirmed`.
 
 A JSON API over the account operations must keep this order, whatever identifies
 its caller: the confirmation first, then the path and the body.

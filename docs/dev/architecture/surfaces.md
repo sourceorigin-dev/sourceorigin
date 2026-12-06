@@ -24,7 +24,8 @@ executable too, on another listener and host (see admin.sourceorigin.dev below).
 
 The pages' scripts call a few JSON routes under `/account/`, in the same
 executable: the passkey ceremonies that confirm a session, add a passkey and
-undo a recovery. Every other change is a page's form. Keeping them there keeps
+undo a recovery. Every other change is a page's: a form, or opening a
+notification, which marks it read. Keeping them there keeps
 one binary, one database owner and one policy layer per listener. Auth keeps its state in PostgreSQL, so it runs
 as several replicas (see [running several replicas](../operations/replicas.md)). Every page it
 serves, sign-in, consent, logout, account recovery, the settings and the
