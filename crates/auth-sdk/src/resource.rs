@@ -197,7 +197,8 @@ impl<X: DeserializeOwned> ResourceValidator<X> {
     ///     }
     /// }
     ///
-    /// let notes_api = issuer.resource(sourceorigin_auth::Resource::new("notes-api")?);
+    /// let notes_api =
+    ///     issuer.resource(sourceorigin_auth::Resource::new("https://notes.example/api")?);
     /// match notes_api.validate::<notes::Read>(token).await {
     ///     Ok(token) => println!("{:?} may read notes", token.subject()),
     ///     Err(error) => {
