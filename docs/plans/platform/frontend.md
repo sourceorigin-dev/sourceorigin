@@ -81,7 +81,8 @@ for how this was reached.
    The account settings get a hostname of their own.
 3. Sign-in, consent and recovery stay in Origin Auth, rendered on its server.
 4. Origin Auth gains a JSON API for every account and admin operation, which
-   the moved pages call. Being friendly to agents needs one anyway.
+   the moved pages call. Being friendly to agents needs one anyway. See
+   [the account API](#the-account-api).
 5. The email templates in `crates/ui` stay in Rust. They must be rendered on
    the server that sends them.
 
@@ -90,6 +91,27 @@ single source of the look while the pages move.
 
 The product app renders on a server. piquel calls it a must, for search
 engines, above all on repository home pages.
+
+### The account API
+
+**Decided.** Origin Auth had about 30 JSON routes under `/account/`. Nothing
+called most of them, since its settings pages make every change with plain
+forms, and sourceorigin#849 removes them. piquel considered keeping them for
+the new frontend and decided to delete:
+
+- The logic is not in those routes. It is in `AccountService`, as typed
+  `AccountOperation`s, which the settings pages, the admin dashboard and the
+  CLI all use. No logic moves into SvelteKit either way.
+- The routes identified the caller from Origin Auth's own session cookie, on
+  its own origin. The moved pages run on another hostname and render on a
+  server, so they call with a token. That layer would be rewritten anyway.
+- What could be reused was a few lines per route. Unused routes on the
+  sign-in origin are a cost for as long as the move is far away.
+
+The API for the moved pages is built over `AccountOperation`, with tokens.
+One property of the removed routes has to be rebuilt in it: a route whose
+change needs a passkey confirmation checked for it before it read the path or
+the body, so the browser was always asked to confirm first.
 
 An earlier proposal was **dropped**: building every Origin Auth page as static
 files embedded in its executable. The council's three reviewers all said that
