@@ -49,6 +49,7 @@ impl LoginApp {
         let clock = ManualClock(Arc::new(std::sync::Mutex::new(Utc::now())));
         let issuer = sourceorigin_auth::Issuer::builder()
             .http_client(http)
+            .request_deadline(Database::TEST_WAIT)
             .clock(clock.clone())
             .discover(&origin)
             .await

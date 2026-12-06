@@ -8,11 +8,9 @@ use reqwest::{
 };
 use sourceorigin_common::{
     SendTraced,
-    protocol::{
-        challenge::AuthScheme,
-        constants::{MAX_RESPONSE_BYTES, REQUEST_DEADLINE},
-    },
+    protocol::{challenge::AuthScheme, constants::MAX_RESPONSE_BYTES},
 };
+use std::time::Duration;
 use thiserror::Error;
 use url::Url;
 
@@ -32,8 +30,10 @@ pub enum NetworkError {
         #[source]
         source: reqwest::Error,
     },
-    /// The request did not finish within the SDK's 10-second deadline.
-    #[error("request to {url} took longer than {} seconds", REQUEST_DEADLINE.as_secs())]
+    /// The request did not finish within its deadline: 10 seconds, unless
+    /// [`IssuerBuilder::request_deadline`](crate::IssuerBuilder::request_deadline)
+    /// set another.
+    #[error("request to {url} took longer than its deadline")]
     TimedOut {
         /// Where the request went.
         url: Url,
@@ -125,32 +125,42 @@ pub(crate) enum Authorization<'a> {
 }
 
 /// A shared `reqwest` client, held to the SDK's transport policy: `https` only, no
-/// redirects, and a 10-second deadline on every request.
+/// redirects, and a deadline on every request.
 #[derive(Clone, Debug)]
-pub(crate) struct Http(reqwest::Client);
+pub(crate) struct Http {
+    /// Sends every request.
+    client: reqwest::Client,
+    /// Longest one request may take, from connecting or sending it to its last
+    /// body byte.
+    deadline: Duration,
+}
 
 impl Http {
     /// Builds the client from an application's `builder`, for proxies or extra
-    /// trusted roots. Whatever it sets, the client then follows no redirects, since a
-    /// 307 or 308 would resend a code or token elsewhere, and refuses any URL but
-    /// `https`.
-    pub(crate) fn build(builder: reqwest::ClientBuilder) -> Result<Self, NetworkError> {
-        Self::without_redirects(builder)
+    /// trusted roots, ending each request after `deadline`. Whatever `builder` sets,
+    /// the client then follows no redirects, since a 307 or 308 would resend a code
+    /// or token elsewhere, and refuses any URL but `https`.
+    pub(crate) fn build(
+        builder: reqwest::ClientBuilder,
+        deadline: Duration,
+    ) -> Result<Self, NetworkError> {
+        let client = Self::without_redirects(builder)
             .https_only(true)
             .build()
-            .map(Self)
-            .map_err(NetworkError::Client)
+            .map_err(NetworkError::Client)?;
+        Ok(Self { client, deadline })
     }
 
-    /// Like [`Self::build`] from `builder`, but also reaching `http` URLs, for the
-    /// tests' local servers.
+    /// Like [`Self::build`] from `builder`, with the default deadline, but also
+    /// reaching `http` URLs, for the tests' local servers.
     #[cfg(test)]
     pub(crate) fn plain(builder: reqwest::ClientBuilder) -> Self {
-        Self(
-            Self::without_redirects(builder)
+        Self {
+            client: Self::without_redirects(builder)
                 .build()
                 .expect("a test HTTP client"),
-        )
+            deadline: sourceorigin_common::protocol::constants::REQUEST_DEADLINE,
+        }
     }
 
     /// `builder`, made to follow no redirects.
@@ -164,7 +174,8 @@ impl Http {
         url: &Url,
         authorization: Authorization<'_>,
     ) -> Result<Reply, NetworkError> {
-        self.send(url, self.0.get(url.clone()), authorization).await
+        self.send(url, self.client.get(url.clone()), authorization)
+            .await
     }
 
     /// Sends a form `POST`.
@@ -178,7 +189,7 @@ impl Http {
             .extend_pairs(form)
             .finish();
         let request = self
-            .0
+            .client
             .post(url.clone())
             .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
             .body(body);
@@ -208,7 +219,7 @@ impl Http {
                 )
             }
         };
-        tokio::time::timeout(REQUEST_DEADLINE, Self::read(url, request))
+        tokio::time::timeout(self.deadline, Self::read(url, request))
             .await
             .map_err(|source| NetworkError::TimedOut {
                 url: url.clone(),

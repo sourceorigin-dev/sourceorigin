@@ -95,24 +95,26 @@ pub struct Store {
     password: SecretString,
     /// The database, a plain identifier.
     database: String,
+    /// How long one request may take.
+    timeout: Duration,
 }
 
 /// Why ClickHouse refused or never answered a request. It never holds what
 /// ClickHouse answered an insert with, which can quote the rows.
 #[derive(Debug, Error)]
 pub enum StoreError {
-    /// ClickHouse did not answer within the time one request may take.
-    #[error("ClickHouse did not answer within {} seconds", REQUEST_TIMEOUT.as_secs())]
-    TimedOut(#[from] tokio::time::error::Elapsed),
+    /// ClickHouse did not answer within the time one request may take, which
+    /// it holds.
+    #[error("ClickHouse did not answer within {0:?}")]
+    TimedOut(Duration, #[source] tokio::time::error::Elapsed),
     /// ClickHouse did not answer a statement within the time one request may
     /// take.
-    #[error(
-        "ClickHouse did not answer `{statement}` within {seconds} seconds",
-        seconds = REQUEST_TIMEOUT.as_secs()
-    )]
+    #[error("ClickHouse did not answer `{statement}` within {timeout:?}")]
     StatementTimedOut {
         /// The statement, without any password it set.
         statement: String,
+        /// The time one request may take.
+        timeout: Duration,
         /// The timeout's own error.
         source: tokio::time::error::Elapsed,
     },
@@ -292,7 +294,15 @@ impl Store {
             user,
             password,
             database,
+            timeout: REQUEST_TIMEOUT,
         }
+    }
+
+    /// This store, ending each request after `timeout` rather than 10 seconds.
+    #[cfg(any(test, feature = "test-util"))]
+    #[must_use]
+    pub(crate) fn with_timeout(self, timeout: Duration) -> Self {
+        Self { timeout, ..self }
     }
 
     /// The same server as another user, e.g. the writer `migrate` provisions.
@@ -305,6 +315,7 @@ impl Store {
             SecretString::from(password),
             self.database.clone(),
         )
+        .with_timeout(self.timeout)
     }
 
     /// Inserts `rows`, one JSON object per line, into `table`, as a test seeds
@@ -365,18 +376,19 @@ impl Store {
             .query_raw(&format!("{statement}\nFORMAT {format}"))
             .fetch_bytes(format)
             .map_err(refused)?;
-        let text = Self::answering(statement, cursor.collect()).await?;
+        let text = self.answering(statement, cursor.collect()).await?;
         Ok(String::from_utf8_lossy(&text).into_owned())
     }
 
-    /// The result of `request`, unless ClickHouse takes longer than
-    /// [`REQUEST_TIMEOUT`] to answer it.
+    /// The result of `request`, unless ClickHouse takes longer than `timeout` to
+    /// answer it.
     async fn within<T>(
+        timeout: Duration,
         request: impl Future<Output = clickhouse::error::Result<T>>,
     ) -> Result<clickhouse::error::Result<T>, StoreError> {
-        tokio::time::timeout(REQUEST_TIMEOUT, request)
+        tokio::time::timeout(timeout, request)
             .await
-            .map_err(StoreError::from)
+            .map_err(|source| StoreError::TimedOut(timeout, source))
     }
 
     /// Whether `name` is a plain identifier, which statements quote safely.
@@ -398,7 +410,7 @@ impl Store {
             .insert_formatted_with(format!("INSERT INTO {table} FORMAT JSONEachRow"))
             .with_setting("input_format_skip_unknown_fields", "0")
             .with_setting("async_insert", "0");
-        let sent = Self::within(async move {
+        let sent = Self::within(self.timeout, async move {
             insert.send(rows).await?;
             insert.end().await
         })
@@ -447,6 +459,7 @@ impl Store {
         Read {
             query,
             request: self.client.query(query),
+            timeout: self.timeout,
         }
     }
 
@@ -459,19 +472,22 @@ impl Store {
         shown: &str,
     ) -> Result<(), StoreError> {
         let client = self.client.clone().with_database(database);
-        Self::answering(shown, client.query_raw(statement).execute()).await
+        self.answering(shown, client.query_raw(statement).execute())
+            .await
     }
 
     /// What `request`, which sends `statement`, returns, unless ClickHouse
-    /// refuses it or takes longer than [`REQUEST_TIMEOUT`] to answer.
+    /// refuses it or takes longer than the store's timeout to answer.
     async fn answering<T>(
+        &self,
         statement: &str,
         request: impl Future<Output = clickhouse::error::Result<T>>,
     ) -> Result<T, StoreError> {
-        tokio::time::timeout(REQUEST_TIMEOUT, request)
+        tokio::time::timeout(self.timeout, request)
             .await
             .map_err(|source| StoreError::StatementTimedOut {
                 statement: statement.to_owned(),
+                timeout: self.timeout,
                 source,
             })?
             .map_err(|source| StoreError::Statement {
@@ -579,6 +595,8 @@ pub struct Read {
     query: &'static str,
     /// The request, with its values.
     request: clickhouse::query::Query,
+    /// How long the request may take.
+    timeout: Duration,
 }
 
 impl Read {
@@ -602,7 +620,7 @@ impl Read {
         self,
     ) -> Result<Vec<T>, StoreError> {
         let query = self.query;
-        Store::within(self.request.fetch_all())
+        Store::within(self.timeout, self.request.fetch_all())
             .await?
             .map_err(|source| StoreError::Query { query, source })
     }

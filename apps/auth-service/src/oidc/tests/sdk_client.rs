@@ -3,7 +3,8 @@
 use super::*;
 
 /// A scenario with a confidential client, whose provider answers over HTTPS on a
-/// port of its own, and the SDK's issuer discovered from it.
+/// port of its own, and the SDK's issuer discovered from it, whose requests wait
+/// [`Database::TEST_WAIT`] for the provider.
 async fn discovered() -> (Flow, sourceorigin_auth::Issuer) {
     let tcp = tokio::net::TcpListener::bind("127.0.0.1:0")
         .await
@@ -15,6 +16,7 @@ async fn discovered() -> (Flow, sourceorigin_auth::Issuer) {
     let http = reqwest::Client::builder().add_root_certificate(certificate);
     let issuer = sourceorigin_auth::Issuer::builder()
         .http_client(http)
+        .request_deadline(Database::TEST_WAIT)
         .discover(&origin)
         .await
         .expect("discover the provider");

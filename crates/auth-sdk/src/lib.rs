@@ -102,7 +102,8 @@
 //! [`IssuerBuilder::clock`] injects a [`Clock`], so tests can pin time.
 //! [`IssuerBuilder::http_client`] takes a `reqwest::ClientBuilder`, for proxies or
 //! extra trusted roots. Whatever it sets, the SDK's transport policy holds: every
-//! request is `https`, follows no redirect, and gives up after 10 seconds.
+//! request is `https`, follows no redirect, and gives up after 10 seconds, or the
+//! deadline [`IssuerBuilder::request_deadline`] sets.
 //!
 //! Each request runs in an `http.client` `tracing` span, at `info` under the
 //! `sourceorigin_common` target, with its method, host and status only, as OpenTelemetry's

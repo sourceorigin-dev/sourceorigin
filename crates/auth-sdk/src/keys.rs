@@ -10,7 +10,7 @@ use serde::Deserialize;
 use sourceorigin_common::protocol::{
     constants::{
         DEFAULT_KEYS_LIFETIME, KEYS_STALE_AFTER, MAX_KEYS_LIFETIME, MEDIA_TYPE_PREFIX,
-        MIN_KEY_FETCH_INTERVAL,
+        MIN_KEY_FETCH_INTERVAL, REQUEST_DEADLINE,
     },
     jwt::{Algorithm, Jwk, JwkSet, TokenType},
     sdk::{ErrorCategory, ErrorReason, SdkError},
@@ -442,7 +442,11 @@ impl KeyCache {
         if jwks_uri.scheme() != "https" {
             return Err(KeyError::InsecureUrl(jwks_uri));
         }
-        Ok(Self::fetched(jwks_uri, Http::build(http)?, Arc::new(clock)))
+        Ok(Self::fetched(
+            jwks_uri,
+            Http::build(http, REQUEST_DEADLINE)?,
+            Arc::new(clock),
+        ))
     }
 
     /// Keys that never change and are never fetched, for tests and pinned keys.

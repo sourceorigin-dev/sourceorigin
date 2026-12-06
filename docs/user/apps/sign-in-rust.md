@@ -72,6 +72,12 @@ such as `.mounted_at("/account".parse()?)`. The path is one on your app, with no
 query or route parameters.
 `after_login` sets where a sign-in lands when it came from no page, `/` by default.
 
+`Issuer::builder()` configures discovery, in place of `Issuer::discover`:
+`http_client` takes a `reqwest::ClientBuilder`, for proxies or extra trusted roots;
+`clock` pins time in tests; and `request_deadline` sets how long a request to auth
+may take, 10 seconds by default. Whatever client you give it, the SDK sends only
+`https` requests, follows no redirect and gives up at the deadline.
+
 The session lives in the `__Host-sourceorigin-<client ID>-session` cookie, which is
 `Secure`, `HttpOnly` and `SameSite=Lax`, so scripts can't read its tokens. It
 lasts 12 hours, or what `session_lifetime` says. It ends sooner when auth refuses

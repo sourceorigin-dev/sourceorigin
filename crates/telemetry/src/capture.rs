@@ -121,6 +121,8 @@ impl Capture {
 impl Store {
     /// The database `TEST_ANALYTICS_URL` names, as its owner, with the
     /// `TEST_ANALYTICS_PASSWORD` password; `just analytics scratch` sets both.
+    /// Each request waits up to a minute for ClickHouse, which a loaded machine
+    /// can take, where the service waits 10 seconds.
     ///
     /// # Panics
     /// Panics when either is unset or malformed.
@@ -133,6 +135,8 @@ impl Store {
         let password = Variable::new("TEST_ANALYTICS_PASSWORD")
             .required()
             .expect("TEST_ANALYTICS_PASSWORD is its owner's password");
-        Self::new(url, &value, SecretString::from(password)).expect("a valid TEST_ANALYTICS_URL")
+        Self::new(url, &value, SecretString::from(password))
+            .expect("a valid TEST_ANALYTICS_URL")
+            .with_timeout(std::time::Duration::from_mins(1))
     }
 }
