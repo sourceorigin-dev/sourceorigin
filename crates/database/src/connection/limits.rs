@@ -64,7 +64,7 @@ impl Limit {
 
     /// The setting and its value in milliseconds, the unit all four read a bare
     /// number in, as connection options pass them.
-    pub(super) fn option(self) -> (&'static str, String) {
+    pub(crate) fn option(self) -> (&'static str, String) {
         (self.setting, self.value.as_millis().to_string())
     }
 

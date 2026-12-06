@@ -48,7 +48,7 @@ const MAX_ROLE_NAME_LENGTH: usize = 63;
 #[derive(Clone)]
 pub struct DatabaseConfig {
     /// Transport and credentials; diagnostic formatting redacts them.
-    options: PgConnectOptions,
+    pub(crate) options: PgConnectOptions,
     /// Upper bound on simultaneously pooled connections.
     max_connections: u32,
     /// Maximum wait for a pooled connection.
@@ -405,13 +405,13 @@ impl Database {
 
 #[cfg(test)]
 impl Database {
-    /// Connects to `TEST_DATABASE_URL`, waiting [`Self::TEST_ACQUIRE_TIMEOUT`] for
+    /// Connects to `TEST_DATABASE_URL`, waiting [`Self::TEST_WAIT`] for
     /// each connection, and applies the schema. In-crate database tests get the raw
     /// pool so they can insert fixtures with plain SQL.
     pub(crate) async fn test_pool() -> PgPool {
         let url = Self::test_url();
         let pool = PgPoolOptions::new()
-            .acquire_timeout(Self::TEST_ACQUIRE_TIMEOUT)
+            .acquire_timeout(Self::TEST_WAIT)
             .connect(&url)
             .await
             .expect("connect");
@@ -431,9 +431,10 @@ impl Database {
             .expect("backend pid")
     }
 
-    /// Waits until the server process `backend` is blocked on a lock.
+    /// Waits until the server process `backend` is blocked on a lock, for up to
+    /// [`Self::TEST_WAIT`].
     pub(crate) async fn wait_for_lock(pool: &PgPool, backend: i32) {
-        tokio::time::timeout(Duration::from_secs(10), async {
+        tokio::time::timeout(Self::TEST_WAIT, async {
             while !sqlx::query_scalar!(
                 r#"SELECT EXISTS (
                     SELECT FROM pg_stat_activity WHERE pid = $1 AND wait_event_type = 'Lock'

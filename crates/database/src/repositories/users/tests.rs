@@ -8,7 +8,7 @@ use crate::repositories::{
 };
 use chrono::Utc;
 use sourceorigin_common::{Handle, UserId};
-use std::{net::IpAddr, time::Duration};
+use std::net::IpAddr;
 
 /// Inserts a passkey row, which references the account through a foreign key.
 async fn insert_reference(connection: &mut sqlx::PgConnection, user: UserId) {
@@ -37,12 +37,9 @@ async fn account_locks_allow_foreign_key_checks() {
         .expect("account lock")
         .expect("active account");
     let mut reference = pool.begin().await.expect("reference transaction");
-    tokio::time::timeout(
-        Duration::from_secs(2),
-        insert_reference(&mut reference, user),
-    )
-    .await
-    .expect("account lock must allow foreign-key checks");
+    tokio::time::timeout(Database::TEST_WAIT, insert_reference(&mut reference, user))
+        .await
+        .expect("account lock must allow foreign-key checks");
     reference.rollback().await.expect("rollback reference");
     account.rollback().await.expect("rollback account");
 }
@@ -58,7 +55,7 @@ async fn account_locks_do_not_wait_on_foreign_key_checks() {
     insert_reference(&mut reference, user).await;
     let mut account = pool.begin().await.expect("account transaction");
     tokio::time::timeout(
-        Duration::from_secs(2),
+        Database::TEST_WAIT,
         SessionRepository::from_transaction(&mut account)
             .insert(&InsertSession::lasting(user, chrono::Duration::days(1))),
     )
@@ -66,7 +63,7 @@ async fn account_locks_do_not_wait_on_foreign_key_checks() {
     .expect("session creation must not wait on foreign-key checks")
     .expect("session");
     tokio::time::timeout(
-        Duration::from_secs(2),
+        Database::TEST_WAIT,
         sqlx::query!(
             "INSERT INTO user_emails (id, user_id, normalized_email, verified_at)
             VALUES ($1, $2, $3, now())",

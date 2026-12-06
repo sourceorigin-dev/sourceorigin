@@ -88,8 +88,8 @@ psql "$TEST_DATABASE_URL" -Atc "SELECT format('DROP DATABASE %I;', datname) FROM
 ```
 
 A new database test starts from the fixtures in `crates/database/src/fixtures.rs`.
-`Database::test()` connects with the limits every connection of the service has,
-and `Database::test_config` configures a pool of your own with them.
+`Database::test()` connects, and `Database::test_config` configures a pool of your
+own, with the waits described below.
 `insert_named` creates an account, `InsertSession::lasting` describes a session,
 `known_history` lists an account's events, `until_blocked` waits until other
 transactions queue behind a lock a transaction holds, and `test_channels!`
@@ -101,24 +101,25 @@ Another crate's tests get them through the `test-util` feature. A test in
 `apps/auth-service/src/tests.rs`. A test that needs a migrated database no other
 test shares gets one from `Database::isolated`.
 
-The other tests share one database, its rows and its advisory locks, and run
-under the service's own time limits: 15 seconds a statement, 5 seconds a lock
-wait and 30 seconds idle in a transaction. Give a test a database of its own
-when it:
+The other tests share one database, its rows and its advisory locks. Give a test
+a database of its own when it:
 
 - needs history or state the whole database shares, such as the audit chain's
   tests, or every administrator or alert;
-- holds a lock the other tests take, for longer than they wait under those
-  limits. The signing key tests do: they hold the signing key lock while they
+- holds a lock the other tests take, for long. The signing key tests do: they hold the signing key lock while they
   generate keys, and every replica a test starts waits for that lock. On a busy
   machine, a key takes seconds to generate.
 
 A test waits longer than the service does only for what it needs to get going,
-never for what it asserts. Its pools wait up to a minute for a connection
-(`Database::TEST_ACQUIRE_TIMEOUT`), and the audit tests up to two minutes for
-their events to be sealed, which every older transaction on the server holds
-back. nextest ends a test that runs five minutes as hung, as
-`.config/nextest.toml` sets.
+never for what it asserts. Test pools wait up to `Database::TEST_WAIT`, a minute,
+for a connection, and let a statement run, wait for a lock and sit idle in a
+transaction as long, where the service stops at 15, 5 and 30 seconds: the shared
+database's tests queue for each other's locks, and on a loaded machine each of
+their steps takes longer. `statements_and_lock_waits_past_their_limits_fail`
+checks the service's own limits, on a pool of `DatabaseConfig::new`. The audit
+tests wait up to two minutes for their events to be sealed, which every older
+transaction on the server holds back. nextest ends a test that runs five minutes
+as hung, as `.config/nextest.toml` sets.
 
 ### Analytics tests
 
@@ -218,6 +219,14 @@ that regenerates it.
   real subprocess or network peer, a lock wait PostgreSQL shows only in its
   catalog views (`until_blocked`), or production code that reads the system
   clock, poll or sleep and say why on the line above: `// wall-clock: <why>`.
+- **Bound a wait only to catch a hang.** A test passes or fails the same on a
+  machine loaded many times over. Bound what it awaits with
+  `Database::TEST_WAIT`, never a few seconds a busy machine can take: proving
+  that something doesn't wait is proving it ends while the other side holds on
+  for good. A failure the test needs comes at once, as `Database::close` makes
+  the database fail, never by waiting out a timeout. When real time has to pass,
+  as for a confirmation the system clock ends, leave the steps before it seconds
+  to spare, as `mutations_recheck_the_confirmation_after_waiting` does.
 - **Don't test that a removed feature stays removed.** Once the code is gone,
   there is nothing left to break.
 - **Cover in the browser whatever needs a browser.** Each spec says at its top

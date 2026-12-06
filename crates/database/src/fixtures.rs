@@ -4,7 +4,7 @@
 
 use crate::{
     Database, DatabaseConfig, DatabaseTransaction, EventRepository, InsertSession, InsertUser,
-    UserRepository,
+    Limit, UserRepository,
 };
 use chrono::{TimeDelta, Utc};
 use sourceorigin_common::{
@@ -15,12 +15,13 @@ use sourceorigin_common::{
 use std::{net::IpAddr, time::Duration};
 
 impl Database {
-    /// Longest a test waits for a pooled connection, which also bounds connecting
-    /// for its migrations. The service waits five seconds, but a test only sets
-    /// itself up with it, and on a machine loaded many times over, connecting alone
-    /// can take longer. A test that truly hangs still fails, after nextest's slow
-    /// timeout at the latest.
-    pub const TEST_ACQUIRE_TIMEOUT: Duration = Duration::from_mins(1);
+    /// Longest a test waits for something it only needs to get going: a pooled
+    /// connection, a lock other tests hold, its own statements, or what it awaits
+    /// from another task. On a machine loaded many times over, each can take far
+    /// longer than the service allows itself. Only a wait that never ends fails it,
+    /// so a test never asserts on it. nextest's slow timeout still ends a test
+    /// that hangs anywhere else.
+    pub const TEST_WAIT: Duration = Duration::from_mins(1);
 
     /// The URL of the disposable cluster that database tests run against.
     ///
@@ -38,10 +39,13 @@ impl Database {
             .expect("TEST_DATABASE_URL must name a disposable PostgreSQL database")
     }
 
-    /// A pool of up to `connections` to `TEST_DATABASE_URL`, with the time limits
-    /// every connection of the service has, waiting [`Self::TEST_ACQUIRE_TIMEOUT`]
-    /// for each, such as a fixture passes to [`Self::isolated`] for a database of
-    /// its own.
+    /// A pool of up to `connections` to `TEST_DATABASE_URL`, such as a fixture
+    /// passes to [`Self::isolated`] for a database of its own. It waits
+    /// [`Self::TEST_WAIT`] for a connection, and lets a statement run, wait for a
+    /// lock or sit idle in a transaction as long, where the service stops sooner:
+    /// the shared database's tests queue for each other's locks, and a loaded
+    /// machine slows them all. A test of those limits connects with
+    /// [`DatabaseConfig::new`].
     ///
     /// # Panics
     ///
@@ -52,8 +56,13 @@ impl Database {
         reason = "test-only fixture; documented under `# Panics`"
     )]
     pub fn test_config(connections: u32) -> DatabaseConfig {
-        DatabaseConfig::new(&Self::test_url(), connections, Self::TEST_ACQUIRE_TIMEOUT)
-            .expect("database configuration")
+        let mut config = DatabaseConfig::new(&Self::test_url(), connections, Self::TEST_WAIT)
+            .expect("database configuration");
+        config.options = config.options.options(
+            [Limit::STATEMENT, Limit::LOCK, Limit::IDLE_IN_TRANSACTION]
+                .map(|limit| limit.at(Self::TEST_WAIT).option()),
+        );
+        config
     }
 
     /// Opens a pool of up to five connections of [`Self::test_config`] and applies
@@ -71,6 +80,12 @@ impl Database {
         let database = Self::connect(Self::test_config(5)).await.expect("connect");
         database.run_migrations().await.expect("migrate");
         database
+    }
+
+    /// Closes the pool, so every later query fails at once, for a test of how a
+    /// caller handles a failing database.
+    pub async fn close(&self) {
+        self.pool.close().await;
     }
 }
 
@@ -166,13 +181,14 @@ impl DatabaseTransaction<'_> {
     ///
     /// # Panics
     ///
-    /// Panics if a query fails, or fewer transactions wait within ten seconds.
+    /// Panics if a query fails, or fewer transactions wait within
+    /// [`Database::TEST_WAIT`].
     #[expect(
         clippy::expect_used,
         reason = "test-only fixture; documented under `# Panics`"
     )]
     pub async fn until_blocked(&mut self, waiters: i64) {
-        tokio::time::timeout(Duration::from_secs(10), async {
+        tokio::time::timeout(Database::TEST_WAIT, async {
             while self.blocked_transactions().await.expect("lock waits") < waiters {
                 // wall-clock: PostgreSQL shows lock waits only in its catalog views,
                 // and signals nothing when one starts.

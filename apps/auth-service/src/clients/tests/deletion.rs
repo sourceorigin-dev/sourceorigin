@@ -237,7 +237,7 @@ async fn deletion_skips_families_granted_while_it_waits() {
         .await
         .expect("hold the fresh family");
     holder.commit().await.expect("commit");
-    tokio::time::timeout(std::time::Duration::from_secs(10), deletion)
+    tokio::time::timeout(Database::TEST_WAIT, deletion)
         .await
         .expect("the deletion does not wait for the fresh family")
         .expect("task")

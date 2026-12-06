@@ -290,7 +290,9 @@ transaction cannot hold connections and locks forever:
 The idle limit matters beyond the session itself: the audit sealer waits for
 every older transaction to end (see [Reading in order](#reading-in-order)), so a
 forgotten one would stop it. Never hold a transaction open across network calls
-or prompts. A person's own `psql` session gets none of these limits.
+or prompts. A person's own `psql` session gets none of these limits. The test
+pools of `Database::test_config` raise the first three to a minute (see
+[Database tests](../testing.md#database-tests)).
 
 Work that legitimately takes longer raises only the limit it needs, explicitly,
 with `Limit::set`, never the default:

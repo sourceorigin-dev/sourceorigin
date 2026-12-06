@@ -150,7 +150,7 @@ async fn cleanup_skips_rows_locked_by_requests() {
     };
     let database = Database { pool: pool.clone() };
     tokio::time::timeout(
-        Duration::from_secs(2),
+        Database::TEST_WAIT,
         database.maintenance().purge_expired_auth_state(1000),
     )
     .await
@@ -386,7 +386,7 @@ fn config_for(user: &str) -> DatabaseConfig {
     let mut url = url::Url::parse(&Database::test_url()).expect("test URL");
     url.set_username(user).expect("user");
     url.set_password(None).expect("password");
-    DatabaseConfig::new(url.as_str(), 1, Database::TEST_ACQUIRE_TIMEOUT).expect("config")
+    DatabaseConfig::new(url.as_str(), 1, Database::TEST_WAIT).expect("config")
 }
 
 /// Provisioning resets what an existing role holds beyond its grants: settings,
@@ -527,9 +527,9 @@ async fn functions_running_as_their_owner_are_not_executable_by_others() {
 #[ignore = "requires a disposable TEST_DATABASE_URL"]
 async fn statements_and_lock_waits_past_their_limits_fail() {
     Database::test_pool().await;
-    let database = Database::connect(Database::test_config(2))
-        .await
-        .expect("connect");
+    let config =
+        DatabaseConfig::new(&Database::test_url(), 2, Database::TEST_WAIT).expect("config");
+    let database = Database::connect(config).await.expect("connect");
     let settings = sqlx::query_scalar!(
         r#"SELECT current_setting(name) AS "setting!" FROM unnest(ARRAY[
             'statement_timeout', 'lock_timeout', 'idle_in_transaction_session_timeout',

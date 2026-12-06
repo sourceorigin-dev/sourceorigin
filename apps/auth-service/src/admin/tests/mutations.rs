@@ -7,9 +7,16 @@
 use super::*;
 use crate::security::CONFIRMATION_MAX_AGE;
 
+/// How long the caller of [`mutations_recheck_the_confirmation_after_waiting`]
+/// stays confirmed after setup: longer than a loaded machine takes to start the
+/// mutation and reach the logout's lock, and well short of
+/// [`Database::TEST_WAIT`], which bounds the mutation's wait there.
+const LEFT: Duration = Duration::seconds(10);
+
 /// A mutation checks its caller's confirmation after its last write: one admitted
-/// just inside the window, that then waited for a logout holding the target's
-/// session, is refused with the step-up and changes nothing.
+/// inside the window, that then waited for a logout holding the target's session
+/// until the window ended, [`LEFT`] after setup, is refused with the step-up and
+/// changes nothing.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn mutations_recheck_the_confirmation_after_waiting() {
@@ -21,7 +28,7 @@ async fn mutations_recheck_the_confirmation_after_waiting() {
     let service = harness.service();
     let reason = reason("Spam");
     let window = Duration::seconds(CONFIRMATION_MAX_AGE.into());
-    let auth_time = Utc::now() - window + Duration::seconds(2);
+    let auth_time = Utc::now() - window + LEFT;
     let operator = operator(admin, auth_time);
     let (result, ()) = tokio::join!(
         service.disable_user(&operator, user.user_id, reason),
@@ -100,7 +107,7 @@ async fn mutations_never_wait_for_the_callers_session() {
         .expect("caller session lock");
     let reason = reason("Spam");
     let disabled = tokio::time::timeout(
-        std::time::Duration::from_secs(5),
+        Database::TEST_WAIT,
         harness
             .service()
             .disable_user(&operator(admin, Utc::now()), user.user_id, reason),
