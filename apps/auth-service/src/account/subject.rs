@@ -17,7 +17,7 @@ use sourceorigin_common::{
 use sourceorigin_repository::{Database, DatabaseTransaction, SessionScope, StoredSession};
 
 /// The signed-in owner of an account, acting through their browser session. Its
-/// fields are private and only the extractors and [`Self::resolve`] build one,
+/// fields are private and only its extractor and [`Self::resolve`] build one,
 /// from the session cookie, so an operation only the owner may run, such as adding
 /// a passkey or an address, takes an `Owner`: no administrator or operator can
 /// call it. A clone is the same owner, as the same request found them.

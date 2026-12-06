@@ -94,7 +94,7 @@ impl From<PictureError> for ApiError {
             }
             PictureError::Unsupported => Self::bad_request("Choose a PNG, JPEG or GIF image."),
             PictureError::PartialCrop => {
-                Self::bad_request("Give the square to keep as all of x, y and size, or none.")
+                Self::bad_request("The square to keep was incomplete. Choose it again.")
             }
             PictureError::Dimensions => Self::bad_request(
                 "This image is too large to process. Choose one under 24 megapixels.",
