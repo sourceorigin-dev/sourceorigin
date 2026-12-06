@@ -329,29 +329,13 @@ impl Browser {
         path: &str,
         body: Option<Value>,
     ) -> (StatusCode, Value) {
-        let response = self
-            .send_from(router, RequestContext::TEST, method, path, body)
-            .await;
-        reply(response).await
-    }
-
-    /// Like [`Self::send`], with `context` attached instead, such as a client
-    /// address of a test's own, and returns the whole response.
-    pub(crate) async fn send_from(
-        &self,
-        router: &Router,
-        context: RequestContext,
-        method: Method,
-        path: &str,
-        body: Option<Value>,
-    ) -> Response {
         let request = self
             .request(method, path)
-            .extension(context)
+            .extension(RequestContext::TEST)
             .header(header::CONTENT_TYPE, "application/json")
             .body(body.map_or_else(Body::empty, |body| Body::from(body.to_string())))
             .expect("request");
-        Self::dispatch(router, request).await
+        reply(Self::dispatch(router, request).await).await
     }
 
     /// Navigates to `path` on the whole service as this browser, and returns the

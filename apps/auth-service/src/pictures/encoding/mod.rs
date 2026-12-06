@@ -99,7 +99,7 @@ impl Crop {
 
 /// The square to keep as the profile page's upload names it, all three of its
 /// numbers or none.
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Default)]
 pub(crate) struct CropFields {
     /// The left edge.
     pub(crate) x: Option<u32>,

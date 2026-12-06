@@ -44,7 +44,6 @@ RemovePicture,
 
 The next steps fill in what this breaks:
 
-- the build, until the `account` command names it in `AccountCommand::operation`;
 - the tests' build, until `AccountOperation::invocation` and
   `AccountOperation::read` name it;
 - the test `every_operation_has_its_command`, until an `account` command runs it.
@@ -106,11 +105,13 @@ the passkey ceremonies at `/account/passkeys/confirm/*` and
 
 A route whose change needs a recent passkey confirmation extracts `Confirmed`
 first, before its path and its body, as `PasskeyApplication::start_enrollment`
-does. It then answers `step_up_required` before any other error, so the script
+does. A signed-in request the security layer lets through is then answered
+`step_up_required` before any refusal of its path or its body, so the script
 confirms the session and sends the same request again. Checked later, a mistake
 in the request is answered first, and the person is asked to confirm only after
-correcting it. The operation checks the confirmation again under the account
-lock, with `lock_confirmed`.
+correcting it. The early check only orders the answers: an operation that needs
+the confirmation when it commits still checks it under the account lock, with
+`lock_confirmed`.
 
 A JSON API over the account operations must keep this order, whatever identifies
 its caller: the confirmation first, then the path and the body.

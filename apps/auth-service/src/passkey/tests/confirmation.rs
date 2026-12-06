@@ -232,7 +232,7 @@ async fn enrolling_asks_for_confirmation_first() {
     let confirmed = fixture.login().await;
     let social = fixture.social_sign_in().await.cookie;
     let enroll = async |cookie: &str| {
-        let unreadable = json!({"passkey_kind": 7});
+        let unreadable = json!({"passkey_kind": "no such kind"});
         fixture
             .request(
                 routes::passkey::ENROLL_START,
