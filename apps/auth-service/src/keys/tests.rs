@@ -479,9 +479,9 @@ async fn rewrapping_seals_every_key_under_the_current_key_encryption_key() {
 }
 
 /// A `next` key whose private key does not open, or is not the private half of
-/// its public key, is left out of the key set and refused at promotion, while
-/// the active key keeps signing and the rest of rotation goes on; revoking it
-/// lets rotation publish another.
+/// its public key, is left out of the key set, refused at promotion and by a
+/// rotation that would keep it, while the active key keeps signing and the rest
+/// of rotation goes on; revoking it lets rotation publish another.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn a_next_key_that_cannot_sign_is_never_promoted() {
@@ -533,6 +533,14 @@ async fn a_next_key_that_cannot_sign_is_never_promoted() {
         assert!(
             !kids(&keys).contains(&next.to_string()),
             "{next} is left out"
+        );
+        let mut change = Change::new(&mut tx, &store, start, None);
+        assert!(
+            matches!(
+                change.rotate(false).await,
+                Err(KeyError::Stored { .. } | KeyError::Mismatched(_))
+            ),
+            "a rotation refuses to keep {next}"
         );
         let states = advance(&store, &mut tx, due).await;
         assert!(
