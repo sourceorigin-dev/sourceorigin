@@ -125,12 +125,13 @@ impl AuthScheme {
     ///
     /// assert_eq!(AuthScheme::Bearer.credentials("bearer  a.B"), Some("a.B"));
     /// assert_eq!(AuthScheme::Basic.credentials("Bearer Zm9v"), None);
+    /// assert_eq!(AuthScheme::Basic.credentials("Basic "), None);
     /// ```
     #[must_use]
     pub fn credentials(self, value: &str) -> Option<&str> {
         let (scheme, credentials) = value.split_once(' ')?;
-        self.matches(scheme)
-            .then(|| credentials.trim_start_matches(' '))
+        Some(credentials.trim_start_matches(' '))
+            .filter(|credentials| self.matches(scheme) && !credentials.is_empty())
     }
 }
 
