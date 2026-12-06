@@ -13,7 +13,7 @@ use crate::{
     account::{AccountError, AccountService, Authorized, ConfirmedOwner, Owner, Subject, Viewer},
     config::{EmailConfig, LinkKeys},
     routes,
-    security::{ApiError, RequestContext},
+    security::{ApiError, PresentedSecret, RequestContext},
 };
 use axum::{Json, Router, extract::State, http::StatusCode, routing::post};
 use chrono::{Duration, Utc};
@@ -521,12 +521,8 @@ impl AccountService {
         signed_in: Option<&Owner>,
         request: RequestContext,
     ) -> Result<Verified, AccountError> {
-        #[expect(
-            clippy::map_err_ignore,
-            reason = "Secret::parse names a byte of the token, a secret; the answer is the one for an unknown token"
-        )]
-        let digest = Secret::parse(token)
-            .map_err(|_| EmailError::InvalidToken)?
+        let digest = PresentedSecret(token)
+            .secret(|| EmailError::InvalidToken)?
             .digest();
         let mut tx = self.database.begin().await?;
         let pending = tx

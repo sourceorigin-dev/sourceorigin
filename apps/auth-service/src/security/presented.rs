@@ -3,10 +3,11 @@
 use base64::Engine;
 use sourceorigin_crypto::Secret;
 
-/// Text a request presents that holds a secret, such as a token or
-/// `Authorization: Basic` credentials. Its decodes reject what doesn't decode
-/// without keeping the decode error, which can name a symbol of the secret and
-/// its offset, so no log or response quotes part of the secret.
+/// Text a request presents that holds a secret, such as a token, a dashboard
+/// handoff's state or code, or `Authorization: Basic` credentials. Its decodes
+/// reject what doesn't decode without keeping the decode error, which can name a
+/// symbol of the secret and its offset, so no log or response quotes part of the
+/// secret.
 pub(crate) struct PresentedSecret<'a>(pub(crate) &'a str);
 
 impl PresentedSecret<'_> {
