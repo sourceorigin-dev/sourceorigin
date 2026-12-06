@@ -318,22 +318,10 @@ impl Browser {
         method: Method,
         path: &str,
     ) -> (StatusCode, Value) {
-        self.send(router, method, path, None).await
-    }
-
-    /// Like [`Self::call`], sending `body`, if any, as JSON.
-    pub(crate) async fn send(
-        &self,
-        router: &Router,
-        method: Method,
-        path: &str,
-        body: Option<Value>,
-    ) -> (StatusCode, Value) {
         let request = self
             .request(method, path)
             .extension(RequestContext::TEST)
-            .header(header::CONTENT_TYPE, "application/json")
-            .body(body.map_or_else(Body::empty, |body| Body::from(body.to_string())))
+            .body(Body::empty())
             .expect("request");
         reply(Self::dispatch(router, request).await).await
     }

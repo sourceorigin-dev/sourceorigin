@@ -112,9 +112,9 @@ session without a recent confirmation is then answered `step_up_required`
 before any refusal of the path or the body, so the script confirms the session
 and sends the same request again. Checked later, a mistake in the request is
 answered first, and the person is asked to confirm only after correcting it.
-The early check only orders the answers: an operation that needs the
-confirmation when it commits still checks it under the account lock, with
-`lock_confirmed`.
+Adding a passkey checks the confirmation only there, when its ceremony starts.
+An operation that needs it when it commits checks it again under the account
+lock, with `lock_confirmed`.
 
 A JSON API over the account operations must keep this order, whatever identifies
 its caller: the confirmation first, then the path and the body.

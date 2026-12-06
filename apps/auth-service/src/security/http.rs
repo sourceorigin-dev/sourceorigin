@@ -257,7 +257,7 @@ pub(crate) struct HttpSecurity {
 /// The listener an [`HttpSecurity`] guards.
 #[derive(Clone)]
 pub(super) enum Listener {
-    /// Auth's public listener: protocol endpoints, JSON APIs and pages, each
+    /// Auth's public listener: protocol endpoints, JSON routes and pages, each
     /// classified by its route.
     Public,
     /// The admin listener, which serves only the dashboard's pages, and only to

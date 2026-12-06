@@ -60,7 +60,7 @@ detail.
   when the ceremony starts, so a confirmation that lapses while the authenticator
   runs, which may take the ceremony's five minutes, does not discard the new
   passkey. Without one, a page asks for the passkey before it posts the change,
-  and again if the change is refused; the API answers `403` with
+  and again if the change is refused; the passkey script's routes answer `403` with
   `"code": "step_up_required"` and `max_age`. Reads, renaming a passkey,
   changing the display name and setting the profile picture need only ordinary
   login.
