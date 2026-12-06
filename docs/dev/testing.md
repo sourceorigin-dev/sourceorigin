@@ -106,9 +106,12 @@ a database of its own when it:
 
 - needs history or state the whole database shares, such as the audit chain's
   tests, or every administrator or alert;
-- holds a lock the other tests take, for long. The signing key tests do: they hold the signing key lock while they
-  generate keys, and every replica a test starts waits for that lock. On a busy
-  machine, a key takes seconds to generate.
+- holds a lock the other tests take, for long. The signing key tests do: they
+  hold the signing key lock while they generate keys, and every replica a test
+  starts waits for that lock. On a busy machine, a key takes seconds to generate.
+- takes a strong lock, as DDL and grants do, such as the provisioning tests'
+  grants on every table. Waiting for it, the statement queues every later one
+  on that table behind it, for as long as test pools let a lock wait.
 
 A test waits longer than the service does only for what it needs to get going,
 never for what it asserts. Test pools wait up to `Database::TEST_WAIT`, a minute,
