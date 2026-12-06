@@ -107,7 +107,9 @@ Important invariants:
 - A deleted client stays as a disabled tombstone (a check constraint keeps it
   disabled), so its ID, which tokens carry as `aud`, is never reused. Deleting it
   revokes its refresh families and removes its secrets and consents in the same
-  statement. A suspended client is likewise always disabled. Registering a client
+  statement. It first ends the sessions of the devices that signed in to it with
+  a code, after locking its families and before the client, since a device
+  collecting its tokens locks its session, then share-locks the client. A suspended client is likewise always disabled. Registering a client
   for an account locks the account first, then counts its live clients and
   those it registered that day, deleted ones included, so concurrent
   registrations cannot exceed the quota, and tombstones stay bounded. Purging

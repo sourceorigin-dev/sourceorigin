@@ -463,7 +463,7 @@ Commands:
 - [`auth-service client show`](#auth-service-client-show): Show a client's registration and its secrets' lifetimes.
 - [`auth-service client update`](#auth-service-client-update): Change a client's registration; what is not given keeps its value.
 - [`auth-service client disable`](#auth-service-client-disable): Stop a client from authorizing and from getting tokens with any grant.
-- [`auth-service client delete`](#auth-service-client-delete): Delete a client: it stops working at once, its refresh tokens, secrets and consents go, and its ID can never be registered again.
+- [`auth-service client delete`](#auth-service-client-delete): Delete a client: it stops working at once, its refresh tokens, secrets and consents go, the devices signed in to it are signed out, and its ID can never be registered again.
 - [`auth-service client enable`](#auth-service-client-enable): Let a disabled client work again.
 - [`auth-service client suspend`](#auth-service-client-suspend): Block a client: it is disabled, and its owner cannot enable it again until `unsuspend`.
 - [`auth-service client unsuspend`](#auth-service-client-unsuspend): Lift a client's suspension. It stays disabled until enabled.
@@ -608,7 +608,7 @@ Options:
 
 ## `auth-service client delete`
 
-Delete a client: it stops working at once, its refresh tokens, secrets and consents go, and its ID can never be registered again.
+Delete a client: it stops working at once, its refresh tokens, secrets and consents go, the devices signed in to it are signed out, and its ID can never be registered again.
 
 ```text
 auth-service client delete [OPTIONS] --reason <REASON> <ID>

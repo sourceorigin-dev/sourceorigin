@@ -3,7 +3,10 @@
 
 use super::*;
 use crate::oidc::device::UserCode;
-use sourceorigin_common::{clients::GrantTypes, events::GrantEvent};
+use sourceorigin_common::{
+    clients::GrantTypes,
+    events::{GrantEvent, SessionEvent},
+};
 use sourceorigin_repository::SessionScope;
 use std::net::IpAddr;
 
@@ -515,6 +518,43 @@ async fn a_device_signs_out_with_its_app() {
         flow.device_sessions().await.is_empty(),
         "removing signs it out"
     );
+}
+
+/// Deleting an app signs out the devices that signed in to it, as removing it
+/// from an account does. The account's history says its device signed out, by
+/// the app, so it never names whoever deleted it.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn a_device_signs_out_when_its_app_is_deleted() {
+    let flow = device_flow(false).await;
+    flow.signed_in_device().await;
+    let devices = flow.device_sessions().await;
+    assert_eq!(devices.len(), 1);
+    let client_id = flow.client.id.clone();
+    crate::tests::change(&flow.app.database, async |registry| {
+        registry.delete(&client_id).await
+    })
+    .await
+    .expect("delete");
+    assert!(
+        flow.device_sessions().await.is_empty(),
+        "deleting signs it out"
+    );
+    let signed_out = DomainEvent::Session(SessionEvent::Revoked {
+        session_id: devices[0].id,
+        reason: RevocationReason::RelyingPartyLogout {
+            client_id: client_id.clone(),
+        },
+    });
+    let history = (flow.app.database.events())
+        .history_for_user(flow.user_id, 100)
+        .await
+        .expect("history");
+    let stored = history
+        .iter()
+        .find(|stored| stored.event.known() == Some(&signed_out))
+        .expect("recorded");
+    assert_eq!(stored.actor.known(), Some(&Actor::Client { client_id }));
 }
 
 /// Reporting a device's approval as not the owner's withdraws the consent it

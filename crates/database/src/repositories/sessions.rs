@@ -589,6 +589,34 @@ impl SessionRepository<'_> {
         )
     }
 
+    /// Lists the unrevoked, unexpired sessions of the devices that signed in to `client`
+    /// with a code, of `user_id` alone if given, in ID order.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DatabaseError`] if the query fails or a row is invalid.
+    pub(crate) async fn list_active_devices(
+        &mut self,
+        client: &ClientId,
+        user_id: Option<UserId>,
+    ) -> Result<Vec<StoredSession>, DatabaseError> {
+        run!(
+            self,
+            fetch_all,
+            sessions!(
+                "SELECT",
+                "FROM sessions s
+                WHERE s.client_id = $1
+                AND ($2::uuid IS NULL OR s.user_id = $2)
+                AND s.revoked_at IS NULL
+                AND s.expires_at > now()
+                ORDER BY s.id",
+                client.as_str(),
+                user_id.map(UserId::as_uuid),
+            )
+        )
+    }
+
     /// Counts every account's unrevoked, unexpired sessions.
     ///
     /// # Errors
@@ -875,6 +903,32 @@ impl DatabaseTransaction<'_> {
                 reason: reason.clone(),
             });
             self.record(context, Some(user_id), event).await?;
+        }
+        Ok(revoked)
+    }
+
+    /// Signs out the devices that signed in to `client` with a code, of `user_id` alone if
+    /// given: ends each one's session with [`Self::revoke_sessions`], caused as `context` says,
+    /// for `reason`. A device's session is its client's alone, so removing the client's access
+    /// or the client itself leaves it nothing to sign in with. Returns the revoked sessions.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DatabaseError`] if a query fails or an event cannot be recorded.
+    pub async fn revoke_device_sessions(
+        &mut self,
+        context: &EventContext,
+        client: &ClientId,
+        user_id: Option<UserId>,
+        reason: &RevocationReason,
+    ) -> Result<Vec<SessionId>, DatabaseError> {
+        let mut revoked = Vec::new();
+        for device in self.sessions().list_active_devices(client, user_id).await? {
+            let scope = SessionScope::One(device.id);
+            revoked.extend(
+                self.revoke_sessions(context, device.user_id, scope, reason)
+                    .await?,
+            );
         }
         Ok(revoked)
     }

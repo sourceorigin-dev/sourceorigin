@@ -49,7 +49,8 @@ pub(super) enum ClientCommand {
         confirm: Confirm,
     },
     /// Delete a client: it stops working at once, its refresh tokens, secrets and
-    /// consents go, and its ID can never be registered again.
+    /// consents go, the devices signed in to it are signed out, and its ID can never
+    /// be registered again.
     Delete {
         /// The client's ID.
         id: ClientId,

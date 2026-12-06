@@ -13,7 +13,10 @@
 use sourceorigin_common::{
     ClientId, UserId,
     clients::{ClientField, ClientKind, ClientOwner, ClientRegistration, RelatedOrigin},
-    events::{ClientEvent, DomainEvent, EventContext, RelatedOriginEvent},
+    events::{
+        Actor, ClientEvent, DomainEvent, EventContext, RelatedOriginEvent, RequestOrigin,
+        RevocationReason,
+    },
 };
 use sourceorigin_crypto::{ClientSecret, CryptoError};
 use sourceorigin_repository::{DatabaseError, DatabaseTransaction, StoredOidcClient};
@@ -420,10 +423,12 @@ impl<'a, 't> ClientRegistry<'a, 't> {
     }
 
     /// Deletes a client. Its row stays, disabled, so its ID, which tokens carry as
-    /// `aud`, is never given to another client. Its refresh families are revoked
-    /// and its secrets and consents removed, so it stops working at once. A
-    /// family a code exchange creates meanwhile is revoked too if it commits
-    /// first, and otherwise never works: refreshing needs an enabled client.
+    /// `aud`, is never given to another client. Its refresh families are revoked,
+    /// its secrets and consents removed, and the devices that signed in to it with
+    /// a code signed out, each recorded as [`RevocationReason::RelyingPartyLogout`]
+    /// caused by the client, so it stops working at once. A family a code exchange
+    /// creates meanwhile is revoked too if it commits first, and otherwise never
+    /// works: refreshing needs an enabled client.
     ///
     /// # Errors
     /// Fails if the client does not exist or was already deleted, or the database
@@ -433,6 +438,17 @@ impl<'a, 't> ClientRegistry<'a, 't> {
             .tokens()
             .lock_client_families(std::slice::from_ref(id))
             .await?;
+        let client = EventContext {
+            actor: Actor::Client {
+                client_id: id.clone(),
+            },
+            origin: RequestOrigin::default(),
+            reason: None,
+        };
+        let reason = RevocationReason::RelyingPartyLogout {
+            client_id: id.clone(),
+        };
+        (self.tx.revoke_device_sessions(&client, id, None, &reason)).await?;
         self.locked(id).await?;
         self.tx
             .oidc()

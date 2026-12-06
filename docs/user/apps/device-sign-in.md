@@ -117,7 +117,7 @@ approves a new code.
   after your app, and can sign it out there. Signing out the browser that
   approved it leaves the device signed in.
 - To sign the device out yourself, [revoke](../reference/oidc.md) its refresh
-  token.
+  token. Deleting your app signs out every device signed in to it.
 - If you send an ID token as `id_token_hint`, send the newest one. Origin Auth
   may not verify one issued more than 30 days ago: a sign-in then fails with
   `invalid_request`, and a sign-out goes on without it.
