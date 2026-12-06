@@ -3,13 +3,13 @@
 //! reads the rest through them.
 
 use super::{
-    ExportRepository, JsonArray, RepositoryExecutor, notifications::notifications,
+    ExportRepository, JsonArray, RepositoryExecutor,
+    notifications::{NotificationRecord, notifications},
     passkeys::passkeys,
 };
 use crate::{DatabaseError, StoredPasskey};
 use chrono::{DateTime, Utc};
 use serde::Serialize;
-use serde_json::Value;
 use sourceorigin_common::{
     AnnouncementId, AuthenticationMethod, ClientId, EventId, NotificationId, PasskeyId, Provider,
     SessionId, UserId,
@@ -67,23 +67,6 @@ pub struct SessionRecord {
     pub device_of: Option<ClientId>,
     /// The apps it signed in to, first one first.
     pub clients: Vec<ClientId>,
-}
-
-/// A notification of the account's inbox as stored, whatever its kind: one a
-/// newer release wrote is exported too.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub struct NotificationRecord {
-    /// Notification ID.
-    pub id: NotificationId,
-    /// When it was written.
-    pub created_at: DateTime<Utc>,
-    /// When its owner last read it, unless they marked it unread since.
-    pub read_at: Option<DateTime<Utc>>,
-    /// The event it comes from, if any.
-    pub event_id: Option<EventId>,
-    /// What it says, as stored: `{"kind": …, …}`.
-    #[serde(flatten)]
-    pub payload: Value,
 }
 
 /// An announcement the account received.

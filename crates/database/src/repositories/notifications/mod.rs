@@ -3,9 +3,10 @@
 //! writes the notification an event gives its subject in the event's transaction.
 
 use super::{KindProbe, NotificationRepository, RepositoryExecutor, Unsigned};
-use crate::{DatabaseError, NotificationRecord};
+use crate::DatabaseError;
 use chrono::{DateTime, Utc};
 use serde::Serialize;
+use serde_json::Value;
 use sourceorigin_common::{
     EventId, NotificationId, UserId,
     notifications::{EmailCategory, Notification, NotificationPreference},
@@ -37,6 +38,24 @@ pub struct Notified {
     pub id: NotificationId,
     /// What it says.
     pub notification: Notification,
+}
+
+/// A notification row as stored, whatever its kind: the inbox decodes it into a
+/// [`StoredNotification`], and the export writes it as it is, so one a newer
+/// release wrote is exported too.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct NotificationRecord {
+    /// Notification ID.
+    pub id: NotificationId,
+    /// When it was written.
+    pub created_at: DateTime<Utc>,
+    /// When its owner last read it, unless they marked it unread since.
+    pub read_at: Option<DateTime<Utc>>,
+    /// The event it comes from, if any.
+    pub event_id: Option<EventId>,
+    /// What it says, as stored: `{"kind": …, …}`.
+    #[serde(flatten)]
+    pub payload: Value,
 }
 
 /// A [`query_record!`] returning [`NotificationRecord`]s, read as `n`.
