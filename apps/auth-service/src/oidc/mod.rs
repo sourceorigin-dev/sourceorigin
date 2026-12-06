@@ -606,7 +606,7 @@ impl OidcApplication {
         })?;
         let encoded = AuthScheme::Basic.credentials(value).ok_or_else(|| {
             OAuthCode::InvalidClient.reject(format!(
-                "the Authorization header must use {}",
+                "the Authorization header must hold {} credentials",
                 AuthScheme::Basic
             ))
         })?;

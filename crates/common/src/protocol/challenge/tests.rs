@@ -80,6 +80,17 @@ fn authentication_schemes_allow_several_spaces() {
     assert_eq!(AuthScheme::Basic.credentials("Basic  Zm9v"), Some("Zm9v"));
 }
 
+/// Checks that a scheme followed only by spaces has no credentials.
+#[test]
+fn authentication_schemes_without_credentials_have_none() {
+    for value in ["Bearer ", "Bearer   "] {
+        assert_eq!(AuthScheme::Bearer.credentials(value), None, "{value:?}");
+    }
+    for value in ["Basic ", "basic  "] {
+        assert_eq!(AuthScheme::Basic.credentials(value), None, "{value:?}");
+    }
+}
+
 /// Reads only visible ASCII, spaces and tabs, as `HeaderValue::to_str` does, and
 /// trims only spaces and tabs around the token (RFC 9110 §5.6.3).
 #[test]
