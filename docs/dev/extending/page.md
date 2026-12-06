@@ -179,7 +179,9 @@ JSON routes are axum routes, not pages:
    it. A new application is merged in `AuthConfig::router`
    (`apps/auth-service/src/lib.rs`).
 3. Extract who acts: `Owner`, from the session cookie, or `Session` or
-   `Confirmed` when the ceremony needs only the session.
+   `Confirmed` when the ceremony needs only the session. `Confirmed` comes
+   first, before the path and the body, so the route answers `step_up_required`
+   before it refuses either.
 4. Return the feature's error. Its `From` into `ApiError`, in its `error.rs`,
    sets the status and the message.
 

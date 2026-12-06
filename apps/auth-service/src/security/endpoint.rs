@@ -41,7 +41,8 @@ pub(super) enum Endpoint {
     /// it only shows the page asking to confirm it, whose form posts to the logout
     /// page.
     Logout,
-    /// The account's JSON APIs, which browsers may call only from auth's own pages.
+    /// The passkey ceremonies under `/account/`, which browsers may call only from
+    /// auth's own pages.
     Account,
     /// Auth's server-rendered pages, sign-in included, which anyone may navigate to,
     /// and the forms they post.
@@ -206,7 +207,7 @@ sourceorigin_common::str_enum! {
         Token = "token",
         /// Bearer-token claim lookups by relying parties.
         UserInfo = "userinfo",
-        /// The account JSON APIs' reads and mutations.
+        /// The passkey ceremonies under `/account/`.
         Account = "account",
         /// Passkey ceremonies, providers' callbacks, authorization, logout and the
         /// other auth-origin routes.

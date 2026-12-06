@@ -16,8 +16,8 @@ Keep implementations simple. Follow neighbouring modules and share repeated logi
   authentication methods, providers, `Personal<T>`, the rule every name a person
   chooses follows (`is_valid_name` and `MAX_NAME_CHARS`), `str_enum!` and
   `open_str_enum!`, the client registration types (`clients`), the public IP
-  ranges, the only ones auth delivers to (`net`), and under `protocol` the bodies
-  of auth's settings API (`api`) and the security, isolation and `Cache-Control`
+  ranges, the only ones auth delivers to (`net`), and under `protocol` auth's views
+  of an account (`api`) and the security, isolation and `Cache-Control`
   headers every response of auth and sourceorigin.dev carries (`headers`,
   `isolation`). The rest are features, `admin`, `events` and `similarity`
   enabling `server`: `admin` (the views of administration, which the admin dashboard

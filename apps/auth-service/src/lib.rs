@@ -1,7 +1,7 @@
-//! One authentication authority: browser flows, settings API, OIDC, and the admin
+//! One authentication authority: browser flows, account settings, OIDC, and the admin
 //! dashboard on a listener of its own.
-/// Settings any administrator may also change, as operations both the owner's
-/// routes and the CLI run.
+/// Settings any administrator may also change, as operations the settings pages,
+/// the dashboard and the CLI run.
 mod account;
 /// The operations the admin dashboard and the CLI share, and signing
 /// administrators in to the dashboard.
