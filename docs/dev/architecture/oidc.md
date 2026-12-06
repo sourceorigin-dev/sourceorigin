@@ -326,13 +326,25 @@ again (`ClientPolicy::allows_device`). An approval saves the consent, records
 
 ### Polls
 
-The device polls `/oauth/token` with its device code (`redeem_device`). Each
-poll locks the row and records itself: one that comes sooner than the row's
-interval after the last, while the user hasn't decided, adds five seconds to
-that interval and answers `slow_down`. The other answers are
-`authorization_pending`, `access_denied`, `expired_token`, and `invalid_grant`
-for an unknown code, another client's, or one already redeemed. A poll that
-fails commits all the same, so the next one is judged against it.
+The device polls `/oauth/token` with its device code (`redeem_device`). These
+answers lock the row and record the poll, so the next one is judged against it:
+
+- `slow_down`, for a poll that comes sooner than the row's interval after the
+  last while the user hasn't decided. It adds five seconds to that interval.
+- `authorization_pending`, `access_denied` and `expired_token`.
+- `invalid_grant` for a code already redeemed.
+- The tokens themselves.
+
+These answers record nothing:
+
+- `invalid_grant` for an unknown code, or another client's.
+- `invalid_target` for a `resource` other than the authorization's.
+- `invalid_grant` for an approval whose tokens can no longer be issued (see
+  below). It stays approved, so every later poll gets the same answer.
+
+Each of these tells the device to stop polling (RFC 8628 §3.5), and the interval
+only grows while the user hasn't decided, so recording them would change no
+later answer.
 
 A poll reads who approved before it locks anything, and locks that account
 first, as a code exchange does. An approval that lands between that read and
