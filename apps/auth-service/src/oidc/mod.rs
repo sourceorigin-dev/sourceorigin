@@ -44,7 +44,6 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{get, post},
 };
-use base64::Engine;
 use serde::Serialize;
 use sourceorigin_common::{
     TokenId,
@@ -178,7 +177,7 @@ impl OpaqueToken {
             .parse()
             .map_err(|error| OAuthCode::InvalidGrant.reject_with(malformed(), error))?;
         let secret =
-            Secret::parse(secret).or_reject(|| OAuthCode::InvalidGrant.reject(malformed()))?;
+            PresentedSecret(secret).secret(|| OAuthCode::InvalidGrant.reject(malformed()))?;
         Ok(Self { id, secret, prefix })
     }
 
@@ -614,14 +613,12 @@ impl OidcApplication {
                 AuthScheme::Basic
             )));
         }
-        let bytes = base64::engine::general_purpose::STANDARD
-            .decode(encoded)
-            .or_reject(|| {
-                OAuthCode::InvalidClient.reject(format!(
-                    "{} credentials are not valid base64",
-                    AuthScheme::Basic
-                ))
-            })?;
+        let bytes = PresentedSecret(encoded).base64(|| {
+            OAuthCode::InvalidClient.reject(format!(
+                "{} credentials are not valid base64",
+                AuthScheme::Basic
+            ))
+        })?;
         let decoded = String::from_utf8(bytes).map_err(|error| {
             OAuthCode::InvalidClient.reject_with(
                 format!("{} credentials are not UTF-8", AuthScheme::Basic),

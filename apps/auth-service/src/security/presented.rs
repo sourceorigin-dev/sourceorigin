@@ -1,27 +1,34 @@
 //! Decoding secret material a request presents.
 
-/// An error decoding secret material, which names a symbol of it and its offset.
-pub(crate) trait SecretDecodeError {}
+use base64::Engine;
+use sourceorigin_crypto::Secret;
 
-impl SecretDecodeError for sourceorigin_crypto::CryptoError {}
+/// Text a request presents that holds a secret, such as a token or
+/// `Authorization: Basic` credentials. Its decodes reject what doesn't decode
+/// without keeping the decode error, which can name a symbol of the secret and
+/// its offset, so no log or response quotes part of the secret.
+pub(crate) struct PresentedSecret<'a>(pub(crate) &'a str);
 
-impl SecretDecodeError for base64::DecodeError {}
+impl PresentedSecret<'_> {
+    /// Decodes the text as a [`Secret`], or returns `rejection()`.
+    pub(crate) fn secret<R>(self, rejection: impl FnOnce() -> R) -> Result<Secret, R> {
+        Self::or_reject(Secret::parse(self.0), rejection)
+    }
 
-/// The decode of secret material a request presents, such as a token, a
-/// handoff's state or `Authorization: Basic` credentials.
-pub(crate) trait PresentedSecret<T> {
-    /// The decoded value, or `rejection()` if the material doesn't decode. The
-    /// decode error is dropped, so no log or response quotes a symbol of the
-    /// secret.
-    fn or_reject<R>(self, rejection: impl FnOnce() -> R) -> Result<T, R>;
-}
+    /// Decodes the text as standard, padded base64, or returns `rejection()`.
+    pub(crate) fn base64<R>(self, rejection: impl FnOnce() -> R) -> Result<Vec<u8>, R> {
+        Self::or_reject(
+            base64::engine::general_purpose::STANDARD.decode(self.0),
+            rejection,
+        )
+    }
 
-impl<T, E: SecretDecodeError> PresentedSecret<T> for Result<T, E> {
-    fn or_reject<R>(self, rejection: impl FnOnce() -> R) -> Result<T, R> {
+    /// The decoded value, or `rejection()` in place of the decode error.
+    fn or_reject<T, E, R>(decoded: Result<T, E>, rejection: impl FnOnce() -> R) -> Result<T, R> {
         #[expect(
             clippy::map_err_ignore,
-            reason = "a secret's decode error names a symbol of the secret"
+            reason = "a secret's decode error can name a symbol of the secret"
         )]
-        self.map_err(|_| rejection())
+        decoded.map_err(|_| rejection())
     }
 }
