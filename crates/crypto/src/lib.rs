@@ -78,7 +78,7 @@ pub enum CryptoError {
     #[error("signing key cannot verify signatures")]
     UnusableKey(#[source] KeyDefect),
     /// The key identifier cannot safely appear in JWT headers.
-    #[error("signing key ID must contain 1 to 128 characters without whitespace")]
+    #[error("signing key ID cannot appear in JWT headers")]
     KeyId(#[source] InvalidKeyId),
     /// A token's compact framing is malformed.
     #[error("JWT framing is invalid")]
