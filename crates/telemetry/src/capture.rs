@@ -84,8 +84,8 @@ impl Capture {
             .collect()
     }
 
-    /// Every exported string: span names, attributes and events, and log bodies
-    /// and attributes, each as `key=value` where it has a key.
+    /// Every exported string: span names, attributes and events, each attribute
+    /// as `key=value`, then every log record as [`Self::log_lines`] writes it.
     ///
     /// # Panics
     /// Panics if an exporter's lock is poisoned.
@@ -100,14 +100,32 @@ impl Capture {
                 text.extend(Self::pairs(&event.attributes));
             }
         }
-        for log in self.logs() {
-            text.extend(log.body().map(|body| format!("{body:?}")));
-            text.extend(
-                log.attributes_iter()
-                    .map(|(key, value)| format!("{key}={value:?}")),
-            );
-        }
+        text.extend(self.log_lines());
         text
+    }
+
+    /// Every emitted log record as one line: its severity, such as `ERROR`, its
+    /// body, then each attribute as `key=value`, separated by spaces.
+    ///
+    /// # Panics
+    /// Panics if the exporter's lock is poisoned.
+    #[must_use]
+    pub fn log_lines(&self) -> Vec<String> {
+        self.logs()
+            .iter()
+            .map(|log| {
+                log.severity_text()
+                    .map(str::to_owned)
+                    .into_iter()
+                    .chain(log.body().map(|body| format!("{body:?}")))
+                    .chain(
+                        log.attributes_iter()
+                            .map(|(key, value)| format!("{key}={value:?}")),
+                    )
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            })
+            .collect()
     }
 
     /// A span's or event's `attributes`, each as `key=value`.

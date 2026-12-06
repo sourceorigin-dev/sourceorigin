@@ -575,23 +575,14 @@ async fn a_next_key_that_cannot_be_opened_is_logged_once() {
     store.tick().await.expect("tick");
     store.reload(&keys).await;
     let logged: Vec<String> = capture
-        .logs()
-        .iter()
-        .map(|log| {
-            let body = log.body().map(|body| format!("{body:?}"));
-            let attributes = log
-                .attributes_iter()
-                .map(|(key, value)| format!("{key}={value:?}"));
-            body.into_iter()
-                .chain(attributes)
-                .collect::<Vec<_>>()
-                .join(" ")
-        })
+        .log_lines()
+        .into_iter()
         .filter(|line| line.contains(next.as_str()))
         .collect();
     let [line] = &logged[..] else {
         panic!("the key is logged once: {logged:#?}");
     };
+    assert!(line.starts_with("ERROR "), "an error: {line}");
     for part in ["revoke it", "key_id=", "state=", "next", "cannot be used: "] {
         assert!(line.contains(part), "{part:?} in {line}");
     }

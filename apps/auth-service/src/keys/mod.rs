@@ -415,7 +415,7 @@ impl KeyStore {
             error = %ErrorChain(error),
             key_id = %key.id,
             state = %key.state,
-            "leaving out a signing key that cannot be opened, which is never promoted; revoke it",
+            "leaving out a signing key that cannot be opened; revoke it",
         );
     }
 
