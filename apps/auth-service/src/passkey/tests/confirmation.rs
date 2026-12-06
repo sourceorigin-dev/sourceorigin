@@ -2,7 +2,10 @@
 //! dashboard's own page.
 
 use super::*;
-use crate::{config::PasskeyConfig, security::Cached};
+use crate::{
+    config::PasskeyConfig,
+    security::{ApiError, Cached},
+};
 use axum::{Json, extract::State};
 use sourceorigin_common::{
     config::Origin,
@@ -254,11 +257,29 @@ async fn an_admin_proof_counts_for_its_handoff_only() {
     assert!(refused.is_err(), "a confirmation of the session");
 
     let (assertion, browser) = prove(&mut fixture, routes::passkey::ADMIN_PROOF_START).await;
-    let refused = fixture
+    let Err(refused) = fixture
         .app
         .verify_admin_proof(&cookies(&cookie), &owner, &assertion)
-        .await;
-    assert!(refused.is_err(), "another browser");
+        .await
+    else {
+        panic!("no ceremony cookie");
+    };
+    assert_eq!(
+        refused.public(),
+        ApiError::from(PasskeyError::CeremonyBrowserMissing).public()
+    );
+    let (elsewhere, _) = prove(&mut fixture, routes::passkey::ADMIN_PROOF_START).await;
+    let Err(refused) = fixture
+        .app
+        .verify_admin_proof(&cookies(&browser), &owner, &elsewhere)
+        .await
+    else {
+        panic!("another browser");
+    };
+    assert_eq!(
+        refused.public(),
+        ApiError::from(PasskeyError::BrowserMismatch).public()
+    );
     let proof = fixture
         .app
         .verify_admin_proof(&cookies(&browser), &owner, &assertion)
