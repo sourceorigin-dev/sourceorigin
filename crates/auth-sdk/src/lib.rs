@@ -27,7 +27,7 @@
 //! }
 //!
 //! let issuer = Issuer::discover("https://auth.sourceorigin.dev").await?;
-//! let notes = issuer.resource(Resource::new("notes-api")?);
+//! let notes = issuer.resource(Resource::new("https://notes.example/api")?);
 //! let token = notes.validate::<notes::Read>("eyJ...").await?;
 //! if let Subject::User(user) = token.subject() {
 //!     println!("{user} may read notes");

@@ -288,7 +288,7 @@ pub enum Subject {
 ///     }
 /// }
 ///
-/// let notes_api = issuer.resource(Resource::new("notes-api")?);
+/// let notes_api = issuer.resource(Resource::new("https://notes.example/api")?);
 /// let token = notes_api.validate::<Scopes>(token).await?;
 /// let readable = token.require::<notes::Read>()?;
 /// println!("{:?} may read notes", readable.subject());
