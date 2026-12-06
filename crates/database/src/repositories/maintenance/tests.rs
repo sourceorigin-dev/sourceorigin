@@ -1,5 +1,49 @@
-//! Retention of the records an account no longer uses.
-use crate::{Database, UserRepository};
+//! Retention of the records an account no longer uses, and the digests each
+//! token digest key made.
+use crate::{Database, DigestUsage, DigestedSecret, UserRepository};
+
+/// A pending device sign-in still needs the key its codes were digested with,
+/// so `digest-usage` counts it: an operator who removed that key would end the
+/// sign-in.
+#[tokio::test]
+#[ignore = "requires a disposable TEST_DATABASE_URL"]
+async fn digest_usage_counts_device_authorizations() {
+    let pool = Database::test_pool().await;
+    let user = UserRepository::from_pool(&pool)
+        .insert_named("digests")
+        .await;
+    let key = format!("device-{user}");
+    sqlx::raw_sql(&format!(
+        "INSERT INTO oidc_clients (id, display_name, allowed_scopes, owner_id)
+        VALUES ('{key}', 'Digest usage test', '[]', '{user}');
+        INSERT INTO device_authorizations (
+            id, secret_digest, user_code_digest, digest_key, client_id, scopes, audience,
+            poll_interval, expires_at
+        ) VALUES (
+            uuidv7(), uuid_send(uuidv7()), uuid_send(uuidv7()), '{key}', '{key}', '[]', 'test',
+            5, now() + interval '5 minutes'
+        );"
+    ))
+    .execute(&pool)
+    .await
+    .expect("device authorization");
+    let usage = Database { pool }
+        .maintenance()
+        .digest_usage()
+        .await
+        .expect("digest usage");
+    assert_eq!(
+        usage
+            .into_iter()
+            .filter(|usage| usage.digest_key == key)
+            .collect::<Vec<_>>(),
+        [DigestUsage {
+            secret: DigestedSecret::DeviceAuthorization,
+            digest_key: key.clone(),
+            stored: 1,
+        }]
+    );
+}
 
 /// Revoked passkeys, unlinked identities and ended recoveries go 90 days after
 /// they end, even a link cancelled after it expired, known browsers 400 days

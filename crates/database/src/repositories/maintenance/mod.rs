@@ -14,6 +14,8 @@ sourceorigin_common::str_enum! {
         AuthorizationCode = "authorization_code",
         /// A refresh token.
         RefreshToken = "refresh_token",
+        /// A device authorization, whose device code and user code share its key.
+        DeviceAuthorization = "device_authorization",
     }
 }
 
@@ -59,6 +61,9 @@ impl MaintenanceRepository<'_> {
                     UNION ALL
                     SELECT 'refresh_token', digest_key
                     FROM refresh_tokens
+                    UNION ALL
+                    SELECT 'device_authorization', digest_key
+                    FROM device_authorizations
                 ) digests
                 GROUP BY secret, digest_key
                 ORDER BY secret, digest_key"#
@@ -267,6 +272,6 @@ impl MaintenanceRepository<'_> {
     }
 }
 
-/// Retention of the records an account no longer uses.
+/// Retention of the records an account no longer uses, and digest usage.
 #[cfg(test)]
 mod tests;
