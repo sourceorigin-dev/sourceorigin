@@ -47,7 +47,9 @@ To replace the active key before its 90 days are up:
   reason, and confirm.
 
 Either publishes a `next` key, which starts signing in 24 hours, so every
-verifier has fetched it first. A key already waiting is kept.
+verifier has fetched it first. A key already waiting is kept, unless it can't
+be opened: then the rotation fails and says why, and you
+[replace that key](#replace-a-key-that-doesnt-open) first.
 
 ## Rotate at once
 
@@ -84,8 +86,12 @@ someone else's hands, follow
 A `next` key signs only once its private key opens and matches its public key,
 which the promotion checks. Otherwise the active key keeps signing, and each
 replica logs the key every minute as it reloads its key set: one error line,
-`leaving out a signing key that cannot be opened; revoke it`, with the key's ID, its state
-and why it fails.
+`leaving out a signing key that cannot be opened; revoke it`, with the key's
+ID, its state and why it fails.
+
+`auth-service keys rotate`, with or without `--now`, and **Rotate** on the
+dashboard refuse such a key too. The command prints why. The dashboard names
+the key, and auth's logs say why.
 
 1. Find the key in `auth-service keys list`, and the failure in auth's logs.
 2. Revoke it with `auth-service keys revoke <id> --reason "…"`, so rotation can publish

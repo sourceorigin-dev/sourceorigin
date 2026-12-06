@@ -684,7 +684,7 @@ impl Change {
             Self::RetryDelivery => "It is attempted again now.",
             Self::CancelDelivery => "It is not attempted again unless it is retried.",
             Self::RotateSigningKey => {
-                "Publishes a new key, which signs after a day, once verifiers have fetched it; the current key signs until then. A key already waiting is kept. Every replica picks up the change within a minute."
+                "Publishes a new key, which signs after a day, once verifiers have fetched it; the current key signs until then. A key already waiting is kept, unless it cannot be opened: then the rotation is refused, and you revoke that key first. Every replica picks up the change within a minute."
             }
             Self::RevokeSigningKey => {
                 "For a compromised key. It leaves the key set at once, and every replica stops accepting its tokens within a minute; apps verifying with the SDKs keep accepting them for up to 90 minutes. Revoking the key that signs also deletes the waiting and retiring keys, whose private keys were stored beside it, and a new key signs at once."
