@@ -338,9 +338,9 @@ offers a change that needs one. Each operation says what it needs: it locks with
 `lock_confirmed` when the owner must have confirmed with a passkey recently
 (operators confirm their own before committing), records events with `context`,
 and ends a `Subject`'s change with `Subject::commit`, which checks an
-administrator again. The settings pages serve each shared `AccountOperation`, and
-the `account` command has a command for each, under the same exhaustive match and
-test as `AdminOperation`. A new setting either joins `AccountOperation`, if it only
+administrator again. The settings pages serve each shared `AccountOperation`, which
+nothing checks, and the `account` command has a command for each, which the test
+of `AdminOperation`'s commands checks. A new setting either joins `AccountOperation`, if it only
 views, edits or removes, or takes an `Owner`.
 
 `ClientRegistry` (`src/clients/mod.rs`) is the only code that changes OIDC clients: it

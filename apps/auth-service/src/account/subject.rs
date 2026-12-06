@@ -7,7 +7,7 @@ use crate::{
     security::{ApiError, Confirmed, RequestContext, Session, SessionError},
 };
 use axum::{
-    extract::{FromRef, FromRequestParts, OptionalFromRequestParts},
+    extract::{FromRef, FromRequestParts},
     http::{HeaderMap, request::Parts},
 };
 use sourceorigin_common::{
@@ -87,8 +87,8 @@ enum Reading {
 
 impl Owner {
     /// The owner of the browser session the request's `headers` carry, if any,
-    /// acting from `context`, recording the session's activity: how the optional
-    /// extractor and [`AccountService::owner`] find who acts.
+    /// acting from `context`, recording the session's activity: how the extractor
+    /// and [`AccountService::owner`] find who acts.
     ///
     /// [`AccountService::owner`]: crate::account::AccountService::owner
     pub(super) async fn resolve(
@@ -349,24 +349,9 @@ where
     type Rejection = ApiError;
     /// The owner of the request's browser session.
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
-        <Self as OptionalFromRequestParts<S>>::from_request_parts(parts, state)
+        let context = RequestContext::from_request_parts(parts, state).await?;
+        Self::resolve(&Database::from_ref(state), context, &parts.headers)
             .await?
             .ok_or_else(|| SessionError::Missing.into())
-    }
-}
-
-impl<S> OptionalFromRequestParts<S> for Owner
-where
-    Database: FromRef<S>,
-    S: Send + Sync,
-{
-    type Rejection = ApiError;
-    /// The owner of the request's browser session, if it has one.
-    async fn from_request_parts(
-        parts: &mut Parts,
-        state: &S,
-    ) -> Result<Option<Self>, Self::Rejection> {
-        let context = RequestContext::from_request_parts(parts, state).await?;
-        Ok(Self::resolve(&Database::from_ref(state), context, &parts.headers).await?)
     }
 }

@@ -6,7 +6,7 @@ built yet are marked *(planned)*.
 
 | Host | Serves | Used by |
 | --- | --- | --- |
-| `auth.sourceorigin.dev` | OIDC/OAuth endpoints, ceremony pages, account settings, the developer console and the JSON APIs; security center *(planned)* | every application and user |
+| `auth.sourceorigin.dev` | OIDC/OAuth endpoints, ceremony pages, account settings and the developer console; security center *(planned)* | every application and user |
 | `sourceorigin.dev` | Its own web server: the homepage and SourceOrigin's policies, and a redirect to auth.sourceorigin.dev that keeps every other path; public profiles *(planned)* | visitors, old links and bookmarks |
 | `admin.sourceorigin.dev` | The admin dashboard, which auth serves on a listener of its own | administrators |
 
