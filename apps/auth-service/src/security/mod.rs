@@ -25,6 +25,8 @@ mod endpoint;
 mod http;
 /// The page a navigation's failure shows.
 mod page;
+/// Decoding secret material a request presents.
+mod presented;
 /// Browser sessions, their credentials and their extractors.
 mod session;
 
@@ -35,6 +37,7 @@ pub(crate) use http::{
     CacheClass, Cached, FETCH_SITE_HEADER, HttpSecurity, HttpSecurityError, Throttled,
 };
 pub(crate) use page::Explanation;
+pub(crate) use presented::PresentedSecret;
 pub(crate) use session::{Confirmed, Credential, OptionalSession, Session, SessionError, SignedIn};
 
 /// Name of the browser proof required on non-protocol mutations.
