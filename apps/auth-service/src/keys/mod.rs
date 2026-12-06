@@ -192,8 +192,9 @@ impl KeyStore {
     /// verifiers that cached JWKS see an unknown key until they fetch again.
     ///
     /// # Errors
-    /// Returns database and key generation failures, and refuses to make a `next`
-    /// key sign if its private key cannot be opened or does not match it.
+    /// Returns database and key generation failures. Refuses to keep a `next`
+    /// key, or make it sign, if its private key cannot be opened or does not
+    /// match it: revoke it first.
     pub(crate) async fn rotate(
         &self,
         operator: &Operator,
@@ -653,7 +654,10 @@ impl<'t, 'c> Change<'t, 'c> {
     async fn rotate(&mut self, immediately: bool) -> Result<KeyId, KeyError> {
         let keys = self.tx.signing_keys().list().await?;
         let next = match Self::find(&keys, SigningKeyState::Next) {
-            Some(next) => next.id.clone(),
+            Some(next) => {
+                self.store.open(next)?;
+                next.id.clone()
+            }
             None => self.generate(SigningKeyState::Next).await?,
         };
         if immediately {

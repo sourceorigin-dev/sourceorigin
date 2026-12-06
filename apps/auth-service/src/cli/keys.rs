@@ -25,7 +25,7 @@ pub(super) enum KeysCommand {
     /// List signing keys with their state and dates, oldest first.
     List,
     /// Publish a new signing key, which signs after 24 hours, or keep the one
-    /// already waiting. Prints its ID.
+    /// already waiting, refusing it if it can't be opened. Prints its ID.
     Rotate {
         /// Sign with it at once, skipping pre-publication: verifiers that cached
         /// the previous key set reject its tokens until they fetch keys again.
