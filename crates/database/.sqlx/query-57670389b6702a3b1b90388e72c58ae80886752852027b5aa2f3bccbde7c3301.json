@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE user_emails SET is_primary = true\n                WHERE user_id = $1 AND id = $2 AND verified_at IS NOT NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "57670389b6702a3b1b90388e72c58ae80886752852027b5aa2f3bccbde7c3301"
+}

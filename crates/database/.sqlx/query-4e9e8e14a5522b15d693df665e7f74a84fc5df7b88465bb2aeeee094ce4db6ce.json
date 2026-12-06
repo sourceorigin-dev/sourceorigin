@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE deliveries\n                SET status = 'pending', next_attempt_at = now(), finished_at = NULL,\n                    retried_at = now()\n                WHERE id = $1 AND status IN ('failed', 'cancelled')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4e9e8e14a5522b15d693df665e7f74a84fc5df7b88465bb2aeeee094ce4db6ce"
+}

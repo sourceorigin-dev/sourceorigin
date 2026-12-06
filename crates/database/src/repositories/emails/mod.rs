@@ -234,11 +234,10 @@ impl EmailRepository<'_> {
     ) -> Result<bool, DatabaseError> {
         run!(
             self,
-            fetch_one,
-            sqlx::query_scalar!(
+            required,
+            sqlx::query!(
                 "DELETE FROM email_verification_secrets
-                WHERE email_id = $1 AND secret_digest = $2 AND expires_at > now()
-                RETURNING email_id",
+                WHERE email_id = $1 AND secret_digest = $2 AND expires_at > now()",
                 pending.email_id.as_uuid(),
                 secret_digest,
             )
@@ -286,11 +285,10 @@ impl EmailRepository<'_> {
         )?;
         run!(
             self,
-            fetch_one,
-            sqlx::query_scalar!(
+            required,
+            sqlx::query!(
                 "UPDATE user_emails SET is_primary = true
-                WHERE user_id = $1 AND id = $2 AND verified_at IS NOT NULL
-                RETURNING id",
+                WHERE user_id = $1 AND id = $2 AND verified_at IS NOT NULL",
                 user_id.as_uuid(),
                 id.as_uuid(),
             )
@@ -307,14 +305,13 @@ impl EmailRepository<'_> {
     pub async fn remove(&mut self, user_id: UserId, id: EmailId) -> Result<(), DatabaseError> {
         run!(
             self,
-            fetch_one,
-            sqlx::query_scalar!(
-                "DELETE FROM user_emails WHERE user_id = $1 AND id = $2 RETURNING id",
+            required,
+            sqlx::query!(
+                "DELETE FROM user_emails WHERE user_id = $1 AND id = $2",
                 user_id.as_uuid(),
                 id.as_uuid(),
             )
-        )?;
-        Ok(())
+        )
     }
 
     /// Whether an account holds `normalized` verified, other than `except` when

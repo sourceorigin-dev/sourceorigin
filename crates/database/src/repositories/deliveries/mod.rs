@@ -490,17 +490,15 @@ impl DeliveryRepository<'_> {
     pub async fn retry(&mut self, id: DeliveryId) -> Result<(), DatabaseError> {
         run!(
             self,
-            fetch_one,
-            sqlx::query_scalar!(
+            required,
+            sqlx::query!(
                 "UPDATE deliveries
                 SET status = 'pending', next_attempt_at = now(), finished_at = NULL,
                     retried_at = now()
-                WHERE id = $1 AND status IN ('failed', 'cancelled')
-                RETURNING id",
+                WHERE id = $1 AND status IN ('failed', 'cancelled')",
                 id.as_uuid(),
             )
-        )?;
-        Ok(())
+        )
     }
 
     /// Cancels a pending or failed delivery. An attempt in progress may still
@@ -513,16 +511,14 @@ impl DeliveryRepository<'_> {
     pub async fn cancel(&mut self, id: DeliveryId) -> Result<(), DatabaseError> {
         run!(
             self,
-            fetch_one,
-            sqlx::query_scalar!(
+            required,
+            sqlx::query!(
                 "UPDATE deliveries
                 SET status = 'cancelled', finished_at = now(), claim_token = NULL
-                WHERE id = $1 AND status IN ('pending', 'failed')
-                RETURNING id",
+                WHERE id = $1 AND status IN ('pending', 'failed')",
                 id.as_uuid(),
             )
-        )?;
-        Ok(())
+        )
     }
 }
 
