@@ -75,10 +75,21 @@ which also defines the small helpers they call, `env`, `page` and `escape`.
 
 The `mount` option moves the routes from `/auth` to another path on your app, with
 no query or route parameters, and `afterLogin` sets where a
-sign-in lands when it came from no page, `/` by default. `Issuer.discover` takes
-`fetch` and `clock` options, to send its requests through another client or pin
-time in tests. Whatever `fetch` you give it, the SDK sends only `https` requests,
-follows no redirect and gives up after 10 seconds.
+sign-in lands when it came from no page, `/` by default.
+
+`Issuer.discover` takes options of its own: `fetch` sends its requests through
+another client, `clock` pins time in tests, and `requestDeadline` sets how long a
+request to auth may take, in milliseconds, 10 seconds by default:
+
+```ts
+const issuer = await Issuer.discover('https://auth.sourceorigin.dev', {
+  requestDeadline: 30_000
+});
+```
+
+The issuer, and the clients, resources and key cache made from it, use that
+deadline. Whatever `fetch` you give it, the SDK sends only `https` requests,
+follows no redirect and gives up at the deadline.
 
 The session lives in the `__Host-sourceorigin-<client ID>-session` cookie, which is
 `Secure`, `HttpOnly` and `SameSite=Lax`, so scripts can't read its tokens. It

@@ -136,8 +136,10 @@ In Rust, `KeyCache::new(jwks_uri, http)` and `Jws` do the same, where `http` is
 a `reqwest::ClientBuilder` for proxies or extra trusted roots. The SDK re-exports
 the `reqwest` it uses, as `sourceorigin_auth::reqwest`. Either way, the
 JWKS URL must use `https`, and the SDKs follow no redirect and give up on a
-request after 10 seconds, whatever the HTTP client you give them. To pin keys, or
-verify without the network, give a parsed `KeySet` to `KeyCache.fixed` in
+request after 10 seconds, whatever the HTTP client you give them. In TypeScript,
+`KeyCache`'s `requestDeadline` option sets another deadline, in milliseconds.
+
+To pin keys, or verify without the network, give a parsed `KeySet` to `KeyCache.fixed` in
 TypeScript, or `KeyCache::fixed` in Rust: it never fetches, so a key ID the set
 lacks fails with `unknown_key`.
 

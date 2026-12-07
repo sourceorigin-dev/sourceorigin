@@ -2,7 +2,7 @@
 import * as base64 from './base64.ts';
 import { asciiLowercase } from './challenge.ts';
 import { AuthError } from './error.ts';
-import { type Fetch, Http, type Reply } from './http.ts';
+import { Http, type HttpOptions, type Reply } from './http.ts';
 import * as json from './json.ts';
 import {
   type Algorithm,
@@ -306,9 +306,7 @@ export class KeySet {
 }
 
 /** Options for a {@link KeyCache}. */
-export type KeyCacheOptions = {
-  /** Sends the key requests; the global `fetch` by default. */
-  fetch?: Fetch;
+export type KeyCacheOptions = HttpOptions & {
   /** Reads time for freshness and fetch spacing; `Date.now` by default. */
   clock?: Clock;
 };
@@ -332,7 +330,8 @@ type Source = {
  * - Keys stay fresh for the response's `Cache-Control: max-age`, bounded to 30
  *   seconds through 24 hours, or one hour without one; `no-store` or `no-cache`
  *   keeps them 30 seconds.
- * - Every fetch is `https`, follows no redirect, and gives up after 10 seconds.
+ * - Every fetch is `https`, follows no redirect, and gives up after 10 seconds, or
+ *   the `requestDeadline` option.
  * - A failed fetch keeps the last good keys, and still counts as a fetch. They keep
  *   verifying until 15 minutes past their freshness, as auth bounds its own stale
  *   keys. Past that, verification fails with `network`, or the failed fetch's own
@@ -366,7 +365,7 @@ export class KeyCache {
           `signing keys at ${source} must be fetched over https`
         );
       }
-      this.#source = { url: source, http: new Http(options.fetch) };
+      this.#source = { url: source, http: new Http(options) };
     } else {
       this.#source = undefined;
       this.#keys = source;
