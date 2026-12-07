@@ -87,9 +87,10 @@ injectable HTTP client: a `reqwest` client builder in Rust, a `fetch` in TypeScr
 The SDK's transport policy holds whatever the client does: every request goes to an
 `https` URL, a redirect is an error and is never followed, since a 307 or 308 would
 resend a code or token elsewhere, and a request that takes longer than its
-deadline, 10 seconds by default, from connecting to its last body byte, fails. The Rust SDK sets this policy on the
-client it builds. `IssuerBuilder::request_deadline` in Rust, and the
-`requestDeadline` option of `Issuer.discover` in TypeScript, change the deadline.
+deadline, 10 seconds by default, from connecting to its last body byte, fails.
+The Rust SDK sets this policy on the client it builds. `IssuerBuilder::request_deadline`
+in Rust, and the `requestDeadline` option of `Issuer.discover` in TypeScript,
+change the deadline.
 The TypeScript SDK checks the URL itself, asks `fetch` not to follow redirects and
 refuses any it gets, and holds its own deadline, which does not wait on `fetch` to
 honour its abort signal and cancels a body it stops reading.
