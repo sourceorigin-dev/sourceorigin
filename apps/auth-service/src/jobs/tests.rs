@@ -32,7 +32,7 @@ async fn a_panicking_run_releases_its_lock_and_the_job_runs_again() {
     let mut counted = runs.subscribe();
     let mut jobs = Jobs::new();
     jobs.exclusive(PanicsOnce(runs), Replicas::database().await);
-    tokio::time::timeout(Duration::from_secs(5), counted.wait_for(|&runs| runs >= 2))
+    tokio::time::timeout(Database::TEST_WAIT, counted.wait_for(|&runs| runs >= 2))
         .await
         .expect("the job runs again after panicking")
         .expect("the job lives until shutdown");
@@ -88,9 +88,9 @@ impl Log {
         found(&events).expect("found")
     }
 
-    /// [`Self::until`], failing after five seconds.
+    /// [`Self::until`], failing after [`Database::TEST_WAIT`].
     async fn wait_for<T>(&self, found: impl Fn(&[Event]) -> Option<T>) -> T {
-        tokio::time::timeout(Duration::from_secs(5), self.until(found))
+        tokio::time::timeout(Database::TEST_WAIT, self.until(found))
             .await
             .unwrap_or_else(|_| panic!("the awaited events never happened: {:?}", *self.0.borrow()))
     }

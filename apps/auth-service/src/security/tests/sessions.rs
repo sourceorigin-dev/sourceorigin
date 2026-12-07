@@ -5,16 +5,15 @@ use crate::tests::{Browser, Replicas};
 use sourceorigin_crypto::Secret;
 use sourceorigin_repository::InsertSession;
 
-/// A session lookup failure stays a server error rather than becoming an anonymous session.
+/// A session lookup failure stays a server error rather than becoming an anonymous
+/// session. The database fails by having its pool closed.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn optional_session_preserves_database_failure_instead_of_reporting_signed_out() {
-    let url = Database::test_url();
-    let config =
-        sourceorigin_repository::DatabaseConfig::new(&url, 1, std::time::Duration::from_secs(5))
-            .expect("database configuration");
-    let database = Database::connect(config).await.expect("database");
-    let transaction = database.begin().await.expect("hold sole connection");
+    let database = Database::connect(Database::test_config(1))
+        .await
+        .expect("database");
+    database.close().await;
     assert!(
         Session::optional(&database, &HeaderMap::new())
             .await
@@ -32,12 +31,11 @@ async fn optional_session_preserves_database_failure_instead_of_reporting_signed
     );
     let error = Session::optional(&database, &headers)
         .await
-        .expect_err("database timeout must propagate");
+        .expect_err("the database failure must propagate");
     assert_eq!(
         ApiError::from(error).into_response().status(),
         StatusCode::INTERNAL_SERVER_ERROR
     );
-    transaction.rollback().await.expect("release connection");
 }
 
 /// A confirmation counts from its own timestamp, against each action's maximum age.

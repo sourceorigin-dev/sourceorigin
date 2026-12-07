@@ -15,7 +15,6 @@ use sourceorigin_common::{
     protocol::claims::{Acr, Amr},
 };
 use sqlx::{PgConnection, PgPool};
-use std::time::Duration as Wait;
 
 /// Authorization callback registered for every fixture client.
 const REDIRECT_URI: &str = "https://client.example/callback";
@@ -184,7 +183,7 @@ async fn independent_refreshes_share_client_and_logout_does_not_deadlock() {
         .expect("first refresh");
     let mut second_tx = pool.begin().await.expect("second transaction");
     tokio::time::timeout(
-        Wait::from_secs(2),
+        Database::TEST_WAIT,
         TokenRepository::from_transaction(&mut second_tx).redeem_refresh(
             second,
             std::slice::from_ref(&digest_second),
@@ -222,7 +221,7 @@ async fn independent_refreshes_share_client_and_logout_does_not_deadlock() {
     });
     Database::wait_for_lock(&pool, rotation_backend).await;
     tokio::time::timeout(
-        Wait::from_secs(2),
+        Database::TEST_WAIT,
         SessionRepository::from_transaction(&mut logout)
             .revoke(grant.user, SessionScope::One(grant.session)),
     )

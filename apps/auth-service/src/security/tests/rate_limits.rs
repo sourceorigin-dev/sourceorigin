@@ -29,7 +29,7 @@ async fn rate_limit_deadline_includes_a_blocked_database_query() {
     short.request_timeout = std::time::Duration::from_secs(1);
     fixture.router = token_route(short);
     let response = tokio::time::timeout(
-        std::time::Duration::from_secs(5),
+        Database::TEST_WAIT,
         fixture.request(Method::POST, "/oauth/token", None, false),
     )
     .await

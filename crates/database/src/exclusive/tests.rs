@@ -2,7 +2,6 @@
 
 use super::LockKey;
 use crate::Database;
-use std::time::Duration;
 
 /// One session at a time holds a key's lock. Releasing frees it at once. Dropping
 /// the holder, as cancelling its job does, frees it once `PostgreSQL` ends the
@@ -22,13 +21,10 @@ async fn locks_exclude_other_sessions_until_their_connection_ends() {
     });
     job.abort();
     assert!(job.await.expect_err("cancelled job").is_cancelled());
-    let freed = tokio::time::timeout(
-        Duration::from_secs(5),
-        database.exclusive(LockKey::LockTest),
-    )
-    .await
-    .expect("dropping the holder frees the lock")
-    .expect("lock");
+    let freed = tokio::time::timeout(Database::TEST_WAIT, database.exclusive(LockKey::LockTest))
+        .await
+        .expect("dropping the holder frees the lock")
+        .expect("lock");
     freed.release().await.expect("release");
 }
 

@@ -150,7 +150,7 @@ async fn cleanup_skips_rows_locked_by_requests() {
     };
     let database = Database { pool: pool.clone() };
     tokio::time::timeout(
-        Duration::from_secs(2),
+        Database::TEST_WAIT,
         database.maintenance().purge_expired_auth_state(1000),
     )
     .await
@@ -283,9 +283,9 @@ fn runtime_roles_need_plain_names() {
     reason = "Each listed statement, DDL and `COPY` included, runs as the runtime role to see it refused"
 )]
 async fn runtime_role_has_only_row_privileges() {
-    let owner = Database::test().await;
+    let owner = provisioning_owner().await;
     let name = format!("sourceorigin_auth_{}", Uuid::now_v7().simple());
-    let config = config_for(&name);
+    let config = config_for(&owner, &name);
     let role = RuntimeRole::new(&config, "runtime password").expect("role");
     let (first, second) = tokio::join!(owner.provision(&role), owner.provision(&role));
     first.expect("create or reset");
@@ -381,12 +381,27 @@ async fn under_provisioning_lock(owner: &Database, sql: &str) {
         .expect(sql);
 }
 
-/// Connection settings for `user` on `TEST_DATABASE_URL`, without a password.
-fn config_for(user: &str) -> DatabaseConfig {
+/// A database of its own for a provisioning test: its grants on every table, and
+/// on the database, would stall the shared database's other tests.
+async fn provisioning_owner() -> Database {
+    Database::isolated(Database::test_config(5))
+        .await
+        .expect("isolated database")
+}
+
+/// Connection settings for `user` on `owner`'s database, without a password.
+fn config_for(owner: &Database, user: &str) -> DatabaseConfig {
     let mut url = url::Url::parse(&Database::test_url()).expect("test URL");
     url.set_username(user).expect("user");
     url.set_password(None).expect("password");
-    DatabaseConfig::new(url.as_str(), 1, Database::TEST_ACQUIRE_TIMEOUT).expect("config")
+    url.set_path(
+        owner
+            .pool
+            .connect_options()
+            .get_database()
+            .expect("database"),
+    );
+    DatabaseConfig::new(url.as_str(), 1, Database::TEST_WAIT).expect("config")
 }
 
 /// Provisioning resets what an existing role holds beyond its grants: settings,
@@ -396,9 +411,9 @@ fn config_for(user: &str) -> DatabaseConfig {
 #[tokio::test]
 #[ignore = "requires a disposable TEST_DATABASE_URL"]
 async fn provisioning_resets_what_it_does_not_grant() {
-    let owner = Database::test().await;
+    let owner = provisioning_owner().await;
     let name = format!("sourceorigin_auth_{}", Uuid::now_v7().simple());
-    let role = RuntimeRole::new(&config_for(&name), "password").expect("role");
+    let role = RuntimeRole::new(&config_for(&owner, &name), "password").expect("role");
     owner.provision(&role).await.expect("create");
     let database = sqlx::query_scalar!(r#"SELECT current_database()::text AS "database!""#)
         .fetch_one(&owner.pool)
@@ -439,19 +454,19 @@ async fn provisioning_resets_what_it_does_not_grant() {
 #[tokio::test]
 #[ignore = "requires a disposable TEST_DATABASE_URL"]
 async fn provisioning_refuses_roles_that_could_do_more() {
-    let owner = Database::test().await;
+    let owner = provisioning_owner().await;
     let owner_name = sqlx::query_scalar!(r#"SELECT current_user::text AS "owner!""#)
         .fetch_one(&owner.pool)
         .await
         .expect("owner");
     let error = owner
-        .provision(&RuntimeRole::new(&config_for(&owner_name), "password").expect("role"))
+        .provision(&RuntimeRole::new(&config_for(&owner, &owner_name), "password").expect("role"))
         .await
         .expect_err("the owner is refused");
     assert!(format!("{error:?}").contains("must not be the schema owner"));
 
     let name = format!("sourceorigin_auth_{}", Uuid::now_v7().simple());
-    let role = RuntimeRole::new(&config_for(&name), "password").expect("role");
+    let role = RuntimeRole::new(&config_for(&owner, &name), "password").expect("role");
     for (setup, undo, refusal) in [
         (
             format!("CREATE ROLE {name}_group; GRANT {name}_group TO {name}"),
@@ -527,9 +542,9 @@ async fn functions_running_as_their_owner_are_not_executable_by_others() {
 #[ignore = "requires a disposable TEST_DATABASE_URL"]
 async fn statements_and_lock_waits_past_their_limits_fail() {
     Database::test_pool().await;
-    let database = Database::connect(Database::test_config(2))
-        .await
-        .expect("connect");
+    let config =
+        DatabaseConfig::new(&Database::test_url(), 2, Database::TEST_WAIT).expect("config");
+    let database = Database::connect(config).await.expect("connect");
     let settings = sqlx::query_scalar!(
         r#"SELECT current_setting(name) AS "setting!" FROM unnest(ARRAY[
             'statement_timeout', 'lock_timeout', 'idle_in_transaction_session_timeout',

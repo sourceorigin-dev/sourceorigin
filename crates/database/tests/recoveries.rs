@@ -98,7 +98,7 @@ impl Limited {
         let mut url = url::Url::parse(&Database::test_url()).expect("test URL");
         url.set_username(&name).expect("user");
         url.set_password(None).expect("password");
-        let config = DatabaseConfig::new(url.as_str(), 1, std::time::Duration::from_secs(5))
+        let config = DatabaseConfig::new(url.as_str(), 1, Database::TEST_WAIT)
             .expect("config")
             .with_password("limited");
         let db = Database::connect(config).await.expect("log in as the role");

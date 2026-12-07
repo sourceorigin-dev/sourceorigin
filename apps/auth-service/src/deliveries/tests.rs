@@ -216,8 +216,7 @@ async fn responses_are_classified_by_status_alone() {
             .send(Method::GET, &format!("{origin}{path}"), |request| request)
             .await
     };
-    let stalled = tokio::time::timeout(SEND_TIMEOUT / 2, send("/stalled"));
-    assert_eq!(stalled.await, Ok(Ok(())));
+    assert_eq!(send("/stalled").await, Ok(()));
     assert_eq!(
         send("/moved").await,
         Err(DeliveryError::Permanent(Failure::Redirect))
@@ -365,12 +364,12 @@ async fn queue<C: Channel<Recipient = Behavior, Payload = ()>>(
         .expect("insert")
 }
 
-/// Waits up to 10 s until what the workers did satisfies `done`, and returns
-/// it. An attempt shows as it starts: shutting the workers down finishes it and
+/// Waits up to [`Database::TEST_WAIT`] until what the workers did satisfies
+/// `done`, and returns it. An attempt shows as it starts: shutting the workers down finishes it and
 /// records its outcome.
 async fn wait_for(seen: &watch::Sender<Seen>, done: impl FnMut(&Seen) -> bool) -> Seen {
     let mut receiver = seen.subscribe();
-    tokio::time::timeout(Duration::from_secs(10), receiver.wait_for(done))
+    tokio::time::timeout(Database::TEST_WAIT, receiver.wait_for(done))
         .await
         .expect("the workers do what the test awaits")
         .expect("the test holds a sender")
@@ -529,7 +528,7 @@ async fn a_delivery_survives_its_replica_dying_mid_send() {
         })
         .await;
         let id = queue::<Killed>(&database, Behavior::Accepted).await;
-        let first = tokio::time::timeout(Duration::from_secs(10), sends.recv()).await;
+        let first = tokio::time::timeout(Database::TEST_WAIT, sends.recv()).await;
         assert_eq!(first, Ok(Some(id)), "A sends the delivery");
         let seen = watch::Sender::default();
         let b = Jobs::replica(Recorder::<Killed>(seen.clone(), PhantomData)).await;

@@ -392,18 +392,13 @@ async fn actors_a_newer_release_wrote_read_as_unknown() {
 #[tokio::test]
 #[ignore = "requires a disposable TEST_DATABASE_URL"]
 async fn alert_authors_a_newer_release_wrote_read_as_unknown() {
-    use crate::DatabaseConfig;
     use sourceorigin_common::{
         admin::{ChainBreak, ChainProblem},
         alerts::{Alert, AlertStatus},
     };
-    use std::time::Duration;
-    let url = Database::test_url();
-    let database = Database::isolated(
-        DatabaseConfig::new(&url, 1, Duration::from_secs(5)).expect("configuration"),
-    )
-    .await
-    .expect("isolated database");
+    let database = Database::isolated(Database::test_config(1))
+        .await
+        .expect("isolated database");
     let alert = Alert::AuditChainBroken(ChainBreak {
         position: 1,
         problem: ChainProblem::EventChanged,
