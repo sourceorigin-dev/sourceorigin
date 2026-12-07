@@ -116,10 +116,11 @@ export class Issuer {
         `issuer ${JSON.stringify(issuer)} must be an https URL without query or fragment`
       );
     }
+    const settings = { ...options };
     const url = Issuer.#under(issuer, OPENID_CONFIGURATION_PATH);
-    const http = new Http(options);
+    const http = new Http(settings);
     const reply = (await http.get(url)).ok();
-    return new Issuer(Issuer.#check(issuer, reply), http, options);
+    return new Issuer(Issuer.#check(issuer, reply), http, settings);
   }
 
   /** @internal `path` under the issuer identifier, where auth serves its own routes. */

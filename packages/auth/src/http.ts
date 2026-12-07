@@ -16,14 +16,15 @@ export const TIMED_OUT: unique symbol = Symbol('timed out');
 /** The `fetch` the SDK sends requests with; inject one to proxy or mock them. */
 export type Fetch = (input: string, init: RequestInit) => Promise<Response>;
 
-/** How the SDK sends requests to auth. */
+/** How the SDK sends its requests. */
 export type HttpOptions = {
-  /** Sends every request to auth; the global `fetch` by default. */
+  /** Sends every request; the global `fetch` by default. */
   fetch?: Fetch;
   /**
-   * Longest one request to auth may take, in milliseconds, from sending it to its
-   * last body byte, whatever `fetch` does; 10 seconds by default. A request past it
-   * fails with a `network` error.
+   * Longest one request may take, in milliseconds, from sending it to its last body
+   * byte, whatever `fetch` does; 10 seconds by default. A request past it fails with
+   * a `network` error. It is a whole number from 1 to 2147483647 (about 24 days),
+   * the longest a timer waits; any other value throws a `TypeError`.
    */
   requestDeadline?: number;
 };
@@ -94,9 +95,14 @@ export class Http {
   /** Longest one request may take, in milliseconds. */
   readonly #deadline: number;
 
+  /** Sends with `options`; a `requestDeadline` out of range throws a `TypeError`. */
   constructor(options: HttpOptions = {}) {
+    const deadline = options.requestDeadline ?? REQUEST_DEADLINE;
+    if (!(Number.isInteger(deadline) && deadline > 0 && deadline <= 2 ** 31 - 1)) {
+      throw new TypeError('requestDeadline must be from 1 to 2147483647 milliseconds');
+    }
     this.#fetch = options.fetch ?? ((input, init) => fetch(input, init));
-    this.#deadline = options.requestDeadline ?? REQUEST_DEADLINE;
+    this.#deadline = deadline;
   }
 
   /** Sends a `GET`. */

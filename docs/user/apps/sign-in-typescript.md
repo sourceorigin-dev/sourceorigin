@@ -88,8 +88,10 @@ const issuer = await Issuer.discover('https://auth.sourceorigin.dev', {
 ```
 
 The issuer, and the clients, resources and key cache made from it, use that
-deadline. Whatever `fetch` you give it, the SDK sends only `https` requests,
-follows no redirect and gives up at the deadline.
+deadline. It is a whole number of milliseconds up to 2147483647, about 24 days;
+any other value throws a `TypeError`. Whatever `fetch` you give it, the SDK sends only `https` requests,
+follows no redirect and gives up at the deadline. The login routes also give up
+on a refresh after 20 seconds and on a revocation after 5, whatever the deadline.
 
 The session lives in the `__Host-sourceorigin-<client ID>-session` cookie, which is
 `Secure`, `HttpOnly` and `SameSite=Lax`, so scripts can't read its tokens. It

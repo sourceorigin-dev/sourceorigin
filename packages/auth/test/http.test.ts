@@ -27,16 +27,15 @@ test('a server that never answers times out, though the fetch ignores its signal
 });
 
 test('a request deadline given to the issuer replaces the 10 seconds', async () => {
+  const fetch = () => new Promise<Response>(() => undefined);
+  await assert.rejects(Issuer.discover(ISSUER, { fetch, requestDeadline: Infinity }), TypeError);
   mock.timers.enable({ apis: ['setTimeout'] });
   try {
-    const fetch = () => new Promise<Response>(() => undefined);
     let failed = false;
-    const discovered = Issuer.discover(ISSUER, { fetch, requestDeadline: 30_000 }).catch(
-      (error: unknown) => {
-        failed = true;
-        throw error;
-      }
-    );
+    const discovered = Issuer.discover(ISSUER, { fetch, requestDeadline: 30_000 });
+    discovered.catch(() => {
+      failed = true;
+    });
     mock.timers.tick(10_000);
     await new Promise(setImmediate);
     assert.equal(failed, false);
