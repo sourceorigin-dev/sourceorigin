@@ -88,7 +88,8 @@ The SDK's transport policy holds whatever the client does: every request goes to
 `https` URL, a redirect is an error and is never followed, since a 307 or 308 would
 resend a code or token elsewhere, and a request that takes over 10 seconds, from
 connecting to its last body byte, fails. The Rust SDK sets this policy on the
-client it builds. The TypeScript SDK checks the URL itself, asks `fetch` not to
+client it builds, and `IssuerBuilder::request_deadline` changes its deadline; the
+TypeScript SDK's is fixed. The TypeScript SDK checks the URL itself, asks `fetch` not to
 follow redirects and refuses any it gets, and holds its own deadline, which does
 not wait on `fetch` to honour its abort signal and cancels a body it stops reading.
 Only an injected `fetch` that follows redirects despite `redirect: 'manual'` can

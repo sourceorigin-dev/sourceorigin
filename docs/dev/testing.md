@@ -226,10 +226,13 @@ that regenerates it.
   machine loaded many times over. Bound what it awaits with
   `Database::TEST_WAIT`, never a few seconds a busy machine can take: proving
   that something doesn't wait is proving it ends while the other side holds on
-  for good. A failure the test needs comes at once, as `Database::close` makes
-  the database fail, never by waiting out a timeout. When real time has to pass,
-  as for a confirmation the system clock ends, leave the steps before it seconds
-  to spare, as `mutations_recheck_the_confirmation_after_waiting` does.
+  for good. Code under test that takes a deadline gets the same: the SDK tests'
+  issuer has `IssuerBuilder::request_deadline(Database::TEST_WAIT)`, and
+  `Store::test()` waits a minute for ClickHouse. A failure the test needs comes
+  at once, as `Database::close` makes the database fail, never by waiting out a
+  timeout. When real time has to pass, as for a confirmation the system clock
+  ends, leave the steps before it seconds to spare, as
+  `mutations_recheck_the_confirmation_after_waiting` does.
 - **Don't test that a removed feature stays removed.** Once the code is gone,
   there is nothing left to break.
 - **Cover in the browser whatever needs a browser.** Each spec says at its top

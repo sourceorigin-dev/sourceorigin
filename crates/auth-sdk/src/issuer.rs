@@ -6,11 +6,12 @@ use crate::{
 };
 use chrono::{DateTime, Utc};
 use sourceorigin_common::protocol::{
+    constants::REQUEST_DEADLINE,
     metadata::{OPENID_CONFIGURATION_PATH, ServerMetadata},
     oauth::CodeChallengeMethod,
     sdk::{ErrorCategory, ErrorReason, SdkError},
 };
-use std::{fmt, sync::Arc};
+use std::{fmt, sync::Arc, time::Duration};
 use thiserror::Error;
 use url::Url;
 
@@ -116,7 +117,7 @@ impl fmt::Debug for Issuer {
     }
 }
 
-/// Configures discovery: an HTTP client and a clock.
+/// Configures discovery: an HTTP client, its request deadline and a clock.
 ///
 /// ```no_run
 /// # async fn run(proxy: reqwest::Proxy) -> Result<(), Box<dyn std::error::Error>> {
@@ -129,15 +130,18 @@ impl fmt::Debug for Issuer {
 pub struct IssuerBuilder {
     /// Builds the client for every request, or `None` for the default.
     http: Option<reqwest::ClientBuilder>,
+    /// Longest one request may take.
+    deadline: Duration,
     /// Time source for every check.
     clock: Arc<dyn Clock>,
 }
 
 impl Default for IssuerBuilder {
-    /// The default HTTP client and the system clock.
+    /// The default HTTP client, a 10-second request deadline and the system clock.
     fn default() -> Self {
         Self {
             http: None,
+            deadline: REQUEST_DEADLINE,
             clock: Arc::new(SystemClock),
         }
     }
@@ -147,10 +151,31 @@ impl IssuerBuilder {
     /// Sends every request through a client built from `http`, for proxies or extra
     /// trusted roots. The SDK's transport policy applies whatever `http` sets: `https`
     /// only, no redirects, since no auth endpoint redirects and a 307 would resend a
-    /// code or token elsewhere, and a 10-second deadline on every request.
+    /// code or token elsewhere, and a deadline on every request, as
+    /// [`Self::request_deadline`] sets.
     #[must_use]
     pub fn http_client(mut self, http: reqwest::ClientBuilder) -> Self {
         self.http = Some(http);
+        self
+    }
+
+    /// Ends each request to auth after `deadline`, from connecting or sending it to
+    /// its last body byte, whatever the HTTP client's own timeout. The default is
+    /// 10 seconds. A request past it fails with [`NetworkError::TimedOut`].
+    ///
+    /// ```no_run
+    /// # async fn run() -> Result<(), Box<dyn std::error::Error>> {
+    /// let issuer = sourceorigin_auth::Issuer::builder()
+    ///     .request_deadline(std::time::Duration::from_secs(30))
+    ///     .discover("https://auth.sourceorigin.dev")
+    ///     .await?;
+    /// # Ok(()) }
+    /// ```
+    ///
+    /// [`NetworkError::TimedOut`]: crate::NetworkError::TimedOut
+    #[must_use]
+    pub const fn request_deadline(mut self, deadline: Duration) -> Self {
+        self.deadline = deadline;
         self
     }
 
@@ -168,7 +193,10 @@ impl IssuerBuilder {
     /// See [`DiscoveryError`].
     pub async fn discover(self, issuer: &str) -> Result<Issuer, DiscoveryError> {
         let url = Issuer::metadata_url(issuer)?;
-        let http = Http::build(self.http.unwrap_or_else(reqwest::Client::builder))?;
+        let http = Http::build(
+            self.http.unwrap_or_else(reqwest::Client::builder),
+            self.deadline,
+        )?;
         let reply = http.get(&url, Authorization::None).await?.ok(&url)?;
         let metadata = Issuer::check_metadata(issuer, &reply.body)?;
         Ok(Issuer::new(metadata, http, self.clock))
