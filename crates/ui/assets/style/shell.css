@@ -7,7 +7,17 @@
 html[data-sidebar='collapsed'] .shell {
   grid-template-columns: var(--sidebar-collapsed) minmax(0, 1fr);
 }
+/* The sidebar's column, painted the page's whole height under the sidebar,
+   which sticks a window tall: a page taller than the window, captured whole,
+   shows the column down to its end. */
+.shell::before {
+  content: '';
+  grid-area: 1 / 1;
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+}
 .sidebar {
+  grid-area: 1 / 1;
   position: sticky;
   top: 0;
   height: 100vh;
@@ -276,6 +286,7 @@ html[data-sidebar='collapsed'] .sidebar .theme-toggle {
 }
 /* The page: a top bar, its content and the status bar. */
 .main {
+  grid-area: 1 / 2;
   display: flex;
   flex-direction: column;
   min-width: 0;
