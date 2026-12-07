@@ -99,7 +99,9 @@ export class Http {
   constructor(options: HttpOptions = {}) {
     const deadline = options.requestDeadline ?? REQUEST_DEADLINE;
     if (!(Number.isInteger(deadline) && deadline > 0 && deadline <= 2 ** 31 - 1)) {
-      throw new TypeError('requestDeadline must be from 1 to 2147483647 milliseconds');
+      throw new TypeError(
+        'requestDeadline must be a whole number of milliseconds from 1 to 2147483647'
+      );
     }
     this.#fetch = options.fetch ?? ((input, init) => fetch(input, init));
     this.#deadline = deadline;
