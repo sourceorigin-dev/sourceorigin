@@ -1,7 +1,7 @@
 /** Discovery, and the issuer handle every resource and client shares. */
 import { Client, type ClientConfig } from './client.ts';
 import { AuthError } from './error.ts';
-import { type Fetch, Http, type Reply } from './http.ts';
+import { Http, type HttpOptions, type Reply } from './http.ts';
 import * as json from './json.ts';
 import { KeyCache } from './keys.ts';
 import {
@@ -66,16 +66,14 @@ const accountLookup: json.Decoder<AccountLookup> = json.object({
 });
 
 /** Options for {@link Issuer.discover}. */
-export type IssuerOptions = {
-  /** Sends every request to auth; the global `fetch` by default. */
-  fetch?: Fetch;
+export type IssuerOptions = HttpOptions & {
   /** Reads time for every check; `Date.now` by default. Pin it in tests. */
   clock?: Clock;
 };
 
 /**
- * A discovered issuer: its checked metadata, signing keys, `fetch` and clock. Share
- * one per process: resources and clients share its key cache.
+ * A discovered issuer: its checked metadata, signing keys, `fetch`, request deadline
+ * and clock. Share one per process: resources and clients share its key cache.
  *
  * ```ts
  * const issuer = await Issuer.discover('https://auth.sourceorigin.dev');
@@ -94,9 +92,9 @@ export class Issuer {
   /** @internal Validates the issuer's tokens. */
   readonly tokens: TokenValidator;
 
-  private constructor(metadata: ServerMetadata, options: IssuerOptions) {
+  private constructor(metadata: ServerMetadata, http: Http, options: IssuerOptions) {
     this.metadata = metadata;
-    this.http = new Http(options.fetch);
+    this.http = http;
     this.clock = options.clock ?? Date.now;
     this.keys = new KeyCache(metadata.jwks_uri, options);
     const algorithms = ALGORITHMS.filter((algorithm) =>
@@ -119,8 +117,9 @@ export class Issuer {
       );
     }
     const url = Issuer.#under(issuer, OPENID_CONFIGURATION_PATH);
-    const reply = (await new Http(options.fetch).get(url)).ok();
-    return new Issuer(Issuer.#check(issuer, reply), options);
+    const http = new Http(options);
+    const reply = (await http.get(url)).ok();
+    return new Issuer(Issuer.#check(issuer, reply), http, options);
   }
 
   /** @internal `path` under the issuer identifier, where auth serves its own routes. */

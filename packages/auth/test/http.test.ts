@@ -17,10 +17,33 @@ test('a server that never answers times out, though the fetch ignores its signal
   mock.timers.enable({ apis: ['setTimeout'] });
   try {
     // A fetch that never settles, whatever its signal says.
-    const http = new Http(() => new Promise<Response>(() => undefined));
+    const http = new Http({ fetch: () => new Promise<Response>(() => undefined) });
     const sent = http.get(TOKEN_URL);
     mock.timers.tick(10_000);
     await assert.rejects(sent, network);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test('a request deadline must fit a timer, and given to the issuer replaces the 10 seconds', async () => {
+  assert.throws(() => new Http({ requestDeadline: Infinity }), TypeError);
+  const fetch = () => new Promise<Response>(() => undefined);
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    let failed = false;
+    const discovered = Issuer.discover(ISSUER, { fetch, requestDeadline: 30_000 });
+    discovered.catch(() => {
+      failed = true;
+    });
+    mock.timers.tick(10_000);
+    await new Promise(setImmediate);
+    assert.equal(failed, false);
+    mock.timers.tick(20_000);
+    await assert.rejects(discovered, {
+      code: 'network',
+      message: `request to ${DISCOVERY_URL} took longer than its deadline`
+    });
   } finally {
     mock.timers.reset();
   }
@@ -40,7 +63,7 @@ test('a body that stalls times out, and is cancelled', async () => {
   mock.timers.enable({ apis: ['setTimeout'] });
   try {
     const body = new StalledBody();
-    const http = new Http(() => Promise.resolve(new Response(body.stream)));
+    const http = new Http({ fetch: () => Promise.resolve(new Response(body.stream)) });
     const sent = http.get(TOKEN_URL);
     // Let the response arrive and its body start being read.
     await new Promise((resolve) => setImmediate(resolve));
@@ -55,14 +78,16 @@ test('a body that stalls times out, and is cancelled', async () => {
 test('a redirect is refused and its body cancelled, and it is never asked to be followed', async () => {
   let redirect: RequestRedirect | undefined;
   const body = new StalledBody();
-  const http = new Http((_, init) => {
-    redirect = init.redirect;
-    return Promise.resolve(
-      new Response(body.stream, {
-        status: 307,
-        headers: { location: 'https://elsewhere.example' }
-      })
-    );
+  const http = new Http({
+    fetch: (_, init) => {
+      redirect = init.redirect;
+      return Promise.resolve(
+        new Response(body.stream, {
+          status: 307,
+          headers: { location: 'https://elsewhere.example' }
+        })
+      );
+    }
   });
   await assert.rejects(http.post(TOKEN_URL, { refresh_token: 'prt_v1_secret' }), network);
   assert.equal(redirect, 'manual');
@@ -70,19 +95,23 @@ test('a redirect is refused and its body cancelled, and it is never asked to be 
 });
 
 test('a response a fetch reached by following a redirect is refused', async () => {
-  const http = new Http(() => {
-    const followed = Response.json({ access_token: 'stolen' });
-    Object.defineProperty(followed, 'redirected', { value: true });
-    return Promise.resolve(followed);
+  const http = new Http({
+    fetch: () => {
+      const followed = Response.json({ access_token: 'stolen' });
+      Object.defineProperty(followed, 'redirected', { value: true });
+      return Promise.resolve(followed);
+    }
   });
   await assert.rejects(http.get(TOKEN_URL), network);
 });
 
 test('only https URLs are requested', async () => {
   let sent = false;
-  const http = new Http(() => {
-    sent = true;
-    return Promise.resolve(new Response('{}'));
+  const http = new Http({
+    fetch: () => {
+      sent = true;
+      return Promise.resolve(new Response('{}'));
+    }
   });
   await assert.rejects(http.get('http://auth.example.com/jwks'), network);
   assert.equal(sent, false);
@@ -94,6 +123,8 @@ test('a document endpoint answering other than 200 fails, naming the URL', async
 });
 
 test('a body over 256 KiB fails, naming the URL', async () => {
-  const http = new Http(() => Promise.resolve(new Response(new Uint8Array(256 * 1024 + 1))));
+  const http = new Http({
+    fetch: () => Promise.resolve(new Response(new Uint8Array(256 * 1024 + 1)))
+  });
   await assert.rejects(http.get(TOKEN_URL), { code: 'network', url: TOKEN_URL });
 });

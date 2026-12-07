@@ -16,6 +16,19 @@ export const TIMED_OUT: unique symbol = Symbol('timed out');
 /** The `fetch` the SDK sends requests with; inject one to proxy or mock them. */
 export type Fetch = (input: string, init: RequestInit) => Promise<Response>;
 
+/** How the SDK sends its requests. */
+export type HttpOptions = {
+  /** Sends every request; the global `fetch` by default. */
+  fetch?: Fetch;
+  /**
+   * Longest one request may take, in milliseconds, from sending it to its last body
+   * byte, whatever `fetch` does; 10 seconds by default. A request past it fails with
+   * a `network` error. It is a whole number from 1 to 2147483647 (about 24 days),
+   * the longest a timer waits; any other value throws a `TypeError`.
+   */
+  requestDeadline?: number;
+};
+
 /** A response read in full. */
 export class Reply {
   /** HTTP status. */
@@ -76,12 +89,22 @@ export class Reply {
   }
 }
 
-/** Sends requests with an injected or the global `fetch`. */
+/** Sends requests with an injected or the global `fetch`, each within its deadline. */
 export class Http {
   readonly #fetch: Fetch;
+  /** Longest one request may take, in milliseconds. */
+  readonly #deadline: number;
 
-  constructor(fetcher: Fetch = (input, init) => fetch(input, init)) {
-    this.#fetch = fetcher;
+  /** Sends with `options`; a `requestDeadline` out of range throws a `TypeError`. */
+  constructor(options: HttpOptions = {}) {
+    const { requestDeadline: deadline = REQUEST_DEADLINE } = options;
+    if (!(Number.isInteger(deadline) && deadline > 0 && deadline <= 2 ** 31 - 1)) {
+      throw new TypeError(
+        'requestDeadline must be a whole number of milliseconds from 1 to 2147483647'
+      );
+    }
+    this.#fetch = options.fetch ?? ((input, init) => fetch(input, init));
+    this.#deadline = deadline;
   }
 
   /** Sends a `GET`. */
@@ -142,20 +165,20 @@ export class Http {
   /**
    * Sends `init` to `url` and reads the response, holding the SDK's transport policy
    * whatever the injected `fetch` does: only `https` URLs, no redirect, since no auth
-   * endpoint redirects and a 307 or 308 would resend a code or token elsewhere, and a
-   * 10-second deadline, which holds even when `fetch` ignores its abort signal.
+   * endpoint redirects and a 307 or 308 would resend a code or token elsewhere, and
+   * the request deadline, which holds even when `fetch` ignores its abort signal.
    */
   async send(url: string, init: RequestInit): Promise<Reply> {
     if (asciiLowercase(url.slice(0, 8)) !== 'https://') {
       throw new AuthError({ code: 'network', url }, `${url} does not use https`);
     }
     const controller = new AbortController();
-    const reply = await Http.within(REQUEST_DEADLINE, this.#exchange(url, init, controller.signal));
+    const reply = await Http.within(this.#deadline, this.#exchange(url, init, controller.signal));
     if (reply !== TIMED_OUT) return reply;
     controller.abort();
     throw new AuthError(
       { code: 'network', url },
-      `request to ${url} took longer than ${String(REQUEST_DEADLINE / 1000)} seconds`
+      `request to ${url} took longer than its deadline`
     );
   }
 

@@ -30,7 +30,7 @@ export {
   type Tokens
 } from './client.ts';
 export { AuthError, type AuthErrorCode, type AuthErrorDetail, type TokenReason } from './error.ts';
-export type { Fetch } from './http.ts';
+export type { Fetch, HttpOptions } from './http.ts';
 export { Issuer, type IssuerOptions } from './issuer.ts';
 export { Jws, KeyCache, KeySet, type JwsHeader, type KeyCacheOptions } from './keys.ts';
 export { Resource, type ResourceConfig } from './resource.ts';
