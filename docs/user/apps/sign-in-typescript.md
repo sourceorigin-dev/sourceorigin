@@ -83,7 +83,7 @@ request to auth may take, in milliseconds, 10 seconds by default:
 
 ```ts
 const issuer = await Issuer.discover('https://auth.sourceorigin.dev', {
-  requestDeadline: 30_000
+  requestDeadline: 20_000
 });
 ```
 

@@ -26,7 +26,7 @@ test('a server that never answers times out, though the fetch ignores its signal
   }
 });
 
-test('a request deadline given to the issuer replaces the 10 seconds', async () => {
+test('a request deadline must fit a timer, and given to the issuer replaces the 10 seconds', async () => {
   assert.throws(() => new Http({ requestDeadline: Infinity }), TypeError);
   const fetch = () => new Promise<Response>(() => undefined);
   mock.timers.enable({ apis: ['setTimeout'] });

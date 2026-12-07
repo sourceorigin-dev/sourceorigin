@@ -97,7 +97,7 @@ export class Http {
 
   /** Sends with `options`; a `requestDeadline` out of range throws a `TypeError`. */
   constructor(options: HttpOptions = {}) {
-    const deadline = options.requestDeadline ?? REQUEST_DEADLINE;
+    const { requestDeadline: deadline = REQUEST_DEADLINE } = options;
     if (!(Number.isInteger(deadline) && deadline > 0 && deadline <= 2 ** 31 - 1)) {
       throw new TypeError(
         'requestDeadline must be a whole number of milliseconds from 1 to 2147483647'
