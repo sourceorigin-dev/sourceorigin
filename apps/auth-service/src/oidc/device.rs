@@ -8,7 +8,7 @@ use super::{
     AuthorizationStep, GrantType, OAuthCode, OAuthError, OidcApplication, OpaqueToken, Reject,
     Scopes, TokenPrefix,
     policy::ClientPolicy,
-    token::{ACCOUNT_DISABLED, CONSENT_WITHDRAWN, SESSION_ENDED, TokenGrant},
+    token::{ACCOUNT_DISABLED, SESSION_ENDED},
 };
 use crate::{
     routes,
@@ -527,60 +527,22 @@ impl OidcApplication {
         policy
             .allows_device(&polled.scopes, &polled.audience)
             .map_err(|refusal| refusal.reject(OAuthCode::InvalidGrant))?;
-        let client = policy.client();
-        if !client.trusted
-            && !tx
-                .oidc()
-                .consented(user.id, &client.id, &polled.audience, &polled.scopes)
-                .await?
-        {
-            return Err(OAuthCode::InvalidGrant.reject(CONSENT_WITHDRAWN));
-        }
+        let client = &policy.client().id;
         tx.oidc().redeem_device_authorization(polled.id).await?;
-        tx.oidc()
-            .record_session_client(session.id, &client.id)
-            .await?;
-        let email = tx.oidc().primary_email(user.id).await?;
-        let scopes = Scopes::from_stored(&polled.scopes)?;
-        let authentication = SessionAuthentication::from(&session);
-        let tokens = TokenGrant {
-            client: &client.id,
-            audience: &polled.audience,
-            scopes: &scopes,
-            nonce: None,
-            session: session.id,
-            authentication: &authentication,
-        }
-        .issue(self, &user, email.as_deref())?;
+        tx.oidc().record_session_client(session.id, client).await?;
         let family = InsertRefreshFamily {
             id: TokenId::new(),
             user_id: user.id,
-            client_id: client.id.to_string(),
+            client_id: client.to_string(),
             session_id: session.id,
             authorization_code_id: None,
             audience: polled.audience,
             scopes: polled.scopes,
-            authentication,
+            authentication: SessionAuthentication::from(&session),
         };
-        let (family_id, refresh_token) = self
-            .create_refresh(&mut tx, client, &scopes, family)
-            .await?
-            .unzip();
-        tx.record(
-            &context.client(&client.id),
-            Some(user.id),
-            DomainEvent::Grant(GrantEvent::Issued {
-                client_id: client.id.clone(),
-                family_id,
-                scopes: scopes.into_stored(),
-            }),
-        )
-        .await?;
-        tx.commit().await?;
-        Ok(TokenResponse {
-            refresh_token,
-            ..tokens
-        })
+        let context = context.client(client);
+        self.issue_approved(tx, &policy, &user, family, None, &context)
+            .await
     }
 
     /// What a poll that found `polled` answers: who approved it and the session
