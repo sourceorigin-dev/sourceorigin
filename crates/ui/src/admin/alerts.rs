@@ -63,7 +63,7 @@ pub async fn alert_list<'a>(
     Ok(view! {
         page_head(
             title: "Alerts",
-            lead: "What needs an administrator's attention now. Post an update to say who is handling an alert and how: the first one acknowledges it, so it stops counting as a warning. An alert clears on its own once its condition no longer holds.".to_owned(),
+            tip: Some("What needs an administrator's attention now. Post an update to say who is handling an alert and how: the first one acknowledges it, so it stops counting as a warning. An alert clears on its own once its condition no longer holds."),
             actions: view! { <a class="button secondary" href=(previous)>"See previous alerts"</a> },
         )
         if cards.is_empty() {
@@ -90,7 +90,7 @@ pub async fn previous_alerts<'a>(
     Ok(view! {
         page_head(
             title: "Previous alerts",
-            lead: "Alerts whose condition no longer holds, the most recently cleared first, with the updates posted while they were current.".to_owned(),
+            tip: Some("Alerts whose condition no longer holds, the most recently cleared first, with the updates posted while they were current."),
             actions: view! { <a class="button secondary" href=(current)>"Back to current alerts"</a> },
         )
         if cards.is_empty() {

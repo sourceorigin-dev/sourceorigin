@@ -252,8 +252,9 @@ pub(super) async fn history(cx: &Cx) -> Result<Response> {
         audience: Audience::Administrator { reason: "" },
     };
     let rows = &rows;
+    let tip = page.tip();
     let section = view! { cx => sourceorigin_ui::history(rows: rows, holds: holds, page: page) };
-    Box::pin(App::reading(cx, Tab::History, section)).await
+    Box::pin(App::reading(cx, Tab::History, Some(tip), section)).await
 }
 
 /// `/users/{account}/notifications`: the account's inbox, as its owner sees
@@ -286,7 +287,7 @@ pub(super) async fn notifications(cx: &Cx) -> Result<Response> {
     };
     let rows = &rows;
     let section = view! { cx => sourceorigin_ui::inbox(rows: rows, page: page) };
-    Box::pin(App::reading(cx, Tab::Notifications, section)).await
+    Box::pin(App::reading(cx, Tab::Notifications, None, section)).await
 }
 
 /// `/users/{account}/handle`: gives the account a new handle, such as one that
@@ -451,12 +452,13 @@ impl App {
     }
 
     /// Answers with a page of its own under the account the path names, which
-    /// only reads: its security history or its inbox, `tab`, showing `section`.
-    async fn reading(cx: &Cx, tab: Tab, section: impl View) -> Result<Response> {
+    /// only reads: its security history or its inbox, `tab`, showing `section`,
+    /// with the `tip` saying what it shows, if it says.
+    async fn reading(cx: &Cx, tab: Tab, tip: Option<&str>, section: impl View) -> Result<Response> {
         let section = Child::new(section);
         let account = App::target(cx).await;
         let page = view! { cx =>
-            sourceorigin_ui::account_settings(account: account, title: tab.label(), (section))
+            sourceorigin_ui::account_settings(account: account, title: tab.label(), tip: tip, (section))
         };
         Self::render(cx, StatusCode::OK, tab.label(), page).await
     }
