@@ -75,8 +75,7 @@ Build and `migrate` job output live in the build history:
 
 ## Pushed branches
 
-To preview a pushed branch, or prune previews whose branch is gone, see
-`docs/dev/operations/deploying.md#previews`. A local snapshot is replaced once
+To preview a pushed branch, see `docs/dev/operations/deploying.md#previews`. A local snapshot is replaced once
 its branch is pushed again.
 
 ## Clean up

@@ -33,8 +33,7 @@ stale:
 - `docs/dev/operations/variables/` comes from the doc comments of the variables
   that `sourceorigin_common::variables!` declares, in
   `apps/auth-service/src/config`, `apps/web/src/main.rs` and, for the
-  `ANALYTICS_*` variables every service that records analytics reads,
-  `crates/telemetry/src/analytics/store.rs`. The configuration page includes
+  `ANALYTICS_*` variables, `crates/telemetry/src/analytics/store.rs`. The configuration page includes
   them with `{{#include}}`. Write those doc comments for operators: what the
   variable does, its format, and whether it is required. The default is added
   from the code.

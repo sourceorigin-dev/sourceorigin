@@ -59,7 +59,7 @@ a new paragraph. `default` names the `&str` constant the code falls back to,
 which the reference shows; leave it out when there is none.
 
 Name it `AUTH_…` for auth-service, `WEB_…` for sourceorigin-web, and
-`ANALYTICS_…` for a variable every service that records analytics reads.
+`ANALYTICS_…` for analytics: recording, auth's reading, and its migrations.
 
 ## 2. Read it
 
