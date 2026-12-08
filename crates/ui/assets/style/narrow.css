@@ -161,6 +161,24 @@
   .events time {
     width: 4.6rem;
   }
+  /* A compact feed's row on two lines: what happened, then when and by whom. */
+  .events.compact > li {
+    flex-wrap: wrap;
+    row-gap: 0.1rem;
+  }
+  .events.compact time {
+    order: 1;
+    width: auto;
+    margin-left: calc(7px + 0.6rem);
+  }
+  .events.compact .text {
+    flex-basis: calc(100% - 7px - 0.6rem);
+  }
+  .events.compact .by {
+    order: 2;
+    flex: 1;
+    max-width: none;
+  }
   .card > header {
     padding-inline: 0.75rem;
   }

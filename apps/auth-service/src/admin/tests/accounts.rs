@@ -6,7 +6,10 @@ use crate::{
     tests::answer,
 };
 use serde_json::json;
-use sourceorigin_common::events::{AccountEvent, RevocationReason, SessionEvent};
+use sourceorigin_common::{
+    EventId,
+    events::{AccountEvent, RevocationReason, SessionEvent},
+};
 
 /// The event list shows changes: an administrator's views of an account only
 /// when asked for.
@@ -35,6 +38,42 @@ async fn views_are_listed_only_when_asked_for() {
     };
     assert!(!kinds(false).await.contains(&json!("account_viewed")));
     assert!(kinds(true).await.contains(&json!("account_viewed")));
+}
+
+/// One event is found by its ID alone, an administrator's view of an account
+/// included, and is the only match counted; an ID no event has finds nothing.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn an_event_is_found_by_its_id() {
+    let harness = Harness::new().await;
+    let service = harness.service();
+    let administrator = operator(harness.admin().await, Utc::now());
+    let user = harness.account().await.user_id;
+    service.view_user(&administrator, user).await.expect("view");
+    let events = async |search| {
+        service
+            .events(&administrator, search)
+            .await
+            .expect("events")
+    };
+    let views = events(EventSearch {
+        user: Some(user),
+        kind: Some("account_viewed".into()),
+        ..EventSearch::default()
+    })
+    .await;
+    let [viewed] = views.events.as_slice() else {
+        panic!("one view: {views:?}");
+    };
+    let by_id = |id| EventSearch {
+        id: Some(id),
+        ..EventSearch::default()
+    };
+    let found = events(by_id(viewed.id)).await;
+    assert_eq!(found.events.as_slice(), std::slice::from_ref(viewed));
+    assert_eq!(found.paging.total, 1);
+    let missing = events(by_id(EventId::new())).await;
+    assert!(missing.events.is_empty() && missing.paging.total == 0);
 }
 
 /// Disabling an account ends its sessions at once and records why; enabling it

@@ -54,7 +54,7 @@ pub use clients::{
     client_created, client_list, client_page, client_registration, client_secrets,
 };
 pub use deliveries::{DeliveryRow, delivery_list};
-pub use events::{EventRow, event_list, event_rows};
+pub use events::{EventRow, event_list, event_page, event_rows};
 pub use handles::{
     HandlesPage, ReleasedRow, ReservationRow, ReservedHolder, handle_list, reserved_handle_choice,
 };

@@ -217,21 +217,24 @@ test("an administrator's views of an account are listed only when shown", async 
   const viewed = admin.getByText('Account details viewed');
   const created = admin.getByText('Account created with a passkey');
 
-  // The toggle is a link, so it applies at once, keeping the account filter, which
-  // the form then keeps it through.
   await expect(created).toBeVisible();
   await expect(viewed).toHaveCount(0);
-  // An event's kind and trace keep the spaces between them on screen.
-  await expect(admin.getByRole('listitem').filter({ has: created }).locator('summary')).toHaveText(
-    /^account_created · trace [0-9a-f]{32}$/,
-    { useInnerText: true }
-  );
-  await admin.getByRole('link', { name: 'Show views', exact: true }).click();
+  // An event's row opens its page, which names its kind.
+  await created.click();
+  await expect(
+    admin.getByRole('heading', { name: 'Account created with a passkey', exact: true })
+  ).toBeVisible();
+  await expect(admin.getByText('account_created', { exact: true })).toBeVisible();
+  await admin.goBack();
+  // The switch is a link, so it applies at once, keeping the account filter, which
+  // the form then keeps it through.
+  const views = admin.getByRole('switch', { name: 'Show views', exact: true });
+  await views.click();
   await expect(viewed).toBeVisible();
   await expect(created).toBeVisible();
   await admin.getByRole('button', { name: 'Filter', exact: true }).click();
   await expect(viewed).toBeVisible();
-  await admin.getByRole('link', { name: 'Hide views', exact: true }).click();
+  await views.click();
   await expect(viewed).toHaveCount(0);
   await expect(created).toBeVisible();
 });
