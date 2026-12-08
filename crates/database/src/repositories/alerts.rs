@@ -31,7 +31,7 @@ struct AlertRow {
     cleared_at: Option<DateTime<Utc>>,
 }
 
-/// A [`query_record!`] returning [`AlertRow`]s.
+/// A [`query_record!`] returning [`AlertRow`]s, read without an alias.
 macro_rules! alerts {
     ($($query:tt)*) => {
         query_record!(
