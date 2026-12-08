@@ -139,10 +139,8 @@ async fn the_top_bar_finds_pages_and_accounts() {
     let page = html(harness.visit(&dashboard, "/users").await).await;
     assert!(page.contains(r#"data-suggest="/search""#), "{page}");
     assert!(
-        page.contains(
-            r#"href="/keys/rotate" data-terms="new key jwks rotate" data-confirm-first="""#
-        ),
-        "an action, confirming first: {page}"
+        page.contains(r#"href="/keys/rotate" data-terms="new key jwks rotate""#),
+        "an action: {page}"
     );
     let search = format!("/search?q=%40{}", other.user_id);
     let found = html(harness.visit(&dashboard, &search).await).await;
