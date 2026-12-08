@@ -32,7 +32,7 @@ use sourceorigin_common::{
 use sourceorigin_repository::{Channel, Database, EventFilter, NewDelivery, SigningKeyState};
 use sourceorigin_telemetry::analytics::Store;
 use sourceorigin_telemetry::{HttpTelemetry, Telemetry};
-use sourceorigin_ui::HandoffQuery;
+use sourceorigin_ui::{HandoffQuery, Query};
 use std::net::SocketAddr;
 use url::{Position, Url};
 
@@ -88,7 +88,7 @@ impl Harness {
             .expect("isolated database");
         Self {
             auth: Replicas::over(&config, &database).await,
-            dashboard: Replicas::dashboard_over(&config, database.clone()).await,
+            dashboard: Replicas::dashboard_over(&config, database.clone()),
             database,
         }
     }
@@ -192,6 +192,7 @@ impl Harness {
         let query = HandoffQuery {
             state: state.to_owned(),
             return_to: path.to_owned(),
+            confirming: None,
         };
         let dashboard = Browser::signed_out().with_cookie(BrowserCookie::DashboardState, state);
         (dashboard, query, self.to_auth(auth, &started).await)
@@ -224,8 +225,8 @@ impl Harness {
     fn sign_in_service(&self) -> DashboardSignIn {
         DashboardSignIn::new(
             self.database.clone(),
-            AUTH_ORIGIN.parse().expect("auth origin"),
-            DASHBOARD.parse().expect("dashboard origin"),
+            &AuthConfig::test(&AUTH_ORIGIN.parse().expect("auth origin")),
+            &DASHBOARD.parse().expect("dashboard origin"),
         )
     }
 

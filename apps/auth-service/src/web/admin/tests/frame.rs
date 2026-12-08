@@ -16,11 +16,7 @@ async fn a_server_error_shows_its_trace_id() {
     };
     let config = AuthConfig::test(&AUTH_ORIGIN.parse().expect("auth origin"));
     let database = Replicas::database().await;
-    let keys = config.test_keys(database.clone()).await;
-    let passkeys = config
-        .dashboard_passkeys(database.clone(), &keys)
-        .expect("passkeys");
-    let pages = AdminApplication::new(database, &config, &dashboard, passkeys).routes();
+    let pages = AdminApplication::new(database, &config, &dashboard).routes();
     let pages = HttpTelemetry::default().wrap(pages);
     let response = Browser::signed_out()
         .visit(&pages, &format!("{DASHBOARD}/users"))

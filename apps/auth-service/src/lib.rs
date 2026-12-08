@@ -186,31 +186,18 @@ impl AuthConfig {
     }
 
     /// The passkey ceremonies over `database`, completing related origins'
-    /// sign-ins with `oidc`, for the dashboard too if auth serves one.
+    /// sign-ins with `oidc`.
     fn passkeys(
         &self,
         database: Database,
         oidc: OidcApplication,
     ) -> Result<PasskeyApplication, StartupError> {
-        let dashboard = self.dashboard.as_ref().map(|dashboard| &dashboard.origin);
         Ok(PasskeyApplication::new(
             database,
             &self.passkey,
             &self.email,
-            dashboard,
             oidc,
         )?)
-    }
-
-    /// The admin dashboard's passkey ceremonies over `database`: auth's, with an
-    /// OIDC application of their own, signing with `keys`.
-    pub(crate) fn dashboard_passkeys(
-        &self,
-        database: Database,
-        keys: &SigningKeys,
-    ) -> Result<PasskeyApplication, StartupError> {
-        let oidc = OidcApplication::new(database.clone(), &self.oidc, keys.clone())?;
-        self.passkeys(database, oidc)
     }
 
     /// Builds the admin dashboard `dashboard` sets up, for the admin listener
@@ -218,21 +205,18 @@ impl AuthConfig {
     /// origin only, the same-origin rule for its forms, its own request budget,
     /// its own body limit, [`MAX_DASHBOARD_BODY_BYTES`], and the public
     /// listener's deadline. Its telemetry is labelled
-    /// `sourceorigin.listener = "admin"`. Its passkey confirmations sign nothing,
-    /// but auth's passkey ceremonies, which they run, are built with `keys`.
+    /// `sourceorigin.listener = "admin"`. It runs no passkey ceremony: its pages
+    /// confirm on auth's handoff page.
     ///
     /// # Errors
-    /// Fails when the dashboard's host or policy cannot be sent in a header, or
-    /// its passkey ceremonies cannot initialize.
+    /// Fails when the dashboard's host or policy cannot be sent in a header.
     pub(crate) fn admin_router(
         &self,
         database: Database,
-        keys: &SigningKeys,
         dashboard: &DashboardConfig,
     ) -> Result<Router, StartupError> {
         let policy = security::HttpSecurity::admin(self, database.clone(), &dashboard.origin)?;
-        let passkeys = self.dashboard_passkeys(database.clone(), keys)?;
-        let pages = AdminApplication::new(database, self, dashboard, passkeys)
+        let pages = AdminApplication::new(database, self, dashboard)
             .routes()
             .layer(DefaultBodyLimit::max(MAX_DASHBOARD_BODY_BYTES))
             .layer(middleware::from_fn_with_state(

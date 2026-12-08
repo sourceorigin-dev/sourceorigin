@@ -21,8 +21,8 @@ pub(crate) trait Label: Copy + PartialEq + Send + Sync + 'static {
     /// The link's text.
     fn label(self) -> &'static str;
 
-    /// Whether its page needs the dashboard's passkey confirmation, so the
-    /// dashboard's script confirms before following its link.
+    /// Whether its page needs the dashboard's passkey confirmation, which it
+    /// asks for on auth's handoff page before it shows.
     fn confirms_first(self) -> bool {
         false
     }

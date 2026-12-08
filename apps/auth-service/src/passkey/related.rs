@@ -46,29 +46,16 @@ struct ClientData {
 
 impl PasskeyApplication {
     /// Lists the approved origins, which browsers fetch before letting their pages
-    /// use auth's RP ID, and the admin dashboard's, whose pages confirm with a
-    /// passkey. The dashboard's comes first: browsers read the origins of only
-    /// five domains. A dashboard origin that is no related origin, such as plain
-    /// HTTP in development, is left out: browsers would refuse it anyway.
+    /// use auth's RP ID. The admin dashboard's is none of them: it confirms on
+    /// auth's own handoff page.
     pub(super) async fn related_origins(
         State(app): State<Self>,
     ) -> Result<Cached<Json<RelatedOrigins>>, ApiError> {
         let approved = app.database.oidc().related_origins().await?;
-        let dashboard = app.dashboard.as_ref().and_then(|dashboard| {
-            dashboard
-                .as_url()
-                .origin()
-                .ascii_serialization()
-                .parse()
-                .ok()
-        });
         Ok(Cached(
             RELATED_ORIGINS_CACHE,
             Json(RelatedOrigins {
-                origins: dashboard
-                    .into_iter()
-                    .chain(approved.into_iter().map(|origin| origin.origin))
-                    .collect(),
+                origins: approved.into_iter().map(|origin| origin.origin).collect(),
             }),
         ))
     }
