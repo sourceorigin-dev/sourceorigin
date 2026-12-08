@@ -9,7 +9,9 @@ your changes on a preview.
   `rust-toolchain.toml` selects, with rustfmt and Clippy, the first time you
   build. CI and the deployment images build with stable too. The standard's
   Dylint lints, which `just lint` runs, build with the nightly their library
-  pins, which rustup installs the first time they run.
+  pins, which rustup installs the first time they run. After the library's
+  pinned `rev` in `Cargo.toml` changes, delete `target/dylint`: Dylint keeps
+  using the library it built there.
 - [just](https://just.systems) 1.42 or later. Every task runs through it.
 - Node 24 or later and pnpm, for the web tools and the TypeScript SDK. The
   workspace pins pnpm's version.

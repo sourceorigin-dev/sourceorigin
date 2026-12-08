@@ -81,7 +81,7 @@ that the dashboard and the CLI share. Services never depend on
 `sourceorigin-ui`: the pages convert between ui's types and the services'. The
 exceptions are the code that redirects to a page or renders one, which
 [crates](crates.md#who-names-uis-types) lists.
-[Rust conventions](../rust-conventions.md) explains how applications, routes and
+[Request lifecycle](request-lifecycle.md) explains how applications, routes and
 services fit together.
 
 ## Crates
