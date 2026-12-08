@@ -252,7 +252,7 @@ async fn a_new_account_changes_its_handle_at_once() {
     let (current, taken) = (handle(&browser).await, handle(&taken).await);
     let page = html(browser.visit(&replicas.a, settings::PROFILE).await).await;
     assert!(
-        page.contains(&format!(r#"<span class="mono">@{current}</span>"#)),
+        page.contains(&format!(r#"<dd class="mono">@{current}</dd>"#)),
         "{page}"
     );
     assert!(!page.contains("You can change it again on"), "{page}");
@@ -283,7 +283,7 @@ async fn a_new_account_changes_its_handle_at_once() {
     assert_eq!(cookie(&changed, BrowserCookie::Notice).0, "handle_changed");
     let page = html(browser.visit(&replicas.a, settings::PROFILE).await).await;
     assert!(
-        page.contains(&format!(r#"<span class="mono">@{renamed}</span>"#)),
+        page.contains(&format!(r#"<dd class="mono">@{renamed}</dd>"#)),
         "{page}"
     );
     assert!(page.contains("You can change it again on"), "{page}");

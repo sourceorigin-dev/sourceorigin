@@ -1,17 +1,18 @@
-//! The profile: what apps see of the account, its handle, display name and
-//! picture, each changed in a dialog of its own.
+//! The profile: what apps see of the account, its picture, display name and
+//! handle, in one card, each changed in a dialog of its own.
 
 use super::Audience;
 use crate::{
-    form::{Precision, Query, change_form, handle_input, hidden, time},
-    layout::{AvatarSize, Spot, Who, alert_notice, avatar, dialog, page_head},
+    form::{Precision, Query, change_form, handle_input, hidden},
+    icons::{Icon, icon},
+    layout::{AvatarSize, Spot, Who, alert_notice, avatar, dialog, dialog_button, info, page_head},
 };
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sourceorigin_common::{MAX_NAME_CHARS, PICTURE_TYPES};
 use topcoat::{
     Result,
-    view::{View, component, view},
+    view::{Child, View, component, view},
 };
 
 sourceorigin_common::str_enum! {
@@ -142,16 +143,15 @@ pub struct ProfilePages<'a> {
     pub handle: &'a str,
 }
 
-/// The profile page: `who` as apps see them, with their picture, or their initials
-/// while none shows, and a row for each of the handle, the display name and the
-/// picture. The account `stored` a picture, which may be removed even while the
-/// account is not active and so shows none; the handle may change again from
-/// `changeable_at`, if not yet. Its changes post to `page`, the dialog `state`
-/// names showing open, for `audience`: the owner changes each in a dialog, and an
-/// administrator removes the picture, with a reason, and changes the rest on the
-/// `pages` of the dashboard. Why the change just posted was refused, its `alert`,
-/// shows in its dialog, or above the profile when the page no longer has it, as
-/// when another tab removed the picture.
+/// The profile page: one card showing `who` as apps see them. Its head holds
+/// their picture, or their initials while none shows, their name and handle,
+/// and the icons choosing a picture and removing the one the account `stored`.
+/// A row each for the display name and the handle ends in the pencil changing
+/// it; the handle's says when it may change while `changeable_at` is to come.
+/// Changes post to `page`, the dialog `state` names showing open, for
+/// `audience`: the owner changes each in a dialog, and an administrator removes
+/// the picture, with a reason, and changes the rest on the dashboard's `pages`.
+/// The `alert` of the change just refused shows in its dialog, or above the card.
 #[component]
 pub async fn profile_settings<'a>(
     /// Where the page is, which its changes post to.
@@ -178,11 +178,26 @@ pub async fn profile_settings<'a>(
     let shown = state
         .open
         .filter(|which| which.available(audience, stored, changeable_at));
+    let blocked = changeable_at
+        .filter(|_| pages.is_none())
+        .map(|at| format!("You can change it again on {}", Precision::Day.write(at)));
     Ok(view! {
+        let dialogs = Child::new(view! {
+            profile_dialogs(
+                page: page,
+                who: who,
+                stored: stored,
+                changeable_at: changeable_at,
+                state: state,
+                shown: shown,
+                audience: audience,
+                alert: alert.filter(|_| shown.is_some()),
+            )
+        });
         if audience.owns() {
             page_head(
                 title: "Profile",
-                lead: "What apps you sign in to with Origin Auth see of you.".to_owned(),
+                mark: view! { info(text: "What apps you sign in to with Origin Auth see of you.") },
             )
         }
         alert_notice(message: alert.filter(|_| shown.is_none()))
@@ -193,75 +208,78 @@ pub async fn profile_settings<'a>(
                     <h2 id="profile-name">(who.name)</h2>
                     <p class="handle">(handle.as_str())</p>
                 </div>
+                <div class="row nowrap">
+                    if audience.owns() {
+                        dialog_button(
+                            id: ProfileDialog::Picture.id(),
+                            kind: Icon::Camera,
+                            name: if stored { "Change picture" } else { "Add a picture" },
+                            class: "tip-end",
+                        )
+                    }
+                    if stored {
+                        <button
+                            type="button"
+                            class="icon-button danger tip-end"
+                            popovertarget=(ProfileDialog::Remove.id())
+                            aria-label="Remove picture"
+                            aria-description=(who.picture.is_none().then_some("Shown nowhere while the account is not active"))
+                            data-tip=(if who.picture.is_some() { "Remove picture" } else { "Remove picture: shown nowhere while the account is not active" })
+                        >
+                            icon(kind: Icon::Trash)
+                        </button>
+                    }
+                </div>
             </div>
             <dl class="fields">
                 <div class="field">
-                    <dt>"Handle"</dt>
-                    <dd>
-                        <span class="mono">(handle.as_str())</span>
-                        if let Some(at) = changeable_at.filter(|_| audience.owns()) {
-                            <small>"You can change it again on " time(at: at, precision: Precision::Day) "."</small>
-                        }
-                    </dd>
-                    <dd class="actions">
-                        if let Some(pages) = pages {
-                            <a data-confirm-first="" class="button secondary small" href=(pages.handle) aria-label="Change handle">"Change"</a>
-                        } else {
-                            <button
-                                type="button"
-                                class="secondary small"
-                                popovertarget=(ProfileDialog::Handle.id())
-                                aria-label="Change handle"
-                                disabled=(changeable_at.is_some())
-                            >"Change"</button>
-                        }
-                    </dd>
-                </div>
-                <div class="field">
                     <dt>"Display name"</dt>
                     <dd>(who.name)</dd>
-                    <dd class="actions">
-                        if let Some(pages) = pages {
-                            <a data-confirm-first="" class="button secondary small" href=(pages.display_name) aria-label="Change display name">"Change"</a>
-                        } else {
-                            <button type="button" class="secondary small" popovertarget=(ProfileDialog::Name.id()) aria-label="Change display name">"Change"</button>
-                        }
-                    </dd>
+                    if audience.owns() || pages.is_some() {
+                        <dd class="actions">
+                            edit_button(which: ProfileDialog::Name, name: "Change display name", change: pages.map(|pages| pages.display_name))
+                        </dd>
+                    }
                 </div>
                 <div class="field">
-                    <dt>"Picture"</dt>
-                    <dd>
-                        (if !stored {
-                            "None yet. Apps show initials instead."
-                        } else if who.picture.is_some() {
-                            "Apps show it beside the name."
-                        } else {
-                            "Shown nowhere while the account is not active."
-                        })
-                    </dd>
-                    <dd class="actions">
-                        if audience.owns() {
-                            <button type="button" class="secondary small" popovertarget=(ProfileDialog::Picture.id())>
-                                if stored { "Change" } else { "Add a picture" }
-                            </button>
-                        }
-                        if stored {
-                            <button type="button" class="danger small" popovertarget=(ProfileDialog::Remove.id())>"Remove"</button>
-                        }
-                    </dd>
+                    <dt>"Handle"</dt>
+                    <dd class="mono">(handle.as_str())</dd>
+                    if audience.owns() || pages.is_some() {
+                        <dd class="actions">
+                            edit_button(which: ProfileDialog::Handle, name: "Change handle", blocked: blocked.as_deref(), change: pages.map(|pages| pages.handle))
+                        </dd>
+                    }
                 </div>
             </dl>
         </section>
-        profile_dialogs(
-            page: page,
-            who: who,
-            stored: stored,
-            changeable_at: changeable_at,
-            state: state,
-            shown: shown,
-            audience: audience,
-            alert: alert.filter(|_| shown.is_some()),
-        )
+        (dialogs)
+    })
+}
+
+/// The pencil at the end of a profile row, named `name`: for the owner, a
+/// button opening the dialog `which`, disabled while `blocked` says why; for an
+/// administrator, a link to the dashboard's page making the `change`, which
+/// confirms first.
+#[component]
+async fn edit_button<'a>(
+    /// The dialog it opens.
+    which: ProfileDialog,
+    /// What the pencil is called.
+    name: &'a str,
+    /// Why the dialog can't open now, if it can't.
+    #[default]
+    blocked: Option<&'a str>,
+    /// The dashboard's page making the change, for an administrator.
+    change: Option<&'a str>,
+) -> Result<impl View> {
+    Ok(view! {
+        if let Some(change) = change {
+            <a data-confirm-first="" class="button icon-button tip-end" href=(change) aria-label=(name) data-tip=(name)>
+                icon(kind: Icon::Pencil)
+            </a>
+        } else {
+            dialog_button(id: which.id(), kind: Icon::Pencil, name: name, class: "tip-end", blocked: blocked)
+        }
     })
 }
 

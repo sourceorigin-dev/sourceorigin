@@ -83,6 +83,8 @@ pub enum Icon {
     Pencil,
     /// Removing for good.
     Trash,
+    /// Choosing a picture.
+    Camera,
     /// Preferences: two sliders.
     Sliders,
     /// What cannot be changed.
@@ -155,6 +157,10 @@ impl Icon {
             Self::Trash => &[
                 "M2.5 4.5h11M6.5 4.5v-2h3v2M4 4.5l.6 9h6.8l.6-9",
                 "M6.7 7.2v3.6M9.3 7.2v3.6",
+            ],
+            Self::Camera => &[
+                "M2 5h2.5L6 3h4l1.5 2H14v8H2z",
+                "M10.5 8.8a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z",
             ],
             Self::Sliders => &[
                 "M2 4.5h6M11 4.5h3M2 11.5h3M8 11.5h6",
