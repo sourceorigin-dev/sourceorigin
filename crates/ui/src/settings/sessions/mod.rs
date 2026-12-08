@@ -3,7 +3,7 @@
 use super::{Part, device_name};
 use crate::{
     form::{Precision, change_form, time},
-    layout::page_head,
+    layout::{info, page_head},
 };
 use chrono::{DateTime, TimeDelta, Utc};
 use serde::{Deserialize, Serialize};
@@ -151,11 +151,11 @@ pub async fn known_devices<'a>(
     Ok(view! {
         <section class="card" aria-labelledby=(Part::KnownBrowsers.id())>
             <header>
-                <h2 id=(Part::KnownBrowsers.id())>"Known browsers " <span class="count">(known.len().to_string())</span></h2>
+                <h2 id=(Part::KnownBrowsers.id())>
+                    "Known browsers " <span class="count">(known.len().to_string())</span>
+                </h2>
+                info(text: "Browsers that signed in to this account within the last 400 days. A sign-in from any other browser sends a security notification.")
             </header>
-            <p class="help">
-                "Browsers that signed in to this account within the last 400 days. A sign-in from any other browser sends a security notification."
-            </p>
             <ul class="list">
                 for row in known {
                     <li>
@@ -195,7 +195,9 @@ pub async fn devices<'a>(
     Ok(view! {
         page_head(
             title: "Devices",
-            lead: "Every browser signed in to your account. Signing one out also signs out the apps you use through it. Don’t recognize one? Sign it out, then review your security history.".to_owned(),
+            mark: view! {
+                info(text: "Every browser signed in to your account. Signing one out also signs out the apps you use through it. Don’t recognize one? Sign it out, then review your security history.")
+            },
             actions: view! {
                 if others {
                     change_form(

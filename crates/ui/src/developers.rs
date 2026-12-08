@@ -309,7 +309,6 @@ pub async fn apps<'a>(
     Ok(view! {
         page_head(
             title: "Your apps",
-            lead: "The apps you registered, which sign users in with Origin Auth.".to_owned(),
             actions: view! {
                 <a class="button secondary" href=(resources)>"Your APIs"</a>
                 if room {

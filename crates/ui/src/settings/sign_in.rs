@@ -121,10 +121,7 @@ pub async fn sign_in_methods<'a>(
 ) -> Result<impl View> {
     Ok(view! {
         if audience.owns() {
-            page_head(
-                title: "Sign-in methods",
-                lead: "The passkeys and linked providers that can sign in to your account.".to_owned(),
-            )
+            page_head(title: "Sign-in methods")
         }
         passkey_list(
             page: page,
