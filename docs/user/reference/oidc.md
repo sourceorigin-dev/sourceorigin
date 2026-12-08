@@ -72,8 +72,8 @@ Errors use the codes of RFC 6749 §4.1.2.1 and §5.2, RFC 6750 §3.1, RFC 8628
 §3.5, RFC 8707 §2 (`invalid_target`), RFC 9126 §4 and RFC 9101 §7
 (`invalid_request_uri`), OIDC Core §3.1.2.6, and OpenID Connect Unmet
 Authentication Requirements 1.0 (`unmet_authentication_requirements`), with an
-`error_description`. Until auth has checked the client and
-its `redirect_uri`, it explains an authorization or logout request's error on its
+`error_description`. Until Origin Auth has checked the client and its
+`redirect_uri`, it explains an authorization or logout request's error on its
 own page, and never sends the browser to an unverified URI. Once it has, the error
 goes back to the redirect URI with `iss`, and `state` only if the request had one.
 Auth checks `state` is at most 512 bytes before sending any error back with it.

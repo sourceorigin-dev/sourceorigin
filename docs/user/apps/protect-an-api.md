@@ -104,10 +104,11 @@ Then authenticate each request:
 An API's own scopes, such as `notes:read`, are the ones you define when you
 [register it](apis.md#define-its-scopes). An app gets them only once you
 [give it access](apis.md#give-an-app-access) with them, and names your API when
-it signs users in or [asks for a token as itself](service-tokens.md). Tokens addressed to an app's own client ID carry only `openid`,
-`profile`, `email` and `offline_access`. An API that accepts those checks the
-user, not a scope: take `Authenticated` in Rust, and `authenticate(request)`
-without scopes in TypeScript.
+it signs users in or [asks for a token as itself](service-tokens.md). Tokens
+addressed to an app's own client ID carry only `openid`, `profile`, `email` and
+`offline_access`. An API that accepts those checks the user, not a scope: take
+`Authenticated` in Rust, and `authenticate(request)` without scopes in
+TypeScript.
 
 ## Ask for a recent passkey
 

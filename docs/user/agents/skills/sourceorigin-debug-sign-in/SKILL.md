@@ -71,8 +71,9 @@ curl -s -u "$SOURCEORIGIN_CLIENT_ID:$secret" https://auth.sourceorigin.dev/oauth
 
 Put the scopes the app requests in `scope`: the SDKs' login routes always add
 `openid` and `offline_access`. If the app names an API, add
-`--data-urlencode "resource=<its identifier>"`, as its login route does. A `request_uri` in the answer means auth accepts
-the request, and it expires unused after 60 seconds. Otherwise the answer
+`--data-urlencode "resource=<its identifier>"`, as its login route does. A
+`request_uri` in the answer means Origin Auth accepts the request, and it
+expires unused after 60 seconds. Otherwise the answer
 names the problem:
 
 | `error` | `error_description` | Fix |

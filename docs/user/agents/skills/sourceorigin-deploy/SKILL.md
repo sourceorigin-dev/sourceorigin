@@ -134,7 +134,8 @@ could forge its users' sessions.
 
 ## 4. Deploy
 
-Deploy staging, and check it as step 5 describes:
+If the manifest declares staging, deploy it first, and check it as step 5
+describes:
 
 ```console
 piquelctl env deploy <app> staging
@@ -156,8 +157,8 @@ previews sign-in.
 
 ## 5. Check it after deploying
 
-Check each environment you deploy, staging first, with its name and its
-`domain` from the manifest:
+Check each environment you deploy, with its name and its `domain` from the
+manifest:
 
 1. Check that the route is ready:
 
