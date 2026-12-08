@@ -538,8 +538,6 @@ pub async fn dashboard_frame<'a>(
 /// button (`label: title` for its title), the `reason` its form asks for, and
 /// `danger: true` when it takes something away.
 macro_rules! changes {
-    (@or $default:literal) => { $default };
-    (@or $default:literal, $value:literal) => { $value };
     (@label $title:literal, $button:literal) => { $button };
     (@label $title:literal, $button:literal, title) => { $title };
     (@label $title:literal, $button:literal, $label:literal) => { $label };
@@ -595,7 +593,7 @@ macro_rules! changes {
             /// Whether it takes something away, which its buttons show.
             const fn danger(self) -> bool {
                 match self {
-                    $(Self::$change => changes!(@or false $(, $danger)?),)+
+                    $(Self::$change => false $(|| $danger)?,)+
                 }
             }
 

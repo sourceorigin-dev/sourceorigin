@@ -207,8 +207,9 @@ views and the searches the service takes, never forms: a page's query is
 declared in ui too, as `UserSearch` is.
 
 The page's words are a `Change`: one row of the `changes!` table in
-`crates/ui/src/admin/mod.rs`, with its title, description, button and the
-reason it asks for. The row sets a `label` only when the button opening the
+`crates/ui/src/admin/mod.rs`, which starts with a `///` comment saying what the
+change does, then gives its title, description, button and the reason it asks
+for. The row sets a `label` only when the button opening the
 page says something other than its form's button (`label: title` when it says
 the page's title), and `danger: true` only when the change takes something
 away. Link the page from the list it belongs to, as the handles page links its
