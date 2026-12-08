@@ -628,7 +628,7 @@ async fn session_list<'a>(
                         <td>moment(at: row.session.expires_at)</td>
                         <td class="right">
                             if let Some(revoke) = &row.revoke {
-                                confirm(action: revoke, change: Change::RevokeSession)
+                                confirm(action: revoke, change: Change::RevokeSession, glyph: Icon::SignOut)
                             }
                         </td>
                     </tr>
