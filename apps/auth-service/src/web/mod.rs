@@ -60,11 +60,10 @@ use topcoat::{
     Error, Result,
     context::Cx,
     router::{
-        Body, BodyLimit, HeaderValue, Method, OriginPolicy, RouteFn, RouteHandlerFn, Router,
-        StatusCode,
-        content::Form,
+        Body, BodyLimit, Method, OriginPolicy, RouteFn, RouteHandlerFn, Router, StatusCode,
+        content::{Form, Html},
         error::see_other,
-        header, parse_query_params,
+        parse_query_params,
         request::{FromRequest, extensions, headers, uri},
         response::{IntoResponse, Response},
         tower::TowerService,
@@ -527,15 +526,7 @@ impl WebApplication {
         .await?
         .render(cx);
         let targets = FormTargets(targets.iter().filter_map(FormTarget::of).collect());
-        let mut response = (
-            status,
-            [(
-                header::CONTENT_TYPE,
-                HeaderValue::from_static("text/html; charset=utf-8"),
-            )],
-            html,
-        )
-            .into_response(cx)?;
+        let mut response = (status, Html(html)).into_response(cx)?;
         response.extensions_mut().insert(targets);
         Ok(response)
     }
