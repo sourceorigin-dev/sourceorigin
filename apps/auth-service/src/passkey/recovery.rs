@@ -70,7 +70,7 @@ impl PasskeyApplication {
             user_id,
             state,
         } = app
-            .consume::<RecoveryCeremony>(&headers, input.ceremony_id)
+            .consume::<RecoveryCeremony>(&headers, input.ceremony_id, ())
             .await?;
         let key = app
             .webauthn
@@ -100,21 +100,14 @@ impl PasskeyApplication {
         Json(input): Json<RecoveryUndo>,
     ) -> Result<Response, ApiError> {
         let (user_id, passkeys) = app.service().undo_passkeys(input.recovery_id).await?;
-        let (challenge, state) = app
-            .webauthn
-            .start_passkey_authentication(&Self::decode(passkeys)?)
-            .map_err(PasskeyError::from)?;
-        Ok(app
-            .start(
-                &headers,
-                Ceremony::Undo(UndoCeremony {
-                    recovery_id: input.recovery_id,
-                    user_id,
-                    state,
-                }),
-                challenge,
-            )
-            .await?)
+        app.start_authentication(&headers, &Self::decode(passkeys)?, |state| {
+            Ceremony::Undo(UndoCeremony {
+                recovery_id: input.recovery_id,
+                user_id,
+                state,
+            })
+        })
+        .await
     }
 
     /// Finishes undoing a recovery with the passkey's assertion, in one
@@ -168,7 +161,7 @@ impl PasskeyApplication {
             user_id,
             state,
         } = self
-            .consume::<UndoCeremony>(headers, input.ceremony_id)
+            .consume::<UndoCeremony>(headers, input.ceremony_id, ())
             .await?;
         let verified = self
             .webauthn

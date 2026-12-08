@@ -110,7 +110,7 @@ impl PasskeyApplication {
             pending,
             state,
         } = app
-            .consume::<RegistrationCeremony>(&headers, input.ceremony_id)
+            .consume::<RegistrationCeremony>(&headers, input.ceremony_id, ())
             .await?;
         let key = app
             .webauthn
@@ -278,7 +278,7 @@ impl PasskeyApplication {
         Json(input): Json<AuthenticationFinish>,
     ) -> Result<Response, ApiError> {
         let ceremony = app
-            .consume::<AuthenticationCeremony>(&headers, input.ceremony_id)
+            .consume::<AuthenticationCeremony>(&headers, input.ceremony_id, ())
             .await?;
         let (user_id, verified) = app
             .verify(&app.webauthn, context, ceremony, &input.credential)

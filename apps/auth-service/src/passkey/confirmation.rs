@@ -17,11 +17,10 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use sourceorigin_common::{
-    SessionId, UserId,
+    SessionId,
     events::{Actor, DomainEvent, PasskeyEvent},
 };
 use sourceorigin_crypto::Secret;
-use webauthn_rs::prelude::PasskeyAuthentication;
 
 impl PasskeyApplication {
     /// Starts a passkey proof tied to the current signed-in session.
@@ -30,7 +29,8 @@ impl PasskeyApplication {
         security::Session(session): security::Session,
         headers: HeaderMap,
     ) -> Result<Response, ApiError> {
-        app.start_authentication(&headers, session.user_id, |state| {
+        let keys = app.keys(session.user_id).await?;
+        app.start_authentication(&headers, &keys, |state| {
             Ceremony::Confirm(ConfirmationCeremony {
                 user_id: session.user_id,
                 session_id: session.id,
@@ -54,7 +54,7 @@ impl PasskeyApplication {
             session_id,
             state,
         } = app
-            .consume_bound(&headers, input.ceremony_id, (session.user_id, session.id))
+            .consume(&headers, input.ceremony_id, (session.user_id, session.id))
             .await?;
         let verified = app
             .webauthn
@@ -66,7 +66,7 @@ impl PasskeyApplication {
         let (mut tx, credential) = app
             .accept_credential(context, actor, user_id, verified)
             .await?;
-        let credential = Self::confirming(credential)?;
+        let credential = Self::refusing_probation(credential)?;
         let secret = security::Session::reauthenticate(&mut tx, &session, credential).await?;
         tx.record(
             &context.user(&session),
@@ -90,7 +90,8 @@ impl PasskeyApplication {
         security::Session(session): security::Session,
         headers: HeaderMap,
     ) -> Result<Response, ApiError> {
-        app.start_authentication(&headers, session.user_id, |state| {
+        let keys = app.keys(session.user_id).await?;
+        app.start_authentication(&headers, &keys, |state| {
             Ceremony::AdminProof(AdminProofCeremony {
                 user_id: session.user_id,
                 session_id: session.id,
@@ -100,25 +101,9 @@ impl PasskeyApplication {
         .await
     }
 
-    /// Starts a passkey proof by one of `user_id`'s passkeys, in the ceremony
-    /// `ceremony` makes of its challenge state, bound to the browser whose
-    /// cookies `headers` carries.
-    async fn start_authentication(
-        &self,
-        headers: &HeaderMap,
-        user_id: UserId,
-        ceremony: impl FnOnce(PasskeyAuthentication) -> Ceremony,
-    ) -> Result<Response, ApiError> {
-        let (challenge, state) = self
-            .webauthn
-            .start_passkey_authentication(&self.keys(user_id).await?)
-            .map_err(PasskeyError::from)?;
-        Ok(self.start(headers, ceremony(state), challenge).await?)
-    }
-
     /// The `credential` an assertion confirms with. A recovery's passkey during
     /// its probation confirms nothing, and is refused until it settles.
-    fn confirming(credential: Credential) -> Result<Credential, RecoveryError> {
+    fn refusing_probation(credential: Credential) -> Result<Credential, RecoveryError> {
         match credential {
             Credential::Probation(probation) => Err(RecoveryError::Probation {
                 settles_at: probation.settles_at(),
@@ -150,7 +135,7 @@ impl PasskeyApplication {
         let (session, context) = (owner.session(), owner.request());
         let (user_id, session_id) = (session.user_id, session.id);
         let started: AdminProofCeremony = self
-            .consume_bound(headers, input.ceremony_id, (user_id, session_id))
+            .consume(headers, input.ceremony_id, (user_id, session_id))
             .await?;
         let actor = Actor::User {
             user_id,
@@ -162,7 +147,7 @@ impl PasskeyApplication {
         let (mut tx, credential) = self
             .accept_credential::<Credential>(context, actor.clone(), user_id, verified)
             .await?;
-        let credential = Self::confirming(credential)?;
+        let credential = Self::refusing_probation(credential)?;
         let renewed = if session.passkey_confirmed_at.is_none() {
             Some(security::Session::reauthenticate(&mut tx, session, credential).await?)
         } else {
@@ -229,7 +214,7 @@ impl PasskeyApplication {
         let friendly_name = PasskeyName::parse(&input.friendly_name)?;
 
         let EnrollmentCeremony { state, .. } = app
-            .consume_bound(
+            .consume(
                 &headers,
                 input.ceremony_id,
                 (owner.user(), owner.session_id()),
