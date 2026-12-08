@@ -109,6 +109,13 @@ struct Source {
     found: Vec<(usize, Convention)>,
 }
 
+#[cfg_attr(
+    dylint_lib = "standard_lints",
+    expect(
+        string_literal_logic,
+        reason = "Rust syntax names its items as text: these are the names of the files and attributes that mark tests"
+    )
+)]
 impl Source {
     /// The line and convention of each violation in the Rust source `text`,
     /// outside its tests.
@@ -142,6 +149,13 @@ impl Source {
     }
 }
 
+#[cfg_attr(
+    dylint_lib = "standard_lints",
+    expect(
+        string_literal_logic,
+        reason = "Rust syntax names its items as text: these are the names of the items the conventions look for"
+    )
+)]
 impl<'ast> Visit<'ast> for Source {
     fn visit_item_mod(&mut self, item: &'ast syn::ItemMod) {
         if !Self::is_test(&item.attrs) {
