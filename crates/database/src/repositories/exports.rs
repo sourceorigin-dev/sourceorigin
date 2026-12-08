@@ -2,11 +2,14 @@
 //! included, where the other repositories read only what is in use. The export
 //! reads the rest through them.
 
-use super::{ExportRepository, JsonArray, RepositoryExecutor, passkeys::passkeys};
+use super::{
+    ExportRepository, JsonArray, RepositoryExecutor,
+    notifications::{NotificationRecord, notifications},
+    passkeys::passkeys,
+};
 use crate::{DatabaseError, StoredPasskey};
 use chrono::{DateTime, Utc};
 use serde::Serialize;
-use serde_json::Value;
 use sourceorigin_common::{
     AnnouncementId, AuthenticationMethod, ClientId, EventId, NotificationId, PasskeyId, Provider,
     SessionId, UserId,
@@ -64,23 +67,6 @@ pub struct SessionRecord {
     pub device_of: Option<ClientId>,
     /// The apps it signed in to, first one first.
     pub clients: Vec<ClientId>,
-}
-
-/// A notification of the account's inbox as stored, whatever its kind: one a
-/// newer release wrote is exported too.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub struct NotificationRecord {
-    /// Notification ID.
-    pub id: NotificationId,
-    /// When it was written.
-    pub created_at: DateTime<Utc>,
-    /// When its owner last read it, unless they marked it unread since.
-    pub read_at: Option<DateTime<Utc>>,
-    /// The event it comes from, if any.
-    pub event_id: Option<EventId>,
-    /// What it says, as stored: `{"kind": …, …}`.
-    #[serde(flatten)]
-    pub payload: Value,
 }
 
 /// An announcement the account received.
@@ -214,14 +200,9 @@ impl ExportRepository<'_> {
         run!(
             self,
             fetch_all,
-            sqlx::query_as!(
-                NotificationRecord,
-                r#"SELECT
-                    id AS "id: NotificationId", created_at, read_at,
-                    event_id AS "event_id: EventId", payload
-                FROM notifications
-                WHERE user_id = $1
-                ORDER BY created_at DESC, id DESC"#,
+            notifications!(
+                "SELECT",
+                "FROM notifications n WHERE n.user_id = $1 ORDER BY n.created_at DESC, n.id DESC",
                 user_id.as_uuid(),
             )
         )

@@ -49,14 +49,14 @@ pub use repositories::{
     },
     emails::{InsertUnverifiedEmail, InsertVerifiedEmail, PendingVerification, StoredEmail},
     events::{EventCursor, EventFilter, RecordedActor, RecordedEvent, StoredEvent, Verifications},
-    exports::{AnnouncementRecord, IdentityRecord, NotificationRecord, SessionRecord},
+    exports::{AnnouncementRecord, IdentityRecord, SessionRecord},
     federation::{
         ConsumedFederationTransaction, InsertExternalIdentity, InsertFederationTransaction,
         PendingFederation, StoredExternalIdentity,
     },
     handles::{StoredHandle, StoredReservation},
     maintenance::{DigestUsage, DigestedSecret},
-    notifications::{Notified, StoredNotification},
+    notifications::{NotificationRecord, Notified, StoredNotification},
     oidc::{
         CodeRedemptionError, ConsumedAuthorizationCode, DeviceAuthorizationState,
         InsertAuthorizationCode, InsertAuthorizationRequest, InsertDeviceAuthorization,
