@@ -183,10 +183,8 @@
     padding-inline: 0.75rem;
   }
   .list > li,
-  .item,
   .card > .body,
-  .card > form,
-  .open-row {
+  .card > form {
     padding-inline: 0.75rem;
   }
 }
