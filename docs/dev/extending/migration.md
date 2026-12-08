@@ -108,7 +108,7 @@ Name a new table in `Table` (`crates/database/src/inventory/mod.rs`), and say in
 `Table::holds` what it holds about the person behind an account:
 `Holds::Nothing`, `Holds::Exported("<path>")` at its path in the export, or
 `Holds::Withheld("<reason>")`. The inventory's tests fail until you do, and
-auth's export and purge tests check what it says.
+auth's export test checks each `Holds::Exported` path.
 
 ## 7. Query it
 
