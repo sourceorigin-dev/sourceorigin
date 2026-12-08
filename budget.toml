@@ -3,7 +3,7 @@
 [expect]
 auth-service = 30
 sourceorigin-auth = 2
-sourceorigin-common = 9
+sourceorigin-common = 8
 sourceorigin-crypto = 11
 sourceorigin-repository = 19
 sourceorigin-telemetry = 4

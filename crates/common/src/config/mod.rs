@@ -164,9 +164,7 @@ impl Variable {
     where
         T::Err: Into<ConfigurationCause>,
     {
-        self.required()?
-            .parse()
-            .map_err(|source| self.error("is invalid", source))
+        self.parse_value(&self.required()?)
     }
     /// Parses an optional setting, falling back to `default` when it is absent.
     ///
@@ -176,11 +174,7 @@ impl Variable {
     where
         T::Err: Into<ConfigurationCause>,
     {
-        self.optional()?
-            .as_deref()
-            .unwrap_or(default)
-            .parse()
-            .map_err(|source| self.error("is invalid", source))
+        self.parse_value(self.optional()?.as_deref().unwrap_or(default))
     }
     /// Reads this required variable as a secret reference.
     ///
@@ -209,12 +203,17 @@ impl Variable {
         T::Err: Into<ConfigurationCause>,
     {
         self.optional()?
-            .map(|value| {
-                value
-                    .parse()
-                    .map_err(|source| self.error("is invalid", source))
-            })
+            .map(|value| self.parse_value(&value))
             .transpose()
+    }
+    /// Parses `value`, read from this variable, into its validated type.
+    fn parse_value<T: FromStr>(self, value: &str) -> Result<T, ConfigurationError>
+    where
+        T::Err: Into<ConfigurationCause>,
+    {
+        value
+            .parse()
+            .map_err(|source| self.error("is invalid", source))
     }
 }
 

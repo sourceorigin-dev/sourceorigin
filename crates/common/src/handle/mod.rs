@@ -10,7 +10,7 @@
 //! ```
 
 use serde::{Deserialize, Serialize};
-use std::{fmt, str::FromStr};
+use std::str::FromStr;
 use thiserror::Error;
 
 /// Shortest handle, in characters.
@@ -118,13 +118,6 @@ impl AsRef<str> for Handle {
     }
 }
 
-impl fmt::Display for Handle {
-    /// Writes the handle.
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.0)
-    }
-}
-
 impl FromStr for Handle {
     type Err = HandleError;
     /// Accepts only a handle already in canonical form, as stored.
@@ -138,7 +131,7 @@ impl FromStr for Handle {
     }
 }
 
-text_conversions!(Handle);
+text_conversions!(Handle, display);
 
 crate::__str_enum_sqlx!(Handle);
 

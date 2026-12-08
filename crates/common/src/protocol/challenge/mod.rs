@@ -35,7 +35,7 @@
 
 use super::{
     claims::Acr,
-    oauth::{ErrorDescription, InvalidDescription, Scopes},
+    oauth::{ErrorDescription, InvalidDescription, InvalidScope, Scopes},
     step_up::StepUpRequirement,
 };
 use serde::{Deserialize, Serialize};
@@ -312,14 +312,9 @@ impl BearerChallenge {
                     );
                 }
                 Ok(ParameterName::Scope) => {
-                    challenge.scope = Some(
-                        value
-                            .split(' ')
-                            .all(Scopes::is_token)
-                            .then(|| value.parse().ok())
-                            .flatten()
-                            .ok_or(ChallengeError::InvalidValue("scope"))?,
-                    );
+                    challenge.scope = Some(Scopes::try_from_iter(value.split(' ')).map_err(
+                        |InvalidScope| ChallengeError::InvalidValue(ParameterName::Scope.as_str()),
+                    )?);
                 }
                 Ok(ParameterName::AcrValues) => challenge.step_up.acr = Acr::select(&value),
                 Ok(ParameterName::MaxAge) => {
@@ -347,24 +342,39 @@ impl fmt::Display for BearerChallenge {
         formatter.write_str(AuthScheme::Bearer.as_str())?;
         let mut first = true;
         if let Some(error) = &self.error {
-            Self::write_parameter(formatter, &mut first, "error", error.as_str())?;
+            Self::write_parameter(
+                formatter,
+                &mut first,
+                ParameterName::Error.as_str(),
+                error.as_str(),
+            )?;
         }
         if let Some(description) = &self.error_description {
             Self::write_parameter(
                 formatter,
                 &mut first,
-                "error_description",
+                ParameterName::ErrorDescription.as_str(),
                 description.as_str(),
             )?;
         }
         if let Some(scope) = &self.scope {
-            Self::write_parameter(formatter, &mut first, "scope", &scope.to_string())?;
+            Self::write_parameter(
+                formatter,
+                &mut first,
+                ParameterName::Scope.as_str(),
+                &scope.to_string(),
+            )?;
         }
         for (name, value) in self.step_up.authorize_params() {
             Self::write_parameter(formatter, &mut first, name, &value)?;
         }
         if let Some(url) = &self.resource_metadata {
-            Self::write_parameter(formatter, &mut first, "resource_metadata", url.as_str())?;
+            Self::write_parameter(
+                formatter,
+                &mut first,
+                ParameterName::ResourceMetadata.as_str(),
+                url.as_str(),
+            )?;
         }
         Ok(())
     }
