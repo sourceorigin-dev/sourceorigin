@@ -3,8 +3,9 @@
 
 use super::Part;
 use crate::{
-    form::{Checkbox, Precision, Query, change_form, open, time},
-    layout::page_head,
+    form::{Checkbox, Precision, Query, change_form, time},
+    icons::{Icon, icon},
+    layout::{dialog, info, page_head},
 };
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -35,7 +36,13 @@ pub enum DataChange {
     },
 }
 
-/// Whether the data page's deletion row is open, as its query names it.
+/// The element ID of the data page's dialog deleting the account.
+const DELETE_DIALOG: &str = "dialog-delete-account";
+
+/// What deleting the account takes with it, and what it leaves.
+const DELETES: &str = "Every device is signed out, and the apps you registered are deleted with it. Apps you signed in to keep their own records of you.";
+
+/// Whether the data page's deletion dialog is open, as its query names it.
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
 pub struct DataState {
     /// The deletion awaits its confirmation.
@@ -45,11 +52,13 @@ pub struct DataState {
 
 impl Query for DataState {}
 
-/// The data page: downloading the account's records, whether it takes part in
-/// usage statistics (`statistics`), and deleting the account, whose `handle`
-/// confirms it, after `grace_days` days. Its changes post to `page`, which
-/// `state` opens; `confirmed` says whether the session needs no passkey
-/// confirmation for them.
+/// The data page: one card, with a row downloading the account's records, a
+/// row turning its part in usage statistics (`statistics`) on or off, and a row
+/// whose button opens the dialog deleting the account, after `grace_days`
+/// days, where the owner types their `handle` to confirm. Its changes post to
+/// `page`; `state` shows the dialog open, with the `alert` saying why the
+/// deletion was refused. `confirmed` says whether the session needs no passkey
+/// confirmation for the changes.
 #[component]
 pub async fn account_data<'a>(
     /// Where the page is, which its changes post to.
@@ -60,84 +69,91 @@ pub async fn account_data<'a>(
     statistics: bool,
     /// Days the owner has to cancel deletion.
     grace_days: i64,
-    /// Whether the deletion row is open.
+    /// Whether the deletion dialog is open.
     state: DataState,
     /// Whether the session needs no passkey confirmation for the page's changes.
     confirmed: bool,
+    /// Why the deletion was refused, if it was.
+    #[default]
+    alert: Option<&'a str>,
 ) -> Result<impl View> {
+    let leaving = format!(
+        "It stops working at once, and is deleted for good after {grace_days} days. Until then, signing in with your passkey restores it."
+    );
     Ok(view! {
-        page_head(title: "Your data", lead: "Everything SourceOrigin keeps about you, and leaving.".to_owned())
-        <section class="card" aria-labelledby=(Part::Export.id())>
-            <header>
-                <h2 id=(Part::Export.id())>"Download your data"</h2>
-                change_form(
-                    action: page,
-                    change: DataChange::Export,
-                    label: "Download your data",
-                    class: "secondary small",
-                    confirm: !confirmed,
-                    download: true,
-                )
-            </header>
-            <p class="help">
-                "Everything SourceOrigin keeps about your account, in one JSON file: your profile and its picture, handles, email addresses, passkeys and linked accounts, devices, connected apps, the apps you registered, account recoveries, your inbox and every event recorded about your account. What you removed is in it until it is deleted. It holds no passkey keys or secrets."
-            </p>
-        </section>
-        <section class="card" aria-labelledby=(Part::Statistics.id())>
-            <header>
-                <h2 id=(Part::Statistics.id())>"Usage statistics"</h2>
-                change_form(
-                    action: page,
-                    change: DataChange::Statistics { included: Checkbox(!statistics) },
-                    label: "Include my activity in usage statistics",
-                    on: Some(statistics),
-                )
-            </header>
-            <p class="help">
-                "SourceOrigin counts how it is used, such as which kinds of passkeys people sign in with, to see what works and what fails. The counts never say who you are. Turn this off to leave yours out. A browser that asks sites not to track it, with Global Privacy Control, is always left out."
-            </p>
-        </section>
-        <section class="card" aria-labelledby=(Part::Delete.id())>
-            <header>
-                <h2 id=(Part::Delete.id())>"Delete your account"</h2>
-                if !state.deleting {
-                    open(
-                        page: page,
-                        opens: DataState { deleting: true },
-                        label: "Delete account",
-                        danger: true,
-                    )
-                }
-            </header>
-            <p class="help">
-                (format!(
-                    "Your account stops working at once and every device is signed out. It is deleted for good after {grace_days} days, with the apps you registered; until then, signing in with your passkey restores it. Apps you signed in to keep their own records of you."
-                ))
-            </p>
-            if state.deleting {
-                <div class="open-row">
-                    <strong tabindex="-1" autofocus="">"Delete your account?"</strong>
+        page_head(title: "Your data")
+        <section class="card" aria-label="Your data">
+            <ul class="list">
+                <li>
+                    icon(kind: Icon::Download)
+                    <div class="text">
+                        <h2 id=(Part::Export.id())>
+                            "Download your data"
+                        </h2>
+                        info(text: "Your profile and its picture, handles, email addresses, passkeys and linked accounts, devices, connected apps, the apps you registered, account recoveries, your inbox and every event recorded about your account. What you removed is in it until it is deleted. It holds no passkey keys or secrets.")
+                        <small>"Everything SourceOrigin keeps about your account, in one JSON file."</small>
+                    </div>
                     change_form(
                         action: page,
-                        change: DataChange::Delete { handle: String::new() },
-                        label: "Delete my account",
-                        class: "danger",
+                        change: DataChange::Export,
+                        label: "Download",
+                        aria_label: "Download your data".to_owned(),
+                        class: "secondary small",
                         confirm: !confirmed,
-                        cancel: page.to_owned(),
-                        <label>
-                            (format!("Type your handle, {handle}, to confirm"))
-                            <input
-                                name="handle"
-                                autocomplete="off"
-                                autocapitalize="none"
-                                spellcheck="false"
-                                required=""
-                            >
-                        </label>
+                        download: true,
                     )
-                </div>
-            }
+                </li>
+                <li>
+                    icon(kind: Icon::Chart)
+                    <div class="text">
+                        <h2 id=(Part::Statistics.id())>
+                            "Usage statistics"
+                        </h2>
+                        info(text: "Counts such as which kinds of passkeys people sign in with, to see what works and what fails. They never say who you are. A browser that sends Global Privacy Control is always left out.")
+                        <small>"Count your activity, anonymously, in how SourceOrigin is used."</small>
+                    </div>
+                    change_form(
+                        action: page,
+                        change: DataChange::Statistics { included: Checkbox(!statistics) },
+                        label: "Include my activity in usage statistics",
+                        on: Some(statistics),
+                    )
+                </li>
+                <li>
+                    icon(kind: Icon::Trash)
+                    <div class="text">
+                        <h2 id=(Part::Delete.id())>
+                            "Delete your account"
+                        </h2>
+                        info(text: DELETES)
+                        <small>(leaving.as_str())</small>
+                    </div>
+                    <button type="button" class="danger small" popovertarget=(DELETE_DIALOG)>"Delete account"</button>
+                </li>
+            </ul>
         </section>
+        dialog(id: DELETE_DIALOG, title: "Delete your account?", shown: state.deleting, back: page, alert: alert,
+            <p class="help">(leaving.as_str())</p>
+            <p class="help">(DELETES)</p>
+            change_form(
+                action: page,
+                change: DataChange::Delete { handle: String::new() },
+                label: "Delete my account",
+                class: "danger",
+                confirm: !confirmed,
+                <label>
+                    (format!("Type your handle, {handle}, to confirm"))
+                    <input
+                        name="handle"
+                        autocomplete="off"
+                        autocapitalize="none"
+                        spellcheck="false"
+                        required=""
+                        autofocus=""
+                    >
+                </label>
+            )
+        )
     })
 }
 

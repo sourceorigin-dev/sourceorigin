@@ -162,6 +162,38 @@
 .list .text strong {
   font-weight: 600;
 }
+/* A row's own title, where each row is a section of its page, and the icon a
+   row may start with. */
+.list .text h2 {
+  display: inline;
+  font-size: inherit;
+}
+.list > li > .icon:first-child:not(.logo) {
+  color: var(--muted);
+}
+/* A row's change that waits for a passkey: what it says while it cannot run,
+   and why its passkey failed, take their own line under the row's text,
+   small, so the row's button stays where it is whether they show or not. */
+.list > li:not(.open) > form:has([data-unavailable]) {
+  display: contents;
+}
+.list
+  > li:not(.open)
+  > form:has([data-unavailable])
+  > :is([data-unavailable], [data-passkey-error]) {
+  order: 1;
+  flex-basis: 100%;
+  margin-top: 0;
+}
+.list
+  > li:not(.open):has(> .icon:first-child)
+  > form:has([data-unavailable])
+  > :is([data-unavailable], [data-passkey-error]) {
+  margin-left: calc(16px + 0.7rem);
+}
+.list > li:not(.open) > form [data-unavailable] {
+  font-size: 0.8rem;
+}
 /* A row opened for editing or confirmation. */
 .open-row {
   display: grid;

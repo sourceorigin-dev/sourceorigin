@@ -13,10 +13,11 @@ your data during its first 15 days.
 ## Download it
 
 1. In your settings, open **Your data**.
-2. Select **Download your data**.
+2. Select **Download** in the **Download your data** row. The mark beside
+   its title lists what the file holds.
 3. If Origin Auth asks, confirm with your passkey.
 
-![The Your data tab: Download your data, and Delete your account](../../images/account/data.png)
+![The Your data tab: one card, with a row to download your data and a row to delete your account](../../images/account/data.png)
 
 Your browser saves a file named `sourceorigin-account-<handle>-<date>.json`. The
 download is recorded in your **Security history**, as "Account data
@@ -81,7 +82,7 @@ is deleted on its own:
 ## Troubleshooting
 
 - **"Other downloads are being prepared. Try again in a minute."** Origin Auth
-  prepares only a few downloads at once. Wait a minute, then select **Download
-  your data** again.
+  prepares only a few downloads at once. Wait a minute, then select **Download**
+  again.
 - **The download fails partway.** The file is never saved incomplete. Select
-  **Download your data** again.
+  **Download** again.
