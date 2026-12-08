@@ -26,7 +26,7 @@ Follow the `preview` skill: `just preview` in the background, then note the URLs
 it prints. Below, `$auth` is `https://auth-<slug>.dev.sourceorigin.dev`, which
 serves the settings at `/settings`. `$web`,
 `https://<slug>.dev.sourceorigin.dev`, serves sourceorigin.dev's homepage and
-policies, and redirects every other path to it.
+policies, and redirects every other path to `$auth`.
 
 ## 3. Smoke-test the deployment
 

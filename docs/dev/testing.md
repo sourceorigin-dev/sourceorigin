@@ -148,12 +148,11 @@ a free loopback port, runs them, and deletes it. It leaves out the pages' tests,
 under `web::` (the dashboard's Analytics and trace pages and each app's
 Insights), which need PostgreSQL too: `just db test` runs them. To run any
 command against one, use `just analytics scratch -- <command>`. `just coverage`
-runs them all too, and `just db test` auth's and the database crate's, in a
-scratch ClickHouse of their own unless `TEST_ANALYTICS_URL` names one, so they
-need Docker. Never set
+runs them all too, and `just db test` auth's, in a scratch ClickHouse of their
+own unless `TEST_ANALYTICS_URL` names one, so they need Docker. Never set
 `TEST_ANALYTICS_URL` to a ClickHouse that matters: the tests create tables in
-it, and create or reset ClickHouse users on its server. A test
-that only checks which rows a change records captures them instead, with
+it, and create or reset ClickHouse users on its server. A test that only
+checks which rows a change records captures them instead, with
 `AnalyticsCapture` (see [analytics](architecture/analytics.md#testing)).
 
 ### SDK test vectors
