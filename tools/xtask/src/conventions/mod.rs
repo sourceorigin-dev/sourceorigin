@@ -10,7 +10,8 @@ use std::{
     process::ExitCode,
 };
 use syn::{
-    Attribute, GenericArgument, ImplItem, Item, Meta, PathArguments, Token, TraitItem, Type,
+    Attribute, GenericArgument, Ident, ImplItem, Item, Meta, PathArguments, Token, TraitItem, Type,
+    UseTree,
     punctuated::Punctuated,
     visit::{self, Visit},
 };
@@ -23,6 +24,8 @@ mod tests;
 enum Convention {
     /// No `Result` has `()` as its error, nor does a trait's `Err` or `Error`.
     UnitError,
+    /// Auth's pages name no browser cookie but the ones they keep themselves.
+    PageCookies,
 }
 
 impl Convention {
@@ -30,6 +33,7 @@ impl Convention {
     const fn name(self) -> &'static str {
         match self {
             Self::UnitError => "unit-error",
+            Self::PageCookies => "page-cookies",
         }
     }
 
@@ -39,6 +43,12 @@ impl Convention {
             Self::UnitError => {
                 "a `Result` whose error is `()` says nothing of what failed: return an error type \
                  that does, or an `Option` when absence is the only failure"
+            }
+            Self::PageCookies => {
+                "a page writes no browser cookie but the notice, the preferences (through \
+                 `BrowserCookie::set_preferences_on`) and the dashboard's reveal: the operation \
+                 it calls returns the cookie's change, such as a `FlowCookie` or `SignedOut`, \
+                 which the page applies to its response after the commit"
             }
         }
     }
@@ -103,13 +113,15 @@ impl Workspace {
             if Source::in_test_module(file, &test_modules) {
                 continue;
             }
-            violations.extend(Source::check(syntax).into_iter().map(|(line, convention)| {
-                Violation {
-                    file: file.clone(),
-                    line,
-                    convention,
-                }
-            }));
+            violations.extend(
+                Source::check(syntax, file.starts_with(Source::PAGES))
+                    .into_iter()
+                    .map(|(line, convention)| Violation {
+                        file: file.clone(),
+                        line,
+                        convention,
+                    }),
+            );
         }
         for violation in &violations {
             eprintln!("{violation}");
@@ -126,8 +138,9 @@ impl Workspace {
 }
 
 /// One file's syntax, as the conventions read it.
-#[derive(Default)]
 struct Source {
+    /// Whether the file is one of auth's pages, under [`Self::PAGES`].
+    page: bool,
     /// The line and convention of each violation found so far.
     found: Vec<(usize, Convention)>,
 }
@@ -140,10 +153,18 @@ struct Source {
     )
 )]
 impl Source {
+    /// Auth's pages, which only name the cookies of [`Self::PAGE_COOKIES`].
+    const PAGES: &str = "apps/auth-service/src/web";
+    /// The `BrowserCookie` variants a page writes itself.
+    const PAGE_COOKIES: [&str; 2] = ["Notice", "DashboardReveal"];
+
     /// The line and convention of each violation in the file `syntax`,
-    /// outside its tests.
-    fn check(syntax: &syn::File) -> Vec<(usize, Convention)> {
-        let mut source = Self::default();
+    /// outside its tests, which is one of auth's pages when `page` is set.
+    fn check(syntax: &syn::File, page: bool) -> Vec<(usize, Convention)> {
+        let mut source = Self {
+            page,
+            found: Vec::new(),
+        };
         if !Self::is_test(&syntax.attrs) {
             source.visit_file(syntax);
         }
@@ -254,6 +275,35 @@ impl Source {
         }
     }
 
+    /// Records `variant`, a `BrowserCookie` variant a page names, unless the
+    /// page keeps that cookie itself.
+    fn page_cookie(&mut self, variant: &Ident) {
+        if variant.to_string().starts_with(char::is_uppercase)
+            && !Self::PAGE_COOKIES.iter().any(|kept| variant == kept)
+        {
+            self.found
+                .push((variant.span().start().line, Convention::PageCookies));
+        }
+    }
+
+    /// Records each `BrowserCookie` variant `tree` imports into a page, unless
+    /// the page keeps that cookie itself: a glob imports them all.
+    fn imported_page_cookies(&mut self, tree: &UseTree) {
+        match tree {
+            UseTree::Name(name) => self.page_cookie(&name.ident),
+            UseTree::Rename(rename) => self.page_cookie(&rename.ident),
+            UseTree::Group(group) => {
+                for tree in &group.items {
+                    self.imported_page_cookies(tree);
+                }
+            }
+            UseTree::Glob(glob) => self
+                .found
+                .push((glob.star_token.span.start().line, Convention::PageCookies)),
+            UseTree::Path(_) => {}
+        }
+    }
+
     /// The attributes of `item`, or none for the kinds of item tests never
     /// hold alone.
     fn impl_item_attrs(item: &ImplItem) -> &[Attribute] {
@@ -346,5 +396,23 @@ impl<'ast> Visit<'ast> for Source {
                 .push((item.ident.span().start().line, Convention::UnitError));
         }
         visit::visit_impl_item_type(self, item);
+    }
+
+    fn visit_path(&mut self, path: &'ast syn::Path) {
+        let mut segments = path.segments.iter().rev();
+        if self.page
+            && let (Some(variant), Some(cookie)) = (segments.next(), segments.next())
+            && cookie.ident == "BrowserCookie"
+        {
+            self.page_cookie(&variant.ident);
+        }
+        visit::visit_path(self, path);
+    }
+
+    fn visit_use_path(&mut self, path: &'ast syn::UsePath) {
+        if self.page && path.ident == "BrowserCookie" {
+            self.imported_page_cookies(&path.tree);
+        }
+        visit::visit_use_path(self, path);
     }
 }
