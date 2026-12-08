@@ -93,7 +93,7 @@ test("the dashboard's pages", async ({ browser }) => {
     '/',
     '/analytics',
     '/users',
-    '/administrators',
+    '/users?administrators=true',
     '/invitations',
     '/handles',
     '/clients',
@@ -106,7 +106,6 @@ test("the dashboard's pages", async ({ browser }) => {
     '/alerts',
     '/alerts/previous',
     // The forms of changes no account or client page offers.
-    '/administrators/grant',
     '/invitations/new',
     '/announcements/new',
     '/clients/new',

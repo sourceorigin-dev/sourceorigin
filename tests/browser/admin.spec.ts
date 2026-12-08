@@ -132,11 +132,6 @@ test('the dashboard finds accounts as the administrator types', async ({ browser
   await account.click();
   await expect(admin).toHaveURL(/\/users\/[0-9a-f-]{36}$/);
   await expect(admin.locator('.page-head').getByText(`@${handle}`, { exact: true })).toBeVisible();
-
-  await openDashboard(admin, '/administrators/grant');
-  await admin.getByRole('searchbox', { name: 'Search accounts' }).pressSequentially(handle);
-  await expect(admin.getByRole('link', { name: `@${handle}`, exact: true })).toBeVisible();
-  await expect(admin).toHaveURL(new RegExp(`[?&]q=${handle}`));
 });
 
 test('an administrator disables a user from the dashboard, and the user is signed out', async ({
@@ -211,7 +206,7 @@ test('an administrator disables a user from the dashboard, and the user is signe
   await admin.goto(`${adminUrl}/users`);
   await admin.getByRole('button', { name: 'Sign in with a passkey', exact: true }).click();
   await confirmThroughAuth(admin);
-  await expect(admin.getByRole('heading', { name: 'Users', exact: true })).toBeVisible();
+  await expect(admin.getByRole('heading', { name: /^Users/ })).toBeVisible();
 });
 
 test("an administrator's views of an account are listed only when shown", async ({ browser }) => {
@@ -250,36 +245,37 @@ test('rights granted from the dashboard open it, until revoked', async ({ browse
   const admin = await administrator(browser, `granter-${suffix}`);
   const user = await signedUp(browser, `grantee-${suffix}`);
 
-  // Opened by its address, the change's page sends the browser to auth's handoff
-  // page to sign in, then shows the search's results, each result confirming the
-  // grant in its own dialog.
-  await openDashboard(admin, `/administrators/grant?q=grantee-${suffix}`);
-  await admin
-    .getByRole('button', { name: `Grant administrator rights: @grantee-${suffix}`, exact: true })
-    .click();
+  // Rights are granted from the account's page, in a dialog that asks why.
+  const rights = (change: 'Grant' | 'Revoke') =>
+    admin.getByRole('button', { name: `${change} administrator rights`, exact: true });
+  await openAccount(admin, `grantee-${suffix}`);
+  await rights('Grant').click();
   const grant = admin.getByRole('dialog', { name: 'Grant administrator rights' });
-  await expect(grant.getByText(`@grantee-${suffix}`)).toBeVisible();
   await grant.getByLabel('Reason').fill('Browser test');
   await grant.getByRole('button', { name: 'Grant', exact: true }).click();
-  await expect(admin).toHaveURL(`${adminUrl}/administrators`);
-  const row = (handle: string) =>
-    admin
-      .getByRole('listitem')
-      .filter({ has: admin.getByRole('link', { name: `@${handle}`, exact: true }) });
-  await expect(row(`grantee-${suffix}`)).toBeVisible();
+  await expect(rights('Revoke')).toBeVisible();
+  // The Users page lists the administrators alone under its filter, which keeps
+  // the search.
+  const listed = (handle: string) => admin.getByRole('link', { name: `@${handle}`, exact: true });
+  await openDashboard(admin, `/users?q=-${suffix}`);
+  await admin.getByRole('link', { name: 'Administrators', exact: true }).click();
+  await expect(admin).toHaveURL(new RegExp(`[?&]q=-${suffix}`));
+  await expect(listed(`grantee-${suffix}`)).toBeVisible();
   // Nobody changes their own rights.
-  await expect(row(`granter-${suffix}`).getByRole('button', { name: 'Revoke' })).toBeDisabled();
-  await expect(row(`granter-${suffix}`)).toContainText('You cannot change your own rights.');
+  await listed(`granter-${suffix}`).click();
+  await expect(rights('Revoke')).toBeDisabled();
   await openDashboard(user, '/users');
-  await expect(user.getByRole('heading', { name: 'Users', exact: true })).toBeVisible();
+  await expect(user.getByRole('heading', { name: /^Users/ })).toBeVisible();
 
-  await admin.goto(`${adminUrl}/administrators`);
-  await row(`grantee-${suffix}`).getByRole('button', { name: 'Revoke', exact: true }).click();
+  await openAccount(admin, `grantee-${suffix}`);
+  await rights('Revoke').click();
   const revoke = admin.getByRole('dialog', { name: 'Revoke administrator rights' });
   await revoke.getByLabel('Reason').fill('Browser test');
   await revoke.getByRole('button', { name: 'Revoke', exact: true }).click();
-  await expect(admin).toHaveURL(`${adminUrl}/administrators`);
-  await expect(row(`grantee-${suffix}`)).toHaveCount(0);
+  await expect(rights('Grant')).toBeVisible();
+  await openDashboard(admin, `/users?q=-${suffix}&administrators=true`);
+  await expect(listed(`granter-${suffix}`)).toBeVisible();
+  await expect(listed(`grantee-${suffix}`)).toHaveCount(0);
   // The account keeps its Origin Account session, but its dashboard session ended with
   // its rights, and it no longer reaches the dashboard.
   await user.goto(`${adminUrl}/users`);

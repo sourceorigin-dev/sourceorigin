@@ -11,8 +11,8 @@ use crate::{
     form::{Precision, time},
     icons::{Icon, icon},
     layout::{
-        AvatarSize, Destination, Group, Pager, Who, alert_notice, avatar, info, page_head, pager,
-        private_address,
+        AvatarSize, Destination, Group, Label, Pager, Who, alert_notice, avatar, info, navigation,
+        page_head, pager, private_address,
     },
     recovery::{Recovery, RecoveryStage},
     settings::{
@@ -41,6 +41,9 @@ pub struct UserSearch {
     /// The page wanted, counting from 1; the first when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub page: Option<u32>,
+    /// Whether only the accounts that administer Origin Auth match.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub administrators: bool,
 }
 
 impl Query for UserSearch {}
@@ -124,13 +127,36 @@ pub struct SessionRow<'a> {
     pub revoke: Option<Action>,
 }
 
-/// The account search: the accounts `q` found by ID, handle, display name or
-/// email, closest first, and the `pages` through them. The top bar holds the
-/// search form; `invite` links the page inviting someone.
+/// Which accounts the Users page lists, as its filter names them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UserFilter {
+    /// Every account.
+    All,
+    /// Only those that administer Origin Auth.
+    Administrators,
+}
+
+impl Label for UserFilter {
+    fn label(self) -> &'static str {
+        match self {
+            Self::All => "All",
+            Self::Administrators => "Administrators",
+        }
+    }
+}
+
+/// The account search: the accounts `q` found, by handle, and the `pages`
+/// through them, with the `filters` listing every account or only the
+/// administrators, `filter` the one applied. The top bar holds the search
+/// form; `invite` links the page inviting someone.
 #[component]
 pub async fn user_search<'a>(
     /// What was searched for.
     q: &'a str,
+    /// The filter applied.
+    filter: UserFilter,
+    /// Each filter's page of the same search.
+    filters: &'a [(UserFilter, &'a str)],
     /// The accounts found.
     rows: &'a [UserRow<'a>],
     /// The pages through them.
@@ -139,17 +165,16 @@ pub async fn user_search<'a>(
     invite: &'a str,
 ) -> Result<impl View> {
     let total = pages.paging.total;
-    let plural = if total == 1 { "" } else { "s" };
-    let lead = if q.is_empty() {
-        format!("{total} account{plural}. Search by handle, name, email or ID in the bar above.")
-    } else {
-        format!("{total} account{plural} matching “{q}”.")
-    };
     Ok(view! {
         page_head(
             title: "Users",
-            lead: lead,
+            mark: view! {
+                <span class="count">(total.to_string())</span>
+                info(text: "Search by handle, name, email or ID in the bar above.")
+            },
+            lead: (!q.is_empty()).then(|| format!("Matching “{q}”")),
             actions: view! {
+                navigation(label: "Accounts listed", class: "segmented", links: filters, current: filter)
                 <a data-confirm-first="" class="button secondary" href=(invite)>"Invite someone"</a>
             },
         )
@@ -274,6 +299,20 @@ impl AccountView<'_> {
     }
 }
 
+/// What an account's page offers about administrator rights.
+#[derive(Clone, Copy, Debug)]
+pub enum Rights<'a> {
+    /// Granting them, to an active account that holds none.
+    Grant(&'a Action),
+    /// Revoking them.
+    Revoke(&'a Action),
+    /// Revoking them, which the service would refuse, for the reason given.
+    Refused(&'a str),
+    /// Nothing: an account that cannot sign in, or is being recovered, is
+    /// granted none.
+    Unavailable,
+}
+
 /// Which rows of an account's page are open, as the query of their section's
 /// address names them, and the reason typed into the change just refused,
 /// which that row's form shows again.
@@ -294,9 +333,10 @@ pub struct AccountRows {
 /// One account's page: who it is, what may be done to it, its profile and its
 /// ways in, each changed from its own row, then its sessions, the browsers and
 /// apps it knows, and its latest events. The `pages` change it, or say why
-/// nothing does: an administrator's account shows the same, to read only. The
-/// `rows` say which row is open, and `refusal` why the change just posted was
-/// refused, if it was, which the profile's dialog says itself while it is open.
+/// nothing does: an administrator's account shows the same, to read only. Its
+/// `rights` are granted or revoked from its actions. The `rows` say which row
+/// is open, and `refusal` why the change just posted was refused, if it was,
+/// which the profile's dialog says itself while it is open.
 #[component]
 pub async fn user_page<'a>(
     /// The account.
@@ -305,6 +345,8 @@ pub async fn user_page<'a>(
     links: AccountLinks<'a>,
     /// The pages that change it, or why there are none.
     pages: Result<AccountPages<'a>, &'a str>,
+    /// What the page offers about administrator rights.
+    rights: Rights<'a>,
     /// Which rows are open.
     rows: &'a AccountRows,
     #[into]
@@ -333,7 +375,7 @@ pub async fn user_page<'a>(
     Ok(view! {
         part(account_head(account: account))
         alert_notice(message: refusal.filter(|_| !in_profile))
-        part(account_actions(account: account, pages: pages, message: links.message, named: named.as_str()))
+        part(account_actions(account: account, pages: pages, rights: rights, message: links.message, named: named.as_str()))
         columns(
             first: view! {
                 part(
@@ -485,16 +527,18 @@ async fn account_head<'a>(
 
 /// What may be done to an account, in one row: sending it a message, which
 /// even an administrator's account takes, since it changes nothing; starting a
-/// recovery, or undoing the one in progress, while each applies; and, at the
-/// end, disabling, deleting, enabling or restoring it, by its status. Without
-/// `pages`, the row says why nothing changes the account. The passkey dialog
-/// names the account as `named`.
+/// recovery, or undoing the one in progress, while each applies; granting or
+/// revoking its administrator `rights`; and, at the end, disabling, deleting,
+/// enabling or restoring it, by its status. Without `pages`, the row says why
+/// nothing changes the account. The passkey dialog names the account as `named`.
 #[component]
 async fn account_actions<'a>(
     /// The account.
     account: AccountView<'a>,
     /// The pages that change it, or why there are none.
     pages: Result<AccountPages<'a>, &'a str>,
+    /// What the row offers about administrator rights.
+    rights: Rights<'a>,
     /// Where a message is sent to it.
     message: &'a str,
     /// What the account is called in the dialogs.
@@ -504,17 +548,34 @@ async fn account_actions<'a>(
     Ok(view! {
         <section class="card toolbar" aria-label="Actions">
             <a class="button secondary small" href=(message)>icon(kind: Icon::Send) "Send a message"</a>
+            if let Ok(pages) = pages {
+                if account.recoverable() || account.recovery.is_some() {
+                    <span class="divider"></span>
+                }
+                if account.recoverable() {
+                    <a data-confirm-first="" data-confirming=(Change::Recover.confirming(target)) class="button secondary small" href=(pages.recover)>(Change::Recover.label())</a>
+                }
+                if account.recovery.is_some() {
+                    <a data-confirm-first="" data-confirming=(Change::UndoRecovery.confirming(target)) class="button secondary small" href=(pages.undo_recovery)>(Change::UndoRecovery.label())</a>
+                }
+            }
+            match rights {
+                Rights::Grant(grant) => {
+                    <span class="divider"></span>
+                    confirm(action: grant, change: Change::GrantAdministrator, target: target)
+                },
+                Rights::Revoke(revoke) => {
+                    <span class="divider"></span>
+                    confirm(action: revoke, change: Change::RevokeAdministrator, target: target)
+                },
+                Rights::Refused(reason) => {
+                    <span class="divider"></span>
+                    <button type="button" class="danger small" disabled="" data-tip=(reason)>(Change::RevokeAdministrator.label())</button>
+                },
+                Rights::Unavailable => {},
+            }
             match pages {
                 Ok(pages) => {
-                    if account.recoverable() || account.recovery.is_some() {
-                        <span class="divider"></span>
-                    }
-                    if account.recoverable() {
-                        <a data-confirm-first="" data-confirming=(Change::Recover.confirming(target)) class="button secondary small" href=(pages.recover)>(Change::Recover.label())</a>
-                    }
-                    if account.recovery.is_some() {
-                        <a data-confirm-first="" data-confirming=(Change::UndoRecovery.confirming(target)) class="button secondary small" href=(pages.undo_recovery)>(Change::UndoRecovery.label())</a>
-                    }
                     <span class="end">
                         match account.detail.user.status {
                             AccountStatus::Active => {

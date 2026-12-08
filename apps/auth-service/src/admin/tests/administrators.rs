@@ -5,6 +5,25 @@ use crate::deletion::DeletionError;
 use crate::tests::{recovery_links, recovery_reason};
 use sourceorigin_common::events::AdministratorEvent;
 
+/// The account search lists the administrators alone when asked.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn the_search_lists_only_the_administrators_when_asked() {
+    let harness = Harness::new().await;
+    let service = harness.service();
+    let admin = harness.admin().await;
+    let other = harness.account().await;
+    let by_admin = operator(admin, Utc::now());
+    let found = async |user: UserId| -> Vec<UserId> {
+        let q = user.to_string();
+        let page = service.search_users(&by_admin, &q, true, None).await;
+        let users = page.expect("search").users;
+        users.iter().map(|user| user.id).collect()
+    };
+    assert_eq!(found(admin.user_id).await, [admin.user_id]);
+    assert_eq!(found(other.user_id).await, Vec::new());
+}
+
 /// Administrator accounts are out of the dashboard's reach until their rights
 /// are revoked, and nobody grants or revokes their own rights there. A
 /// revocation applies to the revoked administrator's next request.
@@ -21,7 +40,7 @@ async fn administrators_are_protected_until_revoked() {
         .await
         .expect("grant");
     service
-        .search_users(&by_other, "", None)
+        .search_users(&by_other, "", false, None)
         .await
         .expect("the new administrator reads");
     let refused = service
@@ -43,7 +62,7 @@ async fn administrators_are_protected_until_revoked() {
         .revoke_administrator(&by_admin, other.user_id, reason("Asked by email"))
         .await
         .expect("revoke");
-    let refused = service.search_users(&by_other, "", None).await;
+    let refused = service.search_users(&by_other, "", false, None).await;
     assert!(
         matches!(refused, Err(AdminError::NotAdministrator)),
         "{refused:?}"

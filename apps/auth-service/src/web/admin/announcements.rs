@@ -345,7 +345,7 @@ impl App {
         } else {
             let service = &Self::of(cx).service;
             service
-                .search_users(&admin.operator, find, None)
+                .search_users(&admin.operator, find, false, None)
                 .await?
                 .users
         };
