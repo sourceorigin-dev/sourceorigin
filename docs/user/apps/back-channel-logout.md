@@ -28,9 +28,14 @@ disables their account. It follows OpenID Connect Back-Channel Logout 1.0.
    one gets no logout tokens.
 3. Select **Save changes**.
 
-An administrator sets it for any app on the admin dashboard: open the app on
-the **Clients** page, select **Edit settings**, fill in **Back-channel logout
-URI**, give a **Reason**, and select **Save changes**. Operators use
+An administrator sets it for any app on the admin dashboard:
+
+1. Open the app on the **Clients** page.
+2. Select **Edit settings**.
+3. Fill in **Back-channel logout URI**, and give a **Reason**.
+4. Select **Save changes**.
+
+Operators use
 `auth-service client update <id> --backchannel-logout-uri <uri> --reason "…"`: see
 [OIDC clients](../../dev/operations/clients.md).
 
@@ -54,7 +59,7 @@ options. Your app then refuses every session the token names: the user's
 session whose `sid` it carries.
 
 Without an SDK, validate the token as Back-Channel Logout 1.0 §2.6 says: its
-signature against auth's keys, `iss`, `aud`, `iat`, `exp`, the `events` claim,
+signature against Origin Auth's keys, `iss`, `aud`, `iat`, `exp`, the `events` claim,
 and no `nonce`. Then end your sessions with its `sid`, unless you already
 applied its `jti`, and answer `200` either way. [Logout tokens](#logout-tokens)
 shows what one holds.
@@ -88,7 +93,7 @@ settings**. Operators use `--no-backchannel-logout-uri`.
 ## Logout tokens
 
 Origin Auth posts `logout_token=<JWT>` as `application/x-www-form-urlencoded` to the
-URI. The token is signed with auth's token key, with the header
+URI. The token is signed with Origin Auth's token key, with the header
 `typ: logout+jwt`:
 
 ```json

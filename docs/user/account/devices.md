@@ -78,6 +78,6 @@ device, so a device that used it can't stay signed in. See
 
 ## Check that it works
 
-The device no longer shows under **Signed-in devices**, and your
-[security history](security-history.md) lists **Signed out from your devices
-list**.
+After you sign a device out, it no longer shows under **Signed-in devices**,
+and your [security history](security-history.md) lists **Signed out from your
+devices list**.
