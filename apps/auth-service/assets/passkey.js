@@ -387,9 +387,10 @@ class Passkeys {
  * A passkey form's button, a confirming form's included, starts disabled until
  * passkeys are known to work here; its `data-unavailable` note says why, and hides
  * once it is enabled.
- * While a passkey form's ceremony runs, the form is busy: its button is disabled and
- * says so, and its `data-passkey-error` notice, which says in its `.text` why the
- * last one failed, hides.
+ * While a passkey form's ceremony runs, the form is busy: its button is disabled and,
+ * unless it holds only an icon, says so, and its `data-passkey-error` notice, which
+ * says in its `.text` why the last one failed, hides. Once it ends, the button is as
+ * it was, with the focus it had.
  * @param {Document} document
  * @returns {void}
  */
@@ -425,7 +426,8 @@ function wire(document) {
     const alert = /** @type {HTMLElement | null} */ (form.querySelector('[data-passkey-error]'));
     const text = alert?.querySelector('.text');
     const button = form.querySelector('button');
-    const label = button?.textContent ?? '';
+    const label = button ? [...button.childNodes] : [];
+    const focused = button !== null && document.activeElement === button;
     /** @param {boolean} waiting */
     const busy = (waiting) => {
       form.setAttribute('aria-busy', String(waiting));
@@ -433,7 +435,10 @@ function wire(document) {
       else delete form.dataset.busy;
       if (!button) return;
       button.disabled = waiting;
-      button.textContent = waiting ? 'Waiting for your passkey…' : label;
+      if (waiting && button.textContent.trim()) button.textContent = 'Waiting for your passkey…';
+      if (waiting) return;
+      button.replaceChildren(...label);
+      if (focused) button.focus();
     };
     if (alert) alert.hidden = true;
     busy(true);

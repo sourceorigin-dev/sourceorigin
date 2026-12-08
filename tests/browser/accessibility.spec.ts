@@ -57,9 +57,11 @@ test("auth's pages, signed in", async ({ browser }) => {
   // An API's page, with a scope and no app yet, which shows each of its lists.
   await page.goto('/developers/resources');
   const api = `https://axe-${Date.now().toString(36)}.test/api`;
+  await page.getByRole('button', { name: 'Register an API', exact: true }).click();
   await page.getByLabel('Identifier', { exact: true }).fill(api);
   await page.getByLabel('Name', { exact: true }).fill('Notes API');
   await page.getByRole('button', { name: 'Register API', exact: true }).click();
+  await page.getByRole('button', { name: 'Define a scope', exact: true }).click();
   await page.getByLabel('Scope', { exact: true }).fill('notes:read');
   await page.getByLabel('Description', { exact: true }).fill('Read your notes');
   await page.getByRole('button', { name: 'Define scope', exact: true }).click();

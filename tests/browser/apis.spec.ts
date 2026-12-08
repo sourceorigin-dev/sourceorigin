@@ -2,7 +2,7 @@
  * APIs in the developer console: registering one as a resource, defining a scope
  * and giving an app access to it, then the app asking for a token for the API:
  * its consent page names the API and describes the scope, and its access token is
- * for the API.
+ * for the API. A cancelled passkey prompt leaves an icon's button as it was.
  */
 import { expect, test } from '@playwright/test';
 import { addPasskeys, authorization, authUrl, consent, serveClient, signUp } from './helpers';
@@ -32,7 +32,9 @@ test('an API is registered with a scope, and an app given access gets tokens for
   await page.goto('/developers');
   await page.getByRole('link', { name: 'Your APIs', exact: true }).click();
   await expect(page.getByText('You have no API yet.')).toBeVisible();
-  // What a field cannot take is said on the page, and nothing is registered.
+  // What a field cannot take is said in the dialog, which stays open, and
+  // nothing is registered.
+  await page.getByRole('button', { name: 'Register an API', exact: true }).click();
   await page.getByLabel('Identifier', { exact: true }).fill('https://apis.test/api?x');
   await page.getByLabel('Name', { exact: true }).fill('Notes API');
   await page.getByRole('button', { name: 'Register API', exact: true }).click();
@@ -43,10 +45,12 @@ test('an API is registered with a scope, and an app given access gets tokens for
   await expect(page.getByText('The API was registered.')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Notes API', level: 1 })).toBeVisible();
 
+  await page.getByRole('button', { name: 'Define a scope', exact: true }).click();
   await page.getByLabel('Scope', { exact: true }).fill('notes:read');
   await page.getByLabel('Description', { exact: true }).fill('Read your notes');
   await page.getByRole('button', { name: 'Define scope', exact: true }).click();
   await expect(page.getByText('Your changes were saved.')).toBeVisible();
+  await page.getByRole('button', { name: 'Give an app access', exact: true }).click();
   await page.getByLabel('Client ID', { exact: true }).fill(id);
   await page.getByLabel('Scopes', { exact: true }).fill('notes:read');
   await page.getByRole('button', { name: 'Grant access', exact: true }).click();
@@ -84,10 +88,27 @@ test('an API is registered with a scope, and an app given access gets tokens for
   await page.goto('/settings/apps');
   await expect(page.getByText('Uses Notes API: Read your notes')).toBeVisible();
 
-  // Without its access, the app is refused the API, back on its own page.
+  // Without its access, the app is refused the API, back on its own page. The
+  // session confirmed moments ago, so mark the bin's form as a page with a lapsed
+  // confirmation would: a cancelled prompt leaves the bin as it was, focused.
   await page.goto('/developers/resources');
   await page.getByRole('link', { name: 'Notes API', exact: true }).click();
-  await page.getByRole('button', { name: `Revoke the access of ${id}` }).click();
+  const revoke = page.getByRole('button', { name: `Revoke the access of ${id}` });
+  const revoking = page.locator('form', { has: revoke });
+  await revoking.evaluate((form) => {
+    form.setAttribute('data-passkey-confirm', '');
+    const get = navigator.credentials.get.bind(navigator.credentials);
+    navigator.credentials.get = () => {
+      navigator.credentials.get = get;
+      return Promise.reject(new DOMException('Cancelled', 'NotAllowedError'));
+    };
+  });
+  await revoke.focus();
+  await page.keyboard.press('Enter');
+  await expect(revoking).toHaveAttribute('aria-busy', 'false');
+  await expect(revoke.locator('svg')).toHaveCount(1);
+  await expect(revoke).toBeFocused();
+  await revoke.click();
   await expect(page.getByText('No app has access yet.')).toBeVisible();
   await page.goto(`${authorization(id, redirectUri).url}&resource=${encodeURIComponent(api)}`);
   await page.waitForURL((url) => url.origin === client);

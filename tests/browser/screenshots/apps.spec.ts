@@ -103,6 +103,7 @@ test('accounts and apps', async ({ page, context }) => {
   // consent page of the app asking for a token for it.
   const api = `https://${handle('notes')}.example/api`;
   await page.goto('/developers/resources');
+  await page.getByRole('button', { name: 'Register an API', exact: true }).click();
   await page.getByLabel('Identifier', { exact: true }).fill(api);
   await page.getByLabel('Name', { exact: true }).fill('Notes API');
   await page.getByRole('button', { name: 'Register API', exact: true }).click();
@@ -110,11 +111,13 @@ test('accounts and apps', async ({ page, context }) => {
     ['notes:read', 'Read your notes'],
     ['notes:write', 'Change your notes']
   ]) {
+    await page.getByRole('button', { name: 'Define a scope', exact: true }).click();
     await page.getByLabel('Scope', { exact: true }).fill(scope);
     await page.getByLabel('Description', { exact: true }).fill(description);
     await page.getByRole('button', { name: 'Define scope', exact: true }).click();
     await expect(page.getByText(description, { exact: true })).toBeVisible();
   }
+  await page.getByRole('button', { name: 'Give an app access', exact: true }).click();
   await page.getByLabel('Client ID', { exact: true }).fill(id);
   await page.getByLabel('Scopes', { exact: true }).fill('notes:read notes:write');
   await page.getByRole('button', { name: 'Grant access', exact: true }).click();

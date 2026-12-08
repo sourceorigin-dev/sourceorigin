@@ -3,8 +3,9 @@
 //! each admits.
 
 use crate::{
-    form::{Precision, change_form, time},
-    layout::page_head,
+    form::{Precision, Query, change_form, time},
+    icons::Icon,
+    layout::{dialog, dialog_button, info, page_head},
 };
 use serde::{Deserialize, Serialize};
 use sourceorigin_common::admin::{Resource, ResourceDetail};
@@ -72,32 +73,88 @@ pub enum ResourceChange {
     Delete {},
 }
 
-/// The account's resources, each with its page in `rows`, and the form
-/// registering one, which posts to `page`. Unless `confirmed`, a passkey confirms
-/// the registration first.
+/// A change of the developer console's resources whose dialog shows open again,
+/// holding what was typed into it, because the change was refused. Only a
+/// refusal opens one: a link never does.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(bound = "")]
+pub struct Reopened<C> {
+    /// The refused change.
+    #[serde(skip)]
+    pub change: Option<C>,
+}
+
+impl<C> Default for Reopened<C> {
+    fn default() -> Self {
+        Self { change: None }
+    }
+}
+
+impl<C> Query for Reopened<C> {}
+
+impl ResourceChange {
+    /// Whether it is made in a dialog, which a refusal opens again: renaming,
+    /// defining a scope and granting access.
+    #[must_use]
+    pub const fn in_dialog(&self) -> bool {
+        matches!(
+            self,
+            Self::Rename { .. } | Self::DefineScope { .. } | Self::Grant { .. }
+        )
+    }
+}
+
+/// The element ID of the dialog registering an API.
+const REGISTER_DIALOG: &str = "dialog-register-api";
+/// The element ID of the dialog renaming an API.
+const RENAME_DIALOG: &str = "dialog-rename-api";
+/// The element ID of the dialog defining a scope.
+const DEFINE_DIALOG: &str = "dialog-define-scope";
+/// The element ID of the dialog granting an app access.
+const GRANT_DIALOG: &str = "dialog-grant-access";
+
+/// The account's resources, each with its page in `rows`, and the plus in the
+/// card's header opening the dialog registering one, which posts to `page`, and
+/// which a `refused` registration opens again, saying the `alert`. Unless
+/// `confirmed`, a passkey confirms the registration first.
 #[component]
 pub async fn owned_resources<'a>(
     /// Where the registration posts.
     page: &'a str,
-    /// The console's home, the account's apps.
-    home: &'a str,
     /// The resources, each with its page.
     rows: &'a [(&'a Resource, String)],
     /// Whether a passkey confirmed the session recently enough to register.
     confirmed: bool,
+    /// The registration just refused, if one was.
+    #[default]
+    refused: Option<&'a ResourcesChange>,
+    /// Why it was refused.
+    #[default]
+    alert: Option<&'a str>,
 ) -> Result<impl View> {
     let register = ResourcesChange::Register {
         identifier: String::new(),
         display_name: String::new(),
     };
+    let (identifier, name) = match refused {
+        Some(ResourcesChange::Register {
+            identifier,
+            display_name,
+        }) => (Some(identifier.as_str()), Some(display_name.as_str())),
+        None => (None, None),
+    };
     Ok(view! {
         page_head(
             title: "Your APIs",
-            lead: "APIs you registered as resources: apps you admit get access tokens for them, with the scopes you define.".to_owned(),
-            actions: view! { <a class="button secondary" href=(home)>"Your apps"</a> },
+            mark: view! {
+                info(text: "APIs you registered as resources: apps you give access get access tokens for them, with the scopes you define.")
+            },
         )
         <section class="card" aria-labelledby="resources-heading">
-            <header><h2 id="resources-heading">"APIs " <span class="count">(rows.len().to_string())</span></h2></header>
+            <header>
+                <h2 id="resources-heading">"APIs " <span class="count">(rows.len().to_string())</span></h2>
+                dialog_button(id: REGISTER_DIALOG, kind: Icon::Plus, name: "Register an API", class: "tip-end")
+            </header>
             <ul class="list">
                 for (resource, href) in rows {
                     <li>
@@ -108,7 +165,6 @@ pub async fn owned_resources<'a>(
                                 " · registered " time(at: resource.created_at, precision: Precision::Day)
                             </small>
                         </div>
-                        <a class="button secondary small" href=(href.as_str())>"Open"</a>
                     </li>
                 }
             </ul>
@@ -116,78 +172,88 @@ pub async fn owned_resources<'a>(
                 <p class="empty">"You have no API yet. Register one to give apps access tokens for it."</p>
             }
         </section>
-        <section class="card" aria-labelledby="register-heading">
-            <header><h2 id="register-heading">"Register an API"</h2></header>
-            <div class="body">
-                change_form(
-                    action: page,
-                    change: register,
-                    label: "Register API",
-                    confirm: !confirmed,
-                    <label>
-                        "Identifier"
-                        <input name="identifier" type="url" required="" maxlength="255" autocomplete="off" placeholder="https://notes.example/api" aria-describedby="identifier-help">
-                    </label>
-                    <small class="field-help" id="identifier-help">
-                        "An https address your API checks its tokens against: their aud claim. Apps name it in the resource parameter. It can’t change later."
-                    </small>
-                    <label>
-                        "Name"
-                        <input name="display_name" required="" maxlength="80" autocomplete="off" aria-describedby="name-help">
-                    </label>
-                    <small class="field-help" id="name-help">"Users see it when an app asks for access to your API."</small>
-                )
-            </div>
-        </section>
+        dialog(id: REGISTER_DIALOG, title: "Register an API", shown: refused.is_some(), back: page, alert: alert,
+            change_form(
+                action: page,
+                change: register,
+                label: "Register API",
+                confirm: !confirmed,
+                <label>
+                    "Identifier"
+                    <input name="identifier" type="url" required="" maxlength="255" autocomplete="off" placeholder="https://notes.example/api" value=(identifier) aria-describedby="identifier-help" autofocus="">
+                </label>
+                <small class="field-help" id="identifier-help">
+                    "The https address your API checks its tokens' aud claim against, which apps name in the resource parameter. It can’t change later."
+                </small>
+                <label>
+                    "Name"
+                    <input name="display_name" required="" maxlength="80" autocomplete="off" value=(name) aria-describedby="name-help">
+                </label>
+                <small class="field-help" id="name-help">"Users see it when an app asks for access to your API."</small>
+            )
+        )
     })
 }
 
 /// One of the account's resources: its identifier and name, the scopes it
-/// defines and the clients it admits, each with the form changing it, which
-/// posts to `page`. Unless `confirmed`, a passkey confirms each change first.
+/// defines and the apps it admits, each changed from its card: a pencil
+/// renames it, a plus adds a scope or an app, and a row's bin removes it. Each
+/// change posts to `page`; unless `confirmed`, a passkey confirms it first. The
+/// dialog of a `refused` change shows open again, saying the `alert`.
 #[component]
 pub async fn resource_settings<'a>(
     /// Where the changes post.
     page: &'a str,
-    /// The account's resources.
-    home: &'a str,
     /// The resource, its scopes and the clients it admits.
     detail: &'a ResourceDetail,
     /// Whether a passkey confirmed the session recently enough to change it.
     confirmed: bool,
+    /// The change just refused, if one was.
+    #[default]
+    refused: Option<&'a ResourceChange>,
+    /// Why it was refused.
+    #[default]
+    alert: Option<&'a str>,
 ) -> Result<impl View> {
     let resource = &detail.resource;
     let rename = ResourceChange::Rename {
         display_name: String::new(),
     };
+    let renamed = match refused {
+        Some(ResourceChange::Rename { display_name }) => Some(display_name.as_str()),
+        _ => None,
+    };
     Ok(view! {
         page_head(
             title: resource.display_name.as_str(),
-            lead: "An API that access tokens are issued for.".to_owned(),
-            actions: view! { <a class="button secondary" href=(home)>"Your APIs"</a> },
+            mark: view! { info(text: "An API that access tokens are issued for.") },
         )
         <section class="card" aria-labelledby="resource-heading">
-            <header><h2 id="resource-heading">"API"</h2></header>
+            <header>
+                <h2 id="resource-heading">"API"</h2>
+                dialog_button(id: RENAME_DIALOG, kind: Icon::Pencil, name: "Rename", class: "tip-end")
+            </header>
             <div class="body">
                 <dl class="facts">
                     <dt>"Identifier"</dt><dd><code>(resource.identifier.as_str())</code></dd>
                     <dt>"Registered"</dt><dd>time(at: resource.created_at, precision: Precision::Day)</dd>
                 </dl>
-                change_form(
-                    action: page,
-                    change: rename,
-                    label: "Rename",
-                    class: "secondary",
-                    confirm: !confirmed,
-                    <label>
-                        "Name"
-                        <input name="display_name" required="" maxlength="80" autocomplete="off" value=(resource.display_name.as_str())>
-                    </label>
-                )
             </div>
         </section>
-        resource_scopes(page: page, detail: detail, confirmed: confirmed)
-        resource_access(page: page, detail: detail, confirmed: confirmed)
+        dialog(id: RENAME_DIALOG, title: "Rename the API", shown: renamed.is_some(), back: page, alert: alert,
+            change_form(
+                action: page,
+                change: rename,
+                label: "Rename",
+                confirm: !confirmed,
+                <label>
+                    "Name"
+                    <input name="display_name" required="" maxlength="80" autocomplete="off" value=(renamed.unwrap_or(&resource.display_name)) autofocus="">
+                </label>
+            )
+        )
+        resource_scopes(page: page, detail: detail, confirmed: confirmed, refused: refused, alert: alert)
+        resource_access(page: page, detail: detail, confirmed: confirmed, refused: refused, alert: alert)
         <section class="card" aria-labelledby="danger-heading">
             <header><h2 id="danger-heading">"Danger zone"</h2></header>
             <ul class="list">
@@ -209,8 +275,9 @@ pub async fn resource_settings<'a>(
     })
 }
 
-/// The scopes `detail` defines, each with the form removing it, and the form
-/// defining one. They post to `page`.
+/// The scopes `detail` defines, each with the bin removing it, and the plus
+/// opening the dialog defining one, which a `refused` definition opens again,
+/// saying the `alert`. They post to `page`.
 #[component]
 async fn resource_scopes<'a>(
     /// Where the changes post.
@@ -219,17 +286,31 @@ async fn resource_scopes<'a>(
     detail: &'a ResourceDetail,
     /// Whether a passkey confirmed the session recently enough to change it.
     confirmed: bool,
+    /// The change just refused, if one was.
+    refused: Option<&'a ResourceChange>,
+    /// Why it was refused.
+    alert: Option<&'a str>,
 ) -> Result<impl View> {
     let define = ResourceChange::DefineScope {
         name: String::new(),
         description: String::new(),
     };
+    let defining = match refused {
+        Some(ResourceChange::DefineScope { name, description }) => {
+            Some((name.as_str(), description.as_str()))
+        }
+        _ => None,
+    };
     Ok(view! {
         <section class="card" aria-labelledby="scopes-heading">
-            <header><h2 id="scopes-heading">"Scopes " <span class="count">(detail.scopes.len().to_string())</span></h2></header>
-            <p class="help">"What an app can ask to do with your API. The consent screen shows each description to the user."</p>
+            <header>
+                <h2 id="scopes-heading">"Scopes " <span class="count">(detail.scopes.len().to_string())</span></h2>
+                info(text: "What an app can ask to do with your API. The consent screen shows each description to the user.")
+                dialog_button(id: DEFINE_DIALOG, kind: Icon::Plus, name: "Define a scope", class: "tip-end")
+            </header>
             <ul class="list">
                 for scope in &detail.scopes {
+                    let named = format!("Remove the scope {}", scope.name);
                     <li>
                         <div class="text">
                             <strong><code>(scope.name.as_str())</code></strong>
@@ -238,9 +319,9 @@ async fn resource_scopes<'a>(
                         change_form(
                             action: page,
                             change: ResourceChange::RemoveScope { name: scope.name.clone() },
-                            label: "Remove",
-                            class: "danger small",
-                            aria_label: format!("Remove the scope {}", scope.name),
+                            label: (Icon::Trash, "Remove"),
+                            aria_label: named,
+                            class: "icon-button danger tip-end",
                             confirm: !confirmed,
                         )
                     </li>
@@ -249,29 +330,29 @@ async fn resource_scopes<'a>(
             if detail.scopes.is_empty() {
                 <p class="empty">"No scope yet: an app’s tokens for this API carry only Origin Auth’s own scopes."</p>
             }
-            <div class="body">
-                change_form(
-                    action: page,
-                    change: define,
-                    label: "Define scope",
-                    class: "secondary",
-                    confirm: !confirmed,
-                    <label>
-                        "Scope"
-                        <input name="name" required="" maxlength="64" autocomplete="off" placeholder="notes:read">
-                    </label>
-                    <label>
-                        "Description"
-                        <input name="description" required="" maxlength="200" autocomplete="off" placeholder="Read your notes">
-                    </label>
-                )
-            </div>
         </section>
+        dialog(id: DEFINE_DIALOG, title: "Define a scope", shown: defining.is_some(), back: page, alert: alert,
+            change_form(
+                action: page,
+                change: define,
+                label: "Define scope",
+                confirm: !confirmed,
+                <label>
+                    "Scope"
+                    <input name="name" required="" maxlength="64" autocomplete="off" placeholder="notes:read" value=(defining.map(|(name, _)| name)) autofocus="">
+                </label>
+                <label>
+                    "Description"
+                    <input name="description" required="" maxlength="200" autocomplete="off" placeholder="Read your notes" value=(defining.map(|(_, description)| description))>
+                </label>
+            )
+        )
     })
 }
 
-/// The clients `detail` admits, each with the form revoking its access, and the
-/// form granting one access. They post to `page`.
+/// The apps `detail` admits, each with the bin revoking its access, and the
+/// plus opening the dialog granting one access, which a `refused` grant opens
+/// again, saying the `alert`. They post to `page`.
 #[component]
 async fn resource_access<'a>(
     /// Where the changes post.
@@ -280,17 +361,29 @@ async fn resource_access<'a>(
     detail: &'a ResourceDetail,
     /// Whether a passkey confirmed the session recently enough to change it.
     confirmed: bool,
+    /// The change just refused, if one was.
+    refused: Option<&'a ResourceChange>,
+    /// Why it was refused.
+    alert: Option<&'a str>,
 ) -> Result<impl View> {
     let grant = ResourceChange::Grant {
         client: String::new(),
         scopes: String::new(),
     };
+    let granting = match refused {
+        Some(ResourceChange::Grant { client, scopes }) => Some((client.as_str(), scopes.as_str())),
+        _ => None,
+    };
     Ok(view! {
         <section class="card" aria-labelledby="access-heading">
-            <header><h2 id="access-heading">"Apps with access " <span class="count">(detail.access.len().to_string())</span></h2></header>
-            <p class="help">"Only the apps you list here get tokens for your API. Users still approve each app, unless Origin Auth trusts it."</p>
+            <header>
+                <h2 id="access-heading">"Apps with access " <span class="count">(detail.access.len().to_string())</span></h2>
+                info(text: "Only the apps listed here get tokens for your API. Users still approve each app, unless Origin Auth trusts it.")
+                dialog_button(id: GRANT_DIALOG, kind: Icon::Plus, name: "Give an app access", class: "tip-end")
+            </header>
             <ul class="list">
                 for access in &detail.access {
+                    let named = format!("Revoke the access of {}", access.client_id);
                     <li>
                         <div class="text">
                             <strong>(if access.client_name.is_empty() { access.client_id.as_str() } else { access.client_name.as_str() })</strong>
@@ -307,9 +400,9 @@ async fn resource_access<'a>(
                         change_form(
                             action: page,
                             change: ResourceChange::Revoke { client: access.client_id.to_string() },
-                            label: "Revoke",
-                            class: "danger small",
-                            aria_label: format!("Revoke the access of {}", access.client_id),
+                            label: (Icon::Trash, "Revoke access"),
+                            aria_label: named,
+                            class: "icon-button danger tip-end",
                             confirm: !confirmed,
                         )
                     </li>
@@ -318,25 +411,24 @@ async fn resource_access<'a>(
             if detail.access.is_empty() {
                 <p class="empty">"No app has access yet."</p>
             }
-            <div class="body">
-                change_form(
-                    action: page,
-                    change: grant,
-                    label: "Grant access",
-                    class: "secondary",
-                    confirm: !confirmed,
-                    <label>
-                        "Client ID"
-                        <input name="client" required="" maxlength="64" autocomplete="off" aria-describedby="client-help">
-                    </label>
-                    <small class="field-help" id="client-help">"The app’s client ID, yours or someone else’s. Granting again replaces the scopes it may request."</small>
-                    <label>
-                        "Scopes"
-                        <input name="scopes" autocomplete="off" placeholder="notes:read notes:write" aria-describedby="scopes-help">
-                    </label>
-                    <small class="field-help" id="scopes-help">"The scopes of this API the app may request, separated by spaces."</small>
-                )
-            </div>
         </section>
+        dialog(id: GRANT_DIALOG, title: "Give an app access", shown: granting.is_some(), back: page, alert: alert,
+            change_form(
+                action: page,
+                change: grant,
+                label: "Grant access",
+                confirm: !confirmed,
+                <label>
+                    "Client ID"
+                    <input name="client" required="" maxlength="64" autocomplete="off" value=(granting.map(|(client, _)| client)) aria-describedby="client-help" autofocus="">
+                </label>
+                <small class="field-help" id="client-help">"The app’s client ID, yours or someone else’s. Granting again replaces the scopes it may request."</small>
+                <label>
+                    "Scopes"
+                    <input name="scopes" autocomplete="off" placeholder="notes:read notes:write" value=(granting.map(|(_, scopes)| scopes)) aria-describedby="scopes-help">
+                </label>
+                <small class="field-help" id="scopes-help">"The scopes of this API the app may request, separated by spaces."</small>
+            )
+        )
     })
 }

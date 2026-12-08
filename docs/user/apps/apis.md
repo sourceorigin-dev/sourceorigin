@@ -25,8 +25,9 @@ the admin dashboard: see [OIDC clients](../../dev/operations/clients.md#apis).
 ## Register the API
 
 1. Open the developer console, at `auth.sourceorigin.dev/developers`, and select
-   **Your APIs**.
-2. Under **Register an API**, fill in **Identifier**.
+   **Your APIs** in the sidebar.
+2. Beside **APIs**, select the plus, **Register an API**, and fill in
+   **Identifier**.
 3. Fill in **Name**. Users see it when an app asks for access to your API.
 4. Select **Register API**.
 
@@ -38,8 +39,8 @@ A scope is one thing an app can ask to do with your API, such as `notes:read`.
 Scopes are optional: without any, a token for your API says who the user is and
 which app is calling, and nothing more.
 
-1. On the API's page, under **Scopes**, fill in **Scope** with its name, as apps
-   request it.
+1. On the API's page, beside **Scopes**, select the plus, **Define a scope**,
+   and fill in **Scope** with its name, as apps request it.
 2. Fill in **Description** with what it allows, in the user's words, such as
    `Read your notes`. The consent screen shows it.
 3. Select **Define scope**.
@@ -50,7 +51,8 @@ Defining a scope that exists replaces its description.
 
 Only the apps you list get tokens for your API, whoever registered them.
 
-1. Under **Apps with access**, fill in **Client ID** with the app's client ID.
+1. Beside **Apps with access**, select the plus, **Give an app access**, and
+   fill in **Client ID** with the app's client ID.
 2. Fill in **Scopes** with the scopes the app may request, separated by spaces.
 3. Select **Grant access**.
 
@@ -117,11 +119,13 @@ such as **Uses Notes API: Read your notes**.
 
 Each change applies at once, on the API's page:
 
-- **Rename** gives it another name on consent screens.
-- **Remove** beside a scope takes it from the API and from what every app may
-  request. A refresh token that holds it stops working at its next use.
-- **Revoke** beside an app ends its access. Its refresh tokens for your API
-  stop working, and it gets no new tokens for it.
+- The pencil beside **API**, **Rename**, gives it another name on consent
+  screens.
+- The bin at the end of a scope's row, **Remove**, takes it from the API and
+  from what every app may request. A refresh token that holds it stops working
+  at its next use.
+- The bin at the end of an app's row, **Revoke access**, ends its access. Its
+  refresh tokens for your API stop working, and it gets no new tokens for it.
 - **Delete**, under **Danger zone**, removes the API. No app gets tokens for it
   any more, every refresh token for it stops working, and users' approvals of it
   are forgotten. It can't be undone.

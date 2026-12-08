@@ -54,7 +54,7 @@ test('the developer console registers an app, shows its secret once, and the app
   };
   await page.getByRole('link', { name: 'Your apps', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Your apps' })).toBeVisible();
-  await page.getByRole('link', { name: 'New app', exact: true }).click();
+  await page.getByRole('link', { name: 'Register an app', exact: true }).click();
   await page.getByLabel('App name', { exact: true }).fill('Console E2E');
   await page.getByRole('textbox', { name: 'Redirect URIs', exact: true }).fill(redirectUri);
 
