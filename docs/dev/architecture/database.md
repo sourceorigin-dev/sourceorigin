@@ -560,7 +560,9 @@ reads back and fails verification rather than failing to decode. `seal` also
 stores the canonical event's format in `chain_format`, which `unsealed` sets to
 `EventContent::NEWEST_FORMAT`, and `chain` returns each event's `(txid, sequence)` beside it,
 for verification to check against chain order. `newest_checkpoints` reads
-checkpoints newest first, for the sealer to find the newest that verifies.
+checkpoints newest first, for the sealer to find the newest that verifies, and
+`checkpoint_page` one page of those after the anchor, for the dashboard's Audit
+page.
 
 The runtime role inserts events with only the columns auth writes, and a check
 refuses one auth could not read back: a payload over 8 KiB or an actor over

@@ -475,7 +475,9 @@ than one with `--key`, has been recorded for six hours, so the page always shows
 a recent one; `audit verify` and **Verify now** push the next automatic run
 back. A verification that finds the chain broken, other than one with `--key`,
 raises an alert (see
-[respond to an alert](#respond-to-an-alert)). See
+[respond to an alert](#respond-to-an-alert)). Below the verification, the page
+lists the chain's checkpoints, newest first, each with a button that copies the
+command pruning through it. See
 [audit history](../security/audit-history.md), which also explains pruning.
 
 ## Respond to an alert

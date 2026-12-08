@@ -261,9 +261,10 @@ verifies, then the delete fails on permissions. In a deployed environment, only 
 design, and piqueld runs jobs only before a rollout, so pruning there is not
 supported yet: it needs a one-off job with those credentials. Until then, history
 is kept. The dashboard therefore never prunes. Its Audit tab lists the
-checkpoints after the anchor, says by the same rules, against the newest recorded
-verification, whether the chain may be pruned through each, and shows the command
-that would. The command verifies again first.
+checkpoints after the anchor, newest first, 25 to a page. It shows the command
+that prunes, and each checkpoint has a button that copies it for that
+checkpoint, unless the chain may not be pruned through it, by the same rules,
+against the newest recorded verification. The command verifies again first.
 
 ## Rotating the audit key
 

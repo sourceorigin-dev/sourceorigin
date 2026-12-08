@@ -9,6 +9,7 @@ use super::{
 };
 use crate::alerts::Alerts;
 use sourceorigin_common::{
+    admin::Paging,
     alerts::{Alert, AlertKind},
     events::{AuditEvent, DomainEvent, EventContext},
 };
@@ -139,7 +140,7 @@ impl AuditChain {
     /// schema allows still fits in memory.
     const BATCH: u32 = 100;
     /// Checkpoints per [`AuditPage`].
-    const PAGE: u32 = 100;
+    const PAGE: u32 = 25;
 
     /// Verifies the chain from its anchor: every sealed event's hash is
     /// recomputed, every checkpoint's signature is checked against `keys`, and
@@ -191,16 +192,17 @@ impl AuditChain {
     }
 
     /// The dashboard's audit page: the chain as stored, the newest verification
-    /// the audit log records, and up to [`Self::PAGE`] checkpoints after `after`,
-    /// or after the anchor, each judged by that verification, all from one
-    /// snapshot. It recomputes nothing, so it costs the same however long the
+    /// the audit log records, and `page` of the checkpoints after the anchor,
+    /// newest first, [`Self::PAGE`] a page, or the first page without one, each
+    /// judged by that verification, all from one snapshot. A page past the last
+    /// reads as the last. It recomputes nothing, so it costs the same however long the
     /// history: [`Self::verify`] runs only when an operator asks, or the
     /// [`Verifier`](super::Verifier) job finds the newest verification too old.
     ///
     /// # Errors
     /// Returns [`AuditError`] if the database fails or the recorded verification
     /// does not decode.
-    pub(crate) async fn page(&self, after: Option<u64>) -> Result<AuditPage, AuditError> {
+    pub(crate) async fn page(&self, page: Option<u32>) -> Result<AuditPage, AuditError> {
         let mut tx = self.database.begin().await?;
         tx.audit().read_snapshot().await?;
         let point = |checkpoint: Checkpoint| ChainLink::signed(&checkpoint).point();
@@ -222,15 +224,17 @@ impl AuditChain {
                 }),
                 RecordedEvent::Known(_) | RecordedEvent::Unknown { .. } => None,
             });
-        let after =
-            after.unwrap_or_else(|| chain.anchor.as_ref().map_or(0, |anchor| anchor.position));
-        let mut stored = tx.audit().checkpoints(after, Self::PAGE + 1).await?;
+        let anchor = chain.anchor.as_ref().map_or(0, |anchor| anchor.position);
+        let total = tx
+            .audit()
+            .count_checkpoints(anchor.saturating_add(1))
+            .await?;
+        let paging = Paging::new(page, total, Self::PAGE);
+        let stored = tx
+            .audit()
+            .checkpoint_page(anchor, paging.offset(), Self::PAGE)
+            .await?;
         tx.commit().await?;
-        let more = stored.len() > Self::PAGE as usize;
-        stored.truncate(Self::PAGE as usize);
-        let next = more
-            .then(|| stored.last().map(|checkpoint| checkpoint.position))
-            .flatten();
         let broken = verified
             .as_ref()
             .and_then(|verified| verified.verification.broken.as_ref());
@@ -246,7 +250,7 @@ impl AuditChain {
             chain,
             verified,
             checkpoints,
-            next,
+            paging,
         })
     }
 
