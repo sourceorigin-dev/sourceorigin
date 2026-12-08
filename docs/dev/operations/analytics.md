@@ -52,7 +52,8 @@ Then **Last 30 days**:
   share.
 
 Those two leave out people who left usage statistics, and browsers that send
-Global Privacy Control.
+Global Privacy Control, but for a device sign-in's first step (see
+[consent](../architecture/analytics.md#consent)).
 
 Last, **Storage**: how many rows each table holds, and the disk they take.
 

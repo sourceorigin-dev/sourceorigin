@@ -129,9 +129,10 @@ which the configuration page includes. `just test` fails while they are stale.
 Set the variable in the service's `[spec.services.environment]` in
 [`infra/piqueld.toml`](https://github.com/sourceorigin-dev/sourceorigin/blob/main/infra/piqueld.toml).
 A required variable must be set in the same pull request, or the next deploy
-fails to start. A variable `auth-service migrate` reads, such as an owner's URL,
-goes in the `migrate` job's `[spec.jobs.environment]` too, with its secret in
-`[[spec.jobs.secrets]]`.
+fails to start. The `migrate` job runs with `auth`'s environment and secrets,
+and piqueld refuses a name the job repeats. A variable only `auth-service
+migrate` reads, such as an owner's URL, goes in the job's
+`[spec.jobs.environment]` instead, with its secret in `[[spec.jobs.secrets]]`.
 
 - A value that differs per environment is a variable of the manifest:
   a default in `[spec.variables]`, overridden in an environment's own

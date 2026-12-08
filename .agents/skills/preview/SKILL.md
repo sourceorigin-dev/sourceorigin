@@ -23,7 +23,7 @@ generated secrets, and URLs.
 | docs, the documentation book | `https://docs-<slug>.dev.sourceorigin.dev` |
 | web, sourceorigin.dev's homepage and policies (other paths redirect to auth, keeping the path and query) | `https://<slug>.dev.sourceorigin.dev` |
 | www (redirects to web) | `https://www-<slug>.dev.sourceorigin.dev` |
-| analytics, ClickHouse's `/play` and `/dashboard` (tailnet only) | `https://analytics-<slug>.dev.sourceorigin.dev` |
+| analytics, ClickHouse's `/play` and `/dashboard` | `https://analytics-<slug>.dev.sourceorigin.dev` |
 
 URLs are private: they work from devices on the tailnet, including this machine
 and the user's devices, and nowhere else. Each preview's database starts empty
