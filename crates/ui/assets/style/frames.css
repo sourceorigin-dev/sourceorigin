@@ -73,6 +73,49 @@ body.admin .auth::before {
   filter: none;
   border-color: var(--muted);
 }
+/* A quiet line below a page's forms: a question, and the text button that
+   answers it, such as signing out for someone else at this browser. */
+.auth .aside {
+  justify-content: center;
+  gap: 0.1rem;
+}
+.auth .aside .actions {
+  margin-top: 0;
+}
+/* A passkey form this browser cannot run, for want of passkeys or of scripts:
+   its note is a warning, and its button plainly unavailable, not a faded
+   primary one. Both wait a moment, in which the passkey script enables the
+   form where it can, so a browser that can never flashes them. */
+.auth [data-unavailable] {
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: inset 3px 0 0 var(--warning);
+  color: var(--fg);
+  font-size: 0.92rem;
+  animation: unavailable 0.4s step-end backwards;
+}
+.auth form:has([data-unavailable]:not([hidden])) button:disabled {
+  background: var(--surface-2);
+  border-color: var(--line);
+  color: var(--muted);
+  opacity: 1;
+  animation: unavailable-button 0.4s step-end backwards;
+}
+@keyframes unavailable {
+  from {
+    visibility: hidden;
+  }
+}
+@keyframes unavailable-button {
+  from {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent);
+    opacity: 0.55;
+  }
+}
 .auth > main > footer {
   display: grid;
   gap: 0.4rem;
