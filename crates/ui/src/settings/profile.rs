@@ -76,8 +76,8 @@ pub enum ProfileDialog {
 
 impl ProfileDialog {
     /// Whether the page has this dialog, for `audience`: the owner's alone choose a
-    /// picture and change the name, the handle once its cooldown is over, and either
-    /// removes a picture the account `stored`.
+    /// picture and change the name, the handle once its cooldown is over, and they
+    /// or an administrator remove a picture the account `stored`.
     fn available(
         self,
         audience: Audience<'_>,
@@ -87,7 +87,7 @@ impl ProfileDialog {
         match self {
             Self::Picture | Self::Name => audience.owns(),
             Self::Handle => audience.owns() && changeable_at.is_none(),
-            Self::Remove => stored,
+            Self::Remove => stored && audience.changes(),
         }
     }
 
@@ -149,9 +149,10 @@ pub struct ProfilePages<'a> {
 /// A row each for the display name and the handle ends in the pencil changing
 /// it; the handle's says when it may change while `changeable_at` is to come.
 /// Changes post to `page`, the dialog `state` names showing open, for
-/// `audience`: the owner changes each in a dialog, and an administrator removes
-/// the picture, with a reason, and changes the rest on the dashboard's `pages`.
-/// The `alert` of the change just refused shows in its dialog, or above the card.
+/// `audience`: the owner changes each in a dialog, an administrator removes the
+/// picture and changes the rest on the dashboard's `pages`, and a reader changes
+/// nothing. The `alert` of the change just refused shows in its dialog, or above
+/// the card.
 #[component]
 pub async fn profile_settings<'a>(
     /// Where the page is, which its changes post to.
@@ -217,7 +218,7 @@ pub async fn profile_settings<'a>(
                             class: "tip-end",
                         )
                     }
-                    if stored {
+                    if stored && audience.changes() {
                         <button
                             type="button"
                             class="icon-button danger tip-end"

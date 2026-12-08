@@ -2,15 +2,23 @@
 
 use super::{
     Action, Change, EventRow, Target, account_status, confirm, data_table, event_rows,
-    message_fields, moment, refused_action,
+    message_fields, moment,
 };
 use crate::{
     Query,
+    clients::copy,
     email::{Mail, email_preview},
-    icons::Icon,
+    form::{Precision, time},
+    icons::{Icon, icon},
     layout::{
-        AvatarSize, Destination, Group, Pager, Who, alert_notice, avatar, page_head, pager,
+        AvatarSize, Destination, Group, Pager, Who, alert_notice, avatar, info, page_head, pager,
         private_address,
+    },
+    recovery::{Recovery, RecoveryStage},
+    settings::{
+        Audience, ConnectedAppRow, ConnectedAppsState, EmailRow, EmailsState, ProfilePages,
+        ProfileState, ProviderRow, SignInState, addresses, connected_apps, known_devices,
+        profile_settings, sign_in_methods,
     },
 };
 use serde::{Deserialize, Serialize};
@@ -20,7 +28,7 @@ use sourceorigin_common::{
 };
 use topcoat::{
     Result,
-    view::{View, component, view},
+    view::{Child, View, component, view},
 };
 
 /// The account search's query.
@@ -191,181 +199,300 @@ pub struct AccountPages<'a> {
     pub recover: &'a str,
     /// Undoing its recovery.
     pub undo_recovery: &'a str,
-    /// Its passkeys and social sign-in.
-    pub sign_in: &'a str,
-    /// Its profile picture.
-    pub profile: &'a str,
-    /// Its email addresses.
-    pub emails: &'a str,
-    /// The apps that keep access to it.
-    pub apps: &'a str,
-    /// Its security history, as its owner sees it.
-    pub history: &'a str,
-    /// Its inbox, as its owner sees it.
-    pub notifications: &'a str,
     /// Giving it a new handle.
     pub handle: &'a str,
     /// Giving it a new display name.
     pub display_name: &'a str,
 }
 
-/// One account's page: `detail`, with its profile picture at `picture`, the
-/// `pages` changing it, or why there are none, the page sending it a `message`,
-/// which every account has, its `sessions`, the browsers it knows, and its
-/// `recent` events, linking `all_events`.
+/// Where an account's page leads without changing anything, and where the rows
+/// of its sections open and post their changes.
+#[derive(Clone, Copy, Debug)]
+pub struct AccountLinks<'a> {
+    /// Sending it a message.
+    pub message: &'a str,
+    /// Its security history, as its owner sees it.
+    pub history: &'a str,
+    /// Its inbox, as its owner sees it.
+    pub notifications: &'a str,
+    /// All its events.
+    pub all_events: &'a str,
+    /// Its profile picture.
+    pub profile: &'a str,
+    /// Its passkeys and social sign-in.
+    pub sign_in: &'a str,
+    /// Its email addresses.
+    pub emails: &'a str,
+    /// The apps that keep access to it.
+    pub apps: &'a str,
+}
+
+/// One account, as its page shows it.
+#[derive(Clone, Copy, Debug)]
+pub struct AccountView<'a> {
+    /// The account.
+    pub detail: &'a UserDetail,
+    /// Where its profile picture is, while it shows one.
+    pub picture: Option<&'a str>,
+    /// Whether it stored a picture, which shows nowhere while it is not active.
+    pub stored: bool,
+    /// Its recovery, while one can still be undone.
+    pub recovery: Option<&'a Recovery>,
+    /// Its addresses, primary first.
+    pub emails: &'a [EmailRow<'a>],
+    /// The apps that keep access to it.
+    pub apps: &'a [ConnectedAppRow<'a>],
+    /// Its sessions.
+    pub sessions: &'a [SessionRow<'a>],
+    /// Its latest events.
+    pub recent: &'a [EventRow<'a>],
+}
+
+impl AccountView<'_> {
+    /// The account, as an avatar shows it.
+    fn who(&self) -> Who<'_> {
+        Who {
+            name: &self.detail.user.display_name,
+            handle: self.detail.user.handle.as_str(),
+            picture: self.picture,
+            administrator: self.detail.administrator,
+        }
+    }
+
+    /// What the passkey dialog calls the account: its handle, then its ID.
+    fn named(&self) -> String {
+        format!("{} ({})", self.detail.user.handle, self.detail.user.id)
+    }
+
+    /// Whether a recovery may start: the account is active, and none is in
+    /// probation. A link not yet used is replaced by a new one.
+    fn recoverable(&self) -> bool {
+        self.detail.user.status == AccountStatus::Active
+            && !self
+                .recovery
+                .is_some_and(|recovery| matches!(recovery.stage, RecoveryStage::Probation { .. }))
+    }
+}
+
+/// Which rows of an account's page are open, as the query of their section's
+/// address names them, and the reason typed into the change just refused,
+/// which that row's form shows again.
+#[derive(Clone, Debug, Default)]
+pub struct AccountRows {
+    /// The open dialog of its profile.
+    pub profile: ProfileState,
+    /// The open row of its passkeys and social sign-in.
+    pub sign_in: SignInState,
+    /// The open row of its addresses.
+    pub emails: EmailsState,
+    /// The open row of its connected apps.
+    pub apps: ConnectedAppsState,
+    /// The reason last typed.
+    pub reason: String,
+}
+
+/// One account's page: who it is, what may be done to it, its profile and its
+/// ways in, each changed from its own row, then its sessions, the browsers and
+/// apps it knows, and its latest events. The `pages` change it, or say why
+/// nothing does: an administrator's account shows the same, to read only. The
+/// `rows` say which row is open, and `refusal` why the change just posted was
+/// refused, if it was, which the profile's dialog says itself while it is open.
 #[component]
 pub async fn user_page<'a>(
     /// The account.
-    detail: &'a UserDetail,
-    /// Where its profile picture is, if it has one.
-    picture: Option<&'a str>,
+    account: AccountView<'a>,
+    /// Where the page leads, and where its sections post.
+    links: AccountLinks<'a>,
     /// The pages that change it, or why there are none.
     pages: Result<AccountPages<'a>, &'a str>,
-    /// Where a message is sent to it.
-    message: &'a str,
-    /// Its sessions.
-    sessions: &'a [SessionRow<'a>],
-    /// Its latest events.
-    recent: &'a [EventRow<'a>],
-    /// Where all its events are listed.
-    all_events: &'a str,
+    /// Which rows are open.
+    rows: &'a AccountRows,
+    #[into]
+    #[default]
+    /// Why the last attempt was refused, if it was.
+    refusal: Option<&'a str>,
 ) -> Result<impl View> {
-    let user = &detail.user;
-    let named = format!("{} ({})", user.handle, user.id);
-    let who = Who {
-        name: &user.display_name,
-        handle: user.handle.as_str(),
-        picture,
-        administrator: detail.administrator,
+    let detail = account.detail;
+    let named = account.named();
+    let audience = match pages {
+        Ok(_) => Audience::Administrator {
+            reason: rows.reason.as_str(),
+        },
+        Err(_) => Audience::Reader,
     };
+    let providers: Vec<_> = detail
+        .identities
+        .iter()
+        .map(|identity| ProviderRow {
+            provider: identity.provider,
+            identity: Some(identity),
+            enabled: true,
+        })
+        .collect();
+    let in_profile = rows.profile.open.is_some();
     Ok(view! {
-        page_head(
-            title: user.display_name.as_str(),
-            lead: format!("@{}", user.handle),
-            actions: view! {
-                avatar(who: who)
-                account_status(status: user.status)
-                if detail.administrator {
-                    <span class="badge admin"><span class="dot"></span>"Administrator"</span>
-                }
+        part(account_head(account: account))
+        alert_notice(message: refusal.filter(|_| !in_profile))
+        part(account_actions(account: account, pages: pages, message: links.message, named: named.as_str()))
+        columns(
+            first: view! {
+                part(
+                    profile_settings(
+                        page: links.profile,
+                        who: account.who(),
+                        stored: account.stored,
+                        changeable_at: None,
+                        state: &rows.profile,
+                        audience: audience,
+                        pages: pages.ok().map(|pages| ProfilePages { display_name: pages.display_name, handle: pages.handle }),
+                        alert: refusal.filter(|_| in_profile),
+                    )
+                )
+                part(
+                    addresses(
+                        page: links.emails,
+                        emails: account.emails,
+                        state: &rows.emails,
+                        audience: audience,
+                        sends: false,
+                    )
+                )
             },
+            sign_in_methods(
+                page: links.sign_in,
+                passkeys: &detail.passkeys,
+                providers: &providers,
+                state: &rows.sign_in,
+                audience: audience,
+                android: false,
+                recovery: account.recovery,
+            )
         )
-        <section class="card">
-            <div class="body">
-                <dl class="facts">
-                    <dt>"Account ID"</dt><dd><code>(user.id.to_string())</code></dd>
-                    <dt>"Created"</dt><dd>moment(at: user.created_at)</dd>
-                    if let Some(deletion) = &detail.deletion {
-                        <dt>"Purged after"</dt><dd>moment(at: deletion.purge_after)</dd>
-                        if let Some(failure) = &deletion.failure {
-                            <dt>"Failed purges"</dt><dd>(failure.attempts.to_string())</dd>
-                            <dt>"Next attempt"</dt><dd>moment(at: failure.next_attempt_at)</dd>
-                            <dt>"Last error"</dt><dd><code>(failure.last_error.as_str())</code></dd>
-                        }
-                    }
-                </dl>
-                account_actions(user: user, pages: pages, message: message, named: named.as_str())
-            </div>
-        </section>
-        <div class="two">
-            credentials(detail: detail)
-        </div>
-        session_list(sessions: sessions, pages: pages, account: named.as_str(), handle: user.handle.as_str())
-        crate::settings::known_devices(known: &detail.known_devices)
-        <section class="card">
-            <header><h2>"Consents " <span class="count">(detail.consents.len().to_string())</span></h2></header>
-            if detail.consents.is_empty() {
-                <p class="empty">"No remembered consent."</p>
-            } else {
-                <ul class="list">
-                    for consent in &detail.consents {
-                        <li>
-                            <div class="text">
-                                <strong>(consent.client_id.as_str())</strong>
-                                <small>(consent.scopes.join(" "))</small>
-                            </div>
-                        </li>
-                    }
-                </ul>
-            }
-        </section>
-        <section class="card">
-            <header>
-                <h2>"Recent events"</h2>
-                <a href=(all_events)>"All events"</a>
-            </header>
-            event_rows(rows: recent)
-        </section>
+        part(session_list(sessions: account.sessions, revoke: pages.ok().map(|pages| pages.revoke_sessions), account: named.as_str(), handle: detail.user.handle.as_str()))
+        columns(
+            first: view! { known_devices(known: &detail.known_devices) },
+            connected_apps(page: links.apps, rows: account.apps, state: &rows.apps, audience: audience)
+        )
+        part(
+            <section class="card">
+                <header>
+                    <h2>"Recent events"</h2>
+                    <span class="row">
+                        <a href=(links.history)>"Security history"</a>
+                        <a href=(links.notifications)>"Notifications"</a>
+                        <a href=(links.all_events)>"All events"</a>
+                    </span>
+                </header>
+                event_rows(rows: account.recent)
+            </section>
+        )
     })
 }
 
-/// An account's `sessions`, each with the change ending it, and the one ending
-/// them all, or why the `pages` offer none. The passkey dialog names the
-/// `account` when ending them all, and each session by the account's `handle`.
+/// A part of [`user_page`], as `child`: the page holds each part as a child,
+/// which keeps its future small.
 #[component]
-async fn session_list<'a>(
-    /// The account's sessions.
-    sessions: &'a [SessionRow<'a>],
-    /// The pages that end them, or why there are none.
-    pages: Result<AccountPages<'a>, &'a str>,
-    /// The account's handle and ID, for the passkey dialog.
-    account: &'a str,
-    /// The account's handle, for the passkey dialog.
-    handle: &'a str,
+async fn part(
+    /// The part.
+    child: Child<'_>,
 ) -> Result<impl View> {
-    Ok(view! {
-    <section class="card">
-        <header>
-            <h2>"Sessions " <span class="count">(sessions.len().to_string())</span></h2>
-            if !sessions.is_empty() {
-                match pages {
-                    Ok(pages) => {
-                        confirm(action: pages.revoke_sessions, change: Change::RevokeSessions, target: account)
-                    },
-                    Err(reason) => {
-                        refused_action(label: "Revoke all", reason: reason)
-                    },
-                }
-            }
-        </header>
-        data_table(
-            headings: &["signed in", "methods", "last seen", "expires", ""],
-            empty: "No active session.",
-            filled: !sessions.is_empty(),
-            for row in sessions {
-                <tr>
-                    <td>moment(at: row.session.authenticated_at)</td>
-                    <td>
-                        (row.methods())
-                        if let Some(client) = &row.session.client_id {
-                            <br><small>"device of " <code>(client.as_str())</code></small>
-                        }
-                        if let Some(dashboard) = row.session.dashboard.first() {
-                            <br><small>"dashboard, used " moment(at: dashboard.last_used_at)</small>
-                        }
-                    </td>
-                    <td>moment(at: row.session.last_seen_at)</td>
-                    <td>moment(at: row.session.expires_at)</td>
-                    <td class="right">
-                        if let Some(revoke) = &row.revoke {
-                            let session = format!("{handle}, session ({})", row.session.id);
-                            confirm(action: revoke, change: Change::RevokeSession, target: session.as_str())
-                        }
-                    </td>
-                </tr>
-            }
-        )
-    </section>
-        })
+    Ok(view! { (child) })
 }
 
-/// What may be done to `user`, by its `pages`, or why nothing may, and sending
-/// it a `message`, which even an administrator's account takes: it changes
-/// nothing. The passkey dialog names the account as `named`.
+/// Two columns of cards, side by side on a wide window: those of `first`, then
+/// those of `child`. Each column holds its cards as a child, which keeps the
+/// page's future small.
+#[component]
+async fn columns(
+    /// The first column's cards.
+    #[into]
+    first: Child<'_>,
+    /// The second column's cards.
+    child: Child<'_>,
+) -> Result<impl View> {
+    Ok(view! {
+        <div class="two">
+            <div class="stack">(first)</div>
+            <div class="stack">(child)</div>
+        </div>
+    })
+}
+
+/// The opening of [`user_page`]: the account's name with its states as
+/// badges, then its handle, its ID, which a button copies, and when it was
+/// created. A purge that keeps failing says so below.
+#[component]
+async fn account_head<'a>(
+    /// The account.
+    account: AccountView<'a>,
+) -> Result<impl View> {
+    let detail = account.detail;
+    let user = &detail.user;
+    let unused = match account.recovery.map(|recovery| recovery.stage) {
+        Some(RecoveryStage::Open { expires_at }) => format!(
+            "Its link was not used yet. It works until {}.",
+            Precision::Minute.write(expires_at)
+        ),
+        Some(RecoveryStage::Probation { .. }) | None => String::new(),
+    };
+    Ok(view! {
+        <div class="page-head account">
+            <div>
+                <h1>
+                    (user.display_name.as_str())
+                    " " account_status(status: user.status)
+                    if detail.administrator {
+                        " " <span class="badge admin"><span class="dot"></span>"Administrator"</span>
+                    }
+                    match account.recovery.map(|recovery| recovery.stage) {
+                        Some(RecoveryStage::Open { .. }) => {
+                            " " <span class="badge warning">"Recovery link sent"</span>
+                            info(text: unused.as_str())
+                        },
+                        Some(RecoveryStage::Probation { settles_at, .. }) => {
+                            " " <span class="badge warning">"In recovery until " time(at: settles_at, precision: Precision::Day)</span>
+                            info(text: "Its link added a passkey, which signs in but confirms no change until then. Until then, the recovery can be undone.")
+                        },
+                        None => {},
+                    }
+                    if let Some(deletion) = &detail.deletion {
+                        " " <span class="badge warning">"Purged after " time(at: deletion.purge_after, precision: Precision::Day)</span>
+                    }
+                </h1>
+                <p class="lead">
+                    <span class="mono">(format!("@{}", user.handle))</span>
+                    <span class="row nowrap">
+                        <code id="account-id">(user.id.to_string())</code>
+                        copy(target: "account-id", label: "account ID")
+                    </span>
+                    <span>"Created " time(at: user.created_at, precision: Precision::Day)</span>
+                </p>
+            </div>
+        </div>
+        if let Some(failure) = detail.deletion.as_ref().and_then(|deletion| deletion.failure.as_ref()) {
+            <p class="notice warning">
+                icon(kind: Icon::Warning)
+                <span class="text">
+                    (format!("Its purge failed {} time{}. The next attempt is ", failure.attempts, if failure.attempts == 1 { "" } else { "s" }))
+                    moment(at: failure.next_attempt_at)
+                    ". Last error: "
+                    <code>(failure.last_error.as_str())</code>
+                </span>
+            </p>
+        }
+    })
+}
+
+/// What may be done to an account, in one row: sending it a message, which
+/// even an administrator's account takes, since it changes nothing; starting a
+/// recovery, or undoing the one in progress, while each applies; and, at the
+/// end, disabling, deleting, enabling or restoring it, by its status. Without
+/// `pages`, the row says why nothing changes the account. The passkey dialog
+/// names the account as `named`.
 #[component]
 async fn account_actions<'a>(
     /// The account.
-    user: &'a User,
+    account: AccountView<'a>,
     /// The pages that change it, or why there are none.
     pages: Result<AccountPages<'a>, &'a str>,
     /// Where a message is sent to it.
@@ -374,40 +501,94 @@ async fn account_actions<'a>(
     named: &'a str,
 ) -> Result<impl View> {
     let target = Some(named);
-    let opening = move |what: &str| format!("{what}: {named}");
     Ok(view! {
-        <div class="row actions">
+        <section class="card toolbar" aria-label="Actions">
+            <a class="button secondary small" href=(message)>icon(kind: Icon::Send) "Send a message"</a>
             match pages {
                 Ok(pages) => {
-                    match user.status {
-                        AccountStatus::Active => {
-                            confirm(action: pages.status, change: Change::Disable, target: target)
-                            confirm(action: pages.delete, change: Change::Delete, target: target)
-                        },
-                        AccountStatus::Disabled => {
-                            confirm(action: pages.status, change: Change::Enable, target: target)
-                        },
-                        AccountStatus::Deleting => {
-                            confirm(action: pages.status, change: Change::Restore, target: target)
-                        },
+                    if account.recoverable() || account.recovery.is_some() {
+                        <span class="divider"></span>
                     }
-                    <a data-confirm-first="" data-confirming=(Change::Recover.confirming(target)) class="button secondary small" href=(pages.recover)>"Recover"</a>
-                    <a data-confirm-first="" data-confirming=(Change::UndoRecovery.confirming(target)) class="button secondary small" href=(pages.undo_recovery)>"Undo recovery"</a>
-                    <a data-confirm-first="" data-confirming=(opening("Sign-in methods")) class="button secondary small" href=(pages.sign_in)>"Sign-in methods"</a>
-                    <a data-confirm-first="" data-confirming=(opening("Profile")) class="button secondary small" href=(pages.profile)>"Profile"</a>
-                    <a data-confirm-first="" data-confirming=(opening("Email addresses")) class="button secondary small" href=(pages.emails)>"Email addresses"</a>
-                    <a data-confirm-first="" data-confirming=(opening("Connected apps")) class="button secondary small" href=(pages.apps)>"Connected apps"</a>
-                    <a class="button secondary small" href=(pages.history)>"Security history"</a>
-                    <a class="button secondary small" href=(pages.notifications)>"Notifications"</a>
-                    <a data-confirm-first="" data-confirming=(Change::ChangeHandle.confirming(target)) class="button secondary small" href=(pages.handle)>"Change handle"</a>
-                    <a data-confirm-first="" data-confirming=(Change::ChangeDisplayName.confirming(target)) class="button secondary small" href=(pages.display_name)>"Change display name"</a>
+                    if account.recoverable() {
+                        <a data-confirm-first="" data-confirming=(Change::Recover.confirming(target)) class="button secondary small" href=(pages.recover)>(Change::Recover.label())</a>
+                    }
+                    if account.recovery.is_some() {
+                        <a data-confirm-first="" data-confirming=(Change::UndoRecovery.confirming(target)) class="button secondary small" href=(pages.undo_recovery)>(Change::UndoRecovery.label())</a>
+                    }
+                    <span class="end">
+                        match account.detail.user.status {
+                            AccountStatus::Active => {
+                                confirm(action: pages.status, change: Change::Disable, target: target)
+                                confirm(action: pages.delete, change: Change::Delete, target: target)
+                            },
+                            AccountStatus::Disabled => {
+                                confirm(action: pages.status, change: Change::Enable, target: target)
+                            },
+                            AccountStatus::Deleting => {
+                                confirm(action: pages.status, change: Change::Restore, target: target)
+                            },
+                        }
+                    </span>
                 },
                 Err(reason) => {
-                    refused_action(label: "Change", reason: reason)
+                    <span class="end muted">icon(kind: Icon::Lock) (reason)</span>
                 },
             }
-            <a class="button secondary small" href=(message)>"Send a message"</a>
-        </div>
+        </section>
+    })
+}
+
+/// An account's `sessions`, each with the change ending it, and the one ending
+/// them all, `revoke`, unless nothing changes the account. The passkey dialog
+/// names the `account` when ending them all, and each session by the account's
+/// `handle`.
+#[component]
+async fn session_list<'a>(
+    /// The account's sessions.
+    sessions: &'a [SessionRow<'a>],
+    /// Ending them all, if the account can be changed.
+    revoke: Option<&'a Action>,
+    /// The account's ID, for the passkey dialog.
+    account: &'a str,
+    /// The account's handle, for the passkey dialog.
+    handle: &'a str,
+) -> Result<impl View> {
+    Ok(view! {
+        <section class="card">
+            <header>
+                <h2>"Sessions " <span class="count">(sessions.len().to_string())</span></h2>
+                if let Some(revoke) = revoke.filter(|_| !sessions.is_empty()) {
+                    confirm(action: revoke, change: Change::RevokeSessions, target: account)
+                }
+            </header>
+            data_table(
+                headings: &["signed in", "methods", "last seen", "expires", ""],
+                empty: "No active session.",
+                filled: !sessions.is_empty(),
+                for row in sessions {
+                    <tr>
+                        <td>moment(at: row.session.authenticated_at)</td>
+                        <td>
+                            (row.methods())
+                            if let Some(client) = &row.session.client_id {
+                                <br><small>"device of " <code>(client.as_str())</code></small>
+                            }
+                            if let Some(dashboard) = row.session.dashboard.first() {
+                                <br><small>"dashboard, used " moment(at: dashboard.last_used_at)</small>
+                            }
+                        </td>
+                        <td>moment(at: row.session.last_seen_at)</td>
+                        <td>moment(at: row.session.expires_at)</td>
+                        <td class="right">
+                            if let Some(revoke) = &row.revoke {
+                                let session = format!("{handle}, session ({})", row.session.id);
+                                confirm(action: revoke, change: Change::RevokeSession, target: session.as_str())
+                            }
+                        </td>
+                    </tr>
+                }
+            )
+        </section>
     })
 }
 
@@ -494,67 +675,6 @@ pub async fn message_page<'a>(
                     },
                 }
             </form>
-        </section>
-    })
-}
-
-/// An account's emails, passkeys and linked identities. Passkeys show by ID and
-/// when each was added, never by name: a recovery's passkey was named by whoever
-/// used its link.
-#[component]
-async fn credentials<'a>(
-    /// The account.
-    detail: &'a UserDetail,
-) -> Result<impl View> {
-    Ok(view! {
-        <section class="card">
-            <header><h2>"Emails " <span class="count">(detail.emails.len().to_string())</span></h2></header>
-            if detail.emails.is_empty() {
-                <p class="empty">"No email address."</p>
-            } else {
-                <ul class="list">
-                    for email in &detail.emails {
-                        <li>
-                            <div class="text">
-                                private_address(address: email.address.as_str())
-                                <small>
-                                    match email.verified_at {
-                                        Some(at) => { "verified " moment(at: at) },
-                                        None => "unverified",
-                                    }
-                                </small>
-                            </div>
-                            if email.primary { <span class="badge">"Primary"</span> }
-                        </li>
-                    }
-                </ul>
-            }
-        </section>
-        <section class="card">
-            <header><h2>"Sign-in methods"</h2></header>
-            <ul class="list">
-                for passkey in &detail.passkeys {
-                    <li>
-                        <div class="text">
-                            <strong>"Passkey"</strong>
-                            <small><code>(passkey.id.to_string())</code> " · added " moment(at: passkey.created_at)</small>
-                        </div>
-                    </li>
-                }
-                for identity in &detail.identities {
-                    <li>
-                        <div class="text">
-                            <strong>(identity.provider.to_string())</strong>
-                            if let Some(email) = &identity.linked_email {
-                                <small>private_address(address: email.as_str())</small>
-                            }
-                        </div>
-                    </li>
-                }
-            </ul>
-            if detail.passkeys.is_empty() && detail.identities.is_empty() {
-                <p class="empty">"No passkey and no linked identity."</p>
-            }
         </section>
     })
 }

@@ -254,7 +254,7 @@ async fn handles_are_reserved_given_released_and_unreserved() {
     let allowed = [give.as_slice(), &[("allow_reserved", "on")]].concat();
     assert_eq!(
         redirect(&post(&rename, &allowed).await),
-        format!("/users/{user}/profile")
+        format!("/users/{user}")
     );
     let page = html(harness.visit(&dashboard, "/handles").await).await;
     assert!(page.contains(&rename), "the holder is listed: {page}");
@@ -263,7 +263,7 @@ async fn handles_are_reserved_given_released_and_unreserved() {
     let renamed = [("handle", back.as_str()), ("reason", "Moved on")];
     assert_eq!(
         redirect(&post(&rename, &renamed).await),
-        format!("/users/{user}/profile")
+        format!("/users/{user}")
     );
     let release = format!("/handles/release?handle={kept}");
     let page = html(harness.visit(&dashboard, "/handles").await).await;
@@ -285,7 +285,7 @@ async fn handles_are_reserved_given_released_and_unreserved() {
 /// A change posted without a reason is refused on its page, which asks for one,
 /// whatever else its form takes and however the page decodes it: reserving and
 /// unreserving a handle, changing an account's handle and display name, and the
-/// settings tabs, which read their form from the body themselves. None fails to
+/// account page's sections, which read their form from the body themselves. None fails to
 /// decode, and none changes anything.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]

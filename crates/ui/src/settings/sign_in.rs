@@ -161,7 +161,9 @@ async fn passkey_list<'a>(
                 <h2 id=(Part::Passkeys.id())>
                     "Passkeys " <span class="count">(count.to_string())</span>
                 </h2>
-                info(text: "Saved with your device or password manager. Keep a second one so you can always get back in.")
+                if audience.owns() {
+                    info(text: "Saved with your device or password manager. Keep a second one so you can always get back in.")
+                }
                 if audience.owns() {
                     dialog_button(id: ADD_DIALOG, kind: Icon::Plus, name: "Add a passkey", class: "tip-end")
                 }
@@ -174,7 +176,7 @@ async fn passkey_list<'a>(
                         passkey: passkey,
                         recovered: recovered,
                         kept: if count == 1 {
-                            Some("Your last passkey can’t be removed")
+                            Some(if audience.owns() { "Your last passkey can’t be removed" } else { "The account’s last passkey can’t be removed" })
                         } else if recovery.is_some_and(|recovery| recovery.keeps(passkey.id)) {
                             Some("It can’t be removed during the recovery")
                         } else {
@@ -220,9 +222,11 @@ async fn passkey_list<'a>(
 /// icons renaming and removing it, or the open rename or removal row, which
 /// takes the focus. The passkey a recovery added, which whoever used its link may
 /// have named, is `recovered`: it goes by [`RecoveryPasskey`]'s phrase, with a
-/// mark, the minute it was added and its ID, and it is never renamed here. A
+/// mark, the minute it was added and its ID, and it is never renamed here.
+/// Whoever is not the owner is shown every passkey's ID, which the terminal's
+/// commands take. A
 /// passkey that is `kept` says why in its removal icon's tip, and never opens its
-/// removal row, even from a hand-made link.
+/// removal row, even from a hand-made link. A reader gets neither icon nor row.
 #[component]
 async fn passkey_row<'a>(
     /// Where the page is, which its changes post to.
@@ -247,7 +251,7 @@ async fn passkey_row<'a>(
         (name, format!("Remove “{name}”?"), Precision::Day)
     };
     Ok(view! {
-        if state.renaming == Some(id) && !recovered {
+        if state.renaming == Some(id) && !recovered && audience.changes() {
             <li class="open">
                 change_form(
                     action: page,
@@ -267,10 +271,12 @@ async fn passkey_row<'a>(
                     </label>
                 )
             </li>
-        } else if state.removing == Some(id) && kept.is_none() {
+        } else if state.removing == Some(id) && kept.is_none() && audience.changes() {
             <li class="open">
                 <strong tabindex="-1" autofocus="">(removal)</strong>
-                <p class="help">"You won’t be able to use this passkey to sign in again."</p>
+                <p class="help">
+                    (if audience.owns() { "You won’t be able to use this passkey to sign in again." } else { "The owner won’t be able to use this passkey to sign in again." })
+                </p>
                 change_form(
                     action: page,
                     change: SignInChange::Remove { id },
@@ -291,12 +297,12 @@ async fn passkey_row<'a>(
                     <small>
                         "added "
                         time(at: passkey.created_at, precision: precision)
-                        if recovered {
+                        if recovered || !audience.owns() {
                             (format!(" · ID {id}"))
                         }
                     </small>
                 </div>
-                if !recovered {
+                if !recovered && audience.changes() {
                     open(
                         page: page,
                         opens: SignInState { renaming: Some(id), ..SignInState::default() },
@@ -305,16 +311,18 @@ async fn passkey_row<'a>(
                         aria_label: format!("Rename {name}"),
                     )
                 }
-                open(
-                    page: page,
-                    opens: SignInState { removing: Some(id), ..SignInState::default() },
-                    label: "Remove",
-                    glyph: Icon::Trash,
-                    tip: kept,
-                    aria_label: format!("Remove {name}"),
-                    disabled: kept.is_some(),
-                    danger: true,
-                )
+                if audience.changes() {
+                    open(
+                        page: page,
+                        opens: SignInState { removing: Some(id), ..SignInState::default() },
+                        label: "Remove",
+                        glyph: Icon::Trash,
+                        tip: kept,
+                        aria_label: format!("Remove {name}"),
+                        disabled: kept.is_some(),
+                        danger: true,
+                    )
+                }
             </li>
         }
     })
@@ -364,7 +372,9 @@ async fn social<'a>(
                     "Social sign-in"
                     <span class="count">(format!("{linked} / {}", providers.len()))</span>
                 </h2>
-                info(text: "A linked provider signs you in. Only a passkey changes these settings.")
+                if audience.owns() {
+                    info(text: "A linked provider signs you in. Only a passkey changes these settings.")
+                }
             </header>
             <ul class="list">
                 for row in providers {
@@ -385,8 +395,8 @@ async fn social<'a>(
     })
 }
 
-/// One provider of [`social`]: whether it is linked, and linking or unlinking it.
-/// The open unlinking row takes the focus.
+/// One provider of [`social`]: whether it is linked, and linking or unlinking it,
+/// unless a reader looks. The open unlinking row takes the focus.
 #[component]
 async fn provider_row<'a>(
     /// Where the page is, which its changes post to.
@@ -401,9 +411,11 @@ async fn provider_row<'a>(
     let provider = row.provider;
     let name = provider.name();
     Ok(view! {
-        if row.identity.is_some() && unlinking {
+        if row.identity.is_some() && unlinking && audience.changes() {
             <li class="open">
-                <p tabindex="-1" autofocus="">(format!("Remove {name} sign-in? Your passkeys will still work."))</p>
+                <p tabindex="-1" autofocus="">
+                    (format!("Remove {name} sign-in? {} passkeys will still work.", if audience.owns() { "Your" } else { "The account’s" }))
+                </p>
                 change_form(
                     action: page,
                     change: SignInChange::Unlink { provider },
@@ -421,7 +433,9 @@ async fn provider_row<'a>(
                     <strong>(name)</strong>
                     <small>
                         (match row.identity {
-                            Some(identity) => identity.linked_email.as_deref().unwrap_or("linked to your account"),
+                            Some(identity) => identity.linked_email.as_deref().unwrap_or(
+                                if audience.owns() { "linked to your account" } else { "linked" },
+                            ),
                             None => "not linked",
                         })
                         if !row.enabled {
@@ -429,7 +443,7 @@ async fn provider_row<'a>(
                         }
                     </small>
                 </div>
-                if row.identity.is_some() {
+                if row.identity.is_some() && audience.changes() {
                     open(
                         page: page,
                         opens: SignInState { unlinking: Some(provider), ..SignInState::default() },
@@ -437,7 +451,7 @@ async fn provider_row<'a>(
                         aria_label: format!("Unlink {name}"),
                         danger: true,
                     )
-                } else if row.enabled && audience.owns() {
+                } else if row.identity.is_none() && row.enabled && audience.owns() {
                     change_form(
                         action: page,
                         change: SignInChange::Link { provider },
