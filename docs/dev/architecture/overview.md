@@ -79,8 +79,8 @@ and `admin`, the admin dashboard, whose views are in `crates/ui/src/admin`.
 `src/admin` is not a page module: it holds `AdminService` and the operator rules
 that the dashboard and the CLI share. Services never depend on
 `sourceorigin-ui`: the pages convert between ui's types and the services'. The
-exceptions are the code that redirects to a page or renders one, which the
-[crates' conventions](../rust-conventions.md#crates) list.
+exceptions are the code that redirects to a page or renders one, which
+[crates](crates.md#who-names-uis-types) lists.
 [Rust conventions](../rust-conventions.md) explains how applications, routes and
 services fit together.
 
@@ -100,8 +100,8 @@ Apache License 2.0. Every other crate is under the PolyForm Noncommercial Licens
 and sets `publish = false`, so none of them can become a dependency of a published
 crate; see [releasing](../releasing.md#what-gets-published).
 
-[Rust conventions](../rust-conventions.md#crates) describes each crate in full.
-Shared types go in `sourceorigin-common`. Add a crate only for an independently
+[Crates](crates.md) describes each crate in full, with its features and what
+it depends on. Shared types go in `sourceorigin-common`. Add a crate only for an independently
 auditable primitive, or, as `sourceorigin-ui`, to compile slow view code beside the
 database crate instead of after it.
 

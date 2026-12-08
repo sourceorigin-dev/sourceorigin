@@ -66,6 +66,7 @@
 # Architecture
 
 - [Overview](dev/architecture/overview.md)
+- [Crates](dev/architecture/crates.md)
 - [Request lifecycle](dev/architecture/request-lifecycle.md)
 - [Sessions](dev/architecture/sessions.md)
 - [Authorization flow](dev/architecture/oidc.md)

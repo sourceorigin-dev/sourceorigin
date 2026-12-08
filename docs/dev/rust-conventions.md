@@ -4,108 +4,15 @@ Keep implementations simple. Follow neighbouring modules and share repeated logi
 
 ## Crates
 
-- `sourceorigin-common` (`crates/common`): the one home for shared types, depending on
-  no other workspace crate. With no features it holds what the SDKs read: the IDs
-  tokens carry (`UserId`, `SessionId`, `TokenId`, `DeliveryId`, `ClientId`),
-  error-chain formatting, hex decoding (`hex`), and under `protocol` the wire types shared with the
-  SDKs: token claims, metadata, JWK sets, OAuth/OIDC vocabulary and errors, bearer
-  challenges, step-up requirements, SDK error codes and the constants both SDKs
-  apply, the same-origin rule for browser requests and the `return_to` rule for
-  paths a sign-in goes back to. The `server` feature adds what auth and
-  sourceorigin.dev share beyond them: the other IDs, handles, account status,
-  authentication methods, providers, `Personal<T>`, the rule every name a person
-  chooses follows (`is_valid_name` and `MAX_NAME_CHARS`), `str_enum!` and
-  `open_str_enum!`, the client registration types (`clients`), the public IP
-  ranges, the only ones auth delivers to (`net`), and under `protocol` auth's views
-  of an account (`api`) and the security, isolation and `Cache-Control`
-  headers every response of auth and sourceorigin.dev carries (`headers`,
-  `isolation`). The rest are features, `admin`, `events` and `similarity`
-  enabling `server`: `admin` (the views of administration, which the admin dashboard
-  shows, the CLI prints as JSON and the database crate decodes into),
-  `client-spans` (`SendTraced`, client spans around `reqwest` requests, for auth
-  and the SDK, and the hybrid post-quantum key exchange first over TLS 1.3 on
-  every rustls client on the default provider), `config` (environment variables, validated origins, secret
-  references), `email` (address normalization), `events` (domain events, the
-  notifications they give owners and the alerts administrators see),
-  `similarity` (look-alike detection for handles and client names) and `sqlx`
-  (column decoding, enabled only by the database crate).
-- `sourceorigin-crypto` (`crates/crypto`): with no features, what the SDK uses:
-  random secrets, digests, HMAC, constant-time comparison, PKCE challenges, RS256
-  verification and AES-256-GCM sealing. The `server` feature adds what only auth
-  uses: the check of a PKCE verifier, client secrets, RS256 signing, key sets, the key-encryption key that seals keys at rest,
-  Ed25519 signed notes, for audit checkpoints, and SCRAM-SHA-256 verifiers of
-  database passwords.
-- `sourceorigin-auth` (`crates/auth-sdk`): the public Rust SDK, following
-  [sdk.md](architecture/sdk.md): token validation, typed scopes, login and the JWKS cache auth
-  also uses for Google; its `axum` feature adds extractors, a bearer layer and
-  login routes over an application's own session backend. Among the workspace
-  crates it depends only on `sourceorigin-common`, with `client-spans` alone, and
-  `sourceorigin-crypto`, with no features, since it is published.
-- `sourceorigin-repository` (`crates/database`): the only SQLx consumer; PostgreSQL
-  connections, migrations, typed repositories, transactions and storage
-  vocabulary.
-- `sourceorigin-telemetry` (`crates/telemetry`): logs and traces, following
-  [telemetry.md](architecture/telemetry.md), and analytics signals, following
-  [analytics.md](architecture/analytics.md).
-- `sourceorigin-ui` (`crates/ui`): the Topcoat components and layouts of auth's
-  server-rendered pages and of its emails' HTML and plain-text bodies, the
-  strings they show, titles and notices included, and
-  the changes and queries their forms and links send. They render plain data,
-  `sourceorigin-common` IDs, vocabularies and events, or plain rows such as `EmailRow`
-  or `ClientRow` that the pages map the service's views into, and take URLs as
-  props; they know nothing of the domain, the database or HTTP. Dependencies
-  point one way: ui uses `sourceorigin-common`'s types, and auth's services never
-  name ui's. A service's inputs, rules, views, outcomes and errors are its own
-  types or common's, and the pages in `src/web` convert between them and ui's,
-  such as a rotation form's `Grace` into the service's `GracePeriod`. Outside
-  `src/web`, only what answers a browser or renders an email names ui: a
-  redirect to a page writes that page's query, as federation's callback and the
-  OIDC flows write `LoginQuery`; the security layer renders its error page and keeps the preference and notice cookies,
-  `assets` serves ui's files, the email deliverer renders each email's bodies,
-  and the configuration finds sourceorigin.dev's policies at the
-  `Policies::PATHS` that site serves them at. `layout` holds
-  the document and the two frames: the shell of a signed-in page, a sidebar of
-  `NavItem`s beside the page and a status bar below it, which the account's
-  pages (`account`) and the admin dashboard (`dashboard_frame`) both fill, and
-  `auth_shell`, the narrow column of the pages a signed-out browser sees. The
-  theme and the sidebar's width are `Preferences` the page's forms post as a
-  `PreferenceChange` and cookies keep, read on the root element by the
-  stylesheet, so they work without scripts; on phones, a checkbox the stylesheet
-  reads opens the sidebar as a drawer. `form` holds what every form shares,
-  including the `Checkbox` and `Lines` types for values a form sends as text;
-  `clients` the client views the console shares with the dashboard, and the
-  names of the steps of signing in to one; `settings`,
-  `developers` and `admin` each area's pages, an overview first, with the forms
-  they render, such as the dashboard's `DraftAnnouncement`; `charts` the
-  charts it draws as SVG, each with a table of its numbers, and `Charted`, what
-  a page of them shows: the dashboard's Analytics and trace pages and each
-  app's Insights; `icons` the
-  inline glyphs; `asset` the files pages link, embedded in the executable: the
-  stylesheet, `STYLESHEET`, under a path naming its content, and the `FONTS` it
-  links, under paths naming their version, which the admin dashboard serves
-  with its own, and the document sourceorigin.dev's pages share. It depends only on
-  `sourceorigin-common` (with `admin`, `events` and `server`), `chrono`, `serde`, `serde_json`,
-  `serde_urlencoded`, `url` and Topcoat's `view`, so it compiles beside the
-  database crate.
+[Crates](architecture/crates.md) describes what each crate holds.
 
 Application code uses `Secret`, `Digest`, `Pkce`, `Rs256Key`, `SigningKeySet`,
 `KeyEncryptionKey`, `NoteKey` and `ScramVerifier` instead of calling
-`aws-lc-rs` directly. Environment reads go through `Variable`.
-Keep cryptographic implementations in the crypto crate so they can be audited
-together. It is Apache-2.0, like the SDK, so the SDK uses it too, for its
-randomness, hashes, token signature checks and cookie sealing.
-
-The workspace has one cryptographic library, `aws-lc-rs`: the crypto crate
-builds on it, and it is rustls's provider for every TLS client (reqwest, SQLx
-and lettre). Over TLS 1.3, those clients offer the hybrid post-quantum key
-exchange `X25519MLKEM768` first: `sourceorigin-common`'s `client-spans` feature turns on
-rustls's `prefer-post-quantum`, which a test of that crate checks. Don't add
-another library, such as `ring`, `openssl`, `sha2` or `rand`.
-OpenSSL is in the tree only because webauthn-rs needs it, and auth-service names
-it only to build it vendored. `deny.toml` bans these crates and lists the only
-dependencies that may bring `sha2`, `rand`, `openssl` and `aws-lc-rs`, and the only
-crates that may use `sqlx`; `just audit` fails on any other path to them, and on
-`ring` entirely.
+`aws-lc-rs` directly. Environment reads go through `Variable`. Don't add another
+cryptographic library, such as `ring`, `openssl`, `sha2` or `rand`. `deny.toml`
+bans these crates and lists the only dependencies that may bring `sha2`, `rand`,
+`openssl` and `aws-lc-rs`, and the only crates that may use `sqlx`; `just audit`
+fails on any other path to them, and on `ring` entirely.
 
 Hold a secret in a type that zeroizes it when dropped: the crypto crate's
 `Secret` and `ClientSecret`, `SecretBytes` for configured secrets, `secrecy`'s
