@@ -9,7 +9,7 @@ use crate::{
 use sourceorigin_common::admin::{Announcement, Paging};
 use topcoat::{
     Result,
-    view::{Child, View, class, component, view},
+    view::{Child, View, component, view},
 };
 
 /// Something a navigation links, by its label.
@@ -255,8 +255,8 @@ pub(crate) async fn dialog<'a>(
 
 /// A button drawn as `kind` alone, opening the [`dialog`] `id`: `name` is its
 /// tip, and what assistive technology calls it. Its `class` places the tip, as
-/// `tip-start` or `tip-end`, at a card's edge. While `blocked` says why the
-/// dialog can't open, the button is disabled, and that is its tip.
+/// `tip-start` or `tip-end`, at a card's edge. A change `refused` draws it as a
+/// [`refused_button`] does, saying why, and opens nothing.
 #[component]
 pub(crate) async fn dialog_button<'a>(
     /// The dialog's element ID.
@@ -268,21 +268,19 @@ pub(crate) async fn dialog_button<'a>(
     /// Where its tip sits, if not centred above it.
     #[default]
     class: &'a str,
-    /// Why it can't open the dialog now, if it can't.
+    /// Why the change is refused, if it is.
     #[default]
-    blocked: Option<&'a str>,
+    refused: Option<&'a str>,
 ) -> Result<impl View> {
+    let classes = format!("icon-button {class}");
     Ok(view! {
-        <button
-            type="button"
-            class=(class!("icon-button", class))
-            popovertarget=(blocked.is_none().then_some(id))
-            aria-label=(name)
-            data-tip=(blocked.unwrap_or(name))
-            disabled=(blocked.is_some())
-        >
-            icon(kind: kind)
-        </button>
+        if let Some(reason) = refused {
+            refused_button(name: name, reason: reason, class: classes.trim_end(), glyph: kind)
+        } else {
+            <button type="button" class=(classes.trim_end()) popovertarget=(id) aria-label=(name) data-tip=(name)>
+                icon(kind: kind)
+            </button>
+        }
     })
 }
 
@@ -299,6 +297,50 @@ pub(crate) async fn info<'a>(
             icon(kind: Icon::Info)
             <span class="visually-hidden">(text)</span>
         </span>
+    })
+}
+
+/// An abbreviation, `short`, whose tip spells it out as `long`. The pointer or
+/// the keyboard's focus shows the tip, and assistive technology reads `long`
+/// after `short`.
+#[component]
+pub(crate) async fn abbreviation<'a>(
+    /// The abbreviation.
+    short: &'a str,
+    /// What it stands for.
+    long: &'a str,
+) -> Result<impl View> {
+    Ok(view! {
+        <abbr tabindex="0" data-tip=(long)>
+            (short)
+            <span class="visually-hidden">(format!(": {long}"))</span>
+        </abbr>
+    })
+}
+
+/// A button for a change refused for `reason`, styled by `class`: `glyph`
+/// alone, named `name`, or `name` itself. It does nothing, but takes the focus,
+/// so its tip says why on hover or focus, as assistive technology does.
+#[component]
+pub(crate) async fn refused_button<'a>(
+    /// What the change is called.
+    name: &'a str,
+    /// Why it is refused.
+    reason: &'a str,
+    /// The button's classes.
+    class: &'a str,
+    #[into]
+    #[default]
+    /// The icon drawn in place of the name, if any.
+    glyph: Option<Icon>,
+) -> Result<impl View> {
+    Ok(view! {
+        <button type="button" class=(class) aria-label=(glyph.map(|_| name)) aria-disabled="true" aria-description=(reason) data-tip=(reason)>
+            match glyph {
+                Some(glyph) => icon(kind: glyph),
+                None => (name),
+            }
+        </button>
     })
 }
 

@@ -258,7 +258,7 @@ pub async fn profile_settings<'a>(
 }
 
 /// The pencil at the end of a profile row, named `name`: for the owner, a
-/// button opening the dialog `which`, disabled while `blocked` says why; for an
+/// button opening the dialog `which`, refused while `blocked` says why; for an
 /// administrator, a link to the dashboard's page making the `change`, which
 /// confirms first.
 #[component]
@@ -279,7 +279,7 @@ async fn edit_button<'a>(
                 icon(kind: Icon::Pencil)
             </a>
         } else {
-            dialog_button(id: which.id(), kind: Icon::Pencil, name: name, class: "tip-end", blocked: blocked)
+            dialog_button(id: which.id(), kind: Icon::Pencil, name: name, class: "tip-end", refused: blocked)
         }
     })
 }
