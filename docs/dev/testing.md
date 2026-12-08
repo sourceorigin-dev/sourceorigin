@@ -258,7 +258,7 @@ expressions included.
 | CI's quick checks, for only what changed since the merge base with `origin/main` | `just check-changed` |
 | Format, or check formatting | `just fmt` / `just fmt-check` |
 | Clippy, the standard's Dylint lints and ESLint with warnings denied, and `publint` and `attw` on the built TypeScript SDK | `just lint` (`just rust lint` / `just web lint`) |
-| The engineering standard's rules, from the `sourceorigin-standard` crate; `cargo xtask standard --fix` makes their mechanical fixes | `just standard` |
+| The engineering standard's rules, from the `sourceorigin-standard` crate, then SourceOrigin's own conventions (`tools/xtask/src/conventions`); `cargo xtask standard --fix` makes the standard's mechanical fixes | `just standard` |
 | Unused Rust dependencies (cargo-machete), and unused web files, exports and dependencies (knip) | `just unused` (`just rust unused` / `just web unused`) |
 | Type-check Rust, and TypeScript with the pages' scripts | `just check` (`just rust check` / `just web check`) |
 | Type-check each published crate with no features, then with each feature alone, as a dependent might enable it | `just rust features` (part of `just check`) |
