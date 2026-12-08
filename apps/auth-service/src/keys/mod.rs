@@ -408,8 +408,8 @@ impl KeyStore {
     }
 
     /// Logs, as an error, that the key set leaves out `key`, which cannot be
-    /// opened for `error`, with what to do about it. A reload passes it to
-    /// [`Self::key_set`].
+    /// opened for `error`, with what to do about it. Startup and each reload
+    /// pass it to [`Self::key_set`].
     fn left_out(key: &StoredSigningKey, error: &KeyError) {
         tracing::error!(
             error = %ErrorChain(error),
@@ -635,8 +635,8 @@ impl<'t, 'c> Change<'t, 'c> {
     }
 
     /// Succeeds if `error` refuses a promotion, which writes nothing, so rotation
-    /// still ends expired keys while the active key keeps signing; the reload
-    /// after every step logs the key (see [`KeyStore::left_out`]). Any other
+    /// still ends expired keys while the active key keeps signing; the key set
+    /// loaded after every step logs the key (see [`KeyStore::left_out`]). Any other
     /// error stays one.
     fn refused(error: KeyError) -> Result<(), KeyError> {
         match error {

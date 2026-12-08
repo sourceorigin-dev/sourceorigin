@@ -67,7 +67,7 @@ as it does.
 - Once `next` has been published for 24 hours, it is promoted: it signs, and the
   active key becomes `retiring`. Promotion first opens `next` and checks its
   public key, so a key that cannot sign is refused, and the active key keeps
-  signing. The reload after the step logs it.
+  signing. The key set loaded after the step logs it.
 - `retiring` keys become `retired`, and `retired` ones are deleted, once their
   window passed.
 
