@@ -509,7 +509,7 @@ async fn notifications_are_read_by_opening_them() {
         .post(
             &replicas,
             settings::NOTIFICATIONS,
-            &InboxChange::MarkUnread { id },
+            &InboxChange::MarkUnread { id, before: None },
         )
         .await;
     assert_eq!(redirect(&marked), settings::NOTIFICATIONS);
@@ -522,6 +522,70 @@ async fn notifications_are_read_by_opening_them() {
     let missing = settings::NOTIFICATION.replace("{id}", "not-an-id");
     let shown = browser.visit_from(&replicas.a, &missing, OWN_PAGE).await;
     assert_eq!(shown.status(), StatusCode::NOT_FOUND);
+}
+
+/// A row of the inbox marks its notification read without opening it, and
+/// unread again, and comes back to the page of the inbox the row is on, so
+/// marking an older notification does not jump to the newest.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn a_notification_is_marked_from_its_row() {
+    let replicas = Replicas::new().await;
+    let database = Replicas::database().await;
+    let browser = Browser::new_account(&database).await;
+    let context = EventContext {
+        actor: Actor::User {
+            user_id: browser.user_id,
+            session_id: Some(browser.session_id),
+        },
+        origin: RequestOrigin::default(),
+        reason: None,
+    };
+    let removed = DomainEvent::Email(EmailEvent::Removed {
+        email_id: EmailId::new(),
+    });
+    let mut tx = database.begin().await.expect("transaction");
+    tx.record(&context, Some(browser.user_id), removed)
+        .await
+        .expect("record");
+    tx.commit().await.expect("commit");
+    let unread = async || {
+        database
+            .notifications()
+            .unread(browser.user_id)
+            .await
+            .expect("unread")
+    };
+    let id = database
+        .notifications()
+        .list(browser.user_id, None, 1)
+        .await
+        .expect("inbox")[0]
+        .id;
+    let older = InboxState {
+        before: Some(id),
+        ..InboxState::default()
+    };
+    let here = older.on(settings::NOTIFICATIONS).expect("link");
+
+    let read = InboxChange::MarkRead {
+        id,
+        before: older.before,
+    };
+    let marked = browser
+        .post(&replicas, settings::NOTIFICATIONS, &read)
+        .await;
+    assert_eq!(redirect(&marked), here);
+    assert_eq!(unread().await, 0, "marked read unopened");
+    let again = InboxChange::MarkUnread {
+        id,
+        before: older.before,
+    };
+    let marked = browser
+        .post(&replicas, settings::NOTIFICATIONS, &again)
+        .await;
+    assert_eq!(redirect(&marked), here);
+    assert_eq!(unread().await, 1);
 }
 
 /// A recovery's notification offers its undo page from the moment support

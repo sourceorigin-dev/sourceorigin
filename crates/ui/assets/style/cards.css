@@ -65,12 +65,34 @@
   color: var(--fg);
   text-decoration: none;
 }
-/* Its card clips the last row's highlight to its rounded corners. */
-.card:has(> .inbox) {
-  overflow: hidden;
+/* The rows at the card's ends round their highlight to its corners; the card
+   clips nothing, so a row's tip shows above it. */
+.inbox > li:first-child {
+  border-top-left-radius: var(--radius);
+  border-top-right-radius: var(--radius);
+}
+.inbox > li:last-child {
+  border-bottom-left-radius: var(--radius);
+  border-bottom-right-radius: var(--radius);
+}
+.card > header + .inbox > li:first-child {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
 }
 .inbox > li:has(.text > a) {
   position: relative;
+}
+/* A row's own button stays above the link that covers the row. A pointer shows
+   it on the row it is over, and the keyboard on the row it is in; a touch
+   screen, which has neither, shows them all. */
+.inbox > li > form {
+  position: relative;
+  z-index: 1;
+}
+@media (hover: hover) {
+  .inbox > li:not(:hover, :focus-within) > form {
+    opacity: 0;
+  }
 }
 .inbox > li:has(.text > a):hover {
   background: var(--surface-2);

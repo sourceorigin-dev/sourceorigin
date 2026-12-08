@@ -2,6 +2,11 @@
 # Checked SQLx queries compile from crates/database/.sqlx, so a DATABASE_URL in
 # the shell never makes a build connect. `just db prepare` overrides it.
 SQLX_OFFLINE = "true"
+# A test thread's stack, in bytes, where Rust's own is 2 MiB: a page's view is
+# one deep future, which an unoptimized or coverage build spreads over more
+# stack than that. Forced, so a value in the shell cannot shrink it. The
+# server's threads keep theirs.
+RUST_MIN_STACK = { value = "8388608", force = true }
 
 # `cargo xtask <task>` runs the workspace's development tasks (tools/xtask).
 [alias]

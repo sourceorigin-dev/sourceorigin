@@ -1,5 +1,5 @@
-//! `/settings/notifications`: the inbox, marking every notification read or one
-//! unread, and turning a category's email on or off; `/settings/notifications/{id}`, one
+//! `/settings/notifications`: the inbox, marking every notification read, or one
+//! read or unread, and turning a category's email on or off; `/settings/notifications/{id}`, one
 //! notification, which opening marks read; `/unsubscribe`, which an
 //! announcement's email links to turn announcements' email off; and
 //! `/sign-out-everywhere`, which a security notification's email links to sign
@@ -61,19 +61,28 @@ impl AccountPage for Inbox {
         }
     }
 
-    /// Marking read or unread goes back to the inbox's newest page, which shows
-    /// the change; turning a category's email on or off reopens the email
-    /// preferences dialog, which shows it.
+    /// Marking one read or unread goes back to the inbox's page its row is on,
+    /// and marking every one read to the newest, which show the change; turning
+    /// a category's email on or off reopens the email preferences dialog, which
+    /// shows it.
     async fn apply(
         web: &WebApplication,
         _: &Cx,
         owner: Owner,
         change: InboxChange,
     ) -> Result<Applied<InboxState>, AccountError> {
-        match change {
-            InboxChange::ReadAll => web.account.read_all_notifications(&owner).await?,
-            InboxChange::MarkUnread { id } => {
+        let before = match change {
+            InboxChange::ReadAll => {
+                web.account.read_all_notifications(&owner).await?;
+                None
+            }
+            InboxChange::MarkRead { id, before } => {
+                web.account.mark_notification(&owner, id, true).await?;
+                before
+            }
+            InboxChange::MarkUnread { id, before } => {
                 web.account.mark_notification(&owner, id, false).await?;
+                before
             }
             InboxChange::Email { category, email } => {
                 let preference = NotificationPreference {
@@ -88,8 +97,11 @@ impl AccountPage for Inbox {
                     ..InboxState::default()
                 }));
             }
-        }
-        Ok(Applied::Opened(InboxState::default()))
+        };
+        Ok(Applied::Opened(InboxState {
+            before,
+            ..InboxState::default()
+        }))
     }
 
     async fn render(

@@ -90,6 +90,23 @@ change_form(
 )
 ```
 
+A button whose row or card already says what it acts on is its icon alone:
+give `label` the icon and its name, which is the button's tip and what
+assistive technology calls it. `icon_link` draws a link the same way.
+
+```rust
+change_form(
+    action: page,
+    change: CodesChange::Remove { id },
+    label: (Icon::Close, "Remove"),
+    class: "icon-button tip-end",
+)
+```
+
+`tip-end` keeps the tip of a button at the right edge of its card inside the
+page, and `tip-start` one at the left edge. When every row has the button,
+`aria_label` says which row it acts on.
+
 Every string the page shows is in `sourceorigin-ui`. A new settings tab also adds a
 `Tab` variant, with its label, in `crates/ui/src/settings/mod.rs`. Its
 `Searchable` implementation there gives the words the top bar's search finds it

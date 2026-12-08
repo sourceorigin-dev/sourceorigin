@@ -3,7 +3,7 @@
 
 use super::{Audience, HistoryRow, Holdings, Part, timeline::report_form};
 use crate::{
-    form::{Checkbox, Precision, Query, change_form, open, switch, time},
+    form::{Checkbox, Precision, Query, change_form, icon_link, open, switch, time},
     icons::{Icon, icon},
     layout::{announcement_text, dialog, page_head},
 };
@@ -28,10 +28,21 @@ use topcoat::{
 pub enum InboxChange {
     /// Marks every notification read.
     ReadAll,
-    /// Marks one notification unread, from its own page.
+    /// Marks one notification read, from its row, without opening it.
+    MarkRead {
+        /// The notification.
+        id: NotificationId,
+        /// The inbox's page its row is on, to come back to, if not the newest.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        before: Option<NotificationId>,
+    },
+    /// Marks one notification unread, from its row or its own page.
     MarkUnread {
         /// The notification.
         id: NotificationId,
+        /// The inbox's page its row is on, to come back to, if not the newest.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        before: Option<NotificationId>,
     },
     /// Turns a category's email on, or off.
     Email {
@@ -118,8 +129,8 @@ impl InboxPage<'_> {
 }
 
 /// The inbox: `rows`, newest first, each opening its own page, unread ones
-/// marked, with marking every one read; or, for an administrator, each one's
-/// text, read or not.
+/// marked, each with an icon marking it read or unread, and one marking every
+/// one read; or, for an administrator, each one's text, read or not.
 #[component]
 pub async fn inbox<'a>(
     /// The notifications, newest first.
@@ -150,30 +161,38 @@ pub async fn inbox<'a>(
         if owner {
             page_head(
                 title: "Notifications",
-                lead: "What SourceOrigin tells you. Opening one marks it read.".to_owned(),
-                actions: view! { email_button() },
+                mark: view! {
+                    if page.unread > 0 {
+                        " " <span class="badge">(format!("{} unread", page.unread))</span>
+                    }
+                },
+                actions: view! {
+                    if page.unread > 0 {
+                        change_form(
+                            action: page.page,
+                            change: InboxChange::ReadAll,
+                            label: (Icon::CheckAll, "Mark all as read"),
+                            class: "icon-button tip-end",
+                        )
+                    }
+                    email_button()
+                },
             )
         }
         <section class="card" aria-labelledby=(Part::Inbox.id())>
-            <header>
-                <h2 id=(Part::Inbox.id())>
-                    "Notifications"
-                    if page.unread > 0 {
-                        " " <span class="count">(format!("{} unread", page.unread))</span>
-                    }
-                </h2>
-                if owner && page.unread > 0 {
-                    change_form(
-                        action: page.page,
-                        change: InboxChange::ReadAll,
-                        label: "Mark all as read",
-                        class: "secondary small",
-                    )
-                }
-                if !owner {
+            if owner {
+                <h2 id=(Part::Inbox.id()) class="visually-hidden">"Inbox"</h2>
+            } else {
+                <header>
+                    <h2 id=(Part::Inbox.id())>
+                        "Notifications"
+                        if page.unread > 0 {
+                            " " <span class="count">(format!("{} unread", page.unread))</span>
+                        }
+                    </h2>
                     email_button()
-                }
-            </header>
+                </header>
+            }
             <ul class="list inbox">
                 for row in rows {
                     <li class=(if row.read { "read" } else { "unread" })>
@@ -190,6 +209,9 @@ pub async fn inbox<'a>(
                             }
                         </div>
                         time(at: row.created_at, precision: Precision::Minute)
+                        if owner {
+                            mark_button(row: *row, action: page.page, before: before)
+                        }
                     </li>
                 }
             </ul>
@@ -206,6 +228,37 @@ pub async fn inbox<'a>(
             }
         </div>
         email_preferences(page: page)
+    })
+}
+
+/// The icon marking `row` read, or unread once it is, posting to the inbox at
+/// `action` and coming back to the page that starts `before`. Its name says
+/// which notification, since every row has one.
+#[component]
+async fn mark_button<'a>(
+    /// The notification.
+    row: InboxRow<'a>,
+    /// The inbox, which the change posts to.
+    action: &'a str,
+    /// The inbox's page shown, if not the newest.
+    before: Option<NotificationId>,
+) -> Result<impl View> {
+    let id = row.id;
+    let (change, glyph, name) = if row.read {
+        let change = InboxChange::MarkUnread { id, before };
+        (change, Icon::Mail, "Mark as unread")
+    } else {
+        let change = InboxChange::MarkRead { id, before };
+        (change, Icon::MailOpen, "Mark as read")
+    };
+    Ok(view! {
+        change_form(
+            action: action,
+            change: change,
+            label: (glyph, name),
+            aria_label: format!("{name}: {}", row.subject),
+            class: "icon-button tip-end",
+        )
     })
 }
 
@@ -424,9 +477,10 @@ pub struct NotificationPage<'a> {
     pub shown: NotificationState,
 }
 
-/// One notification's page: what it says, its security history entry while the
-/// history keeps it, which the owner may report as not theirs where the history
-/// allows, what it offers to do, and marking it unread.
+/// One notification's page: a link back to the inbox, what it says, its security
+/// history entry while the history keeps it, which the owner may report as not
+/// theirs where the history allows, what it offers to do, and an icon marking it
+/// unread.
 #[component]
 pub async fn notification<'a>(
     /// The notification.
@@ -438,8 +492,19 @@ pub async fn notification<'a>(
     Ok(view! {
         <article class="card" aria-labelledby="notification-heading">
             <header>
-                <h2 id="notification-heading">(row.subject)</h2>
-                time(at: row.created_at, precision: Precision::Minute)
+                <div class="row nowrap grow">
+                    icon_link(href: page.inbox, kind: Icon::ArrowLeft, name: "Back to notifications", class: "tip-start")
+                    <h2 id="notification-heading">(row.subject)</h2>
+                </div>
+                <div class="row nowrap">
+                    time(at: row.created_at, precision: Precision::Minute)
+                    change_form(
+                        action: page.inbox,
+                        change: InboxChange::MarkUnread { id: row.id, before: None },
+                        label: (Icon::Mail, "Mark as unread"),
+                        class: "icon-button tip-end",
+                    )
+                </div>
             </header>
             <div class="body">
                 announcement_text(body: row.body)
@@ -482,14 +547,6 @@ pub async fn notification<'a>(
                     </li>
                 </ul>
             }
-            <div class="body">
-                change_form(
-                    action: page.inbox,
-                    change: InboxChange::MarkUnread { id: row.id },
-                    label: "Mark as unread",
-                    class: "secondary",
-                )
-            </div>
         </article>
     })
 }
