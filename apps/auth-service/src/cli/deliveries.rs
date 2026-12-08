@@ -2,7 +2,7 @@
 
 use super::{
     CliError, Console, Why,
-    output::{Cell, Style, report},
+    output::{Cell, Style, Time, report},
 };
 use clap::Subcommand;
 use sourceorigin_common::{DeliveryId, admin::DeliverySummary};
@@ -16,7 +16,8 @@ pub(super) enum DeliveriesCommand {
         /// Only deliveries with this status: pending, succeeded, failed or cancelled.
         #[arg(long)]
         status: Option<DeliveryStatus>,
-        /// Only deliveries on this channel.
+        /// Only deliveries on this channel: `backchannel_logout`, `email`,
+        /// `announcement` or `invitation`.
         #[arg(long)]
         channel: Option<String>,
         /// The most deliveries to list.
@@ -77,24 +78,24 @@ report!([DeliverySummary], self, out, {
     out.table(
         [
             "ID",
-            "CHANNEL",
+            "MESSAGE",
+            "TO",
             "STATUS",
             "ATTEMPTS",
-            "DUE OR FINISHED",
+            "WHEN",
             "LAST ERROR",
             "DESTINATION",
         ],
         "No deliveries.",
         self.iter().map(|delivery| {
+            let (what, at) = delivery.when();
             [
                 Cell::new(delivery.id),
-                Cell::new(&delivery.channel),
+                Cell::new(delivery.what()),
+                delivery.recipient().into(),
                 delivery.status.into(),
                 delivery.attempts.into(),
-                delivery
-                    .finished_at
-                    .unwrap_or(delivery.next_attempt_at)
-                    .into(),
+                Cell::new(format_args!("{what} {}", Time(at))),
                 delivery
                     .last_error
                     .as_deref()

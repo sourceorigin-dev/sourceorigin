@@ -14,6 +14,7 @@ use crate::{
 };
 use sourceorigin_common::{
     AnnouncementId, UserId,
+    admin::DeliveryChannel,
     events::{DomainEvent, MessagingEvent},
 };
 
@@ -37,7 +38,7 @@ pub struct AnnouncementEmail {
 }
 
 impl Channel for Announcement {
-    const NAME: &'static str = "announcement";
+    const NAME: &'static str = DeliveryChannel::Announcement.as_str();
     type Recipient = UserId;
     type Payload = AnnouncementId;
 

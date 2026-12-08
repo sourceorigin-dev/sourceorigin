@@ -352,6 +352,26 @@ thead td {
 .table-wrap td {
   white-space: nowrap;
 }
+/* A cell whose text wraps, cut to two lines: its title says the whole. */
+td.clip {
+  max-width: 15rem;
+}
+td.clip > small {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* A list's filters, beside its page's title: as small as its buttons. */
+.filters select {
+  width: auto;
+  min-height: 30px;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.84rem;
+}
 .details {
   font-size: 0.78rem;
   overflow-wrap: anywhere;

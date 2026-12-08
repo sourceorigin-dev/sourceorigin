@@ -11,7 +11,11 @@ use chrono::{DateTime, Utc};
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
 pub use sourceorigin_common::admin::{DeliveryStatus, DeliverySummary};
-use sourceorigin_common::{DeliveryId, EventId, UserId, events::DomainEvent};
+use sourceorigin_common::{
+    ClientId, DeliveryId, EventId, Handle, UserId,
+    admin::{DeliveryKind, NotificationKind},
+    events::DomainEvent,
+};
 use std::time::Duration;
 use uuid::Uuid;
 
@@ -393,7 +397,10 @@ impl DeliveryRepository<'_> {
     }
 
     /// Lists up to `limit` deliveries, newest first, optionally only those with
-    /// `status` or on `channel`.
+    /// `status` or on `channel`. Each says what it sends and to whom, from its
+    /// recipient and payload: the kind of an email and of the notification it
+    /// delivers, never the address one copies; the account, with its handle
+    /// while it has one; and the app a logout token tells, with its name.
     ///
     /// # Errors
     ///
@@ -410,13 +417,38 @@ impl DeliveryRepository<'_> {
             sqlx::query_as!(
                 DeliverySummary,
                 r#"SELECT
-                    id AS "id: DeliveryId", channel, destination,
-                    status AS "status: DeliveryStatus", attempts::bigint AS "attempts!: Unsigned",
-                    next_attempt_at, last_error, created_at, finished_at
-                FROM deliveries
-                WHERE ($1::text IS NULL OR status = $1)
-                AND ($2::text IS NULL OR channel = $2)
-                ORDER BY created_at DESC, id DESC
+                    d.id AS "id: DeliveryId", d.channel,
+                    CASE d.channel
+                        WHEN 'email' THEN COALESCE(d.payload ->> 'type', '')
+                        ELSE d.channel
+                    END AS "kind!: DeliveryKind",
+                    CASE d.channel
+                        WHEN 'email' THEN d.payload -> 'notification' ->> 'kind'
+                    END AS "notification: NotificationKind",
+                    account.user_id AS "user_id: UserId", h.handle AS "handle?: Handle",
+                    c.id AS "client_id?: ClientId",
+                    NULLIF(c.display_name, '') AS client_name,
+                    d.destination, d.status AS "status: DeliveryStatus",
+                    d.attempts::bigint AS "attempts!: Unsigned",
+                    d.next_attempt_at, d.last_error, d.created_at, d.finished_at
+                FROM deliveries d
+                CROSS JOIN LATERAL (
+                    SELECT CASE
+                        WHEN d.channel IN ('email', 'announcement') THEN d.recipient #>> '{}'
+                        WHEN d.channel = 'backchannel_logout' THEN d.recipient ->> 'sub'
+                    END AS id
+                ) stored
+                CROSS JOIN LATERAL (
+                    SELECT CASE
+                        WHEN pg_input_is_valid(stored.id, 'uuid') THEN stored.id::uuid
+                    END AS user_id
+                ) account
+                LEFT JOIN handles h ON h.user_id = account.user_id AND h.released_at IS NULL
+                LEFT JOIN oidc_clients c
+                    ON d.channel = 'backchannel_logout' AND c.id = d.recipient ->> 'client_id'
+                WHERE ($1::text IS NULL OR d.status = $1)
+                AND ($2::text IS NULL OR d.channel = $2)
+                ORDER BY d.created_at DESC, d.id DESC
                 LIMIT $3"#,
                 status.map(DeliveryStatus::as_str),
                 channel,

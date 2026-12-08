@@ -7,6 +7,7 @@ use crate::{DatabaseError, DatabaseTransaction, Notified};
 use serde::{Deserialize, Serialize};
 use sourceorigin_common::{
     ClientId, SessionId, UserId,
+    admin::DeliveryChannel,
     events::{DomainEvent, SessionEvent},
 };
 
@@ -27,7 +28,7 @@ pub struct LogoutRecipient {
 }
 
 impl Channel for BackchannelLogout {
-    const NAME: &'static str = "backchannel_logout";
+    const NAME: &'static str = DeliveryChannel::BackchannelLogout.as_str();
     type Recipient = LogoutRecipient;
     /// The token is signed afresh on every attempt, from the recipient alone.
     type Payload = ();

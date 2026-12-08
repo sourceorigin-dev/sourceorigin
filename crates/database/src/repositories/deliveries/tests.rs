@@ -567,3 +567,141 @@ async fn revoking_a_session_queues_a_logout_token_for_each_client_to_tell() {
         )]
     );
 }
+
+/// Queues a delivery of `C` in `tx`, to `recipient` with `payload`.
+async fn queue<C: Channel>(
+    tx: &mut DatabaseTransaction<'_>,
+    recipient: C::Recipient,
+    payload: C::Payload,
+) -> DeliveryId {
+    let delivery = NewDelivery::<C> {
+        destination: "where it goes".into(),
+        recipient,
+        payload,
+    };
+    tx.deliveries().insert(None, delivery).await.expect("queue")
+}
+
+/// Queues in `tx` an email as a newer release may: of a kind, and to a recipient,
+/// this release cannot read.
+async fn queue_newer(tx: &mut DatabaseTransaction<'_>) -> DeliveryId {
+    let id = DeliveryId::new();
+    sqlx::query!(
+        r#"INSERT INTO deliveries (id, channel, destination, recipient, payload, status)
+        VALUES ($1, 'email', 'a newer release''s', '{"account": 1}', '{"type": "later"}', 'pending')"#,
+        id.as_uuid(),
+    )
+    .execute(&mut *tx.inner)
+    .await
+    .expect("a newer release's delivery");
+    id
+}
+
+/// The list says what each channel's delivery sends and to whom, from its stored
+/// recipient and payload: an email's kind, and its notification's; the account,
+/// with its handle; and a logout token's app, with its name. A delivery a newer
+/// release queued, of a kind and to a recipient this one cannot read, is listed
+/// as another kind, to no one. The test's transaction rolls back, so no worker
+/// claims what it queues.
+#[tokio::test]
+#[ignore = "requires a disposable TEST_DATABASE_URL"]
+async fn the_list_says_what_each_channel_sends_and_to_whom() {
+    use sourceorigin_common::{
+        AnnouncementId, ClientId, EmailId, NotificationId, RecoveryId, SessionId, TokenId,
+        admin::{DeliveryKind, NotificationKind},
+        notifications::Notification,
+    };
+    let pool = Database::test_pool().await;
+    let mut tx = DatabaseTransaction::new(pool.begin().await.expect("transaction"));
+    let account = InsertUser::named("listed");
+    let user = tx.users().insert(&account).await.expect("user").id;
+    let client: ClientId = format!("listed-{user}").parse().expect("a client ID");
+    sqlx::query!(
+        "INSERT INTO oidc_clients (id, display_name, allowed_scopes)
+        VALUES ($1, 'Listed app', '[]')",
+        client.as_str(),
+    )
+    .execute(&mut *tx.inner)
+    .await
+    .expect("client");
+    let (email_id, recovery_id) = (EmailId::new(), RecoveryId::new());
+    let notified = EmailMessage::Notification {
+        address: "listed@example.com".into(),
+        notification_id: NotificationId::new(),
+        notification: Notification::NewDeviceSignIn,
+        recovery_id: None,
+    };
+    let link = EmailMessage::RecoveryLink {
+        recovery_id,
+        email_id,
+    };
+    let logged_out = LogoutRecipient {
+        client_id: client.clone(),
+        sub: user,
+        sid: SessionId::new(),
+    };
+    let verification = EmailMessage::VerifyAddress { email_id };
+    let verification = queue::<Email>(&mut tx, user, verification).await;
+    let recovery = queue::<Email>(&mut tx, user, link).await;
+    let notification = queue::<Email>(&mut tx, user, notified).await;
+    let announcement = queue::<Announcement>(&mut tx, user, AnnouncementId::new()).await;
+    let invitation = queue::<Invitation>(&mut tx, TokenId::new(), ()).await;
+    let logout = queue::<BackchannelLogout>(&mut tx, logged_out, ()).await;
+    let newer = queue_newer(&mut tx).await;
+
+    let listed = tx.deliveries().list(None, None, u32::MAX).await;
+    let listed = listed.expect("list");
+    let said = |id: DeliveryId| {
+        let delivery = listed.iter().find(|delivery| delivery.id == id);
+        let delivery = delivery.expect("the delivery is listed");
+        (
+            (delivery.kind, delivery.notification),
+            (delivery.user_id, delivery.handle.clone()),
+            (delivery.client_id.clone(), delivery.client_name.as_deref()),
+        )
+    };
+    let owner = (Some(user), Some(account.handle.clone()));
+    let nobody = (None, None);
+    let told = Some(NotificationKind::NewDeviceSignIn);
+    for (id, what, whom, app) in [
+        (
+            verification,
+            (DeliveryKind::VerifyAddress, None),
+            &owner,
+            (None, None),
+        ),
+        (
+            recovery,
+            (DeliveryKind::RecoveryLink, None),
+            &owner,
+            (None, None),
+        ),
+        (
+            notification,
+            (DeliveryKind::Notification, told),
+            &owner,
+            (None, None),
+        ),
+        (
+            announcement,
+            (DeliveryKind::Announcement, None),
+            &owner,
+            (None, None),
+        ),
+        (
+            invitation,
+            (DeliveryKind::Invitation, None),
+            &nobody,
+            (None, None),
+        ),
+        (
+            logout,
+            (DeliveryKind::BackchannelLogout, None),
+            &owner,
+            (Some(client.clone()), Some("Listed app")),
+        ),
+        (newer, (DeliveryKind::Other, None), &nobody, (None, None)),
+    ] {
+        assert_eq!(said(id), (what, whom.clone(), app));
+    }
+}

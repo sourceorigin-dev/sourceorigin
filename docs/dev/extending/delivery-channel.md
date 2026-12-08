@@ -18,8 +18,8 @@ The examples follow the back-channel logout channel:
 - Workers on every replica that send them, with retries and backoff, until the
   channel's maximum age.
 - The channel in `auth-service deliveries` and on the dashboard's Deliveries
-  page, which list, retry and cancel any channel's deliveries, and in the
-  delivery analytics rows, by its name.
+  page, which list, retry and cancel any channel's deliveries, saying in words
+  what each sends and to whom, and in the delivery analytics rows, by its name.
 
 ## Before you start
 
@@ -42,7 +42,7 @@ implements `Channel`:
 pub struct BackchannelLogout;
 
 impl Channel for BackchannelLogout {
-    const NAME: &'static str = "backchannel_logout";
+    const NAME: &'static str = DeliveryChannel::BackchannelLogout.as_str();
     type Recipient = LogoutRecipient; // client_id, sub, sid
     type Payload = ();
 
@@ -63,7 +63,9 @@ impl Channel for BackchannelLogout {
 }
 ```
 
-- `NAME` is stored in every row, so never rename a released channel.
+- `NAME` is stored in every row, so never rename a released channel. It is a
+  `DeliveryChannel` (`crates/common/src/admin.rs`), which the dashboard's
+  filter lists by its `label`: add the channel there.
 - `Recipient` holds the facts copied about the recipient, and `Payload` the
   message, both stored as JSON. Never store a plaintext secret in either.
 - `deliveries` receives the event, its subject, and the notifications it just
@@ -89,7 +91,25 @@ A delivery that no event causes, such as a witness's checkpoint, is inserted
 with `tx.deliveries().insert(None, delivery)` instead, and its channel needs no
 registration.
 
-## 3. Send it
+## 3. Say what it sends
+
+Operators read each delivery in words: what is sent, and to whom. Until a
+channel says so, its deliveries are listed under its stored name, with their
+destination.
+
+- Add what it sends to `DeliveryKind` (`crates/common/src/admin.rs`), under the
+  channel's name, and its words to `DeliverySummary::what`, such as
+  "Back-channel logout".
+- If it goes to an account or an app, read which from the stored recipient in
+  `DeliveryRepository::list`, which joins the account's handle and the app's
+  name. Never select an address, or a text administrators wrote.
+- Give the kind its icon in `DeliveryRow::glyph`
+  (`crates/ui/src/admin/deliveries.rs`).
+- Add a delivery of the channel to
+  `the_list_says_what_each_channel_sends_and_to_whom`, in
+  `crates/database/src/repositories/deliveries/tests.rs`.
+
+## 4. Send it
 
 In `apps/auth-service/src/deliveries/`, add a type that implements `Sender`, with
 `type Channel` set to the new channel:
@@ -103,7 +123,7 @@ In `apps/auth-service/src/deliveries/`, add a type that implements `Sender`, wit
 - It returns `DeliveryError::Retryable` or `DeliveryError::Permanent`.
   `OutboundClient::send` already classifies statuses and transport failures.
 
-## 4. Start its workers
+## 5. Start its workers
 
 In `Jobs::start` (`apps/auth-service/src/jobs/mod.rs`), start the channel's
 workers and its backlog count on every replica:
@@ -112,7 +132,7 @@ workers and its backlog count on every replica:
 jobs.deliveries(WitnessSender::new(/* … */), database);
 ```
 
-## 5. Handle duplicates
+## 6. Handle duplicates
 
 Decide how a receiver recognizes a repeated delivery, such as the `jti` of a
 logout token or the `Message-ID` of an email, both made from the delivery ID,

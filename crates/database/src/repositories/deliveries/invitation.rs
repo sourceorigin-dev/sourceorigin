@@ -13,6 +13,7 @@ use super::{Channel, NewDelivery};
 use crate::{DatabaseError, DatabaseTransaction, Notified};
 use sourceorigin_common::{
     TokenId, UserId,
+    admin::DeliveryChannel,
     events::{DomainEvent, InvitationEvent},
 };
 
@@ -20,7 +21,7 @@ use sourceorigin_common::{
 pub struct Invitation;
 
 impl Channel for Invitation {
-    const NAME: &'static str = "invitation";
+    const NAME: &'static str = DeliveryChannel::Invitation.as_str();
     /// The invitation.
     type Recipient = TokenId;
     /// Nothing: the invitation says it all.

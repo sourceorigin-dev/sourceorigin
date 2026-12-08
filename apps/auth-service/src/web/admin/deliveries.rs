@@ -1,6 +1,9 @@
 //! The outbound delivery queue: listing deliveries, retrying and cancelling one.
 
-use super::{AdminApplication as App, ReasonForm, ReasonPage};
+use super::{
+    AdminApplication as App, ReasonForm, ReasonPage,
+    clients::{self, Client},
+};
 use sourceorigin_common::{DeliveryId, admin::DeliveryStatus};
 use sourceorigin_ui::{Action, Change, DeliveryRow, Target};
 use topcoat::{
@@ -29,8 +32,8 @@ struct DeliveriesQuery {
 }
 
 /// `/deliveries`: the newest deliveries, with the status and on the channel the
-/// query names, if any, each with the change retrying or cancelling it while it
-/// may be.
+/// query names, if any, each linking the account and the app it goes to, with
+/// the change retrying or cancelling it while it may be.
 #[route(GET "/deliveries")]
 pub(super) async fn list(cx: &Cx) -> Result<Response> {
     let admin = App::admin(cx).await?;
@@ -58,6 +61,14 @@ pub(super) async fn list(cx: &Cx) -> Result<Response> {
         .iter()
         .map(|delivery| DeliveryRow {
             delivery,
+            account: delivery
+                .user_id
+                .filter(|_| delivery.handle.is_some())
+                .map(|id| App::account(cx, id)),
+            client: delivery
+                .client_id
+                .clone()
+                .map(|id| href!(clients::detail, Client(id)).resolve(cx)),
             retry: delivery
                 .retryable()
                 .then(|| action(href!(retry, Delivery(delivery.id)).resolve(cx))),

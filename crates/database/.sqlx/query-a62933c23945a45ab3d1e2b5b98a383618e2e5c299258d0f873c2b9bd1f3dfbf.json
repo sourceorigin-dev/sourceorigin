@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO oidc_clients (id, display_name, allowed_scopes)\n        VALUES ($1, 'Listed app', '[]')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a62933c23945a45ab3d1e2b5b98a383618e2e5c299258d0f873c2b9bd1f3dfbf"
+}
