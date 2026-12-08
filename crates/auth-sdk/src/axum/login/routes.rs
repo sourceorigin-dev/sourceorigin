@@ -4,7 +4,10 @@ use super::{Login, ReturnTo, SessionCookie};
 use crate::{
     Acr, AuthorizeRequest, CallbackParams, LoginError, RefreshToken, StepUpRequirement, TokenError,
     axum::{StoredLogin, seal::SealError, session::PendingAuthorization},
-    protocol::{oauth::Scope, sdk::ErrorCategory},
+    protocol::{
+        oauth::{ErrorCode, ErrorResponse, Scope},
+        sdk::ErrorCategory,
+    },
 };
 use axum::{
     Form, Json,
@@ -345,7 +348,10 @@ impl Login {
     /// documents.
     async fn receive_logout(&self, form: Result<Form<LogoutForm>, FormRejection>) -> Response {
         let invalid = || {
-            let body = Json(serde_json::json!({ "error": "invalid_request" }));
+            let body = Json(ErrorResponse {
+                error: ErrorCode::InvalidRequest,
+                error_description: None,
+            });
             (StatusCode::BAD_REQUEST, body).into_response()
         };
         let Some(handler) = &self.on_logout else {

@@ -26,9 +26,6 @@ Validation belongs on the value it produces, such as `ReturnTo::parse` or
 for trivial helpers with no natural owner. Avoid structs used only as namespaces
 when an existing type can own the operations.
 
-`apps/auth-service/src/routes.rs` owns HTTP paths used by routers, discovery,
-redirects and endpoint policy.
-
 A page never sets or clears a flow cookie: the federation operation it calls
 returns the change as a `FlowCookie`, which the page applies to its response.
 Pages write only the notice cookie, with `BrowserCookie::set_notice_on`, the
@@ -67,9 +64,6 @@ Keep separate variants when they identify different failures; merge indistinguis
 Use `str_enum!` for closed stored or wire strings. Match domain enums
 exhaustively; use their `ALL` list rather than repeating variants. Limits and
 lifetimes are named constants. Preserve existing wire spellings.
-
-Build tokens and protocol documents from `sourceorigin-common`'s structs, never
-with `json!`, so auth and the SDKs share one definition.
 
 Record each account or security change with `tx.record(&context, subject, event)`
 in the transaction that makes it. Keep digests typed until their persistence
