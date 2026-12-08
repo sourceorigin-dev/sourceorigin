@@ -67,20 +67,18 @@ impl fmt::Display for Violation {
     }
 }
 
-/// SourceOrigin's conventions, which `cargo xtask conventions` checks.
-pub(crate) struct Conventions;
-
-impl Conventions {
-    /// Checks every Rust file git tracks in `workspace`, printing each violation
-    /// and failing the process when there is one.
-    pub(crate) fn check(self, workspace: &Workspace) -> Result<ExitCode> {
+impl Workspace {
+    /// Checks every Rust file git tracks here against SourceOrigin's
+    /// conventions, printing each violation and failing the process when there
+    /// is one.
+    pub(crate) fn check_conventions(&self) -> Result<ExitCode> {
         let mut violations = Vec::new();
-        for file in workspace.git(&["ls-files", "--", "*.rs"])?.lines() {
+        for file in self.git(&["ls-files", "--", "*.rs"])?.lines() {
             let file = PathBuf::from(file);
             if Source::is_test_file(&file) {
                 continue;
             }
-            let text = fs::read_to_string(workspace.root.join(&file))
+            let text = fs::read_to_string(self.root.join(&file))
                 .with_context(|| format!("read {}", file.display()))?;
             let found =
                 Source::check(&text).with_context(|| format!("parse {}", file.display()))?;

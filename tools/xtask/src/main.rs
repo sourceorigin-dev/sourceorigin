@@ -84,7 +84,7 @@ fn main() -> Result<ExitCode> {
             .run()
             .map(|()| ExitCode::SUCCESS),
         Task::Standard(standard) => standard.run(&workspace.root),
-        Task::Conventions => conventions::Conventions.check(&workspace),
+        Task::Conventions => workspace.check_conventions(),
         Task::CheckChanged { base } => ci::CI
             .run(&workspace.root, &base)
             .context("check what changed since the merge base"),
