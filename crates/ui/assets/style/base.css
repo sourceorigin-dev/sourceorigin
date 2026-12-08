@@ -313,6 +313,10 @@ button.small,
   color: var(--fg);
   filter: none;
 }
+.icon-button.danger:hover {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
 /* In a row, a card's header or a page's opening, an icon keeps the line's
    height: it takes no more room than the text beside it. */
 .list > li .icon-button,

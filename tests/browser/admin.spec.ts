@@ -45,7 +45,7 @@ async function openAccount(admin: Page, handle: string): Promise<void> {
 /** Adds `address` to the account signed in on `page`, confirmed with its emailed link. */
 async function addAddress(page: Page, address: string): Promise<void> {
   await page.goto('/settings/emails');
-  await page.getByText('Add an address', { exact: true }).click();
+  await page.getByRole('button', { name: 'Add an address', exact: true }).click();
   await page.getByLabel('Email address', { exact: true }).fill(address);
   await page.getByRole('button', { name: 'Send a confirmation link', exact: true }).click();
   await expect(

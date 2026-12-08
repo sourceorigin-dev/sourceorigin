@@ -57,7 +57,7 @@ test('account settings', async ({ page, context, browser }) => {
   await shoot(page, 'account/profile');
 
   await page.goto('/settings/emails');
-  await page.getByText('Add an address', { exact: true }).click();
+  await page.getByRole('button', { name: 'Add an address', exact: true }).click();
   await page.getByLabel('Email address', { exact: true }).fill('alice@example.com');
   await shoot(page, 'account/email-addresses');
 

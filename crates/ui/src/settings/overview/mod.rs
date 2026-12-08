@@ -2,11 +2,11 @@
 //! lately, and what the account still lacks.
 
 use super::{
-    ConnectedAppRow, DeviceRow, EmailChange, EmailRow, HistoryRow, Holdings, Part, ProviderRow,
-    SignInChange, notifications::unread_hint, timeline::activity_feed,
+    ConnectedAppRow, DeviceRow, EmailChange, EmailRow, EmailsState, HistoryRow, Holdings, Part,
+    ProviderRow, SignInChange, SignInState, notifications::unread_hint, timeline::activity_feed,
 };
 use crate::{
-    form::change_form,
+    form::{Query, change_form},
     icons::{Icon, icon},
     layout::page_head,
 };
@@ -217,10 +217,10 @@ async fn recommendation_hint<'a>(
             </div>
             match recommendation {
                 Recommendation::Passkey => {
-                    <a class="button small" href=(Part::AddPasskey.on(links.sign_in))>"Add a passkey"</a>
+                    <a class="button small" href=(SignInState::adds().on(links.sign_in)?)>"Add a passkey"</a>
                 }
                 Recommendation::Email { pending: None } => {
-                    <a class="button small" href=(Part::AddAddress.on(links.emails))>"Add an address"</a>
+                    <a class="button small" href=(EmailsState::adds_one().on(links.emails)?)>"Add an address"</a>
                 }
                 Recommendation::Email { pending: Some(email) } => {
                     change_form(

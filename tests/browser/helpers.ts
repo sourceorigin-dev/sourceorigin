@@ -202,7 +202,7 @@ export async function addSecondPasskey(
 ): Promise<string> {
   const second = await secondAuthenticator(cdp, authenticatorId);
   await page.goto('/settings/sign-in');
-  await page.getByText('Add a passkey', { exact: true }).click();
+  await page.getByRole('button', { name: 'Add a passkey', exact: true }).click();
   await page.getByLabel('New passkey name', { exact: true }).fill(name);
   await page.getByRole('button', { name: 'Create the passkey', exact: true }).click();
   await expect(page.getByText('The passkey was added.')).toBeVisible();
