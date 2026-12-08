@@ -127,7 +127,7 @@ Connect, with the Rust SDK (`sourceorigin-auth`), the TypeScript SDK
 - [Naming accounts from their IDs](apps/account-lookup.md) gives the name to
   show beside an account ID you keep.
 - [Passkey sign-in on your own pages](apps/passkey-sign-in.md) signs users in
-  with their passkeys without leaving your app.
+  to SourceOrigin's own apps with their passkeys, without leaving the app.
 - [Developing on your machine](apps/local-development.md) and
   [deploying with piqueld](apps/deploying-with-piqueld.md) cover where your
   app runs.

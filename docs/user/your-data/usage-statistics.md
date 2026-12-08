@@ -13,7 +13,7 @@ setting, and it needs no passkey confirmation.
 
 - Whether the passkey you sign in, confirm or undo a recovery with is synced
   between devices, as a password manager's or a phone's are, or kept on one
-  device, as a security key's is, and how your browser reaches it: built in,
+  device, as a security key's is, and how your browser can reach it: built in,
   on a phone, or over USB, NFC or Bluetooth.
 - How far each sign-in to an app gets: whether the app sent you here or
   started a sign-in on its own page, each time you were sent to the sign-in or

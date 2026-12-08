@@ -70,7 +70,8 @@ curl -s -u "$SOURCEORIGIN_CLIENT_ID:$secret" https://auth.sourceorigin.dev/oauth
 ```
 
 Put the scopes the app requests in `scope`: the SDKs' login routes always add
-`openid` and `offline_access`. A `request_uri` in the answer means auth accepts
+`openid` and `offline_access`. If the app names an API, add
+`--data-urlencode "resource=<its identifier>"`, as its login route does. A `request_uri` in the answer means auth accepts
 the request, and it expires unused after 60 seconds. Otherwise the answer
 names the problem:
 
@@ -80,7 +81,7 @@ names the problem:
 | `invalid_client` | `the client secret is incorrect or expired` | Wrong secret, or one replaced by a rotation whose grace period ended |
 | `invalid_client` | `this public client must not send HTTP Basic credentials` | The app was registered without a backend. The login routes need one with a secret: register a new app, since the kind never changes |
 | `invalid_request` | `redirect_uri is not registered for this client; it must match exactly` | Compare `SOURCEORIGIN_REDIRECT_URI` with the registration |
-| `invalid_scope` | `scope includes values this client may not request for this audience` | The registration doesn't allow every scope, often `offline_access` |
+| `invalid_scope` | `scope includes values this client may not request for this audience` | The registration doesn't allow every scope, often `offline_access`, or the request asks for an API's scope its owner hasn't given the app |
 | `invalid_target` | `this client has no access to the resource` | The request names an API in `resource` whose owner hasn't given the app access, or misspells its identifier: the owner lists the app on the API's page in the console |
 
 ## 4. Compare with the registration

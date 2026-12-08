@@ -156,16 +156,19 @@ previews sign-in.
 
 ## 5. Check it after deploying
 
+Check each environment you deploy, staging first, with its name and its
+`domain` from the manifest:
+
 1. Check that the route is ready:
 
    ```console
-   piquelctl env url <app> production
+   piquelctl env url <app> staging
    ```
 
 2. Start a sign-in without a browser:
 
    ```console
-   curl -si https://notes.example.com/auth/login
+   curl -si https://staging.notes.example.com/auth/login
    ```
 
    A `303` to `https://auth.sourceorigin.dev/oauth/authorize` with a `request_uri`
@@ -177,7 +180,7 @@ previews sign-in.
    file is missing:
 
    ```console
-   piquelctl env logs <app> production --service web
+   piquelctl env logs <app> staging --service web
    ```
 
 4. Ask the person to sign in on the deployed app with their passkey.

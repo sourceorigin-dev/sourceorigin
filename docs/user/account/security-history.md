@@ -83,4 +83,5 @@ SourceOrigin, write to [security@sourceorigin.dev](mailto:security@sourceorigin.
 ## Check that it works
 
 After you report an entry, your history lists **You reported activity that
-wasn’t you**, and [devices](devices.md) shows only this device.
+wasn’t you**, and **Signed-in devices** on [devices](devices.md) shows only
+this device.
