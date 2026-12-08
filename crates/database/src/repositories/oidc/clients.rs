@@ -884,6 +884,17 @@ impl OidcRepository<'_> {
         self.executor.lock(LockKey::ClientDeletion).await
     }
 
+    /// Share-locks client deletions until the transaction ends, so none runs
+    /// meanwhile. A device's approval takes it before the account, so no device
+    /// signs in to a client while its deletion ends the client's devices.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::lock_client_deletions`].
+    pub async fn share_client_deletions(&mut self) -> Result<(), DatabaseError> {
+        self.executor.share(LockKey::ClientDeletion).await
+    }
+
     /// Every approved related origin, by origin.
     ///
     /// # Errors

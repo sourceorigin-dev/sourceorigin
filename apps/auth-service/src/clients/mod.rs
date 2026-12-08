@@ -425,9 +425,9 @@ impl<'a, 't> ClientRegistry<'a, 't> {
     /// Deletes a client, keeping its row disabled so its ID, tokens' `aud`, is never
     /// reused. It stops working at once: its refresh families are revoked, its
     /// secrets and consents removed, and its devices signed out, each recorded as
-    /// [`RevocationReason::RelyingPartyLogout`] caused by the client. A family or
-    /// device approval made meanwhile never works: refreshing and collecting
-    /// tokens need an enabled client, and the device's session ends with its code.
+    /// [`RevocationReason::RelyingPartyLogout`] caused by the client. A family made
+    /// meanwhile never works, since refreshing needs an enabled client, and no
+    /// device is approved meanwhile, since approvals share-lock client deletions.
     ///
     /// # Errors
     /// Fails if the client does not exist or was already deleted, or the database
@@ -440,7 +440,7 @@ impl<'a, 't> ClientRegistry<'a, 't> {
             .delete_client(id)
             .await
             .map_err(ClientRegistryError::lookup(id))?;
-        let client = EventContext {
+        let context = EventContext {
             actor: Actor::Client {
                 client_id: id.clone(),
             },
@@ -451,7 +451,7 @@ impl<'a, 't> ClientRegistry<'a, 't> {
             client_id: id.clone(),
         };
         for user in devices {
-            (self.tx.revoke_device_sessions(&client, id, user, &reason)).await?;
+            (self.tx.revoke_device_sessions(&context, id, user, &reason)).await?;
         }
         self.record(DomainEvent::Client(ClientEvent::Deleted {
             client_id: id.clone(),
@@ -461,10 +461,11 @@ impl<'a, 't> ClientRegistry<'a, 't> {
 
     /// Locks what deleting `clients` changes before the clients themselves: client
     /// deletions, then the accounts signed in to them on a device, in ID order,
-    /// then the clients' refresh families. Returns the accounts. A transaction that
-    /// locks an account before deleting a client takes
-    /// [`OidcRepository::lock_client_deletions`](sourceorigin_repository::OidcRepository::lock_client_deletions)
-    /// before that account.
+    /// then the clients' refresh families. Returns the accounts, which no device
+    /// approval adds to until the transaction ends. A transaction that locks an
+    /// account or a session before deleting a client takes
+    /// [`OidcRepository::lock_client_deletions`](sourceorigin_repository::OidcRepository::lock_client_deletions),
+    /// then these accounts, before it.
     ///
     /// # Errors
     /// Fails if the database fails.

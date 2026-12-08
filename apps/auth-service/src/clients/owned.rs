@@ -500,11 +500,14 @@ impl AccountService {
 
     /// Deletes an owner's client for good, once they confirmed with a
     /// passkey: it stops working at once, and its ID is never used again. Client
-    /// deletions are locked before the owner's account, as a deletion locks them
-    /// before the accounts of the client's devices.
+    /// deletions, then the accounts of the client's devices, are locked before the
+    /// owner's account and session: a sign-in to one of those accounts from the
+    /// owner's browser locks it before the browser's session.
     pub(crate) async fn delete_client(&self, owned: &OwnedClient) -> Result<(), AccountError> {
         let mut tx = self.database.begin().await?;
         tx.oidc().lock_client_deletions().await?;
+        let client = std::slice::from_ref(&owned.client.id);
+        tx.sessions().lock_device_accounts(client).await?;
         Self::change_clients_in(tx, &owned.owner, async |clients| {
             clients.delete(&owned.client.id).await
         })

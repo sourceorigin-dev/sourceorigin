@@ -167,11 +167,19 @@ impl<'a, 't> Deletions<'a, 't> {
 
     /// Deletes `user`, which [`Self::lock`] locked, in any status: ends its
     /// sessions and grants, which tells their clients, deletes the clients it
-    /// manages, then purges it.
+    /// manages, then purges it. It locks the accounts of those clients' devices
+    /// before it ends the sessions and their families: a sign-in to one of them
+    /// from `user`'s browser locks it before the browser's session, and a change
+    /// to its resource before the families of the clients granted it.
     ///
     /// # Errors
     /// Fails when a client cannot be deleted or persistence fails.
     pub(crate) async fn purge(&mut self, user: &StoredUser) -> Result<(), DeletionError> {
+        let owned: Vec<ClientId> = (self.tx.oidc().list_owned_clients(user.id).await?)
+            .into_iter()
+            .map(|client| client.id)
+            .collect();
+        self.tx.sessions().lock_device_accounts(&owned).await?;
         Session::end_all(
             self.tx,
             &self.context,
@@ -179,10 +187,6 @@ impl<'a, 't> Deletions<'a, 't> {
             RevocationReason::AccountDeletion,
         )
         .await?;
-        let owned: Vec<ClientId> = (self.tx.oidc().list_owned_clients(user.id).await?)
-            .into_iter()
-            .map(|client| client.id)
-            .collect();
         let mut clients = ClientRegistry::new(self.tx, self.context.clone());
         clients.lock_for_deletion(&owned).await?;
         for client in &owned {

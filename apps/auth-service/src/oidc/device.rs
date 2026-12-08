@@ -350,10 +350,10 @@ impl OidcApplication {
     /// counts as its app's `authorized` or `denied` step. The lookup counts in
     /// the browser's budget, whatever it finds.
     ///
-    /// It locks the account and the session first, as the consent page does, so
-    /// no decision commits after its session ended. An approval then share-locks
-    /// the client until it commits, so no change to the client lands between its
-    /// policy's check and the device's session.
+    /// It share-locks client deletions, so none misses the device, then locks the
+    /// account and the session, as the consent page does, so no decision commits
+    /// after its session ended. An approval share-locks the client until it
+    /// commits, so no change to it lands between its policy's check and the session.
     pub(crate) async fn decide_device(
         &self,
         context: RequestContext,
@@ -370,6 +370,7 @@ impl OidcApplication {
             AuthorizationStep::consent(&self.database, &context, Some(session.user_id), false)
                 .await;
         let mut tx = self.database.begin().await?;
+        tx.oidc().share_client_deletions().await?;
         let session = Session::lock(&mut tx, &session).await?;
         let Some(pending) = tx
             .oidc()
