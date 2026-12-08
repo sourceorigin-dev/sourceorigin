@@ -440,13 +440,12 @@ impl AuditRepository<'_> {
         run!(
             self,
             fetch_all,
-            sqlx::query_as!(
-                Checkpoint,
-                r#"SELECT position AS "position: Unsigned", head AS "head: Bytes32", created_at, note
-                FROM audit_checkpoints
-                WHERE position > $1
-                ORDER BY position DESC
-                LIMIT $2 OFFSET $3"#,
+            checkpoints!(
+                "SELECT",
+                "FROM audit_checkpoints c
+                WHERE c.position > $1
+                ORDER BY c.position DESC
+                LIMIT $2 OFFSET $3",
                 Unsigned::bind(after)?,
                 i64::from(limit),
                 i64::try_from(offset).unwrap_or(i64::MAX),
