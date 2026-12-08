@@ -2,7 +2,11 @@
 //! scopes it defines and the clients it admits.
 
 use super::{Action, Change, confirm, data_table, moment};
-use crate::layout::page_head;
+use crate::{
+    form::icon_link,
+    icons::Icon,
+    layout::{info, page_head},
+};
 use sourceorigin_common::admin::{Resource, ResourceAccess, ResourceDetail, ScopeDefinition};
 use topcoat::{
     Result,
@@ -51,9 +55,11 @@ pub async fn resource_list<'a>(
     Ok(view! {
         page_head(
             title: "Resources",
-            lead: "APIs that access tokens are issued for, each with its own scopes and the clients it admits.".to_owned(),
+            mark: view! {
+                info(text: "APIs that access tokens are issued for, each with its own scopes and the clients it admits.")
+            },
             actions: view! {
-                <a data-confirm-first="" class="button" href=(new)>"Register a resource"</a>
+                <a class="button" href=(new)>"Register a resource"</a>
             },
         )
         <section class="card">
@@ -86,10 +92,10 @@ pub async fn resource_page<'a>(
     Ok(view! {
         page_head(
             title: resource.display_name.as_str(),
-            lead: "An API that access tokens are issued for.".to_owned(),
+            mark: view! { info(text: "An API that access tokens are issued for.") },
             actions: view! {
-                <a data-confirm-first="" class="button secondary" href=(page.rename.as_str())>"Rename"</a>
-                <a data-confirm-first="" class="button danger" href=(page.delete.as_str())>"Delete"</a>
+                icon_link(href: page.rename.as_str(), kind: Icon::Pencil, name: "Rename")
+                icon_link(href: page.delete.as_str(), kind: Icon::Trash, name: "Delete", class: "danger tip-end")
             },
         )
         <section class="card" aria-labelledby="resource-heading">
@@ -113,8 +119,8 @@ pub async fn resource_page<'a>(
         </section>
         <section class="card" aria-labelledby="scopes-heading">
             <header>
-                <h2 id="scopes-heading">"Scopes"</h2>
-                <a data-confirm-first="" class="button secondary small" href=(page.define.as_str())>"Define a scope"</a>
+                <h2 id="scopes-heading">"Scopes " <span class="count">(page.scopes.len().to_string())</span></h2>
+                icon_link(href: page.define.as_str(), kind: Icon::Plus, name: "Define a scope", class: "tip-end")
             </header>
             if page.scopes.is_empty() {
                 <p class="empty">"It defines no scope: a client's tokens for it carry only Origin Auth's own scopes."</p>
@@ -126,7 +132,7 @@ pub async fn resource_page<'a>(
                                 <strong><code>(scope.name.as_str())</code></strong>
                                 <small>(scope.description.as_str())</small>
                             </div>
-                            confirm(action: remove, change: Change::RemoveScope, subject: scope.name.as_str())
+                            confirm(action: remove, change: Change::RemoveScope, glyph: Icon::Trash, subject: scope.name.as_str())
                         </li>
                     }
                 </ul>
@@ -134,8 +140,8 @@ pub async fn resource_page<'a>(
         </section>
         <section class="card" aria-labelledby="access-heading">
             <header>
-                <h2 id="access-heading">"Clients with access"</h2>
-                <a data-confirm-first="" class="button secondary small" href=(page.grant.as_str())>"Grant a client access"</a>
+                <h2 id="access-heading">"Clients with access " <span class="count">(page.access.len().to_string())</span></h2>
+                icon_link(href: page.grant.as_str(), kind: Icon::Plus, name: "Grant a client access", class: "tip-end")
             </header>
             if page.access.is_empty() {
                 <p class="empty">"No client may ask for its tokens."</p>
@@ -156,7 +162,7 @@ pub async fn resource_page<'a>(
                                     " · since " moment(at: access.granted_at)
                                 </small>
                             </div>
-                            confirm(action: revoke, change: Change::RevokeAccess, subject: access.client_id.as_str())
+                            confirm(action: revoke, change: Change::RevokeAccess, glyph: Icon::Trash, subject: access.client_id.as_str())
                         </li>
                     }
                 </ul>
