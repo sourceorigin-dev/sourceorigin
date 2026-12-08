@@ -142,7 +142,6 @@ impl AccountPage for NewApp {
         let page = view! { cx =>
             sourceorigin_ui::new_app(
                 page: NEW,
-                home: HOME,
                 state: &state,
                 draft: &draft,
                 confirmed: reader.is_recent(),
@@ -281,7 +280,7 @@ impl WebApplication {
             }
         };
         let head = view! { cx =>
-            sourceorigin_ui::app_header(home: HOME, client: row, tabs: &tabs, current: tab)
+            sourceorigin_ui::app_header(client: row, tabs: &tabs, current: tab)
         };
         let framed = Framed {
             section: Section::Developers,

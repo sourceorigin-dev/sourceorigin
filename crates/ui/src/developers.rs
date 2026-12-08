@@ -15,7 +15,7 @@ use crate::{
     },
     form::{Checkbox, Precision, Query, change_form, icon_link, open, time},
     icons::{Icon, icon},
-    layout::{Destination, Group, Label, Spot, navigation, page_head},
+    layout::{Destination, Group, Label, Spot, info, navigation, page_head},
 };
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -355,18 +355,7 @@ pub async fn apps<'a>(
     })
 }
 
-/// The link back to the console's `home`, the account's apps.
-#[component]
-pub async fn back_to_apps(
-    /// Where the console's home is.
-    home: &str,
-) -> Result<impl View> {
-    Ok(view! {
-        <p><a href=(home)>"← Your apps"</a></p>
-    })
-}
-
-/// Registering an app on `page`, which links back to the console's `home`: the form showing
+/// Registering an app on `page`: the form showing
 /// `draft` and the kind `state` chose, which needs a passkey confirmation unless
 /// `confirmed`, with the service's `error` beside its input. Once a confidential
 /// app is registered, its secret instead, once.
@@ -374,8 +363,6 @@ pub async fn back_to_apps(
 pub async fn new_app<'a>(
     /// The page the form is on.
     page: &'a str,
-    /// Where the console's home is.
-    home: &'a str,
     /// The kind chosen, and what the last attempt said.
     state: &'a NewAppState,
     /// The values the form holds.
@@ -390,10 +377,9 @@ pub async fn new_app<'a>(
         if let Some(registered) = &state.registered {
             secret_panel(secret: &registered.secret, page: page, next: registered.overview.as_str())
         } else {
-            back_to_apps(home: home)
             page_head(
                 title: "Register an app",
-                lead: "Its client ID is ready as soon as it is registered.".to_owned(),
+                mark: view! { info(text: "Its client ID is ready as soon as it is registered.") },
             )
             client_form(
                 action: page,
@@ -408,12 +394,10 @@ pub async fn new_app<'a>(
     })
 }
 
-/// An app's page's opening: the link back to the console's `home`, the app's
-/// name and status, and its `tabs`, `current` among them.
+/// An app's page's opening: the app's name and status, and its `tabs`,
+/// `current` among them.
 #[component]
 pub async fn app_header<'a>(
-    /// Where the console's home is.
-    home: &'a str,
     /// The app.
     client: ClientRow<'a>,
     /// The app's tabs, each with its page.
@@ -426,7 +410,6 @@ pub async fn app_header<'a>(
         .map(|(tab, href)| (*tab, href.as_str()))
         .collect();
     Ok(view! {
-        back_to_apps(home: home)
         page_head(
             title: client.name,
             lead: client.id.to_string(),
@@ -620,27 +603,32 @@ async fn insights_report(
             detail: None,
         });
     }
+    let counted = format!(
+        "Each step of signing in to your app over its last 30 whole days, in UTC, a day showing by 02:00 UTC the next. A device counts each code it asks for, then the consent page each time its person looks the code up, never the sign-in page. Counts are of steps, not people, and approximate: each day's is moved by a small secret amount, then rounded down to a multiple of {floor}. Browsers that send Global Privacy Control aren't counted, beyond a device's request for a code. People who left usage statistics count only until they sign in, so some sign-ins that seem to stop at the sign-in page, or a device's at its request, went on."
+    );
+    let issued = if report.own.is_some() {
+        "Exact counts of the token responses your app received: a sign-in is a code exchanged or a device's code redeemed, a refresh a refresh token used, and For your app itself the tokens it got with its own credentials."
+    } else {
+        "Exact counts of the token responses your app received: a sign-in is a code exchanged or a device's code redeemed, a refresh a refresh token used."
+    };
     Ok(view! {
-        <p class="help">"Your app's last 30 whole days, in UTC. A day's counts show by 02:00 UTC the next day."</p>
         <section class="card" aria-labelledby="funnel-heading">
-            <header><h2 id="funnel-heading">"How far sign-ins get"</h2></header>
+            <header>
+                <h2 id="funnel-heading">"How far sign-ins get"</h2>
+                info(text: &counted)
+            </header>
             <div class="body">
                 if report.steps.iter().all(|(_, count)| count.is_none()) {
                     <p class="empty">(format!("Nothing to show yet: counts appear from about {floor}."))</p>
                 }
                 bar_chart(caption: "Sign-ins to this app, by step", points: &steps)
-                <details class="fine-print">
-                    <summary>"How steps are counted"</summary>
-                    <p>
-                        "Each time your app sent someone to sign in, they were sent on to the sign-in or consent page, and the sign-in ended. A device running your app counts each code it asks for, then the consent page each time its person looks the code up, and never the sign-in page, since its person signs in before typing the code. "
-                        (format!("Counts are of steps, not people, and approximate: each day's is moved by a small secret amount, then rounded down to a multiple of {floor}, so a day's few sign-ins don't show exactly. "))
-                        "Sign-ins from a browser that sends Global Privacy Control aren't counted, beyond a device's request for a code. People who left usage statistics count only until they sign in, so some sign-ins that seem to stop at the sign-in page, or a device's at its request, went on."
-                    </p>
-                </details>
             </div>
         </section>
         <section class="card" aria-labelledby="tokens-heading">
-            <header><h2 id="tokens-heading">"Tokens issued"</h2></header>
+            <header>
+                <h2 id="tokens-heading">"Tokens issued"</h2>
+                info(text: issued)
+            </header>
             <div class="body">
                 figures(totals: token_figures)
                 line_chart(
@@ -654,12 +642,6 @@ async fn insights_report(
                     keyed: true,
                     every: 7,
                 )
-                <p class="help">
-                    "Exact counts of the token responses your app received. A sign-in is a code your app exchanged, or a device's code redeemed; a refresh is a refresh token used."
-                    if report.own.is_some() {
-                        " For your app itself counts the tokens it got with its own credentials, rather than for someone signed in."
-                    }
-                </p>
             </div>
         </section>
     })
