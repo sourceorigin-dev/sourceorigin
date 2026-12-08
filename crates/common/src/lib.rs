@@ -198,7 +198,8 @@ macro_rules! __str_enum_sqlx {
 /// rejected, unless an `else` variant follows the enum: then they read as it, for
 /// labels a newer release may extend that older ones can show coarsely:
 /// `enum Shade { .. } else Other` reads `"teal"` as `Shade::Other`. Its `ALL` and
-/// `as_str` take the enum's visibility.
+/// `as_str` take the enum's visibility. A choice only JSON carries is a plain
+/// serde enum instead.
 #[cfg_attr(feature = "server", macro_export)]
 macro_rules! str_enum {
     ($(#[$meta:meta])* $vis:vis enum $name:ident { $($(#[$variant_meta:meta])* $variant:ident = $value:literal),+ $(,)? } $(else $fallback:ident)?) => {

@@ -1,7 +1,7 @@
 # Adding a page or route to auth
 
 This guide adds a server-rendered page to auth.sourceorigin.dev, such as a settings
-tab, or a JSON route that one of its scripts calls. [Rust conventions](../rust-conventions.md#applications-and-routes)
+tab, or a JSON route that one of its scripts calls. [Request lifecycle](../architecture/request-lifecycle.md)
 describes how pages and routes work; this page is the order you change them in.
 
 The examples add a hypothetical Recovery codes tab to the settings. The admin
@@ -186,8 +186,11 @@ shell of a signed-out page. `targets` are the URLs its forms may redirect to: th
 security layer adds their origins to the response's `form-action`, the only
 directive a page widens.
 
-A handler never sets a flow or session cookie itself, and never sends messages
-to other systems; see [Rust conventions](../rust-conventions.md#applications-and-routes).
+A handler never sets a flow or session cookie itself: the operation it calls
+returns the change, such as a `FlowCookie` or `SignedOut`, which the handler
+applies to its response after the commit. Nor does it send messages to other
+systems: the events it records queue them for the
+[delivery queue](../architecture/delivery-queue.md).
 
 ## 5. Ask for a passkey confirmation
 
@@ -222,9 +225,11 @@ JSON routes are axum routes, not pages:
 1. Name the path in its feature's module of `routes.rs`, under `/account/`,
    which `Endpoint::classify` gives the account's budget and same-origin
    rule. A path anywhere else is `Endpoint::Other` unless you classify it.
-2. Add the handler to its feature's `XApplication`, whose `routes(self)` mounts
-   it. A new application is merged in `AuthConfig::router`
-   (`apps/auth-service/src/lib.rs`).
+2. Add the handler to its feature's `XApplication`, in an
+   `impl XApplication` block, whose `routes(self)` mounts it. A new feature gets
+   an application of its own: `new` takes what it needs, such as the
+   `Database`, and returns `Self`, or `Result<Self, XConfigError>` when it can
+   fail. `AuthConfig::router` (`apps/auth-service/src/lib.rs`) merges it.
 3. Extract who acts: `Owner`, from the session cookie, or `Session` or
    `Confirmed` when the ceremony needs only the session. `Confirmed` comes
    first, before the path and the body, so the route answers `step_up_required`

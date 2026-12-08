@@ -84,6 +84,26 @@ Five sign-ins differ:
   the browser that approved it. Its approval is recorded as `DeviceAuthorized`,
   not `SignedIn`.
 
+### The sign-in pages
+
+`/login` and `/register` (`src/web/auth/login`) serve signed-out browsers.
+Their query, `LoginQuery`, is the one auth's pages, flows and invitation links
+write for every link to them. One `Step` comes from the query, the pending
+social sign-in and the session: signing in, signing up, or linking a provider.
+
+- A browser already signed in, which `/login` would only ask to sign in again,
+  goes on to its path at once, unless the page says why something failed, or an
+  authorization or the query's `acr` asks more of its session.
+- The server decides where a sign-in continues, an authorization or a path,
+  writes it into each form's action, and answers the form with it. An
+  authorization continues in-process.
+- For a client whose redirect no policy can name, a provider's sign-in links to
+  the provider rather than redirecting there: a provider the user already
+  allowed sends the browser straight back and on to the client.
+- A passkey ceremony runs in the browser, through the passkey script, then posts
+  the form's change: signing in or up changes nothing more and continues, and
+  linking while signed out links once the sign-in succeeds.
+
 ## Known devices
 
 A browser keeps a second host-only cookie, `__Host-sourceorigin_device`: a

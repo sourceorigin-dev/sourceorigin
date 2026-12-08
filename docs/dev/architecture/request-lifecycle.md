@@ -284,12 +284,18 @@ response: pages, JSON, redirects, downloads and errors (`ContentPolicy`, in
 `src/security/content.rs`). It is built once, at startup.
 
 - **Auth's** loads the stylesheet, its typefaces and the scripts embedded under
-  `/assets/`. It fetches only auth itself, shows auth's own images and the
-  `blob:` of a picture being chosen, and lets forms post only to auth.
+  `/assets/`. It fetches only auth itself (`connect-src 'self'`), for the
+  passkey ceremonies and the vitals script's report, shows auth's own images
+  and the `blob:` of a picture being chosen, and lets forms post only to auth.
 - **The dashboard's** loads its own files and auth's images, and lets forms go
   on to auth's handoff page.
 
 A page widens only its `form-action`, with the origins its forms may redirect
-to. `WebApplication::render_document` puts them on the response as
-`FormTargets`. Only `FormTarget::of` makes one, from a URL whose origin a policy
-can name, so no page can loosen another directive.
+to, since browsers apply `form-action` to a form's redirects too: the consent
+and logout pages' redirect targets, the enabled providers' authorization
+origins on the sign-in and sign-in methods pages, and, when a sign-in continues
+an authorization, the client's redirect origin. `WebApplication::render_document`
+puts them on the response as `FormTargets`. Only `FormTarget::of` makes one,
+from a URL whose origin a policy can name, so no page can loosen another
+directive. A target it can't name, such as an IP address, gets a page linking
+there instead of the `303` (`WebApplication::onward`).
