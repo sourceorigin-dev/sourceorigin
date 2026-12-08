@@ -622,7 +622,7 @@ impl OidcApplication {
         let decoded = String::from_utf8(bytes).map_err(|error| {
             OAuthCode::InvalidClient.reject_with(
                 format!("{} credentials are not UTF-8", AuthScheme::Basic),
-                error,
+                error.utf8_error(),
             )
         })?;
         let (id, secret) = decoded.split_once(':').ok_or_else(|| {
