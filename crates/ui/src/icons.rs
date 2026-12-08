@@ -77,6 +77,12 @@ pub enum Icon {
     MailOpen,
     /// Every notification read: two checks.
     CheckAll,
+    /// Preferences: two sliders.
+    Sliders,
+    /// What cannot be changed.
+    Lock,
+    /// More about what it follows, in a tip.
+    Info,
 }
 
 impl Icon {
@@ -138,6 +144,12 @@ impl Icon {
             Self::ArrowLeft => &["M13 8H3M7 4L3 8l4 4"],
             Self::MailOpen => &["M2 6.5l6-4 6 4v7H2z", "M2 6.5l6 4 6-4"],
             Self::CheckAll => &["M1 8.5l3 3 6.5-7M7.5 11.5l6.5-7"],
+            Self::Sliders => &[
+                "M2 4.5h6M11 4.5h3M2 11.5h3M8 11.5h6",
+                "M11 4.5a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zM8 11.5a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0z",
+            ],
+            Self::Lock => &["M3.5 7.5h9v6h-9z", "M5.5 7.5v-2a2.5 2.5 0 015 0v2"],
+            Self::Info => &["M14 8A6 6 0 112 8a6 6 0 0112 0z", "M8 7.5V11M8 5v.3"],
             Self::At => &[
                 "M10.5 8a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z",
                 "M10.5 8v1a2 2 0 004 0V8a6.5 6.5 0 10-2.5 5.1",
