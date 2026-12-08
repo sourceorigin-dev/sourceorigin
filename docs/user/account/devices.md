@@ -75,3 +75,9 @@ without signing in.
 Removing a passkey or unlinking GitHub or Google also signs out every other
 device, so a device that used it can't stay signed in. See
 [sign-in methods](sign-in-methods.md).
+
+## Check that it works
+
+After you sign a device out, it no longer shows under **Signed-in devices**,
+and your [security history](security-history.md) lists **Signed out from your
+devices list**.

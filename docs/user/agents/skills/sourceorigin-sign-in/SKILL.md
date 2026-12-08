@@ -16,6 +16,8 @@ the app's cookie key, so the app stores nothing.
 
 The guides behind this skill:
 
+- Signing in with Rust: https://docs.sourceorigin.dev/user/apps/sign-in-rust.html
+- Signing in with TypeScript: https://docs.sourceorigin.dev/user/apps/sign-in-typescript.html
 - Registering an app: https://docs.sourceorigin.dev/user/apps/register-an-app.html
 - OpenID Connect reference: https://docs.sourceorigin.dev/user/reference/oidc.html
 - Rust SDK: https://docs.rs/sourceorigin-auth

@@ -38,7 +38,7 @@ that says what went wrong: search this page for either.
 | --- | --- | --- |
 | `invalid_request` | A browser or native app's request lacks S256 PKCE, the request lacks `response_type`, sends a `nonce` longer than 512 bytes, or an `id_token_hint` issued to another app. | Fix what the description names. The SDKs send valid requests. |
 | `unsupported_response_type` | `response_type` isn't `code`, such as the implicit flow's `token`. | Use the authorization code flow, as the SDKs do. |
-| `unauthorized_client` | The app requires pushed requests, and this one came through the browser. | Push the request first. The SDKs push whenever auth offers it. |
+| `unauthorized_client` | The app doesn't have the **Authorization code** grant type, or it requires pushed requests and this one came through the browser. | Turn on **Authorization code** in the app's settings, or push the request first. The SDKs push whenever Origin Auth offers it. |
 | `invalid_scope` | The request asks for a scope the app may not request, often `offline_access`, which the SDKs' login routes always request. | Check the scope under **Scopes** on the app's **Settings** tab ([app settings](app-settings.md#settings)). For a scope of an API, see [registering an API](apis.md#troubleshooting). |
 | `invalid_target` | `resource` names an API that isn't registered, or that the app has no access to. | Check the identifier and the API's **Apps with access**: see [registering an API](apis.md#troubleshooting). Leave `resource` out for tokens addressed to the app itself. |
 | `access_denied` | The user selected **Cancel** on the consent screen. | Let the user try again. |
@@ -55,12 +55,16 @@ that says what went wrong: search this page for either.
 | `invalid_client` | `the client secret is incorrect or expired` | Deploy the app's current secret ([rotating a client secret](rotate-secrets.md)). |
 | `invalid_client` | `this client must authenticate with HTTP Basic credentials` | A confidential app sends its secret with HTTP Basic: give it to the SDK. Auth answers `400` when the request sent no credentials, and `401` with a `WWW-Authenticate: Basic` challenge when it sent wrong ones. |
 | `invalid_request` | `client_id is required` | A pushed request names its app with `client_id` in the form, even when it authenticates with HTTP Basic. The SDKs always send it. |
-| `invalid_request` | `code is required` or `refresh_token is required` | Send the code or refresh token the grant redeems. |
+| `invalid_request` | `token request is malformed: …` | A parameter the grant needs, such as `code` or `refresh_token`, is missing or sent twice. The rest of the description names it. |
 | `invalid_grant` | `code is unknown or expired, …` | A code works once, within two minutes. Exchange it as soon as the callback arrives. It also fails when the app, the account or the user's session no longer allows it. |
 | `invalid_grant` | `redirect_uri must match the one sent with the authorization request` | Send the same redirect URI at both steps. |
 | `invalid_grant` | `code was already used, …` or `refresh_token was already used, …` | A code, or a browser app's refresh token, was presented twice, so auth revoked the tokens issued from it. Sign the user in again. |
 | `invalid_grant` | `the sign-in session behind this grant has ended` or `the user withdrew consent for this application` | The user signed out, or removed your app under **Connected apps** in their settings. Sign them in again. |
 | `invalid_grant` | `the client or account no longer allows this grant, …` | A scope was removed, or refresh tokens turned off ([app settings](app-settings.md#change-the-settings)). Sign the user in again. |
+
+A device polling the token endpoint gets `authorization_pending`, `slow_down`,
+`access_denied` or `expired_token` while it waits: see
+[signing in on a device](device-sign-in.md#wait-for-the-user).
 
 ## `interaction_required`
 

@@ -6,8 +6,10 @@ locally and you want it on its own address, in one environment or several.
 
 The agent asks you for a registration per environment, each with that
 environment's redirect URI, and to store each client secret in piqueld
-yourself. It writes the manifest's settings and secret mounts, deploys, and
-checks the sign-in on the deployed app.
+yourself. It writes the manifest's settings and secret mounts, and asks you
+before it saves the manifest. If the manifest declares staging, it deploys
+staging first and checks the sign-in there. It asks you before it deploys
+production.
 
 To install it, save this file as `.claude/skills/sourceorigin-deploy/SKILL.md` in
 your project, or under `.agents/skills/` for agents that read that directory:

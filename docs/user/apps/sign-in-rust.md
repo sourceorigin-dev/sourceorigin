@@ -9,8 +9,9 @@ The code on this page comes from the SDK's example app,
 
 ## Before you start
 
-1. [Register](register-an-app.md) a **Web app with a backend**. The login routes
-   refuse a browser or native app.
+1. [Register](register-an-app.md) an app, answering **Yes, a web app with a
+   backend** to **Does your app have a backend that can keep a secret?**. The
+   login routes refuse a browser or native app.
 2. In its settings, add the redirect URI `https://<your app>/auth/callback`.
    Leave the `offline_access` scope and the **Refresh tokens** grant type on, as an app
    with a backend starts: every login requests `offline_access`, so the session

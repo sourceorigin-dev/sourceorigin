@@ -13,8 +13,9 @@ your app receives its tokens. This is the OAuth device authorization grant
   operator's client gets it with
   `--grant-type urn:ietf:params:oauth:grant-type:device_code`: see
   [OIDC clients](../../dev/operations/clients.md).
-- Turn on **Refresh tokens** too, and keep the `offline_access` scope, if the
-  device should stay signed in for longer than an access token's five minutes.
+- Turn on **Refresh tokens** under **Grant types**, and `offline_access` under
+  **Scopes**, if the device should stay signed in for longer than an access
+  token's five minutes. An app without a backend starts with both off.
 - A command-line tool or a TV app can't keep a secret, so register it as an app
   without a backend. It then sends its client ID alone.
 - An app that only uses this grant needs no redirect URI: turn **Authorization
@@ -34,8 +35,9 @@ curl https://auth.sourceorigin.dev/oauth/device_authorization \
     -d scope="openid profile offline_access"
 ```
 
-For tokens for an [API you registered](apis.md), add its identifier as
-`resource`, with the scopes of it you need.
+Leave `offline_access` out if the app doesn't have it. For tokens for an
+[API you registered](apis.md), add its identifier as `resource`, with the
+scopes of it you need.
 
 Origin Auth answers with two codes:
 
@@ -94,6 +96,9 @@ device code collects its tokens once.
    in.
 3. The user selects **Continue**, or **Cancel**. The page then tells them to go
    back to their device.
+4. Once they select **Continue**, Origin Auth sends them a security alert,
+   **A device was approved to sign in to your account**, in case someone else
+   sent them the code: see [security alerts](../account/security-alerts.md).
 
 ![The device page asking to sign in to Notes on a device, with the code and the warning](../../images/apps/device-approval.png)
 
@@ -113,8 +118,9 @@ approves a new code.
   approved it leaves the device signed in.
 - To sign the device out yourself, [revoke](../reference/oidc.md) its refresh
   token.
-- If you send an ID token as `id_token_hint`, send the newest one: Origin Auth
-  may no longer verify one issued more than 30 days ago, and then ignores it.
+- If you send an ID token as `id_token_hint`, send the newest one. Origin Auth
+  may not verify one issued more than 30 days ago: a sign-in then fails with
+  `invalid_request`, and a sign-out goes on without it.
 
 ## Check that it works
 
@@ -130,6 +136,9 @@ approves a new code.
   **Device code** grant type. Turn it on in its settings.
 - **`invalid_scope`.** The app may not request one of the scopes. `scope` is
   required, and each scope must be on in the app's settings.
+- **`invalid_target`.** The `resource` you sent isn't a registered API, or its
+  owner hasn't [given your app access](apis.md#give-an-app-access). A poll that
+  sends `resource` must send the same one as the request for the codes.
 - **No refresh token.** The app needs the **Refresh tokens** grant type, and
   the request must ask for `offline_access`.
 - **The page says "No device is waiting for this code."** The code was

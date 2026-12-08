@@ -80,9 +80,10 @@ Back in the console, **Your apps** lists the app with the day it was last used.
   another well-known brand, such as Google or GitHub, even disguised
   (`S0urce0r1gin`, or with look-alike letters from another alphabet). [App settings](app-settings.md#settings) lists every rule.
 - **Signing in to your app fails with `invalid_scope`, "scope includes values
-  this client may not request".** The app asks for a scope its registration
-  doesn't allow, often `offline_access`, which the SDKs' login routes always
-  request. Check it under **Scopes** on the app's **Settings** tab.
+  this client may not request for this audience".** The app asks for a scope
+  its registration doesn't allow, often `offline_access`, which the SDKs' login
+  routes always request. Check it under **Scopes** on the app's **Settings** tab.
+  For a scope of an API, see [registering an API](apis.md#troubleshooting).
 - **The plus beside Your apps is disabled.** An account can have 10 apps at
   once. Delete one to register another.
 - **Registering is refused for today.** An account can register 20 apps a day,

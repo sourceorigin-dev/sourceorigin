@@ -44,8 +44,8 @@ to it from anywhere on the page.
    `delete`. Words other sites use work too, such as `password`, `username` or
    `export`, and so does a small typo.
 2. The results list pages, settings on them, such as **Change display name**,
-   and your own apps in the developer console, with their **Settings** and
-   **Secrets**. The best match is highlighted.
+   and your own apps in the developer console, with their **Insights**,
+   **Settings** and **Secrets**. The best match is highlighted.
 3. Press **Enter** to open the highlighted result, or use the arrow keys to
    choose another. A setting opens on its page, with its dialog open if it has
    one. **Escape** closes the list.
@@ -78,11 +78,14 @@ to it from anywhere on the page.
 - [Profile](account/profile.md): your handle, display name and picture.
 - [Email addresses](account/email-addresses.md): adding and confirming
   addresses, and choosing the one apps receive.
-- [Devices](account/devices.md): the browsers signed in to your account.
+- [Devices](account/devices.md): the browsers signed in to your account, and
+  the devices you signed in with a code.
 - [Connected apps](account/connected-apps.md): the apps that can use your
   account.
 - [Notifications](account/notifications.md): what SourceOrigin tells you, in your
   inbox and by email.
+- [Security alerts](account/security-alerts.md): what SourceOrigin alerts you
+  about, and securing your account when it wasn't you.
 - [Security history](account/security-history.md): every sign-in and change,
   and reporting what wasn't you.
 
@@ -110,10 +113,21 @@ Connect, with the Rust SDK (`sourceorigin-auth`), the TypeScript SDK
 - [Registering an app](apps/register-an-app.md) covers the console, then
   [changing an app's settings](apps/app-settings.md) and
   [rotating its secret](apps/rotate-secrets.md).
+- [Seeing how your app is used](apps/insights.md) shows how far people get
+  when they sign in to it, and the tokens it was issued.
 - [Signing in with Rust](apps/sign-in-rust.md),
   [signing in with TypeScript](apps/sign-in-typescript.md) and
   [browser apps](apps/browser-apps.md) sign users in with the SDKs.
-- [Protecting an API](apps/protect-an-api.md) validates access tokens.
+- [Signing in on a device without a browser](apps/device-sign-in.md) signs
+  users in to a command-line tool or a TV app with a code.
+- [Registering an API](apps/apis.md),
+  [calling an API as your app](apps/service-tokens.md) and
+  [protecting an API](apps/protect-an-api.md) cover access tokens for your
+  own APIs.
+- [Naming accounts from their IDs](apps/account-lookup.md) gives the name to
+  show beside an account ID you keep.
+- [Passkey sign-in on your own pages](apps/passkey-sign-in.md) signs users in
+  to SourceOrigin's own apps with their passkeys, without leaving the app.
 - [Developing on your machine](apps/local-development.md) and
   [deploying with piqueld](apps/deploying-with-piqueld.md) cover where your
   app runs.

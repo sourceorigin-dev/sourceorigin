@@ -13,6 +13,17 @@ Every authorization response redirected to a client, success or error, carries
 `iss` (RFC 9207), so clients that use several issuers can reject mix-ups; discovery
 advertises `authorization_response_iss_parameter_supported`.
 
+| Endpoint | Path | Discovery field |
+| --- | --- | --- |
+| Authorization | `/oauth/authorize` | `authorization_endpoint` |
+| Pushed authorization | `/oauth/par` | `pushed_authorization_request_endpoint` |
+| Device authorization | `/oauth/device_authorization` | `device_authorization_endpoint` |
+| Token | `/oauth/token` | `token_endpoint` |
+| Revocation | `/oauth/revoke` | `revocation_endpoint` |
+| UserInfo | `/oidc/userinfo` | `userinfo_endpoint` |
+| Logout | `/oidc/logout` | `end_session_endpoint` |
+| Signing keys | `/.well-known/jwks.json` | `jwks_uri` |
+
 ## Pushed authorization requests
 
 A client may push its authorization request (RFC 9126) instead of sending it
@@ -58,8 +69,11 @@ tricked into approving a code shown on another's device.
 ## Errors
 
 Errors use the codes of RFC 6749 §4.1.2.1 and §5.2, RFC 6750 §3.1, RFC 8628
-§3.5 and OIDC Core §3.1.2.6, with an `error_description`. Until auth has checked the client and
-its `redirect_uri`, it explains an authorization or logout request's error on its
+§3.5, RFC 8707 §2 (`invalid_target`), RFC 9126 §4 and RFC 9101 §7
+(`invalid_request_uri`), OIDC Core §3.1.2.6, and OpenID Connect Unmet
+Authentication Requirements 1.0 (`unmet_authentication_requirements`), with an
+`error_description`. Until Origin Auth has checked the client and its
+`redirect_uri`, it explains an authorization or logout request's error on its
 own page, and never sends the browser to an unverified URI. Once it has, the error
 goes back to the redirect URI with `iss`, and `state` only if the request had one.
 Auth checks `state` is at most 512 bytes before sending any error back with it.
@@ -147,7 +161,8 @@ an API, it names the API and its identifier, and describes each of its scopes
 as the API's owner did. Users see the apps they consented to, or whose refresh
 grants still work, and remove an app's access, in
 [connected apps](../account/connected-apps.md). Removing it also ends its
-refresh grants and stops its outstanding codes working. An administrator removes
+refresh grants, signs out the devices signed in to it with a code, and stops
+its outstanding codes working. An administrator removes
 one the same way from the account's Connected apps page on the dashboard, and an
 operator with `auth-service account <user> apps remove <client-id>`, each with a
 reason the owner sees in their history.

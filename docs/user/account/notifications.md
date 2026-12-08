@@ -11,10 +11,11 @@ emails, you need a [confirmed email address](email-addresses.md).
 
 ## What SourceOrigin tells you
 
-- A [security alert](security-alerts.md): a new device signed in, a passkey,
-  social sign-in or email address was added or removed, an app's token was
-  reused, or a sign-in was refused because a passkey looked copied or your
-  account is disabled.
+- A [security alert](security-alerts.md): a new device signed in, an app was
+  given access, a device was approved with a code, a passkey, social sign-in
+  or email address was added or removed, an app's token was reused, or a
+  sign-in was refused because a passkey looked copied or your account is
+  disabled.
 - Your primary email address changed, or an address was removed.
 - SourceOrigin support changed your handle or display name, renamed one of your
   passkeys, or removed your profile picture. When you change these yourself,

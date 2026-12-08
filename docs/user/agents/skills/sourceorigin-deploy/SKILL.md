@@ -17,6 +17,7 @@ environment variable.
 
 The guides behind this skill:
 
+- Deploying with piqueld: https://docs.sourceorigin.dev/user/apps/deploying-with-piqueld.html
 - Registering an app: https://docs.sourceorigin.dev/user/apps/register-an-app.html
 - piqueld secrets: https://docs.piqueld.dev/user/applications/secrets-and-variables.html
 - piqueld environments: https://docs.piqueld.dev/user/applications/environments.html
@@ -106,8 +107,8 @@ visibility = "public"
 - The variables are runtime settings, not build arguments, so an environment
   promoted from staging can run staging's image.
 
-Check the manifest, then save it. Saving creates the environments it
-declares, without deploying them:
+Check the manifest, then ask the person before you save it. Saving creates the
+environments it declares, production included, without deploying them:
 
 ```console
 piquelctl app validate --file infra/piqueld.toml
@@ -122,7 +123,7 @@ showing it:
 
 ```console
 piquelctl app secret <app> set sourceorigin-client-secret-production --stdin --environments production --no-previews
-piquelctl app secret <app> set sourceorigin-client-secret-staging --stdin --environments staging
+piquelctl app secret <app> set sourceorigin-client-secret-staging --stdin --environments staging --no-previews
 ```
 
 The cookie key needs nothing stored: the manifest's generated
@@ -133,8 +134,16 @@ could forge its users' sessions.
 
 ## 4. Deploy
 
+If the manifest declares staging, deploy it first, and check it as step 5
+describes:
+
 ```console
 piquelctl env deploy <app> staging
+```
+
+Then ask the person before you deploy production, which their users reach:
+
+```console
 piquelctl env deploy <app> production
 ```
 
@@ -148,16 +157,19 @@ previews sign-in.
 
 ## 5. Check it after deploying
 
+Check each environment you deploy, with its name and its `domain` from the
+manifest:
+
 1. Check that the route is ready:
 
    ```console
-   piquelctl env url <app> production
+   piquelctl env url <app> staging
    ```
 
 2. Start a sign-in without a browser:
 
    ```console
-   curl -si https://notes.example.com/auth/login
+   curl -si https://staging.notes.example.com/auth/login
    ```
 
    A `303` to `https://auth.sourceorigin.dev/oauth/authorize` with a `request_uri`
@@ -169,7 +181,7 @@ previews sign-in.
    file is missing:
 
    ```console
-   piquelctl env logs <app> production --service web
+   piquelctl env logs <app> staging --service web
    ```
 
 4. Ask the person to sign in on the deployed app with their passkey.

@@ -24,10 +24,12 @@ On the admin dashboard:
 **Remove** next to an origin stops its sign-ins at once. With the CLI:
 
 ```sh
-just auth client origin add blog https://blog.example --reason "Blog sign-in"
-just auth client origin list         # --json for scripts
-just auth client origin remove blog https://blog.example --reason "Blog moved"
+auth-service client origin add blog https://blog.example --reason "Blog sign-in"
+auth-service client origin list         # --json for scripts
+auth-service client origin remove blog https://blog.example --reason "Blog moved"
 ```
+
+See [approving an origin](../../dev/operations/clients.md#approve-an-origin-for-passkey-sign-in).
 
 Deleting an app removes its origins.
 
