@@ -26,7 +26,7 @@ enum Convention {
     UnitError,
     /// Auth's pages name no browser cookie but the ones they keep themselves,
     /// nor rename `BrowserCookie`. A macro's arguments, which aren't Rust
-    /// syntax until it expands, go unread.
+    /// syntax until it expands, and a type alias of `BrowserCookie` go unread.
     PageCookies,
 }
 
@@ -293,6 +293,9 @@ impl Source {
     fn imported_page_cookies(&mut self, tree: &UseTree) {
         match tree {
             UseTree::Name(name) => self.page_cookie(&name.ident),
+            UseTree::Rename(rename) if rename.ident == "self" => self
+                .found
+                .push((rename.rename.span().start().line, Convention::PageCookies)),
             UseTree::Rename(rename) => self.page_cookie(&rename.ident),
             UseTree::Group(group) => {
                 for tree in &group.items {

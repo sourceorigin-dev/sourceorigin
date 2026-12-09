@@ -17,7 +17,8 @@ fn a_result_without_an_error_fails_outside_tests() {
 #[test]
 fn a_page_names_only_the_cookies_it_keeps() {
     let text = "use crate::security::BrowserCookie::{Notice, Session as Signed};\n\
-                use crate::security::BrowserCookie as Cookie;\n\n\
+                use crate::security::BrowserCookie as Cookie;\n\
+                use crate::security::BrowserCookie::{self as Jar};\n\n\
                 fn answer(response: &mut Response) {\n    \
                 BrowserCookie::Notice.clear_on(response);\n    \
                 BrowserCookie::set_preferences_on(response, &change);\n    \
@@ -28,7 +29,8 @@ fn a_page_names_only_the_cookies_it_keeps() {
         [
             (1, Convention::PageCookies),
             (2, Convention::PageCookies),
-            (7, Convention::PageCookies)
+            (3, Convention::PageCookies),
+            (8, Convention::PageCookies)
         ]
     );
     assert_eq!(Source::check(&syntax, false), []);
