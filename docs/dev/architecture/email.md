@@ -110,6 +110,6 @@ links only to auth's pages. Without `AUTH_SMTP_URL`, adding an address is refuse
 an import skips an address it would have to verify by link, and the delivery
 workers drop what is queued. Any SMTP provider works, as long as it does not
 depend on SourceOrigin's own sign-in; [email](../operations/email.md) describes
-the deployments' relay and its DNS records. For development, `just auth mailpit` runs a local Mailpit: set
-`AUTH_SMTP_URL=smtp://localhost:1025` and read the mail at
-`http://localhost:8025`.
+the deployments' relay and its DNS records. For development, `just auth
+mailpit` runs a local Mailpit: set `AUTH_SMTP_URL=smtp://localhost:1025` and
+read the mail at `http://localhost:8025`.

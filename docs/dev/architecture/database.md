@@ -450,10 +450,10 @@ so the release a deploy or rollback runs beside always reads it.
 ### Personal data
 
 - `domain_events` holds only non-identifying content: kind, versioned payload,
-  actor, subject, client and session IDs, the request's trace ID if any, and
-  timestamps. Operator attribution (`os_user`, `host`) is accountability data
-  and stays there too. This is the content the audit chain covers; see
-  [Audit chain](#audit-chain).
+  actor, subject, client and session IDs, the trace ID of the request or job
+  that recorded it, if any, and timestamps. Operator attribution (`os_user`,
+  `host`) is accountability data and stays there too. This is the content the
+  audit chain covers; see [Audit chain](#audit-chain).
 - `event_personal_data`, one row per event, holds the client IP, the user agent
   family, the reason an administrator or operator gave for the change, and every
   `Personal` payload value, keyed by its JSON pointer. The
