@@ -16,15 +16,17 @@ run, against real PostgreSQL behind real HTTPS, then let the user try it.
 
 Run only the checks for what changed: `just test -p <crate>`, `just rust lint`
 or `just web lint`, and `just web check`. For changes to
-`infra/piqueld.toml`, run `piquelctl app validate --file infra/piqueld.toml`.
+`infra/piqueld.toml` or `infra/clickhouse/`, run `just infra check` (needs
+Docker).
 Fix failures before deploying: a preview build costs minutes.
 
 ## 2. Deploy a preview
 
-Follow the `preview` skill: `just preview` in the background, then note the
-URLs it prints. Below, `$auth` is `https://auth-<slug>.dev.sourceorigin.dev`, which
-serves the settings at `/settings`. `$web`, `https://<slug>.dev.sourceorigin.dev`, only
-redirects to it.
+Follow the `preview` skill: `just preview` in the background, then note the URLs
+it prints. Below, `$auth` is `https://auth-<slug>.dev.sourceorigin.dev`, which
+serves the settings at `/settings`. `$web`,
+`https://<slug>.dev.sourceorigin.dev`, serves sourceorigin.dev's homepage and
+policies, and redirects every other path to `$auth`.
 
 ## 3. Smoke-test the deployment
 
@@ -48,7 +50,7 @@ settings are always worth one pass.
   browser (`preview_open`), and take screenshots of what changed.
 - **Passkeys:** the preview browser cannot create passkeys. Drive Chromium
   with Playwright and its virtual authenticator instead, as
-  `tests/browser/settings.spec.ts` does (`WebAuthn.enable`, then
+  `addPasskeys` in `tests/browser/helpers.ts` does (`WebAuthn.enable`, then
   `WebAuthn.addVirtualAuthenticator`). For a one-off check, run a script from
   the repository root so it resolves `@playwright/test`, e.g.
   `node --input-type=module -e "import { chromium } from '@playwright/test'; ..."`.

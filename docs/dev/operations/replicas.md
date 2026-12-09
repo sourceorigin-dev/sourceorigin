@@ -44,9 +44,14 @@ Change it in the file: sourceorigin reads its manifest from the repository.
 
 ## What each replica keeps
 
-Each replica caches only signing keys: Google's, and auth's own key set, which
+Each replica caches signing keys: Google's, and auth's own key set, which
 it reloads each minute. A signing key change reaches every replica within a
 minute (see [signing keys](signing-keys.md#how-replicas-load-keys)).
+
+The admin dashboard also keeps what needs attention, which its status bar and
+sidebar show, for a minute. An alert raised on another replica shows on the
+first page loaded there once that minute is up. An open page doesn't update:
+reload it or open another.
 
 ## Background jobs
 

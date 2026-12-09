@@ -15,9 +15,10 @@ description: >
 Each environment and preview has a ClickHouse holding what auth and
 sourceorigin.dev record (see `docs/dev/architecture/analytics.md` and
 `docs/dev/operations/analytics.md`). Read it with `auth-service analytics`,
-which runs as `sourceorigin_reader`: ClickHouse lets it only read, and stops a
-query past 5 seconds, 512 MiB or 10,000 rows. Never read it as another user,
-and never with a password you found: report a refusal to the owner.
+which runs as `sourceorigin_reader`: ClickHouse lets it only read, within the
+limits `docs/dev/operations/analytics.md#users-and-secrets` lists. Never read it
+as another user, and never with a password you found: report a refusal to the
+owner.
 
 ## Where you may read
 

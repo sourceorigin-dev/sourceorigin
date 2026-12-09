@@ -26,6 +26,7 @@ code that reads them:
 | Sign-in providers | `apps/auth-service/src/config/federation.rs` |
 | Email | `apps/auth-service/src/config/email.rs` |
 | sourceorigin-web | `apps/web/src/main.rs` |
+| Analytics: recording, auth's reading, and its migrations | `crates/telemetry/src/analytics/store.rs` |
 
 OIDC clients and signing keys are not configuration: they live in the database.
 
@@ -57,7 +58,12 @@ what it does, its format, and whether it is required. A blank comment line start
 a new paragraph. `default` names the `&str` constant the code falls back to,
 which the reference shows; leave it out when there is none.
 
-Name it `AUTH_…` for auth-service and `WEB_…` for sourceorigin-web.
+Name it `AUTH_…` for auth-service, `WEB_…` for sourceorigin-web, and
+`ANALYTICS_…` for analytics: recording, auth's reading, and its migrations.
+Analytics has a block for each, with its own list: `VARIABLES` for every
+service that records, `READER_VARIABLES` for auth's reading, and
+`OWNER_VARIABLES` for `migrate`. sourceorigin-web's reference lists only
+`VARIABLES`.
 
 ## 2. Read it
 
@@ -127,7 +133,10 @@ which the configuration page includes. `just test` fails while they are stale.
 Set the variable in the service's `[spec.services.environment]` in
 [`infra/piqueld.toml`](https://github.com/sourceorigin-dev/sourceorigin/blob/main/infra/piqueld.toml).
 A required variable must be set in the same pull request, or the next deploy
-fails to start.
+fails to start. The `migrate` job runs with `auth`'s environment and secrets,
+and piqueld refuses a name the job repeats. A variable only `auth-service
+migrate` reads, such as an owner's URL, goes in the job's
+`[spec.jobs.environment]` instead, with its secret in `[[spec.jobs.secrets]]`.
 
 - A value that differs per environment is a variable of the manifest:
   a default in `[spec.variables]`, overridden in an environment's own

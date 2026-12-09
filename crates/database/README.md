@@ -1,6 +1,6 @@
 # sourceorigin-repository
 
-Typed PostgreSQL persistence for the authentication service. SQLx pools and SQL
+Typed PostgreSQL persistence for Origin Auth. SQLx pools and SQL
 remain private; callers use repositories or a `DatabaseTransaction`.
 
 The schema lives in numbered, immutable files under `migrations/`. Each repository

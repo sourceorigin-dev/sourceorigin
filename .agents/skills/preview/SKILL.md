@@ -2,7 +2,8 @@
 name: preview
 description: >
   Deploy this worktree to its piqueld preview: a disposable copy of SourceOrigin
-  (auth with its settings pages, the admin dashboard and PostgreSQL) on private
+  (auth with its settings pages and developer console, the admin dashboard,
+  sourceorigin.dev, the documentation book, PostgreSQL and ClickHouse) on private
   tailnet URLs, built from the worktree's files without committing or pushing.
   Use whenever a change needs the running app: to try it, debug it against real
   services, or share it with the user. Also for reading a preview's logs or
@@ -20,8 +21,9 @@ generated secrets, and URLs.
 | auth, with the settings at `/settings` | `https://auth-<slug>.dev.sourceorigin.dev` |
 | admin | `https://admin-<slug>.dev.sourceorigin.dev` |
 | docs, the documentation book | `https://docs-<slug>.dev.sourceorigin.dev` |
-| web (redirects to auth, keeping the path) | `https://<slug>.dev.sourceorigin.dev` |
+| web, sourceorigin.dev's homepage and policies (other paths redirect to auth, keeping the path and query) | `https://<slug>.dev.sourceorigin.dev` |
 | www (redirects to web) | `https://www-<slug>.dev.sourceorigin.dev` |
+| analytics, ClickHouse's `/play` and `/dashboard` | `https://analytics-<slug>.dev.sourceorigin.dev` |
 
 URLs are private: they work from devices on the tailnet, including this machine
 and the user's devices, and nowhere else. Each preview's database starts empty
@@ -73,10 +75,9 @@ Build and `migrate` job output live in the build history:
 
 ## Pushed branches
 
-`piquelctl preview create sourceorigin --branch NAME` previews a pushed branch
-instead. Previews redeploy when their branch moves, so a pushed branch's preview
-follows its pushes, and a local snapshot is replaced once its branch is pushed
-again.
+To preview a pushed branch, see
+`docs/dev/operations/deploying.md#previews`. A local snapshot is replaced once
+its branch is pushed again.
 
 ## Clean up
 
@@ -87,5 +88,5 @@ still up. Delete it once they are done, or when asked:
 just preview-delete
 ```
 
-Never deploy, promote or delete staging or production (`piquelctl env ...`,
-`app deploy`): they are the user's.
+Never deploy, promote or delete staging or production, or change the
+application (`piquelctl env …`, `app deploy`, `app apply`): they are the owner's.

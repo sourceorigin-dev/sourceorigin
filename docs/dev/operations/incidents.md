@@ -191,10 +191,10 @@ with a code or a refresh token the app was given.
 The `token-digest-key` secret, `AUTH_TOKEN_DIGEST_KEY`, appears outside the
 environment: in a backup, a log, or on a compromised host.
 
-Auth stores refresh tokens, authorization codes and pending logins as HMAC
-digests under this key, and the links of its emails derive from it: email
-verification, recovery, invitation, unsubscribe and sign-out links. With the key
-and the ID of an address, a recovery, an invitation, an account or a
+Auth stores refresh tokens, authorization codes, pending logins and device codes
+as HMAC digests under this key, and the links of its emails derive from it:
+email verification, recovery, invitation, unsubscribe and sign-out links. With
+the key and the ID of an address, a recovery, an invitation, an account or a
 notification, someone can rebuild the link auth sent for it. An unsubscribe link
 only turns that account's announcements' email off, but it never expires. A
 sign-out link only signs its account out everywhere. Each app's Insights round
@@ -217,9 +217,9 @@ For a leaked key, replace it at once instead:
    [pick up a changed secret](deploying.md#pick-up-a-changed-secret-in-production)
    describes. For staging, run `piquelctl --wait-timeout 30m env deploy sourceorigin staging`.
 
-   Every refresh token, code and login in progress under the old key ends, so
-   apps sign their users in again. During the rollout, each release refuses what
-   the other issued.
+   Every refresh token, code, device sign-in and login in progress under the
+   old key ends, so apps sign their users in again. During the rollout, each
+   release refuses what the other issued.
 3. Deal with the recoveries started in the last day, which
    `auth-service audit list --kind recovery_started` lists. For each account,
    run `auth-service user undo-recovery <user> --reason "…"` without `--yes`:
@@ -521,6 +521,7 @@ Mail that arrives but lands in spam points at the
 
 ### Check that it's over
 
-- The `email` channel's **Pending deliveries** are back to their usual level.
+- The `email` channel's `pending` and `oldest_age_s` in `delivery_backlogs` are
+  back to their usual level.
 - New deliveries in `auth-service deliveries list --channel email` are
   `succeeded`, and Resend's dashboard lists the messages as delivered.
