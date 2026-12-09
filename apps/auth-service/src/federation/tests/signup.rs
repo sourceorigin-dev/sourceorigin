@@ -95,6 +95,38 @@ async fn onboarding_commits_only_with_first_key_and_browser_and_never_claims_exi
     tx.rollback().await.expect("rollback");
 }
 
+/// Evidence meant for linking an existing account is refused as such, both when
+/// registration names it and when the new account would attach it.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn signup_refuses_link_evidence_as_requiring_a_link() {
+    let test = TestApp::new().await;
+    let owner = test.user(None, true).await;
+    let (pending, headers) = test.pending(Some(owner), None).await;
+    let registration =
+        FederationApplication::pending_signup(&test.app.database, &headers, pending.id).await;
+    assert!(
+        matches!(registration, Err(FederationError::SignupRequiresLink)),
+        "{registration:?}"
+    );
+    let user = test.user(None, true).await;
+    let mut tx = test.app.database.begin().await.expect("tx");
+    let attached = test
+        .attach(
+            &mut tx,
+            RequestContext::TEST.client_ip,
+            pending.id,
+            &headers,
+            user,
+        )
+        .await;
+    assert!(
+        matches!(attached, Err(FederationError::SignupRequiresLink)),
+        "{attached:?}"
+    );
+    tx.rollback().await.expect("rollback");
+}
+
 /// A signup's provider address joins the account recorded as imported from it:
 /// verified and primary when the provider hosts it, otherwise unverified with its
 /// verification link, since it may have changed owners since the provider

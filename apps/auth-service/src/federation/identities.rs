@@ -33,10 +33,18 @@ impl FederationApplication {
             .await?
             .filter(|pending| pending.id == id)
             .ok_or(FederationError::PendingSignupExpired)?;
-        if pending.link_user_id.is_some() {
-            return Err(FederationError::SignupRequiresLink);
-        }
+        Self::signup_evidence(&pending)?;
         Ok(id)
+    }
+
+    /// Accepts `pending` as signup evidence, or refuses it with
+    /// [`FederationError::SignupRequiresLink`] when it is meant for linking an
+    /// existing account.
+    fn signup_evidence(pending: &PendingFederation) -> Result<(), FederationError> {
+        match pending.link_user_id {
+            Some(_) => Err(FederationError::SignupRequiresLink),
+            None => Ok(()),
+        }
     }
 
     /// Attaches verified signup evidence only inside account-and-first-passkey
@@ -59,7 +67,8 @@ impl FederationApplication {
             .federation()
             .consume_pending(pending_id, browser.digest().as_bytes())
             .await?;
-        if pending.link_user_id.is_some() || tx.passkeys().list_active(user_id).await?.is_empty() {
+        Self::signup_evidence(&pending)?;
+        if tx.passkeys().list_active(user_id).await?.is_empty() {
             return Err(FederationError::FirstPasskeyRequired);
         }
         if let Some(email) = &pending.email
