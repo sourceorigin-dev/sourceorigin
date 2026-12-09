@@ -41,8 +41,8 @@ transaction, each recorded as made in one `EventContext`. Three callers use it:
 Scheduling and purging first take `Deletions::lock`: the administrator list's
 lock, then the account's, the order grants take them in. It refuses the last
 active administrator's account, so the instance always keeps one. Restoring
-locks only the account. An administrator may
-not schedule another administrator's deletion; the CLI may.
+locks only the account. An administrator may not schedule another
+administrator's deletion; the CLI may.
 
 ## Scheduling
 

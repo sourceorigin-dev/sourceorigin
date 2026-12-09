@@ -136,7 +136,7 @@ HMAC-SHA256 under a context of its own, so none can stand in for another:
 - **The sign-out link key** (`SignOutLinks` in `src/notifications`).
 - **The Insights noise key** (`Noise` in `src/clients/insights`), which picks
   how much each app's [Insights](analytics.md#reading-it-back) counts move each
-  day, the same on every replica.
+  day, the same on every replica. A change of key draws it again.
 
 The five link keys are `LinkKeys`. A verification, recovery or invitation link's
 token is an HMAC of the ID of what it acts on, an address, a recovery or an

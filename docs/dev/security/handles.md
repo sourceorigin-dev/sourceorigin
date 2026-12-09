@@ -88,8 +88,8 @@ doesn't hide the old handle unless the owner also replaces their passkeys.
 ## From an ID to a handle
 
 An account's ID reaches the relying parties its owner signs in to, as `sub`.
-Through the lookup, whoever holds an account's ID can ask for its current
-handle at any time, without the owner signing in anywhere.
+Through the lookup, whoever holds an active account's ID can ask for its
+current handle at any time, without the owner signing in anywhere.
 
 **A rename doesn't hide from someone who holds the ID.** The section above
 keeps credential IDs private so that nobody can link an old handle to a new

@@ -249,10 +249,10 @@ email. While an alert has no update yet, the overview's banner, the sidebar's
 dot and the top bar's count point to the page.
 
 Administrators also read what the service records: the **Analytics** page charts
-the analytics database, and each listed event links its request's trace page,
-`/traces/{trace}`, with its spans and log lines. Both read ClickHouse through
-`AdminService`, as `auth-service analytics` does at the terminal, and say so on
-the page when it does not answer (see
+the analytics database, and each event the dashboard lists with a trace ID
+links its request's trace page, `/traces/{trace}`, with its spans and log lines.
+Both read ClickHouse through `AdminService`, as `auth-service analytics` does at
+the terminal, and say so on the page when it does not answer (see
 [reading it back](analytics.md#reading-it-back)).
 
 Administrators manage the administrator list too, but never their own rights or

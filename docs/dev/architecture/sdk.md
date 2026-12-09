@@ -254,8 +254,9 @@ follow the RFC 9110 §11 grammar: any parameter order, token or quoted values, a
 other challenges in the same header, including `token68` ones. A header that breaks
 the grammar, or a Bearer challenge with an invalid parameter, holds no challenge.
 A resource that serves protected resource metadata (RFC 9728) names its URL
-(`Resource::with_metadata` in Rust, `metadata` in TypeScript), and every
-challenge then carries it as `resource_metadata`.
+(`Resource::with_metadata` in Rust, `metadata` in TypeScript). The Rust axum
+extractors' challenges and the TypeScript SDK's then carry it as
+`resource_metadata`.
 
 ## Login
 

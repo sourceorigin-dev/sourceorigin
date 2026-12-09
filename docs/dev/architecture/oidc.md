@@ -151,6 +151,10 @@ ended, then share-locks the client (`ClientPolicy::share`) and checks its policy
 again. An explicit approval saves the consent, per account, client, audience and
 scopes, and records `ConsentGranted`. A denial redirects with `access_denied`.
 
+Each step a sign-in passes, from `requested` through `sign_in` and `consent` to
+`authorized` or `denied`, is an `authorization_steps` row
+([analytics](analytics.md#consent)), which each app's Insights read.
+
 ### Codes
 
 An approval issues an authorization code (`issue_code`), stored in
@@ -178,7 +182,7 @@ sends HTTP Basic credentials, compared in constant time with the digests of
 every active secret, so the previous secrets work during a rotation's grace
 period.
 
-Only then does it read `grant_type` and the grant's own parameters, each grant
+Only then does it parse `grant_type` and read the grant's own parameters, each grant
 into a type of its own (`CodeExchange`, `Refresh`, `DeviceRedemption`,
 `ClientCredentials`), so a failed authentication
 answers before a bad grant. A parameter the grant needs and the request lacks
@@ -213,10 +217,7 @@ include `openid`, with the request's nonce. Both last five minutes
 (`ACCESS_TOKEN_SECONDS`) and report the code's authentication, not the
 session's current one. Once the transaction commits, each response is a
 `tokens_issued` [analytics](analytics.md) row, with its grant type, its client
-and the tokens it carried. Each step a request passes, from `requested` through
-`sign_in` and `consent` to `authorized` or `denied`, is an
-`authorization_steps` row (`AuthorizationStep`), counted only with the person's
-consent and never for `prompt=none`, which each app's Insights read.
+and which tokens it carried.
 
 ### Client credentials
 

@@ -32,9 +32,8 @@ the connection. On a stop, open requests get 6 seconds to finish
 
 The public router is `AuthConfig::router` (`src/lib.rs`). It merges every
 feature's `XApplication::routes()`: the health probes, passkeys, federation,
-history, notifications, audit checkpoints, account settings, email, pictures,
-the directory, the pages' own reports (vitals), the server-rendered pages and
-OIDC. Paths it doesn't match fall back to the embedded assets
+audit checkpoints, pictures, the directory, the pages' own reports (vitals), the
+server-rendered pages with the settings, and OIDC. Paths it doesn't match fall back to the embedded assets
 (`EmbeddedAssets::serve`). Every path is a constant in `src/routes.rs`, which
 the routers, the discovery document and the security layer all read, so they
 cannot disagree.
@@ -228,8 +227,8 @@ cause to the client:
 - **Provider callbacks** (`/login/{provider}/callback`) that the browser can
   start again from, such as one that expired, was replayed, or came back to
   another browser or session, redirect to the sign-in page with an `error` its
-  alert explains (`FederationApplication::refused`). Only internal failures
-  answer as errors.
+  alert explains (`FederationApplication::refused`). Other failures, such as an
+  unknown provider, answer as errors.
 
 A browser's navigation gets a page, never JSON or plain text. A navigation is a
 request with `Sec-Fetch-Mode: navigate`. From a browser that sends no fetch
