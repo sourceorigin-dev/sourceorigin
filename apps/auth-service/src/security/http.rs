@@ -3,7 +3,7 @@
 
 use super::content::ContentPolicy;
 use super::context::RATE_WINDOW;
-use super::endpoint::Endpoint;
+use super::endpoint::{Endpoint, Origins};
 use super::page::ErrorPages;
 use super::{ApiError, BrowserCookie, Budget, CSRF_HEADER, RequestContext};
 use axum::{
@@ -58,12 +58,13 @@ const OVERLOADED_RETRY: StdDuration = StdDuration::from_secs(1);
 pub(super) enum CorsGrant {
     /// Public, credential-free documents that any origin may read.
     Public,
-    /// An approved origin, which calls without the browser's cookies: a public
-    /// client's, on the back channel and userinfo. Auth's own pages need no grant,
-    /// being same-origin.
+    /// An allowed origin, on any endpoint but the public ones and related
+    /// sign-in, such as the listener's own pages or, on the back channel and
+    /// userinfo, a public client's, which calls without the browser's cookies.
     Client(HeaderValue),
-    /// An approved related origin, whose page signs users in with passkeys,
-    /// without cookies but with Origin Auth's CSRF header.
+    /// An allowed origin on related sign-in, such as an approved related
+    /// origin, whose page signs users in with passkeys, without cookies but
+    /// with Origin Auth's CSRF header.
     Related(HeaderValue),
 }
 
@@ -399,49 +400,29 @@ impl HttpSecurity {
         Ok(header.to_str()?.parse()?)
     }
 
-    /// Determines whether an exact browser origin may access this endpoint family:
-    /// any origin reads discovery, the audit checkpoints, profile pictures and the
-    /// directory, and auth's own pages reach every endpoint. The back-channel and
-    /// `UserInfo` endpoints also serve the redirect origins of enabled public
-    /// clients, and related sign-in the approved origins of trusted clients. Those
-    /// are looked up per request, so registration changes apply at once;
-    /// same-origin requests skip the query.
+    /// Whether a browser at the exact `origin` may reach `endpoint`: the
+    /// listener's own pages reach every endpoint, and other origins those whose
+    /// [`Origins`] take them. Public clients' and related origins are looked up
+    /// per request, so registration changes apply at once; same-origin requests
+    /// skip the query.
     async fn allowed_origin(
         &self,
         endpoint: Endpoint,
         origin: &str,
     ) -> Result<bool, HttpSecurityError> {
-        if matches!(
-            endpoint,
-            Endpoint::Discovery | Endpoint::Checkpoints | Endpoint::Picture | Endpoint::Directory
-        ) || origin == self.origin.ascii_serialization()
-        {
+        if origin == self.origin.ascii_serialization() {
             return Ok(true);
         }
-        Ok(match endpoint {
-            Endpoint::OAuthBackChannel | Endpoint::UserInfo => {
-                self.database.oidc().public_client_origin(origin).await?
-            }
-            Endpoint::RelatedLogin => self
+        Ok(match endpoint.origins() {
+            Origins::Anyone => true,
+            Origins::PublicClients => self.database.oidc().public_client_origin(origin).await?,
+            Origins::Related => self
                 .database
                 .oidc()
                 .related_origin_client(origin)
                 .await?
                 .is_some(),
-            Endpoint::Discovery
-            | Endpoint::Checkpoints
-            | Endpoint::Picture
-            | Endpoint::Directory
-            | Endpoint::Health
-            | Endpoint::Authorize
-            | Endpoint::Logout
-            | Endpoint::Account
-            | Endpoint::Page
-            | Endpoint::Dashboard
-            | Endpoint::DashboardSearch
-            | Endpoint::Unsubscribe
-            | Endpoint::Beacon
-            | Endpoint::Other => false,
+            Origins::OwnPages => false,
         })
     }
 
@@ -484,24 +465,12 @@ impl HttpSecurity {
                 .explain(admin, preferences, &mut response)
                 .await;
         }
-        let grant = match endpoint {
-            Endpoint::Discovery
-            | Endpoint::Checkpoints
-            | Endpoint::Picture
-            | Endpoint::Directory => Some(CorsGrant::Public),
-            Endpoint::RelatedLogin => origin.filter(|_| allowed).map(CorsGrant::Related),
-            Endpoint::OAuthBackChannel
-            | Endpoint::UserInfo
-            | Endpoint::Health
-            | Endpoint::Authorize
-            | Endpoint::Logout
-            | Endpoint::Account
-            | Endpoint::Page
-            | Endpoint::Dashboard
-            | Endpoint::DashboardSearch
-            | Endpoint::Unsubscribe
-            | Endpoint::Beacon
-            | Endpoint::Other => origin.filter(|_| allowed).map(CorsGrant::Client),
+        let grant = match endpoint.origins() {
+            Origins::Anyone => Some(CorsGrant::Public),
+            Origins::Related => origin.filter(|_| allowed).map(CorsGrant::Related),
+            Origins::PublicClients | Origins::OwnPages => {
+                origin.filter(|_| allowed).map(CorsGrant::Client)
+            }
         };
         Self::decorate(&mut response, grant);
         policy.content.set_on(&mut response);

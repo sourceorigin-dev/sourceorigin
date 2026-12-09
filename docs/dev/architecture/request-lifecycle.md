@@ -93,7 +93,7 @@ read:
 | `Health` | `/health/live`, `/health/ready` | auth | none |
 | `Authorize` | `/oauth/authorize` | auth | `login` |
 | `Logout` | `/oidc/logout` | auth | `login` |
-| `RelatedLogin` | `/webauthn/related/*` | approved related origins | `login` |
+| `RelatedLogin` | `/webauthn/related/*` | auth, approved related origins | `login` |
 | `Account` | `/account/…`, the passkey ceremonies auth's pages run to confirm a session, add a passkey and undo a recovery | auth | `account` |
 | `Unsubscribe` | `/unsubscribe` | auth | `page` |
 | `Beacon` | `/telemetry/page`, the report each of auth's pages sends of itself | auth | `beacon` |
@@ -116,11 +116,12 @@ rebound DNS name reaches nothing.
 When a request carries an `Origin` header, `allowed_origin` decides whether that
 origin is allowed on the endpoint. An allowed origin gets CORS headers on the
 response. One that is not gets none, and the browser-proof rule below decides
-whether the request is refused. Auth's own origin is always allowed. Discovery, checkpoints,
-pictures and the directory take any origin. The back channel and userinfo also take the
-redirect origins of enabled public clients, and related sign-in the approved
-origins of trusted clients: both are looked up in the database on each request,
-so a registration change applies at once on every replica.
+whether the request is refused. The listener's own origin, auth's or the
+dashboard's, is always allowed. Which other origins an endpoint takes is its
+class's *Allowed origins* in [Endpoint classes](#endpoint-classes), as
+`Endpoint::origins` returns it. Public clients' and related origins are looked
+up in the database on each request, so a registration change applies at once on
+every replica.
 
 ### Preflights and browser proof
 
