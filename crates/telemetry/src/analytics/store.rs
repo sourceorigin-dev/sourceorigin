@@ -383,11 +383,9 @@ impl Store {
     /// What ClickHouse answers `statement` with, in `format`, which the
     /// statement can't change: one that names a `FORMAT` of its own is refused.
     async fn answer(&self, statement: &str, format: &str) -> Result<String, StoreError> {
-        let refused = |source| {
-            StoreError::unreachable_or(source, |source| StoreError::Statement {
-                statement: statement.to_owned(),
-                source,
-            })
+        let refused = |source| StoreError::Statement {
+            statement: statement.to_owned(),
+            source,
         };
         let mut cursor = self
             .client
