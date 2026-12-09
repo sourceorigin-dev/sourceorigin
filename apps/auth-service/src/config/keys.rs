@@ -63,12 +63,12 @@ sourceorigin_common::variables! {
     /// never seals them: the next key before it becomes current, or the old one
     /// after, until `auth-service keys rewrap` seals every key under the new one.
     const KEY_ENCRYPTION_KEY_ACCEPTED = "AUTH_KEY_ENCRYPTION_KEY_ACCEPTED";
-    /// Where to read the key under which refresh tokens, authorization codes and
-    /// pending logins are stored as HMAC digests. Its raw bytes are the key, at
-    /// least 32 of them, a trailing newline included. Email verification,
-    /// recovery, unsubscribe, sign-out and invitation links derive from it too.
-    /// Required. Replacing it at once ends every refresh token and every login in
-    /// progress, so change it in two deploys.
+    /// Where to read the key under which refresh tokens, authorization codes,
+    /// device codes and pending logins are stored as HMAC digests. Its raw bytes
+    /// are the key, at least 32 of them, a trailing newline included. Email
+    /// verification, recovery, unsubscribe, sign-out and invitation links derive
+    /// from it too. Required. Replacing it at once ends every refresh token and
+    /// every login in progress, so change it in two deploys.
     const TOKEN_DIGEST_KEY = "AUTH_TOKEN_DIGEST_KEY";
     /// Where to read another token digest key, accepted but never used for new
     /// digests: the next key before it becomes current, or the old one after.

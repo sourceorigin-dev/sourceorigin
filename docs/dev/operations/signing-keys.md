@@ -189,9 +189,10 @@ For a key that leaked, see
 
 ## Change the token digest key
 
-Auth stores refresh tokens, authorization codes, pending logins and device
-codes as HMAC digests under the token digest key, and email verification, recovery,
-unsubscribe, sign-out and invitation links derive from it (see [configuration](configuration.md)). Nothing rotates it.
+Auth stores refresh tokens, authorization codes, device codes and pending
+logins as HMAC digests under the token digest key, and email verification,
+recovery, unsubscribe, sign-out and invitation links derive from it (see
+[configuration](configuration.md)). Nothing rotates it.
 Change it by hand, rarely, in two deployments, so that during each rolling
 deployment, and after a rollback, every release accepts what the other issues:
 
