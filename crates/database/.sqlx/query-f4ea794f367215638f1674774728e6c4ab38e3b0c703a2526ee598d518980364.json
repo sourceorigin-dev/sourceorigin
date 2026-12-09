@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE deliveries\n                SET status = 'cancelled', finished_at = now(), claim_token = NULL\n                WHERE id = $1 AND status IN ('pending', 'failed')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f4ea794f367215638f1674774728e6c4ab38e3b0c703a2526ee598d518980364"
+}

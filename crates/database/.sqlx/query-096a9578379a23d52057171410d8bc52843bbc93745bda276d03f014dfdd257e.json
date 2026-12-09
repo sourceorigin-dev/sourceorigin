@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM email_verification_secrets\n                WHERE email_id = $1 AND secret_digest = $2 AND expires_at > now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bytea"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "096a9578379a23d52057171410d8bc52843bbc93745bda276d03f014dfdd257e"
+}
