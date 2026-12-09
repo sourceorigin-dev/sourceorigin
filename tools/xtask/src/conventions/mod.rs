@@ -10,7 +10,8 @@ use std::{
     process::ExitCode,
 };
 use syn::{
-    Attribute, GenericArgument, PathArguments, Type,
+    Attribute, GenericArgument, ImplItem, Item, Meta, PathArguments, Token, Type,
+    punctuated::Punctuated,
     visit::{self, Visit},
 };
 
@@ -20,7 +21,7 @@ mod tests;
 /// A rule of SourceOrigin's Rust code outside tests.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Convention {
-    /// No `Result` has `()` as its error.
+    /// No `Result` has `()` as its error, nor does a trait's `Err` or `Error`.
     UnitError,
 }
 
@@ -68,24 +69,46 @@ impl fmt::Display for Violation {
 }
 
 impl Workspace {
-    /// Checks every Rust file git tracks here against SourceOrigin's
-    /// conventions, printing each violation and failing the process when there
-    /// is one.
+    /// Checks every Rust file here that git doesn't ignore against
+    /// SourceOrigin's conventions, outside the files that hold only tests,
+    /// printing each violation and failing the process when there is one.
     pub(crate) fn check_conventions(&self) -> Result<ExitCode> {
-        let mut violations = Vec::new();
-        for file in self.git(&["ls-files", "--", "*.rs"])?.lines() {
-            let file = PathBuf::from(file);
-            if Source::is_test_file(&file) {
+        let mut files = Vec::new();
+        let listed = self.git(&[
+            "ls-files",
+            "--cached",
+            "--others",
+            "--exclude-standard",
+            "--deduplicate",
+            "--",
+            "*.rs",
+        ])?;
+        for file in listed.lines().map(PathBuf::from) {
+            let path = self.root.join(&file);
+            if !path.exists() {
                 continue;
             }
-            let text = fs::read_to_string(self.root.join(&file))
-                .with_context(|| format!("read {}", file.display()))?;
-            let found =
-                Source::check(&text).with_context(|| format!("parse {}", file.display()))?;
-            violations.extend(found.into_iter().map(|(line, convention)| Violation {
-                file: file.clone(),
-                line,
-                convention,
+            let text =
+                fs::read_to_string(&path).with_context(|| format!("read {}", file.display()))?;
+            let syntax =
+                syn::parse_file(&text).with_context(|| format!("parse {}", file.display()))?;
+            files.push((file, syntax));
+        }
+        let test_modules: Vec<PathBuf> = files
+            .iter()
+            .flat_map(|(file, syntax)| Source::test_modules(file, syntax))
+            .collect();
+        let mut violations = Vec::new();
+        for (file, syntax) in &files {
+            if Source::is_test_file(file, &test_modules) {
+                continue;
+            }
+            violations.extend(Source::check(syntax).into_iter().map(|(line, convention)| {
+                Violation {
+                    file: file.clone(),
+                    line,
+                    convention,
+                }
             }));
         }
         for violation in &violations {
@@ -117,23 +140,49 @@ struct Source {
     )
 )]
 impl Source {
-    /// The line and convention of each violation in the Rust source `text`,
+    /// The line and convention of each violation in the file `syntax`,
     /// outside its tests.
-    fn check(text: &str) -> syn::Result<Vec<(usize, Convention)>> {
+    fn check(syntax: &syn::File) -> Vec<(usize, Convention)> {
         let mut source = Self::default();
-        source.visit_file(&syn::parse_file(text)?);
-        Ok(source.found)
+        if !Self::is_test(&syntax.attrs) {
+            source.visit_file(syntax);
+        }
+        source.found
     }
 
-    /// Whether `file` holds only tests: a `tests.rs`, or a file under a `tests`
-    /// directory.
-    fn is_test_file(file: &Path) -> bool {
+    /// The modules `file` declares in their own files only for tests, each as
+    /// the path of its file without `.rs`, which its children's files sit
+    /// under.
+    fn test_modules<'a>(file: &Path, syntax: &'a syn::File) -> impl Iterator<Item = PathBuf> + 'a {
+        let owns_directory = file
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| matches!(name, "mod.rs" | "lib.rs" | "main.rs"));
+        let directory = if owns_directory {
+            file.parent().unwrap_or(file).to_path_buf()
+        } else {
+            file.with_extension("")
+        };
+        syntax.items.iter().filter_map(move |item| match item {
+            Item::Mod(module) if module.content.is_none() && Self::is_test(&module.attrs) => {
+                Some(directory.join(module.ident.to_string()))
+            }
+            _ => None,
+        })
+    }
+
+    /// Whether `file` holds only tests: a `tests.rs`, a file under a `tests`
+    /// directory, or the file of one of `test_modules` or of its children.
+    fn is_test_file(file: &Path, test_modules: &[PathBuf]) -> bool {
         file.file_name().is_some_and(|name| name == "tests.rs")
             || file.components().any(|part| part.as_os_str() == "tests")
+            || test_modules
+                .iter()
+                .any(|module| file.with_extension("") == *module || file.starts_with(module))
     }
 
-    /// Whether `attrs` mark their item as test code: `#[cfg(test)]` or a test
-    /// attribute, such as `#[test]` or `#[tokio::test]`.
+    /// Whether `attrs` mark their item as test code: a `cfg` that holds only in
+    /// tests, or a test attribute, such as `#[test]` or `#[tokio::test]`.
     fn is_test(attrs: &[Attribute]) -> bool {
         attrs.iter().any(|attr| {
             let path = attr.path();
@@ -142,10 +191,71 @@ impl Source {
                 .is_some_and(|last| last.ident == "test")
                 || (path.is_ident("cfg")
                     && attr
-                        .meta
-                        .require_list()
-                        .is_ok_and(|list| list.tokens.to_string() == "test"))
+                        .parse_args::<Meta>()
+                        .is_ok_and(|meta| Self::requires_test(&meta)))
         })
+    }
+
+    /// Whether the `cfg` predicate `meta` holds only when `test` or a feature
+    /// named for tests does, as `test`, `all(test, unix)` and
+    /// `any(test, feature = "test-util")` do.
+    fn requires_test(meta: &Meta) -> bool {
+        match meta {
+            Meta::Path(path) => path.is_ident("test"),
+            Meta::List(list) => {
+                let Ok(predicates) =
+                    list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)
+                else {
+                    return false;
+                };
+                if list.path.is_ident("all") {
+                    predicates.iter().any(Self::requires_test)
+                } else {
+                    list.path.is_ident("any")
+                        && !predicates.is_empty()
+                        && predicates.iter().all(Self::requires_test)
+                }
+            }
+            Meta::NameValue(feature) => {
+                feature.path.is_ident("feature")
+                    && matches!(
+                        &feature.value,
+                        syn::Expr::Lit(syn::ExprLit { lit: syn::Lit::Str(name), .. })
+                            if name.value().split(['-', '_']).any(|part| matches!(part, "test" | "tests" | "testing"))
+                    )
+            }
+        }
+    }
+
+    /// The attributes of `item`, or none for the kinds of item tests never
+    /// hold alone.
+    fn item_attrs(item: &Item) -> &[Attribute] {
+        match item {
+            Item::Const(syn::ItemConst { attrs, .. })
+            | Item::Enum(syn::ItemEnum { attrs, .. })
+            | Item::Fn(syn::ItemFn { attrs, .. })
+            | Item::Impl(syn::ItemImpl { attrs, .. })
+            | Item::Macro(syn::ItemMacro { attrs, .. })
+            | Item::Mod(syn::ItemMod { attrs, .. })
+            | Item::Static(syn::ItemStatic { attrs, .. })
+            | Item::Struct(syn::ItemStruct { attrs, .. })
+            | Item::Trait(syn::ItemTrait { attrs, .. })
+            | Item::Type(syn::ItemType { attrs, .. })
+            | Item::Use(syn::ItemUse { attrs, .. }) => attrs,
+            _ => &[],
+        }
+    }
+
+    /// The attributes of `item`, or none for the kinds of item tests never
+    /// hold alone.
+    fn impl_item_attrs(item: &ImplItem) -> &[Attribute] {
+        match item {
+            ImplItem::Const(syn::ImplItemConst { attrs, .. })
+            | ImplItem::Fn(syn::ImplItemFn { attrs, .. })
+            | ImplItem::Macro(syn::ImplItemMacro { attrs, .. })
+            | ImplItem::Type(syn::ImplItemType { attrs, .. }) => attrs,
+            _ => &[],
+        }
     }
 }
 
@@ -157,21 +267,15 @@ impl Source {
     )
 )]
 impl<'ast> Visit<'ast> for Source {
-    fn visit_item_mod(&mut self, item: &'ast syn::ItemMod) {
-        if !Self::is_test(&item.attrs) {
-            visit::visit_item_mod(self, item);
+    fn visit_item(&mut self, item: &'ast Item) {
+        if !Self::is_test(Self::item_attrs(item)) {
+            visit::visit_item(self, item);
         }
     }
 
-    fn visit_item_fn(&mut self, item: &'ast syn::ItemFn) {
-        if !Self::is_test(&item.attrs) {
-            visit::visit_item_fn(self, item);
-        }
-    }
-
-    fn visit_impl_item_fn(&mut self, item: &'ast syn::ImplItemFn) {
-        if !Self::is_test(&item.attrs) {
-            visit::visit_impl_item_fn(self, item);
+    fn visit_impl_item(&mut self, item: &'ast ImplItem) {
+        if !Self::is_test(Self::impl_item_attrs(item)) {
+            visit::visit_impl_item(self, item);
         }
     }
 
@@ -186,5 +290,16 @@ impl<'ast> Visit<'ast> for Source {
                 .push((last.ident.span().start().line, Convention::UnitError));
         }
         visit::visit_type_path(self, ty);
+    }
+
+    fn visit_impl_item_type(&mut self, item: &'ast syn::ImplItemType) {
+        if (item.ident == "Err" || item.ident == "Error")
+            && let Type::Tuple(error) = &item.ty
+            && error.elems.is_empty()
+        {
+            self.found
+                .push((item.ident.span().start().line, Convention::UnitError));
+        }
+        visit::visit_impl_item_type(self, item);
     }
 }
