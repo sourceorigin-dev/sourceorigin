@@ -113,8 +113,7 @@ class SealingKey {
       return undefined;
     }
     try {
-      const text = new TextDecoder('utf-8', { fatal: true }).decode(plain);
-      return decoder(json.parse(text), 'cookie');
+      return decoder(json.parseBytes(new Uint8Array(plain)), 'cookie');
     } catch {
       // Not UTF-8, not JSON, or not the expected shape.
       return undefined;

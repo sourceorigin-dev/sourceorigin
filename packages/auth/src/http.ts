@@ -2,9 +2,9 @@
  * Requests to auth's endpoints: the SDK's transport policy, bounded bodies, and
  * errors that name the URL.
  */
-import { asciiLowercase } from './challenge.ts';
+import { asciiLowercase, readUnsigned } from './challenge.ts';
 import { AuthError } from './error.ts';
-import { DecodeError, parse } from './json.ts';
+import { parseBytes } from './json.ts';
 import { MAX_RESPONSE_BYTES, REQUEST_DEADLINE } from './protocol.ts';
 
 /**
@@ -62,8 +62,7 @@ export class Reply {
         .slice(equals + 1)
         .trim()
         .replace(/^"+|"+$/g, '');
-      const seconds = /^\+?([0-9]+)$/.exec(value)?.[1];
-      if (seconds !== undefined && BigInt(seconds) < 2n ** 64n) maxAge = Number(seconds);
+      maxAge = readUnsigned(value, 2n ** 64n - 1n);
     }
     return maxAge;
   }
@@ -77,15 +76,9 @@ export class Reply {
     );
   }
 
-  /** The body as JSON, or a {@link DecodeError} when it is not UTF-8 JSON. */
+  /** The body as JSON; throws a `DecodeError` when it is not UTF-8 JSON. */
   json(): unknown {
-    let text: string;
-    try {
-      text = new TextDecoder('utf-8', { fatal: true }).decode(this.#body);
-    } catch (error) {
-      throw new DecodeError('the document is not UTF-8', { cause: error });
-    }
-    return parse(text);
+    return parseBytes(this.#body);
   }
 }
 
@@ -169,7 +162,7 @@ export class Http {
    * the request deadline, which holds even when `fetch` ignores its abort signal.
    */
   async send(url: string, init: RequestInit): Promise<Reply> {
-    if (asciiLowercase(url.slice(0, 8)) !== 'https://') {
+    if (!Http.isHttps(url)) {
       throw new AuthError({ code: 'network', url }, `${url} does not use https`);
     }
     const controller = new AbortController();
@@ -180,6 +173,11 @@ export class Http {
       { code: 'network', url },
       `request to ${url} took longer than its deadline`
     );
+  }
+
+  /** @internal Whether `url` uses `https`, its scheme compared case-insensitively. */
+  static isHttps(url: string): boolean {
+    return asciiLowercase(url.slice(0, 8)) === 'https://';
   }
 
   /**
