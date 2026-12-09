@@ -18,6 +18,10 @@ digest. Auth zeroizes every secret it holds when it is done
 with it. The database and SMTP passwords are the exception once handed over: SQLx
 and lettre keep their own copies as plain strings.
 
+There is no development mode. Every environment, a preview included, needs
+HTTPS URLs, a key-encryption key and a token digest key. To run your checkout,
+deploy it over HTTPS with `just preview`.
+
 ## Change a setting in an environment
 
 1. Change `infra/piqueld.toml`:

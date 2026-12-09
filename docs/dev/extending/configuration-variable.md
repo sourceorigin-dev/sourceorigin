@@ -105,8 +105,10 @@ configuration sections read the environment.
 
 ## 3. List a new section
 
-A variable joins the list of its section's block. A new block, for a new
-section of auth-service, declares its own `VARIABLES` list and joins the sections
+A variable joins the list of its section's block. A new section of
+auth-service is a `<Feature>Config`, such as `PasskeyConfig` or `AuditConfig`,
+with its own `from_environment`, which returns `ConfigError`, and a field of
+`AuthConfig`, which combines one section per feature. Its block declares its own `VARIABLES` list and joins the sections
 of `configuration_reference_is_current`, in `apps/auth-service/src/config/tests.rs`,
 in the order the reference lists them. sourceorigin-web has one section, in
 `apps/web/src/main.rs`.
