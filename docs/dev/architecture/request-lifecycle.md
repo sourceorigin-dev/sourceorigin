@@ -117,11 +117,10 @@ When a request carries an `Origin` header, `allowed_origin` decides whether that
 origin is allowed on the endpoint. An allowed origin gets CORS headers on the
 response. One that is not gets none, and the browser-proof rule below decides
 whether the request is refused. Auth's own origin is always allowed. Which other
-origins an endpoint takes is its `Endpoint::origins`
-(`apps/auth-service/src/security/endpoint.rs`): any origin, the redirect origins
-of enabled public clients, the approved related origins of trusted clients, or
-none. Public clients' and related origins are looked up in the database on each
-request, so a registration change applies at once on every replica.
+origins an endpoint takes is its class's *Allowed origins* in
+[Endpoint classes](#endpoint-classes), which `Endpoint::origins` sets. Public
+clients' and related origins are looked up in the database on each request, so a
+registration change applies at once on every replica.
 
 ### Preflights and browser proof
 
