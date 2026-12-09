@@ -1,7 +1,7 @@
 //! Browser binding, session confirmation and the admin proofs of a handoff.
 
 use super::*;
-use crate::security::SessionError;
+use crate::security::{ApiError, SessionError};
 use axum::response::IntoResponse;
 use sourceorigin_common::events::{PasskeyEvent, RevocationReason, SessionEvent};
 
@@ -261,6 +261,16 @@ async fn an_admin_proof_counts_for_its_handoff_only() {
         let assertion = json!({"ceremony_id": started["ceremony_id"], "credential": credential});
         (assertion.to_string(), format!("{cookie}; {browser}"))
     };
+    let refused_as =
+        async |fixture: &Fixture, browser: &str, assertion: &str, error: PasskeyError| {
+            let refused = fixture
+                .app
+                .verify_admin_proof(&cookies(browser), &owner, assertion)
+                .await
+                .err()
+                .expect("refused");
+            assert_eq!(refused.public(), ApiError::from(error).public());
+        };
     let renewed = |proof: &AdminProof| {
         let mut response = StatusCode::OK.into_response();
         proof.set_on(&mut response).expect("cookie");
@@ -277,11 +287,21 @@ async fn an_admin_proof_counts_for_its_handoff_only() {
 
     let (assertion, browser) =
         prove(&mut fixture, routes::passkey::ADMIN_PROOF_START, &cookie).await;
-    let refused = fixture
-        .app
-        .verify_admin_proof(&cookies(&cookie), &owner, &assertion)
-        .await;
-    assert!(refused.is_err(), "another browser");
+    refused_as(
+        &fixture,
+        &cookie,
+        &assertion,
+        PasskeyError::CeremonyBrowserMissing,
+    )
+    .await;
+    let (elsewhere, _) = prove(&mut fixture, routes::passkey::ADMIN_PROOF_START, &cookie).await;
+    refused_as(
+        &fixture,
+        &browser,
+        &elsewhere,
+        PasskeyError::BrowserMismatch,
+    )
+    .await;
     let proof = fixture
         .app
         .verify_admin_proof(&cookies(&browser), &owner, &assertion)
