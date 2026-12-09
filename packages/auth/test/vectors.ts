@@ -1,6 +1,6 @@
 /** Reads the shared vectors in tests/sdk-vectors, and fakes the endpoints they describe. */
 import { readFileSync, readdirSync } from 'node:fs';
-import { AuthError, type Fetch } from '../src/index.ts';
+import { AuthError, type ErrorResponse, type Fetch } from '../src/index.ts';
 
 /** The vectors' root. */
 const ROOT = new URL('../../../tests/sdk-vectors/', import.meta.url);
@@ -12,7 +12,8 @@ export type Case = {
   /** The Unix time the clock returns, in seconds. */
   now: number;
   input: Record<string, unknown>;
-  expected: { ok: unknown } | { error: { code: string; reason?: string } };
+  expected:
+    { ok: unknown } | { error: { code: string; reason?: string; response?: ErrorResponse } };
 };
 
 /** Every case of `category`, in file name order. */
@@ -133,11 +134,13 @@ export async function outcome(run: () => Promise<unknown>): Promise<Case['expect
     return { ok: await run() };
   } catch (error) {
     if (!(error instanceof AuthError)) throw error;
+    const { code, reason, response } = error;
     return {
-      error:
-        error.reason === undefined
-          ? { code: error.code }
-          : { code: error.code, reason: error.reason }
+      error: {
+        code,
+        ...(reason === undefined ? {} : { reason }),
+        ...(response === undefined ? {} : { response })
+      }
     };
   }
 }

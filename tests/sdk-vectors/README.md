@@ -32,9 +32,10 @@ Each file is one case:
 - `expected` is either `{ "ok": value }` or
   `{ "error": { "code": "...", "reason": "..." } }`. `code` is an error category and
   `reason` the check that failed, from `sourceorigin_common::protocol::sdk`. `reason` is
-  omitted for categories without one. A refused cookie key's `code` is instead
-  `wrong_length`, with the `bytes` its text holds, or `unrecognized` for text in
-  no encoding the SDKs read.
+  omitted for categories without one. A denied callback's `oauth` error adds the
+  `response`, auth's `error` and `error_description` as the SDK reports them. A
+  refused cookie key's `code` is instead `wrong_length`, with the `bytes` its text
+  holds, or `unrecognized` for text in no encoding the SDKs read.
 
 ## Categories
 

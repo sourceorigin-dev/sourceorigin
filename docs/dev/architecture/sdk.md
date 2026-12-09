@@ -278,7 +278,9 @@ Login uses the authorization code flow with S256 PKCE, `state` and `nonce`:
       (`issuer_mismatch`). When it carries none but the metadata advertises
       `authorization_response_iss_parameter_supported`, it is rejected
       (`missing_issuer`). This applies to error responses too.
-   3. An `error` parameter becomes an `oauth` error.
+   3. An `error` parameter becomes an `oauth` error, carrying the `error` and
+      `error_description`. In the description, `"` becomes `'` and every other
+      character RFC 6749 §5.2 forbids becomes `?`.
    4. Otherwise `code` must be present (`missing_code`).
 3. The code is exchanged with the verifier and redirect URI, and the ID token is
    validated against the pending login's `nonce` and `max_age`. It must also meet
