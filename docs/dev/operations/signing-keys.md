@@ -48,7 +48,7 @@ To replace the active key before its 90 days are up:
 
 Either publishes a `next` key, which starts signing in 24 hours, so every
 verifier has fetched it first. A key already waiting is kept, unless it can't
-be opened: then the rotation fails and says why, and you
+be opened: then the rotation fails, and you
 [replace that key](#replace-a-key-that-doesnt-open) first.
 
 ## Rotate at once
