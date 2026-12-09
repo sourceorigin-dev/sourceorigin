@@ -100,14 +100,15 @@ impl PasskeyApplication {
         Json(input): Json<RecoveryUndo>,
     ) -> Result<Response, ApiError> {
         let (user_id, passkeys) = app.service().undo_passkeys(input.recovery_id).await?;
-        app.start_authentication(&headers, &Self::decode(passkeys)?, |state| {
-            Ceremony::Undo(UndoCeremony {
-                recovery_id: input.recovery_id,
-                user_id,
-                state,
+        Ok(app
+            .start_authentication(&headers, &Self::decode(passkeys)?, |state| {
+                Ceremony::Undo(UndoCeremony {
+                    recovery_id: input.recovery_id,
+                    user_id,
+                    state,
+                })
             })
-        })
-        .await
+            .await?)
     }
 
     /// Finishes undoing a recovery with the passkey's assertion, in one

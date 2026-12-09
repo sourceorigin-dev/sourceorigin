@@ -6,7 +6,6 @@ use super::{
     types::{CeremonyResponse, DisplayName},
 };
 use crate::oidc::InlineClaim;
-use crate::security::ApiError;
 use axum::{
     http::HeaderMap,
     response::{IntoResponse, Response},
@@ -408,11 +407,8 @@ impl PasskeyApplication {
         headers: &HeaderMap,
         keys: &[Passkey],
         ceremony: impl FnOnce(PasskeyAuthentication) -> Ceremony,
-    ) -> Result<Response, ApiError> {
-        let (challenge, state) = self
-            .webauthn
-            .start_passkey_authentication(keys)
-            .map_err(PasskeyError::from)?;
-        Ok(self.start(headers, ceremony(state), challenge).await?)
+    ) -> Result<Response, PasskeyError> {
+        let (challenge, state) = self.webauthn.start_passkey_authentication(keys)?;
+        self.start(headers, ceremony(state), challenge).await
     }
 }

@@ -30,14 +30,15 @@ impl PasskeyApplication {
         headers: HeaderMap,
     ) -> Result<Response, ApiError> {
         let keys = app.keys(session.user_id).await?;
-        app.start_authentication(&headers, &keys, |state| {
-            Ceremony::Confirm(ConfirmationCeremony {
-                user_id: session.user_id,
-                session_id: session.id,
-                state,
+        Ok(app
+            .start_authentication(&headers, &keys, |state| {
+                Ceremony::Confirm(ConfirmationCeremony {
+                    user_id: session.user_id,
+                    session_id: session.id,
+                    state,
+                })
             })
-        })
-        .await
+            .await?)
     }
 
     /// Confirms the session after a fresh passkey proof started by that same session,
@@ -91,14 +92,15 @@ impl PasskeyApplication {
         headers: HeaderMap,
     ) -> Result<Response, ApiError> {
         let keys = app.keys(session.user_id).await?;
-        app.start_authentication(&headers, &keys, |state| {
-            Ceremony::AdminProof(AdminProofCeremony {
-                user_id: session.user_id,
-                session_id: session.id,
-                state,
+        Ok(app
+            .start_authentication(&headers, &keys, |state| {
+                Ceremony::AdminProof(AdminProofCeremony {
+                    user_id: session.user_id,
+                    session_id: session.id,
+                    state,
+                })
             })
-        })
-        .await
+            .await?)
     }
 
     /// The `credential` an assertion confirms with. A recovery's passkey during
