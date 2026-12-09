@@ -129,11 +129,22 @@ fn issuers_audiences_and_nonces() {
         Err(ClaimsError::WrongIssuer { found, .. }) if found == "accounts.google.com"
     ));
 
-    let shared = id_token(&json!({"aud": ["client", "other"]}));
-    assert!(matches!(
-        validation().check(&shared),
-        Err(ClaimsError::WrongAudience { .. })
-    ));
+    for (aud, message) in [
+        (
+            json!(["client", "other"]),
+            r#"token audience ["client", "other"] names others besides "client""#,
+        ),
+        (
+            json!("other"),
+            r#"token audience ["other"] does not name "client""#,
+        ),
+    ] {
+        let refused = validation().check(&id_token(&json!({"aud": aud})));
+        assert_eq!(
+            refused.map_err(|error| error.to_string()),
+            Err(message.to_owned())
+        );
+    }
     let access: AccessTokenClaims = serde_json::from_value(json!({"iss": ISSUER,
         "sub": "user", "aud": ["client", "other"], "client_id": "client",
         "jti": "01936f3e-8c00-7000-8000-000000000003", "scope": "openid",
@@ -156,26 +167,4 @@ fn issuers_audiences_and_nonces() {
         validation().check(&no_nonce),
         Err(ClaimsError::NonceMismatch)
     );
-}
-
-/// A refused `aud` reads as its values, and says whether it misses the expected
-/// recipient or names others besides it.
-#[test]
-fn wrong_audience_says_why() {
-    for (aud, message) in [
-        (
-            json!(["client", "other"]),
-            r#"token audience ["client", "other"] names others besides "client""#,
-        ),
-        (
-            json!("other"),
-            r#"token audience ["other"] does not name "client""#,
-        ),
-    ] {
-        let refused = validation().check(&id_token(&json!({"aud": aud})));
-        assert_eq!(
-            refused.map_err(|error| error.to_string()),
-            Err(message.to_owned())
-        );
-    }
 }

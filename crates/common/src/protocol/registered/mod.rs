@@ -105,9 +105,14 @@ impl Validation<'_> {
         }
         if let Some(audience) = self.audience {
             let found = claims.audience();
-            let others = T::EXCLUSIVE_AUDIENCE && found.iter().any(|value| value != audience);
-            if others || !found.contains(audience) {
+            if !found.contains(audience) {
                 return Err(ClaimsError::WrongAudience {
+                    expected: audience.to_owned(),
+                    found: found.clone(),
+                });
+            }
+            if T::EXCLUSIVE_AUDIENCE && found.iter().any(|value| value != audience) {
+                return Err(ClaimsError::SharedAudience {
                     expected: audience.to_owned(),
                     found: found.clone(),
                 });
@@ -151,16 +156,22 @@ pub enum ClaimsError {
         /// The token's `iss`.
         found: String,
     },
-    /// `aud` does not name the expected recipient, or names others where it must
-    /// name that one alone. The message describes what [`Validation::check`]
-    /// refused.
-    #[error(
-        "token audience {:?} {} {expected:?}",
-        found.iter().collect::<Vec<_>>(),
-        if found.contains(expected) { "names others besides" } else { "does not name" }
-    )]
+    /// `aud` does not name the expected recipient.
+    #[error("token audience {:?} does not name {expected:?}", .found.iter().collect::<Vec<_>>())]
     WrongAudience {
         /// The resource or client this token must be for.
+        expected: String,
+        /// The token's `aud`.
+        found: Audience,
+    },
+    /// `aud` names others besides the expected recipient, where it must name that
+    /// one alone: an ID or logout token's.
+    #[error(
+        "token audience {:?} names others besides {expected:?}",
+        .found.iter().collect::<Vec<_>>()
+    )]
+    SharedAudience {
+        /// The client this token must be for alone.
         expected: String,
         /// The token's `aud`.
         found: Audience,
@@ -185,7 +196,7 @@ impl ClaimsError {
     pub const fn reason(&self) -> ErrorReason {
         match self {
             Self::WrongIssuer { .. } => ErrorReason::IssuerMismatch,
-            Self::WrongAudience { .. } => ErrorReason::WrongAudience,
+            Self::WrongAudience { .. } | Self::SharedAudience { .. } => ErrorReason::WrongAudience,
             Self::Expired(_) => ErrorReason::Expired,
             Self::NotYetValid(_) => ErrorReason::NotYetValid,
             Self::IssuedInFuture(_) => ErrorReason::IssuedInFuture,
