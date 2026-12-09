@@ -350,9 +350,10 @@ These answers record nothing:
 - `invalid_grant` for an approval whose tokens can no longer be issued (see
   below). It stays approved, so every later poll gets the same answer.
 
-Each of these tells the device to stop polling (RFC 8628 §3.5), and the interval
-only grows while the user hasn't decided, so recording them would change no
-later answer.
+Each of these tells the device to stop polling (RFC 8628 §3.5). Recording the
+first two would let a request the authorization refuses slow down its device's
+next poll. Recording the last would change no later answer: the interval grows
+only while the user hasn't decided.
 
 A poll reads who approved before it locks anything, and locks that account
 first, as a code exchange does. An approval that lands between that read and
