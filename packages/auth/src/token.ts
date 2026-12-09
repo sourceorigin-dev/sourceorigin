@@ -396,9 +396,17 @@ export class TokenValidator {
       );
     }
     const audiences = typeof decoded.aud === 'string' ? [decoded.aud] : decoded.aud;
-    const others = kind.exclusiveAudience && audiences.some((value) => value !== audience);
-    if (others || !audiences.includes(audience)) {
-      throw AuthError.invalidToken('wrong_audience', `the token audience is not ${audience}`);
+    if (!audiences.includes(audience)) {
+      throw AuthError.invalidToken(
+        'wrong_audience',
+        `the token audience ${audiences.join(', ')} does not name ${audience}`
+      );
+    }
+    if (kind.exclusiveAudience && audiences.some((value) => value !== audience)) {
+      throw AuthError.invalidToken(
+        'wrong_audience',
+        `the token audience ${audiences.join(', ')} names others besides ${audience}`
+      );
     }
     const now = this.#clock();
     if (now >= decoded.exp * 1000 + LEEWAY)
