@@ -83,10 +83,14 @@ Destinations come from client registrations, which third parties can supply.
 - Redirects are refused, never followed. A 3xx fails the delivery.
 - The host is resolved once, and refused if any address is in a range that is
   not globally reachable: loopback, private, link-local, unique-local, shared,
-  local-use NAT64, multicast, reserved and the like. An IPv4-mapped, NAT64 or
-  6to4 address is also checked as the IPv4 address it reaches. The connection
-  goes to the checked addresses. IP literals get the same check, and proxies are
-  never used, since a proxy would resolve the name itself.
+  local-use NAT64, documentation, benchmarking, multicast, reserved and every
+  other range IANA's special-purpose registries mark not globally reachable.
+  All of `2001::/23` is refused, Teredo and the globally reachable blocks inside
+  it included. An IPv4-mapped address (`::ffff:0:0/96`) is checked only as the
+  IPv4 address it reaches, and a NAT64 or 6to4 address also as the IPv4 address
+  it reaches. The connection goes to the checked addresses. IP literals get the
+  same check, and proxies are never used, since a proxy would resolve the name
+  itself.
 - 5 seconds to connect, 10 in total.
 - Only the status decides the outcome. It is taken as soon as the response's
   headers arrive, and the body is never read, so a receiver that accepts a
