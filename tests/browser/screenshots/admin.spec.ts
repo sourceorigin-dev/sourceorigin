@@ -1,8 +1,8 @@
 import { test } from '@playwright/test';
-import { adminUrl, administrator, grantAdmin, openDashboard } from '../helpers';
+import { administrator, needsDashboard, openDashboard } from '../helpers';
 import { handle, shoot } from './docs';
 
-test.skip(!adminUrl || !grantAdmin, 'Set E2E_ADMIN_URL and E2E_GRANT_ADMIN for the dashboard.');
+needsDashboard();
 
 /** The admin dashboard, as an administrator sees it. */
 test('admin dashboard', async ({ browser }) => {
