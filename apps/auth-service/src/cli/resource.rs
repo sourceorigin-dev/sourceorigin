@@ -2,7 +2,7 @@
 
 use super::{
     CliError, Confirm, Console, Why,
-    output::{Cell, Joined, Style, report},
+    output::{Cell, Joined, report},
 };
 use crate::resources::ResourceEdit;
 use clap::Subcommand;
@@ -217,13 +217,6 @@ impl ResourceCommand {
             .await?;
         out.info(format_args!("{done} resource {identifier}."))
     }
-
-    /// Who manages a resource: its owner's account ID, or a muted `operator`.
-    fn owner(resource: &Resource) -> Cell {
-        resource
-            .owner_id
-            .map_or_else(|| Cell::new("operator").style(Style::Muted), Cell::new)
-    }
 }
 
 report!([Resource], self, out, {
@@ -234,7 +227,7 @@ report!([Resource], self, out, {
             [
                 Cell::new(&resource.identifier),
                 Cell::new(&resource.display_name),
-                ResourceCommand::owner(resource),
+                Cell::owner(resource.owner_id),
                 resource.created_at.into(),
             ]
         }),
@@ -249,7 +242,7 @@ report!(ResourceDetail, self, out, {
     ))?;
     out.fields(&[
         ("ID", Cell::new(resource.id)),
-        ("Owner", ResourceCommand::owner(resource)),
+        ("Owner", Cell::owner(resource.owner_id)),
         ("Registered", resource.created_at.into()),
         ("Changed", resource.updated_at.into()),
     ])?;

@@ -46,7 +46,7 @@ impl DeliveriesCommand {
     /// Runs this command through the console's service.
     pub(super) async fn run(self, console: &Console) -> Result<(), CliError> {
         let Console {
-            service: admin,
+            service,
             operator,
             out,
             ..
@@ -57,16 +57,16 @@ impl DeliveriesCommand {
                 channel,
                 limit,
             } => out.emit(
-                &admin
+                &service
                     .list_deliveries(operator, status, channel.as_deref(), limit)
                     .await?[..],
             )?,
             Self::Retry { id, why } => {
-                admin.retry_delivery(operator, id, why.reason).await?;
+                service.retry_delivery(operator, id, why.reason).await?;
                 out.info(format_args!("Delivery {id} will be attempted again now."))?;
             }
             Self::Cancel { id, why } => {
-                admin.cancel_delivery(operator, id, why.reason).await?;
+                service.cancel_delivery(operator, id, why.reason).await?;
                 out.info(format_args!("Cancelled delivery {id}."))?;
             }
         }

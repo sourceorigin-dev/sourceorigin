@@ -2,16 +2,16 @@
 
 use super::{
     CliError, Confirm, Console, Why,
-    output::{Cell, Joined, Single, Style, report},
+    output::{Cell, Joined, report},
 };
 use crate::{Applied, GracePeriod, PUBLIC_BASE_URL, Reason};
 use clap::{Args, Subcommand};
 use sourceorigin_common::{
-    ClientId, UserId,
+    ClientId,
     admin::{ApprovedOrigin, Client, ClientDetail},
     clients::{
-        AllowedScopes, BackchannelLogoutUri, ClientKind, ClientRegistration, ClientStatus,
-        DisplayName, PostLogoutUris, RedirectUri, RelatedOrigin,
+        AllowedScopes, BackchannelLogoutUri, ClientKind, ClientRegistration, DisplayName,
+        PostLogoutUris, RedirectUri, RelatedOrigin,
     },
     config::{Origin, SecretReference},
     protocol::oauth::{GrantType, Scope},
@@ -282,29 +282,10 @@ impl ClientCommand {
     /// Prints a new secret alone on standard output, so scripts can capture it,
     /// and that it is shown only this once.
     fn secret(console: &Console, secret: &ClientSecret) -> Result<(), CliError> {
-        console.out.emit(&Single {
-            name: "secret",
-            value: secret.expose(),
-        })?;
+        console.out.single("secret", secret.expose())?;
         console
             .out
             .warning("Store this client secret now: it cannot be shown again.")
-    }
-
-    /// Who owns a client: its owner's account ID, or a muted `operator` for one
-    /// no account owns.
-    fn owner(owner: Option<UserId>) -> Cell {
-        owner.map_or_else(|| Cell::new("operator").style(Style::Muted), Cell::new)
-    }
-
-    /// A client's status, coloured.
-    fn status(status: ClientStatus) -> Cell {
-        Cell::new(status).style(match status {
-            ClientStatus::Deleted { .. } => Style::Muted,
-            ClientStatus::Suspended { .. } => Style::Bad,
-            ClientStatus::Disabled => Style::Notice,
-            ClientStatus::Enabled => Style::Good,
-        })
     }
 }
 
@@ -318,11 +299,11 @@ report!([Client], self, out, {
             [
                 Cell::new(&client.id),
                 Cell::new(client.token_endpoint_auth_method),
-                ClientCommand::status(client.status()),
+                client.status().into(),
                 Cell::new(Joined(&client.grant_types, ",")),
                 client.trusted.into(),
                 client.require_pushed_authorization_requests.into(),
-                ClientCommand::owner(client.owner_id),
+                Cell::owner(client.owner_id),
                 Cell::new(&client.display_name),
             ]
         }),
@@ -341,8 +322,8 @@ report!(ClientDetail, self, out, {
     };
     out.fields(&[
         ("Kind", Cell::new(self.kind)),
-        ("Status", ClientCommand::status(client.status())),
-        ("Owner", ClientCommand::owner(client.owner_id)),
+        ("Status", client.status().into()),
+        ("Owner", Cell::owner(client.owner_id)),
         ("Redirect URIs", list(&client.redirect_uris)),
         ("Post-logout URIs", list(&client.post_logout_uris)),
         ("Scopes", list(&client.allowed_scopes)),
