@@ -309,7 +309,7 @@ async fn sessions_end_on_time_even_mid_refresh() {
 /// Tokens of a sign-in for the vectors' user whose access token is `access_bytes`
 /// long and whose name and email are as long as auth allows, in 4-byte characters.
 fn worst_case_tokens(access_bytes: usize) -> Tokens {
-    let mut claims = token_case("id-valid").json["expected"]["ok"].clone();
+    let mut claims = Case::named("tokens", "id-valid").json["expected"]["ok"].clone();
     claims["name"] = json!("😀".repeat(80));
     claims["email"] = json!(format!("{}@example.com", "e".repeat(242)));
     claims["email_verified"] = json!(true);

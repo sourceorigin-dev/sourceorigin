@@ -81,6 +81,14 @@ impl Case {
         cases
     }
 
+    /// The case of `category` in `name.json`; panics when there is none.
+    pub(crate) fn named(category: &str, name: &str) -> Self {
+        Self::all(category)
+            .into_iter()
+            .find(|case| case.name.ends_with(&format!("/{name}.json")))
+            .unwrap_or_else(|| panic!("no vector {category}/{name}"))
+    }
+
     /// An input field.
     pub(crate) fn input(&self, field: &str) -> &Value {
         &self.json["input"][field]
@@ -118,10 +126,7 @@ impl Case {
 
 /// The metadata of the valid discovery vector.
 pub(crate) fn metadata() -> ServerMetadata {
-    let discovery = Case::all("discovery")
-        .into_iter()
-        .find(|case| case.name.ends_with("/valid.json"))
-        .expect("valid discovery vector");
+    let discovery = Case::named("discovery", "valid");
     serde_json::from_value(discovery.input("document").clone()).expect("metadata")
 }
 
@@ -204,11 +209,7 @@ async fn token_vectors() {
                 );
             }
             "logout" => {
-                let client = issuer.client(ClientConfig {
-                    client_id: audience.parse::<ClientId>().expect("client ID"),
-                    credentials: Credentials::None,
-                    redirect_uri: "https://client.example.com/callback".parse().expect("URL"),
-                });
+                let client = public_client(&issuer, audience);
                 case.assert(
                     client
                         .logout_token(token)
@@ -431,15 +432,16 @@ pub(crate) async fn serve(router: Router) -> SocketAddr {
 
 /// A token from a vector file.
 pub(crate) fn vector_token(name: &str) -> String {
-    token_case(name).text("token").to_owned()
+    Case::named("tokens", name).text("token").to_owned()
 }
 
-/// A token vector case by name.
-pub(crate) fn token_case(name: &str) -> Case {
-    Case::all("tokens")
-        .into_iter()
-        .find(|case| case.name.ends_with(&format!("/{name}.json")))
-        .expect("token vector")
+/// The public client `id` of `issuer`, with the vectors' redirect URI.
+fn public_client(issuer: &Issuer, id: &str) -> Client {
+    issuer.client(ClientConfig {
+        client_id: id.parse::<ClientId>().expect("client ID"),
+        credentials: Credentials::None,
+        redirect_uri: "https://client.example.com/callback".parse().expect("URL"),
+    })
 }
 
 /// Verifies `token`'s signature with `keys`.
@@ -457,14 +459,7 @@ async fn verify(keys: &KeyCache, token: &str) -> Result<(), TokenError> {
 /// old keys.
 #[tokio::test]
 async fn key_rotation_refetches_once_and_survives_outages() {
-    let jwks = |name: &str| {
-        Case::all("jwks")
-            .into_iter()
-            .find(|case| case.name.ends_with(&format!("/{name}.json")))
-            .expect("JWKS vector")
-            .input("jwks")
-            .clone()
-    };
+    let jwks = |name: &str| Case::named("jwks", name).input("jwks").clone();
     let server =
         KeyServer::start(vec![jwks("rotation-before"), jwks("rotation-during")], None).await;
     let clock = ManualClock::at(1_767_225_600);
@@ -555,7 +550,7 @@ async fn key_cache_vectors() {
 /// not the hour keys without `max-age` get.
 #[tokio::test]
 async fn uncacheable_keys_are_refetched_after_the_minimum() {
-    let jwks = token_case("access-valid").input("jwks").clone();
+    let jwks = Case::named("tokens", "access-valid").input("jwks").clone();
     let requests = Arc::new(AtomicUsize::new(0));
     let served = requests.clone();
     let router = Router::new().route(
@@ -663,11 +658,10 @@ async fn redirects_are_refused_whatever_the_client() {
 fn login_client(id: &str, pushed: Option<Url>) -> Client {
     let mut metadata = metadata();
     metadata.pushed_authorization_request_endpoint = pushed;
-    issuer_with(&Case::all("tokens").remove(0), metadata).client(ClientConfig {
-        client_id: id.parse::<ClientId>().expect("client ID"),
-        credentials: Credentials::None,
-        redirect_uri: "https://client.example.com/callback".parse().expect("URL"),
-    })
+    public_client(
+        &issuer_with(&Case::named("tokens", "access-valid"), metadata),
+        id,
+    )
 }
 
 /// A pushed authorization endpoint answering every request with `status` and `body`,
@@ -848,10 +842,7 @@ async fn cancelled_fetches_leave_keys_unavailable() {
 /// an answer for anyone else is refused.
 #[tokio::test]
 async fn userinfo_must_name_the_signed_in_user() {
-    let case = Case::all("tokens")
-        .into_iter()
-        .find(|case| case.name.ends_with("/id-valid.json"))
-        .expect("ID token vector");
+    let case = Case::named("tokens", "id-valid");
     let claims = case.json["expected"]["ok"].clone();
     let user = claims["sub"].as_str().expect("sub").to_owned();
     let answered = user.clone();
@@ -870,11 +861,7 @@ async fn userinfo_must_name_the_signed_in_user() {
     let address = serve(router).await;
     let mut metadata = metadata();
     metadata.userinfo_endpoint = format!("http://{address}/userinfo").parse().expect("URL");
-    let client = issuer_with(&case, metadata).client(ClientConfig {
-        client_id: "notes-web".parse::<ClientId>().expect("client ID"),
-        credentials: Credentials::None,
-        redirect_uri: "https://client.example.com/callback".parse().expect("URL"),
-    });
+    let client = public_client(&issuer_with(&case, metadata), "notes-web");
     let claims: IdTokenClaims = serde_json::from_value(claims).expect("ID token claims");
     let info = client
         .userinfo(&BearerToken::new("mine".into()), &claims)
@@ -899,10 +886,7 @@ async fn userinfo_must_name_the_signed_in_user() {
 /// never in the end-session URL, and its page escapes what it posts.
 #[tokio::test]
 async fn logout_requests_post_the_id_token_hint() {
-    let case = Case::all("tokens")
-        .into_iter()
-        .find(|case| case.name.ends_with("/id-valid.json"))
-        .expect("valid ID token vector");
+    let case = Case::named("tokens", "id-valid");
     let issuer = issuer(&case);
     let audience: ClientId = case.text("audience").parse().expect("client ID");
     let id_token = issuer
@@ -914,11 +898,7 @@ async fn logout_requests_post_the_id_token_hint() {
         )
         .await
         .expect("valid ID token");
-    let client = issuer.client(ClientConfig {
-        client_id: audience.clone(),
-        credentials: Credentials::None,
-        redirect_uri: "https://client.example.com/callback".parse().expect("URL"),
-    });
+    let client = public_client(&issuer, audience.as_str());
     let after: Url = "https://client.example.com/?a=1&b=\"2\""
         .parse()
         .expect("URL");
@@ -981,7 +961,7 @@ async fn accounts_are_looked_up_in_batches() {
     );
     let mut metadata = metadata();
     metadata.issuer = format!("http://{}/", serve(router).await);
-    let issuer = issuer_with(&Case::all("tokens").remove(0), metadata);
+    let issuer = issuer_with(&Case::named("tokens", "access-valid"), metadata);
     let ids: Vec<UserId> = (0..150).map(|_| UserId::new()).collect();
     let found = issuer.accounts(&ids).await.expect("accounts");
     assert_eq!(*asked.lock().expect("asked"), [100, 50]);
@@ -991,7 +971,7 @@ async fn accounts_are_looked_up_in_batches() {
     let mut metadata = self::metadata();
     let empty = serve(Router::new()).await;
     metadata.issuer = format!("http://{empty}");
-    let issuer = issuer_with(&Case::all("tokens").remove(0), metadata);
+    let issuer = issuer_with(&Case::named("tokens", "access-valid"), metadata);
     let refused = issuer.accounts(&ids[..1]).await.expect_err("no directory");
     assert!(matches!(
         refused,
