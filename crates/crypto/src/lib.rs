@@ -7,6 +7,20 @@
 //! verifier check, the key-encryption key, Ed25519 signed notes and SCRAM verifiers.
 #![cfg_attr(docsrs, feature(doc_cfg))]
 #![warn(clippy::print_stdout, clippy::print_stderr)]
+
+/// Implements `Debug` for a type that holds a secret, writing only its name and
+/// `(REDACTED)`, such as `Secret(REDACTED)`.
+macro_rules! redacted_debug {
+    ($name:ident) => {
+        impl ::std::fmt::Debug for $name {
+            /// Writes the type's name and `(REDACTED)`, never the secret.
+            fn fmt(&self, formatter: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+                formatter.write_str(concat!(stringify!($name), "(REDACTED)"))
+            }
+        }
+    };
+}
+
 /// The one RS256 verifier auth and the SDK share, and compact JWS splitting.
 mod jws;
 /// Ed25519 signed notes, for audit checkpoints.
@@ -46,7 +60,6 @@ use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use secrecy::{ExposeSecret, SecretBox, zeroize::Zeroizing};
 use sourceorigin_common::protocol::jwt::InvalidKeyId;
 use sourceorigin_common::protocol::registered::ClaimsError;
-use std::fmt;
 use thiserror::Error;
 
 /// Byte length of 256-bit secrets and SHA-256 results.
@@ -209,12 +222,7 @@ impl Secret {
         Digest::sha256(self.as_bytes())
     }
 }
-impl fmt::Debug for Secret {
-    /// Renders a safe diagnostic representation without exposing secrets.
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str("Secret(REDACTED)")
-    }
-}
+redacted_debug!(Secret);
 
 /// A SHA-256 digest or HMAC result, always exactly 32 bytes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
