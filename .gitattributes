@@ -14,3 +14,12 @@ docs/dev/operations/cli-commands.md linguist-generated
 docs/dev/operations/variables/*.md linguist-generated
 # The documentation's screenshots, retaken by `just docs screenshots`.
 docs/images/** linguist-generated
+# insta's snapshots of rendered output, accepted with `INSTA_UPDATE=always` as
+# "Snapshot tests" in docs/dev/testing.md shows.
+**/snapshots/*.snap linguist-generated
+# The skills synced from the sourceorigin-standard crate by
+# `cargo xtask standard skills`; the `skills-synced` rule fails while one differs.
+# A skill newly synced from the crate needs its own line here.
+.agents/skills/cleanup/** linguist-generated
+.agents/skills/docs/** linguist-generated
+.agents/skills/standard/** linguist-generated

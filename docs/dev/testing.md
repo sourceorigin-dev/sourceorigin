@@ -67,6 +67,8 @@ INSTA_UPDATE=always just test -p auth-service -E 'test(every_email_reads_as_its_
 
 Without `INSTA_UPDATE`, a test whose output differs from its snapshot fails and
 shows the difference.
+GitHub collapses a snapshot's diff, as `.gitattributes` marks snapshots
+generated: expand it to review it.
 
 ### Database tests
 
@@ -199,7 +201,8 @@ says how to run them.
 
 Ordinary tests compare each committed generated file with what the code
 generates now, so `just test` fails while one is stale. The query cache is checked
-when the code compiles, and by `just db prepare-check`.
+when the code compiles, and by `just db prepare-check`; the synced skills by
+`just standard`.
 [Generated files](contributing.md#generated-files) lists each one and the recipe
 that regenerates it.
 
