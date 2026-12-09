@@ -10,7 +10,7 @@ use std::{
     process::ExitCode,
 };
 use syn::{
-    Attribute, GenericArgument, ImplItem, Item, Meta, PathArguments, Token, Type,
+    Attribute, GenericArgument, ImplItem, Item, Meta, PathArguments, Token, TraitItem, Type,
     punctuated::Punctuated,
     visit::{self, Visit},
 };
@@ -265,6 +265,30 @@ impl Source {
             _ => &[],
         }
     }
+
+    /// The attributes of `item`, or none for the kinds of item tests never
+    /// hold alone.
+    fn trait_item_attrs(item: &TraitItem) -> &[Attribute] {
+        match item {
+            TraitItem::Const(syn::TraitItemConst { attrs, .. })
+            | TraitItem::Fn(syn::TraitItemFn { attrs, .. })
+            | TraitItem::Macro(syn::TraitItemMacro { attrs, .. })
+            | TraitItem::Type(syn::TraitItemType { attrs, .. }) => attrs,
+            _ => &[],
+        }
+    }
+}
+
+/// `Visit` methods that skip each `$node` its attributes mark as test code,
+/// and visit the others.
+macro_rules! skip_tests {
+    ($($visit:ident: $node:ty),+ $(,)?) => {$(
+        fn $visit(&mut self, node: &'ast $node) {
+            if !Self::is_test(&node.attrs) {
+                visit::$visit(self, node);
+            }
+        }
+    )+};
 }
 
 #[cfg_attr(
@@ -286,6 +310,19 @@ impl<'ast> Visit<'ast> for Source {
             visit::visit_impl_item(self, item);
         }
     }
+
+    fn visit_trait_item(&mut self, item: &'ast TraitItem) {
+        if !Self::is_test(Self::trait_item_attrs(item)) {
+            visit::visit_trait_item(self, item);
+        }
+    }
+
+    skip_tests!(
+        visit_field: syn::Field,
+        visit_variant: syn::Variant,
+        visit_local: syn::Local,
+        visit_arm: syn::Arm,
+    );
 
     fn visit_type_path(&mut self, ty: &'ast syn::TypePath) {
         let last = ty.path.segments.last();
