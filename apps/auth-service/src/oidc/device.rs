@@ -454,7 +454,7 @@ impl OidcApplication {
     /// collects the tokens or finds the user undecided, refusing, too late or the
     /// code used, so one that comes too soon slows the device down. Any other
     /// poll records nothing, so an approval whose tokens can't be issued now
-    /// stays approved until its code expires.
+    /// stays approved, and a later poll is judged again.
     ///
     /// It locks the account that approved before the authorization, as a code
     /// exchange locks its own, so a poll never waits for an account while it
