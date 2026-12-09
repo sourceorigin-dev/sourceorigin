@@ -13,6 +13,13 @@ clap.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sourceorigin-standard.workspace = true
+proc-macro2.workspace = true
+syn.workspace = true
 
 [lints]
 workspace = true
+
+# `proc-macro2` is listed only for its `span-locations` feature, which gives
+# `syn`'s spans their lines.
+[package.metadata.cargo-machete]
+ignored = ["proc-macro2"]

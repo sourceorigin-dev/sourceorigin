@@ -56,9 +56,10 @@ publish *ARGS:
 release *ARGS:
     @cargo xtask release "$@"
 
-[doc("The engineering standard's rules; `cargo xtask standard rules` lists them.")]
+[doc("The engineering standard's rules, which `cargo xtask standard rules` lists, then SourceOrigin's conventions.")]
 standard:
     @cargo xtask standard
+    @cargo xtask conventions
 
 [doc("CI's quick checks, for only what changed since the merge base with a branch (origin/main unless named).")]
 [positional-arguments]

@@ -36,7 +36,7 @@ theme and sidebar preferences, with `set_preferences_on` from
 ## Errors
 
 Return explicit `thiserror` errors. Preserve sources with `#[source]` or `#[from]`;
-use `?` when a conversion already exists. Do not use `Result<_, ()>` or production
+use `?` when a conversion already exists. Do not use production
 `expect`, `unwrap` or `panic!`. Drop a source only when it contains a secret or
 can quote personal data, and explain that exception in the code. Gate test helpers with `#[cfg(test)]`.
 Clippy enforces this: it denies `unwrap`, `todo!` and `unimplemented!`

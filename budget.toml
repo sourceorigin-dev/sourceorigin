@@ -8,7 +8,7 @@ sourceorigin-crypto = 11
 sourceorigin-repository = 19
 sourceorigin-telemetry = 4
 sourceorigin-ui = 4
-xtask = 2
+xtask = 4
 
 [wall-clock]
 auth-service = 2

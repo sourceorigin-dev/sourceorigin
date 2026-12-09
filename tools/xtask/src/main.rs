@@ -1,9 +1,10 @@
 //! Development tasks for the SourceOrigin workspace, run with `cargo xtask`:
 //! publishing the SDKs and releasing a version (see docs/dev/releasing.md),
-//! checking the repository against the engineering standard, and running CI's
-//! checks for what changed.
+//! checking the repository against the engineering standard and SourceOrigin's
+//! own conventions, and running CI's checks for what changed.
 
 mod ci;
+mod conventions;
 mod publish;
 mod release;
 mod standard;
@@ -54,6 +55,9 @@ enum Task {
     /// Check the repository against the engineering standard's rules
     /// (`sourceorigin-standard`), or report on, list or sync them.
     Standard(standard::Standard),
+    /// Check SourceOrigin's own rules of its Rust code, which the standard
+    /// doesn't hold, outside tests.
+    Conventions,
     /// Run CI's checks for only what changed since the merge base with `base`,
     /// counting uncommitted and untracked files.
     CheckChanged {
@@ -80,6 +84,7 @@ fn main() -> Result<ExitCode> {
             .run()
             .map(|()| ExitCode::SUCCESS),
         Task::Standard(standard) => standard.run(&workspace.root),
+        Task::Conventions => workspace.check_conventions(),
         Task::CheckChanged { base } => ci::CI
             .run(&workspace.root, &base)
             .context("check what changed since the merge base"),
