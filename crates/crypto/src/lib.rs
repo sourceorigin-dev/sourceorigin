@@ -8,7 +8,7 @@
 #![cfg_attr(docsrs, feature(doc_cfg))]
 #![warn(clippy::print_stdout, clippy::print_stderr)]
 
-/// Implements `Debug` for a type that holds a secret as its name followed by
+/// Implements `Debug` for a type that holds a secret, writing only its name and
 /// `(REDACTED)`, such as `Secret(REDACTED)`.
 macro_rules! redacted_debug {
     ($name:ident) => {
