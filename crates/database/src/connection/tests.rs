@@ -7,8 +7,9 @@ use std::time::Duration;
 use uuid::Uuid;
 
 /// TCP needs verified TLS or an explicit `sslmode=disable`, loopback included; a
-/// Unix socket needs an absolute path under `localhost`. Repeated transport
-/// settings and address overrides are refused before `SQLx` parses them.
+/// Unix socket needs an absolute path under `localhost`, never a percent-encoded
+/// path as the URL host. Repeated transport settings and address overrides are
+/// refused before `SQLx` parses them.
 #[test]
 fn transport_is_verified_tls_a_local_socket_or_explicit_plaintext() {
     use DatabaseConnectionError::{AmbiguousTransport, InsecureTransport, InvalidSocket};
@@ -51,6 +52,14 @@ fn transport_is_verified_tls_a_local_socket_or_explicit_plaintext() {
         ),
         (
             "postgres://localhost/sourceorigin?host=relative/path",
+            Some(InvalidSocket),
+        ),
+        (
+            "postgres://%2Frun%2Fpostgresql/sourceorigin?sslmode=disable",
+            Some(InvalidSocket),
+        ),
+        (
+            "postgres://%2frun%2fpostgresql/sourceorigin?sslmode=verify-full",
             Some(InvalidSocket),
         ),
         (

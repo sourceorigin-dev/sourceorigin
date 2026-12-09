@@ -14,7 +14,7 @@
 
 ### Database
 
-- `AUTH_DATABASE_URL`: The PostgreSQL URL every command connects with. Over TCP it requires `sslmode=verify-full`, or an explicit `sslmode=disable` on a trusted private network. For a local Unix socket, use `localhost` as the host and the socket's absolute directory as the `host` parameter, such as `postgres://USER:PASSWORD@localhost/sourceorigin?host=/run/postgresql&sslmode=disable`. Required.
+- `AUTH_DATABASE_URL`: The PostgreSQL URL every command connects with. Over TCP it requires `sslmode=verify-full`, or an explicit `sslmode=disable` on a trusted private network. For a local Unix socket, use `localhost` as the host and the socket's absolute directory as the `host` parameter, such as `postgres://USER:PASSWORD@localhost/sourceorigin?host=/run/postgresql&sslmode=disable`. A socket path as the URL's host, percent-encoded or not, is refused. Required.
 - `AUTH_DATABASE_PASSWORD`: Where to read the database password, through `env://NAME` or `file:///path`, when the URL leaves it out.
 - `AUTH_DATABASE_OWNER_URL`: The schema owner `migrate` connects as instead, in the same format as `AUTH_DATABASE_URL`, which `audit prune` uses too. `migrate` then creates or resets the role `AUTH_DATABASE_URL` names, with the `AUTH_DATABASE_PASSWORD` password and only row access to auth's tables. The owner must be a superuser.
 - `AUTH_DATABASE_OWNER_PASSWORD`: Where to read the schema owner's password, as for `AUTH_DATABASE_PASSWORD`.

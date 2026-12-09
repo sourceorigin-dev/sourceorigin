@@ -3175,6 +3175,7 @@ name = "sourceorigin-repository"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "percent-encoding",
  "secrecy",
  "serde",
  "serde_json",

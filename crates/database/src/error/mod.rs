@@ -204,7 +204,8 @@ pub enum DatabaseConnectionError {
          and no hostaddr"
     )]
     AmbiguousTransport,
-    /// The socket is not an absolute local path or overrides a remote host.
+    /// The socket is not an absolute local path, overrides a remote host, or is
+    /// named as the URL's host, which `SQLx` decodes into a socket path.
     #[error(
         "database host parameter must be an absolute Unix socket path without NUL bytes, \
          with localhost as the URL host"
