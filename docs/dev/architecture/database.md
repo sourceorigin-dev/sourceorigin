@@ -149,8 +149,8 @@ Important invariants:
   its clients' related origins from the events about them, the account itself,
   then the personal data of the events it is the subject or actor of, in the
   same transaction. Its handles stay in `handles` without an owner, so nobody
-  claims them until an operator frees them or cleanup deletes them a year later
-  (see [Handles](#handles)).
+  claims them until an administrator or an operator frees them, or cleanup
+  deletes them a year later (see [Handles](#handles)).
   The personal data goes last: storing an event's personal data key-share locks
   each account the event names (the `event_personal_data_skip_purged_accounts`
   trigger), and only deleting the account conflicts with that lock; the account
@@ -452,8 +452,8 @@ so the release a deploy or rollback runs beside always reads it.
 - `domain_events` holds only non-identifying content: kind, versioned payload,
   actor, subject, client and session IDs, the request's trace ID if any, and
   timestamps. Operator attribution (`os_user`, `host`) is accountability data
-  and stays there too. This is the
-  content the audit chain covers; see [Audit chain](#audit-chain).
+  and stays there too. This is the content the audit chain covers; see
+  [Audit chain](#audit-chain).
 - `event_personal_data`, one row per event, holds the client IP, the user agent
   family, the reason an administrator or operator gave for the change, and every
   `Personal` payload value, keyed by its JSON pointer. The

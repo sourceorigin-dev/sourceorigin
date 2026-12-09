@@ -114,9 +114,9 @@ The product signals are `passkeys_used`, which kinds of passkeys people assert
 with, and `authorization_steps`, how far each app's sign-ins get. `requested`
 counts when an app starts a sign-in. `sign_in` and `consent` count each time
 auth sends the browser to that page, and a reload of the page counts nothing.
-`authorized` or `denied` ends it, for the redirect flow and sign-ins on an app's
-own page alike. A device's sign-in with a code (the device authorization
-grant, `oidc/device.rs`) counts the same steps:
+`authorized` or `denied` ends it. A sign-in on an app's own page counts
+`requested`, then `authorized` once it succeeds. A device's sign-in with a code
+(the device authorization grant, `oidc/device.rs`) counts the same steps:
 `requested` when the device asks for its codes, `consent` when the device page
 shows its person what it asks, each time the code is looked up, then the
 decision. Its `requested` takes its consent from the device's own request,

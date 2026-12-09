@@ -33,10 +33,10 @@ the connection. On a stop, open requests get 6 seconds to finish
 The public router is `AuthConfig::router` (`src/lib.rs`). It merges every
 feature's `XApplication::routes()`: the health probes, passkeys, federation,
 audit checkpoints, pictures, the directory, the pages' own reports (vitals), the
-server-rendered pages with the settings, and OIDC. Paths it doesn't match fall back to the embedded assets
-(`EmbeddedAssets::serve`). Every path is a constant in `src/routes.rs`, which
-the routers, the discovery document and the security layer all read, so they
-cannot disagree.
+server-rendered pages with the settings, and OIDC. Paths it doesn't match fall
+back to the embedded assets (`EmbeddedAssets::serve`). Every path is a constant
+in `src/routes.rs`, which the routers, the discovery document and the security
+layer all read, so they cannot disagree.
 
 The admin router is `AuthConfig::admin_router`: only the dashboard's pages
 (`AdminApplication` in `src/web/admin`), under a security layer of its own.

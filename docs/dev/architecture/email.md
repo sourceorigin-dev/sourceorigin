@@ -102,13 +102,14 @@ not the address: the sender reads it when it sends, so a link to an address
 removed, replaced or verified meanwhile, or of an account no longer active, is
 not sent. Notices about addresses are [notifications](notifications.md): a
 change of primary address, or a removal, is emailed to the address it replaced
-or removed, if verified, and an addition to the verified primary address.
+or removed, if verified. An address added in a signed-in session is announced
+to the verified primary address.
 
 Messages are transactional security notices: no tracking, no remote images, and
 links only to auth's pages. Without `AUTH_SMTP_URL`, adding an address is refused,
 an import skips an address it would have to verify by link, and the delivery
-workers drop what is queued. Any SMTP provider works, as long as it does not depend on SourceOrigin's own sign-in;
-[email](../operations/email.md) describes the deployments' relay and its DNS
-records. For development, `just auth mailpit` runs a local Mailpit: set
+workers drop what is queued. Any SMTP provider works, as long as it does not
+depend on SourceOrigin's own sign-in; [email](../operations/email.md) describes
+the deployments' relay and its DNS records. For development, `just auth mailpit` runs a local Mailpit: set
 `AUTH_SMTP_URL=smtp://localhost:1025` and read the mail at
 `http://localhost:8025`.

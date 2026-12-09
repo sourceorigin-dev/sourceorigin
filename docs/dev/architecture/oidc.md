@@ -152,8 +152,9 @@ again. An explicit approval saves the consent, per account, client, audience and
 scopes, and records `ConsentGranted`. A denial redirects with `access_denied`.
 
 Each step a sign-in passes, from `requested` through `sign_in` and `consent` to
-`authorized` or `denied`, is an `authorization_steps` row
-([analytics](analytics.md#consent)), which each app's Insights read.
+`authorized` or `denied`, is an `authorization_steps` row when the person
+consents to usage statistics and the request isn't `prompt=none`
+([analytics](analytics.md#consent)). Each app's Insights read these rows.
 
 ### Codes
 
@@ -182,10 +183,9 @@ sends HTTP Basic credentials, compared in constant time with the digests of
 every active secret, so the previous secrets work during a rotation's grace
 period.
 
-Only then does it parse `grant_type` and read the grant's own parameters, each grant
-into a type of its own (`CodeExchange`, `Refresh`, `DeviceRedemption`,
-`ClientCredentials`), so a failed authentication
-answers before a bad grant. A parameter the grant needs and the request lacks
+Only then does it parse `grant_type` and read the grant's own parameters, each
+grant into a type of its own (`CodeExchange`, `Refresh`, `DeviceRedemption`,
+`ClientCredentials`), so a failed authentication answers before a bad grant. A parameter the grant needs and the request lacks
 is `invalid_request`. The handler matches `GrantType` exhaustively, so a grant
 the metadata advertises can't go unhandled.
 
