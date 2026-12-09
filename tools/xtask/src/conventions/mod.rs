@@ -85,7 +85,7 @@ impl Workspace {
         ])?;
         for file in listed.lines().map(PathBuf::from) {
             let path = self.root.join(&file);
-            if !path.exists() {
+            if !path.exists() || Source::is_test_path(&file) {
                 continue;
             }
             let text =
@@ -100,7 +100,7 @@ impl Workspace {
             .collect();
         let mut violations = Vec::new();
         for (file, syntax) in &files {
-            if Source::is_test_file(file, &test_modules) {
+            if Source::in_test_module(file, &test_modules) {
                 continue;
             }
             violations.extend(Source::check(syntax).into_iter().map(|(line, convention)| {
@@ -150,9 +150,9 @@ impl Source {
         source.found
     }
 
-    /// The modules `file` declares in their own files only for tests, each as
-    /// the path of its file without `.rs`, which its children's files sit
-    /// under.
+    /// The modules `file` declares in their own files only for tests, or all
+    /// it declares when it is test code itself, each as the path of its file
+    /// without `.rs`, which its children's files sit under.
     fn test_modules<'a>(file: &Path, syntax: &'a syn::File) -> impl Iterator<Item = PathBuf> + 'a {
         let owns_directory = file
             .file_name()
@@ -163,22 +163,30 @@ impl Source {
         } else {
             file.with_extension("")
         };
+        let test_file = Self::is_test(&syntax.attrs);
         syntax.items.iter().filter_map(move |item| match item {
-            Item::Mod(module) if module.content.is_none() && Self::is_test(&module.attrs) => {
+            Item::Mod(module)
+                if module.content.is_none() && (test_file || Self::is_test(&module.attrs)) =>
+            {
                 Some(directory.join(module.ident.to_string()))
             }
             _ => None,
         })
     }
 
-    /// Whether `file` holds only tests: a `tests.rs`, a file under a `tests`
-    /// directory, or the file of one of `test_modules` or of its children.
-    fn is_test_file(file: &Path, test_modules: &[PathBuf]) -> bool {
+    /// Whether `file`'s path says it holds only tests: a `tests.rs`, or a file
+    /// under a `tests` directory.
+    fn is_test_path(file: &Path) -> bool {
         file.file_name().is_some_and(|name| name == "tests.rs")
             || file.components().any(|part| part.as_os_str() == "tests")
-            || test_modules
-                .iter()
-                .any(|module| file.with_extension("") == *module || file.starts_with(module))
+    }
+
+    /// Whether `file` is the file of one of `test_modules`, or of one of their
+    /// children.
+    fn in_test_module(file: &Path, test_modules: &[PathBuf]) -> bool {
+        test_modules
+            .iter()
+            .any(|module| file.with_extension("") == *module || file.starts_with(module))
     }
 
     /// Whether `attrs` mark their item as test code: a `cfg` that holds only in
