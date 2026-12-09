@@ -54,7 +54,7 @@ check:
 # bytes, which a long TMPDIR can exceed). Needs the PostgreSQL 18 server binaries.
 # Every test fixture pools a few connections, and nextest runs one test per core,
 # so the cluster allows more than PostgreSQL's hundred.
-# Run a command against a throwaway migrated cluster, e.g. `just db scratch -- psql`.
+[doc("Run a command against a throwaway migrated cluster, e.g. `just db scratch -- psql`.")]
 [positional-arguments]
 scratch *ARGS:
     #!/usr/bin/env bash
