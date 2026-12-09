@@ -469,7 +469,7 @@ impl<'a, 't> ClientRegistry<'a, 't> {
     ///
     /// # Errors
     /// Fails if the database fails.
-    pub(crate) async fn lock_for_deletion(
+    async fn lock_for_deletion(
         &mut self,
         clients: &[ClientId],
     ) -> Result<Vec<UserId>, ClientRegistryError> {

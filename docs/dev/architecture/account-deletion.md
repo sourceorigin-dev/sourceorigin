@@ -38,8 +38,9 @@ transaction, each recorded as made in one `EventContext`. Three callers use it:
 | `AdminService` (`src/admin/service/accounts.rs`) | scheduling, restoring and, from the CLI only, purging at once, each with a reason |
 | `AccountPurge` (`src/jobs/mod.rs`) | the purge of accounts past their grace period |
 
-Scheduling and purging first take `Deletions::lock`: the administrator list's
-lock, then the account's, the order grants take them in. It refuses the last
+Scheduling and purging first take `Deletions::lock`: client deletions'
+lock (`LockKey::ClientDeletion`), then the administrator list's lock, then the
+account's, the order grants take them in. It refuses the last
 active administrator's account, so the instance always keeps one. Restoring
 doesn't take `Deletions::lock`: it locks the account. An administrator may not
 schedule another administrator's deletion; the CLI may.
@@ -91,7 +92,8 @@ been restored meanwhile.
 
 1. ends every session and refresh grant;
 2. deletes every client the account registered, leaving a tombstone with only
-   its ID, settings and dates, so the ID is never reused;
+   its ID, settings and dates, so the ID is never reused, and signs out the
+   devices signed in to them, whoever's they are;
 3. deletes the account with its emails, passkeys, identities, sessions, grants,
    consents, email and announcement deliveries, picture and notifications, and
    the announcements to chosen accounts it was the last recipient of, which may
