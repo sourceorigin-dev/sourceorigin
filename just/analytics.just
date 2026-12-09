@@ -15,7 +15,6 @@ test *ARGS:
 # on a free loopback port, and the `sourceorigin` database, which a test's
 # `migrate` creates. The container has a name of its own, so worktrees
 # never share one. Needs Docker.
-# Run a command against a throwaway ClickHouse, e.g. `just analytics scratch -- just coverage`.
 [doc("Run a command against a throwaway ClickHouse, e.g. `just analytics scratch -- just coverage`.")]
 [positional-arguments]
 scratch *ARGS:
