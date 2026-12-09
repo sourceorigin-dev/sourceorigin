@@ -645,7 +645,7 @@ async fn a_device_approved_during_its_apps_deletion_is_refused() {
     holder.until_blocked(2).await;
     holder.commit().await.expect("commit");
     deletion.await.expect("task").expect("deletion");
-    approval.await.expect("task");
+    assert_eq!(approval.await.expect("task"), StatusCode::NOT_FOUND);
     assert!(
         flow.device_sessions().await.is_empty(),
         "a device signed in"
