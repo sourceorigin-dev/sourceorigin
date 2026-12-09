@@ -468,7 +468,11 @@ async fn polls_after_consent_was_withdrawn_change_nothing() {
         let refused = flow.poll(device_code).await;
         assert_eq!(refused.status(), StatusCode::BAD_REQUEST, "poll {poll}");
         let refused = json(refused).await;
-        assert_eq!(refused["error"], OAuthCode::InvalidGrant.as_str());
+        assert_eq!(
+            refused["error"],
+            OAuthCode::InvalidGrant.as_str(),
+            "poll {poll}"
+        );
         assert_eq!(
             refused["error_description"], "the user withdrew consent for this application",
             "poll {poll}"
