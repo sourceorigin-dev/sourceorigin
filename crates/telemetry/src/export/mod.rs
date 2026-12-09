@@ -5,7 +5,7 @@ use crate::analytics::{ColumnDeclaration, Store, Table, TableKind};
 use bytes::Bytes;
 use chrono::{DateTime, Utc};
 use opentelemetry::{
-    KeyValue, Value,
+    KeyValue,
     logs::AnyValue,
     trace::{self, SpanId, Status, TraceId},
 };
@@ -369,7 +369,7 @@ impl SpanRows {
             attributes: Source::attributes(
                 span.attributes
                     .iter()
-                    .map(|KeyValue { key, value, .. }| (key.as_str(), Self::text(value)))
+                    .map(|KeyValue { key, value, .. }| (key.as_str(), value.as_str().into_owned()))
                     .chain(match &span.status {
                         Status::Error { description } if !description.is_empty() => {
                             Some((STATUS_DESCRIPTION, description.to_string()))
@@ -379,18 +379,13 @@ impl SpanRows {
             ),
         }
     }
-
-    /// An attribute's value as text.
-    fn text(value: &Value) -> String {
-        value.as_str().into_owned()
-    }
 }
 
 impl SpanExporter for SpanRows {
     /// Inserts the batch as one insert.
     fn export(&self, batch: Vec<SpanData>) -> impl Future<Output = OTelSdkResult> + Send {
         let body = Source::lines(batch.iter().map(|span| self.row(span)));
-        self.0.insert("spans", body)
+        self.0.insert(SPANS.name, body)
     }
 }
 
@@ -466,7 +461,7 @@ impl LogExporter for LogRows {
             }
         });
         let body = Source::lines(rows);
-        source.insert("logs", body)
+        source.insert(LOGS.name, body)
     }
 }
 
