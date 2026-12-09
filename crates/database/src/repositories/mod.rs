@@ -319,6 +319,18 @@ impl RepositoryExecutor<'_> {
         Ok(())
     }
 
+    /// Waits for `key`'s transaction-scoped advisory lock in shared mode, which
+    /// other shared holders take alongside and [`Self::lock`] waits for.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::lock`].
+    async fn share(&mut self, key: LockKey) -> Result<(), DatabaseError> {
+        self.require_transaction()?;
+        run!(@on *self, execute, sqlx::query!("SELECT pg_advisory_xact_lock_shared($1)", key.id()))?;
+        Ok(())
+    }
+
     /// Takes the lock of [`Self::lock`] if no other transaction holds it, and
     /// returns whether it did.
     ///

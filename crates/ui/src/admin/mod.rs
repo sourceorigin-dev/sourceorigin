@@ -778,7 +778,7 @@ changes! {
     /// Deleting a client for good.
     DeleteClient {
         title: "Delete this client",
-        description: "It stops working at once: its refresh tokens are revoked, and its secrets and the consents users gave it are removed. Its ID can never be registered again. This cannot be undone.",
+        description: "It stops working at once: its refresh tokens are revoked, its secrets and the consents users gave it are removed, and the devices signed in to it with a code are signed out. Its ID can never be registered again. This cannot be undone.",
         button: "Delete for good",
         label: "Delete",
         reason: Some(REASON),

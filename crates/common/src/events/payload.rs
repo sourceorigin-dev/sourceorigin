@@ -90,10 +90,12 @@ pub enum RevocationReason {
     /// The browser signed in to another account, or with a recovery link, which
     /// ends its previous session.
     AccountSwitched,
-    /// The user signed out at a client's request (RP-initiated logout).
+    /// The user signed out at a client's request (RP-initiated logout), or a
+    /// device's session ended with its client: the client revoked the device's
+    /// refresh token, or was deleted.
     RelyingPartyLogout {
         /// The client that asked, as named by a verified `id_token_hint` or a
-        /// registered `post_logout_redirect_uri`.
+        /// registered `post_logout_redirect_uri`, or the device's client.
         client_id: ClientId,
     },
     /// A passkey was removed, which ends the account's other sessions.

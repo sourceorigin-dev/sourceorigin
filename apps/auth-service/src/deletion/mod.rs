@@ -78,9 +78,11 @@ pub(crate) struct RestoreOffer {
 pub(crate) struct RestoreSettled(Option<SignedIn>);
 
 impl<'a, 't> Deletions<'a, 't> {
-    /// Locks the administrator list, then the account, in any status, to delete or
-    /// purge it: the order grants take them in. Refuses the last active
-    /// administrator's account, so someone is always left to administer.
+    /// Locks client deletions, the administrator list, then the account, in any
+    /// status, to delete or purge it: a purge deletes the account's clients, and
+    /// grants take the list before the account. Refuses the last active
+    /// administrator's account, so someone is always left to administer. Call it
+    /// before anything else in the transaction.
     ///
     /// # Errors
     /// Fails when the account does not exist or is the last active administrator's.
@@ -88,6 +90,7 @@ impl<'a, 't> Deletions<'a, 't> {
         tx: &mut DatabaseTransaction<'_>,
         user_id: UserId,
     ) -> Result<StoredUser, DeletionError> {
+        tx.oidc().lock_client_deletions().await?;
         let locked = tx.administrators().lock().await?;
         let user = tx
             .users()
@@ -164,11 +167,19 @@ impl<'a, 't> Deletions<'a, 't> {
 
     /// Deletes `user`, which [`Self::lock`] locked, in any status: ends its
     /// sessions and grants, which tells their clients, deletes the clients it
-    /// manages, then purges it.
+    /// manages, then purges it. It locks the accounts of those clients' devices
+    /// before it ends the sessions and their families: a sign-in to one of them
+    /// from `user`'s browser locks it before the browser's session, and a change
+    /// to its resource before the families of the clients granted it.
     ///
     /// # Errors
     /// Fails when a client cannot be deleted or persistence fails.
     pub(crate) async fn purge(&mut self, user: &StoredUser) -> Result<(), DeletionError> {
+        let owned: Vec<ClientId> = (self.tx.oidc().list_owned_clients(user.id).await?)
+            .into_iter()
+            .map(|client| client.id)
+            .collect();
+        self.tx.sessions().lock_device_accounts(&owned).await?;
         Session::end_all(
             self.tx,
             &self.context,
@@ -176,10 +187,6 @@ impl<'a, 't> Deletions<'a, 't> {
             RevocationReason::AccountDeletion,
         )
         .await?;
-        let owned: Vec<ClientId> = (self.tx.oidc().list_owned_clients(user.id).await?)
-            .into_iter()
-            .map(|client| client.id)
-            .collect();
         self.tx.tokens().lock_client_families(&owned).await?;
         let mut clients = ClientRegistry::new(self.tx, self.context.clone());
         for client in &owned {

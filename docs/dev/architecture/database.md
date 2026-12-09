@@ -107,8 +107,24 @@ Important invariants:
 - A deleted client stays as a disabled tombstone (a check constraint keeps it
   disabled), so its ID, which tokens carry as `aud`, is never reused. Deleting it
   revokes its refresh families and removes its secrets and consents in the same
-  statement. A suspended client is likewise always disabled. Registering a client
-  for an account locks the account first, then counts its live clients and
+  statement, then ends the sessions of the devices that signed in to it with a
+  code, once the tombstone hides it from their logout tokens. It locks those
+  devices' accounts first, in ID order, then its families, then the client: a
+  device's refresh and sign-out take its account before its session and family,
+  so holding the account keeps either from holding the session the deletion
+  ends. RP-initiated logout locks the account before it ends a device's session
+  for the same reason. Client deletions take `LockKey::ClientDeletion` before any
+  account, so they run one at a time, and a device's approval share-locks it
+  before the account, so no device signs in to a client while its deletion runs
+  and the device accounts it locked stay all there are. An owner deleting their
+  app in the console, and a purge, lock the device accounts before the owner's
+  account or the purged one's sessions and families: a sign-in from that
+  account's browser to a device account locks it before the browser's session,
+  and a device account's change to its resource locks it before families. The
+  console locks the owner's account after them, and a purge locks the purged one
+  before them, out of ID order; the advisory lock keeps two deletions from
+  holding each other's. A suspended client is likewise always disabled. Registering a
+  client for an account locks the account first, then counts its live clients and
   those it registered that day, deleted ones included, so concurrent
   registrations cannot exceed the quota, and tombstones stay bounded. Purging
   an account keeps its tombstones without their owner, but a check constraint

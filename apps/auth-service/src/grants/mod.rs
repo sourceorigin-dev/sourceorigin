@@ -10,7 +10,7 @@ use sourceorigin_common::{
     events::{DomainEvent, GrantEvent},
     protocol::oauth::Scope,
 };
-use sourceorigin_repository::{SessionScope, StoredApp};
+use sourceorigin_repository::StoredApp;
 
 /// Removal failures and their browser response mapping.
 mod error;
@@ -93,14 +93,8 @@ impl AccountService {
         (tx.oidc())
             .expire_approved_device_authorizations(user, client)
             .await?;
-        let sessions = tx.sessions().list_active_for_user(user).await?;
-        for device in sessions
-            .iter()
-            .filter(|s| s.client_id.as_ref() == Some(client))
-        {
-            let scope = SessionScope::One(device.id);
-            (tx.revoke_sessions(&subject.context(), user, scope, &subject.revocation())).await?;
-        }
+        (tx.revoke_device_sessions(&subject.context(), client, user, &subject.revocation()))
+            .await?;
         if revoked == 0 && withdrawn.is_empty() {
             return Err(GrantError::NotFound.into());
         }

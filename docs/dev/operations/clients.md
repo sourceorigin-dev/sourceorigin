@@ -107,9 +107,10 @@ leaked, see [a leaked client secret](incidents.md#a-leaked-client-secret).
   `client unsuspend`, which leaves it disabled. Use it for an account's client
   that breaks the rules, such as one impersonating another app. Its owner sees
   that it was suspended.
-- **Delete** revokes the client's refresh tokens and removes its secrets and
-  consents. Its ID stays reserved forever, since tokens carry it as `aud`, and
-  its name and URIs are erased.
+- **Delete** revokes the client's refresh tokens, removes its secrets and
+  consents, and signs out the devices that signed in to it with a code. Its ID
+  stays reserved forever, since tokens carry it as `aud`, and its name and URIs
+  are erased.
 
 > **Warning:** deleting a client can't be undone.
 

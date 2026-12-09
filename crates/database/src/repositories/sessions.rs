@@ -589,6 +589,65 @@ impl SessionRepository<'_> {
         )
     }
 
+    /// Lists `user_id`'s unrevoked, unexpired sessions of the devices that signed in to
+    /// `client` with a code, in ID order.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DatabaseError`] if the query fails or a row is invalid.
+    pub(crate) async fn list_active_devices(
+        &mut self,
+        client: &ClientId,
+        user_id: UserId,
+    ) -> Result<Vec<StoredSession>, DatabaseError> {
+        run!(
+            self,
+            fetch_all,
+            sessions!(
+                "SELECT",
+                "FROM sessions s
+                WHERE s.client_id = $1
+                AND s.user_id = $2
+                AND s.revoked_at IS NULL
+                AND s.expires_at > now()
+                ORDER BY s.id",
+                client.as_str(),
+                user_id.as_uuid(),
+            )
+        )
+    }
+
+    /// Locks, in ID order, the accounts with an unrevoked, unexpired session of a device
+    /// that signed in to one of `clients` with a code, and returns them.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DatabaseError`] if the query fails.
+    pub async fn lock_device_accounts(
+        &mut self,
+        clients: &[ClientId],
+    ) -> Result<Vec<UserId>, DatabaseError> {
+        self.executor.require_transaction()?;
+        let clients: Vec<&str> = clients.iter().map(ClientId::as_str).collect();
+        run!(
+            self,
+            fetch_all,
+            sqlx::query_scalar!(
+                r#"SELECT u.id AS "id: UserId"
+                FROM users u
+                WHERE u.id IN (
+                    SELECT s.user_id FROM sessions s
+                    WHERE s.client_id = ANY($1)
+                    AND s.revoked_at IS NULL
+                    AND s.expires_at > now()
+                )
+                ORDER BY u.id
+                FOR NO KEY UPDATE"#,
+                &clients as &[&str],
+            )
+        )
+    }
+
     /// Counts every account's unrevoked, unexpired sessions.
     ///
     /// # Errors
@@ -877,5 +936,27 @@ impl DatabaseTransaction<'_> {
             self.record(context, Some(user_id), event).await?;
         }
         Ok(revoked)
+    }
+
+    /// Ends `user_id`'s sessions of the devices that signed in to `client` with a code, with
+    /// [`Self::revoke_sessions`], caused as `context` says, for `reason`. The caller holds the
+    /// account's lock.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DatabaseError`] if a query fails or an event cannot be recorded.
+    pub async fn revoke_device_sessions(
+        &mut self,
+        context: &EventContext,
+        client: &ClientId,
+        user_id: UserId,
+        reason: &RevocationReason,
+    ) -> Result<(), DatabaseError> {
+        for device in self.sessions().list_active_devices(client, user_id).await? {
+            let scope = SessionScope::One(device.id);
+            self.revoke_sessions(context, user_id, scope, reason)
+                .await?;
+        }
+        Ok(())
     }
 }

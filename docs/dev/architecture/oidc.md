@@ -326,7 +326,9 @@ too, since the code may be an attacker's (RFC 8628 §5.4). Each lookup by user
 code spends the browser's `device` budget, per IP address and per session,
 whatever it finds ([rate limit](request-lifecycle.md#rate-limit)).
 
-`decide_device` locks the account and the session, as consent does, then the
+`decide_device` share-locks client deletions (`LockKey::ClientDeletion`), so
+none misses the device it signs in, then locks the account and the session, as
+consent does, then the
 authorization by its user code, and share-locks the client to check its policy
 again (`ClientPolicy::allows_device`). An approval saves the consent, records
 `ConsentGranted` and `DeviceAuthorized`, and creates the device's own session

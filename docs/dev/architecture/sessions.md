@@ -226,7 +226,10 @@ can skip the event. Its callers:
   (`src/oidc/token.rs`).
 - Removing an app's access (`src/grants`), which ends the sessions of the
   devices that signed in to it with a code, and expires the device codes
-  approved for it that no device collected yet.
+  approved for it that no device collected yet. Deleting the app
+  (`ClientRegistry::delete`, in `src/clients`) ends those of every account,
+  attributed to the app, as its token revocation is. Both go through
+  `DatabaseTransaction::revoke_device_sessions`.
 - `Session::end_all`, for an account disabled, scheduled for deletion, purged or
   recovered, and for the sign-out link of a notification's email
   (`src/notifications`): every session, with every refresh grant of the account.

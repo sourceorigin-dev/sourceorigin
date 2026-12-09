@@ -13,7 +13,10 @@
 use sourceorigin_common::{
     ClientId, UserId,
     clients::{ClientField, ClientKind, ClientOwner, ClientRegistration, RelatedOrigin},
-    events::{ClientEvent, DomainEvent, EventContext, RelatedOriginEvent},
+    events::{
+        Actor, ClientEvent, DomainEvent, EventContext, RelatedOriginEvent, RequestOrigin,
+        RevocationReason,
+    },
 };
 use sourceorigin_crypto::{ClientSecret, CryptoError};
 use sourceorigin_repository::{DatabaseError, DatabaseTransaction, StoredOidcClient};
@@ -419,30 +422,61 @@ impl<'a, 't> ClientRegistry<'a, 't> {
         Ok(secret)
     }
 
-    /// Deletes a client. Its row stays, disabled, so its ID, which tokens carry as
-    /// `aud`, is never given to another client. Its refresh families are revoked
-    /// and its secrets and consents removed, so it stops working at once. A
-    /// family a code exchange creates meanwhile is revoked too if it commits
-    /// first, and otherwise never works: refreshing needs an enabled client.
+    /// Deletes a client, keeping its row disabled so its ID, tokens' `aud`, is never
+    /// reused. It stops working at once: its refresh families are revoked, its
+    /// secrets and consents removed, and its devices signed out, each recorded as
+    /// [`RevocationReason::RelyingPartyLogout`] caused by the client. A family made
+    /// meanwhile never works, since refreshing needs an enabled client, and no
+    /// device is approved meanwhile, since approvals share-lock client deletions.
     ///
     /// # Errors
     /// Fails if the client does not exist or was already deleted, or the database
     /// fails.
     pub(crate) async fn delete(&mut self, id: &ClientId) -> Result<(), ClientRegistryError> {
-        self.tx
-            .tokens()
-            .lock_client_families(std::slice::from_ref(id))
-            .await?;
+        let devices = self.lock_for_deletion(std::slice::from_ref(id)).await?;
         self.locked(id).await?;
         self.tx
             .oidc()
             .delete_client(id)
             .await
             .map_err(ClientRegistryError::lookup(id))?;
+        let context = EventContext {
+            actor: Actor::Client {
+                client_id: id.clone(),
+            },
+            origin: RequestOrigin::default(),
+            reason: None,
+        };
+        let reason = RevocationReason::RelyingPartyLogout {
+            client_id: id.clone(),
+        };
+        for user in devices {
+            (self.tx.revoke_device_sessions(&context, id, user, &reason)).await?;
+        }
         self.record(DomainEvent::Client(ClientEvent::Deleted {
             client_id: id.clone(),
         }))
         .await
+    }
+
+    /// Locks what deleting `clients` changes before the clients themselves: client
+    /// deletions, then the accounts signed in to them on a device, in ID order,
+    /// then the clients' refresh families. Returns the accounts, which no device
+    /// approval adds to until the transaction ends. A transaction that locks an
+    /// account or a session before deleting a client takes
+    /// [`OidcRepository::lock_client_deletions`](sourceorigin_repository::OidcRepository::lock_client_deletions),
+    /// then these accounts, before it.
+    ///
+    /// # Errors
+    /// Fails if the database fails.
+    async fn lock_for_deletion(
+        &mut self,
+        clients: &[ClientId],
+    ) -> Result<Vec<UserId>, ClientRegistryError> {
+        self.tx.oidc().lock_client_deletions().await?;
+        let devices = self.tx.sessions().lock_device_accounts(clients).await?;
+        self.tx.tokens().lock_client_families(clients).await?;
+        Ok(devices)
     }
 
     /// Makes `secret` the locked confidential client `id`'s secret without an end,

@@ -722,7 +722,7 @@ pub async fn app_settings<'a>(
                     <li class="open">
                         <strong tabindex="-1" autofocus="">(format!("Delete “{}”?", client.name))</strong>
                         <p class="help">
-                            "It stops working at once: its refresh tokens are revoked, and its secrets and the consents users gave it are removed. This cannot be undone."
+                            "It stops working at once: its refresh tokens are revoked, its secrets and the consents users gave it are removed, and the devices signed in to it with a code are signed out. This cannot be undone."
                         </p>
                         change_form(
                             action: page,

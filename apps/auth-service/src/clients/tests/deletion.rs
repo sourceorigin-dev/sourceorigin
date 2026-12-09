@@ -1,9 +1,11 @@
 //! Deleting a client: the tombstone it leaves, and the token grants it revokes
 //! without deadlocking.
 use super::*;
+use crate::clients::OwnedClient;
 use crate::tests::{refresh_grant, sign_out};
+use chrono::Utc;
 use sourceorigin_common::{
-    TokenId,
+    SessionId, TokenId,
     events::{Actor, ClientEvent},
 };
 use sourceorigin_repository::{RefreshRedemption, RefreshRedemptionError};
@@ -46,6 +48,20 @@ impl Granting {
             family,
         )
         .await
+    }
+
+    /// Signs a device in to the client from the account's session, as approving a
+    /// code does, and issues it the refresh grant `family`. Returns its first
+    /// refresh token's ID and digest.
+    async fn device(&self, family: TokenId) -> (TokenId, Vec<u8>) {
+        let ends = Utc::now() + chrono::Duration::hours(1);
+        let device = (self.database.sessions())
+            .insert_for_device(SessionId::new(), self.user.session_id, &self.client, ends)
+            .await
+            .expect("insert")
+            .expect("device session");
+        let user = self.user.user_id;
+        refresh_grant(&self.database, user, device.id, &self.client, family).await
     }
 
     /// Deletes the client as an operator, in a task of its own.
@@ -257,6 +273,91 @@ async fn deletion_skips_families_granted_while_it_waits() {
     ));
 }
 
+/// A deletion locks the accounts of the client's devices before its families, as
+/// a device's refresh does, so the two never deadlock. Here a transaction holds
+/// the device's family while the deletion, then the refresh, queue for it: the
+/// refresh finds its grant revoked.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn deletion_and_a_devices_refresh_never_deadlock() {
+    let granting = Granting::new().await;
+    let family = TokenId::new();
+    let (token, digest) = granting.device(family).await;
+
+    let mut holder = granting.database.begin().await.expect("transaction");
+    holder
+        .tokens()
+        .lock_family(family)
+        .await
+        .expect("hold the device's family");
+    let deletion = granting.delete();
+    holder.until_blocked(1).await;
+    let refresh = tokio::spawn({
+        let (database, client) = (granting.database.clone(), granting.client.clone());
+        async move {
+            let mut tx = database.begin().await.expect("transaction");
+            (tx.tokens())
+                .redeem_refresh(token, &[digest], client.as_str(), RefreshRedemption::Rotate)
+                .await
+                .map(drop)
+        }
+    });
+    holder.until_blocked(2).await;
+    holder.commit().await.expect("commit");
+    deletion.await.expect("task").expect("deletion");
+    let result = refresh.await.expect("task");
+    assert!(
+        matches!(result, Err(RefreshRedemptionError::Invalid)),
+        "{result:?}"
+    );
+}
+
+/// Client deletions take their lock before the owner's account, so two owners,
+/// each deleting an app the other signed a device in to, never deadlock. Here a
+/// transaction holds the first owner's session, which their deletion locks right
+/// after their account, while the second owner's deletion queues.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn crossed_owners_deleting_their_apps_never_deadlock() {
+    let first = Account::new().await;
+    let database = &first.database;
+    let second = Browser::new_account(database).await;
+    let first_app = first.create(ClientKind::Public).await;
+    let origin = "https://notes.example";
+    let second_app = (second.register_app(database, ClientKind::Public, origin)).await;
+    let ends = Utc::now() + chrono::Duration::hours(1);
+    for (browser, app) in [(&second, &first_app), (&first.browser, &second_app)] {
+        (database.sessions())
+            .insert_for_device(SessionId::new(), browser.session_id, app, ends)
+            .await
+            .expect("insert")
+            .expect("device session");
+    }
+    let first_app = first.find(first.owner().await, &first_app).await;
+    let second_app = first.find(second.owner(database).await, &second_app).await;
+
+    let mut holder = database.begin().await.expect("transaction");
+    holder
+        .sessions()
+        .find_active_by_id_for_update(first.browser.session_id)
+        .await
+        .expect("lock")
+        .expect("the first owner's session");
+    let delete = |app: OwnedClient| {
+        let service = AccountService::new(database.clone());
+        tokio::spawn(async move { service.delete_client(&app).await })
+    };
+    let first_deletion = delete(first_app);
+    holder.until_blocked(1).await;
+    let second_deletion = delete(second_app);
+    holder.until_blocked(2).await;
+    holder.commit().await.expect("commit");
+    for deletion in [first_deletion, second_deletion] {
+        let result = deletion.await.expect("task");
+        assert!(result.is_ok(), "{result:?}");
+    }
+}
+
 /// A deletion and a logout that share families lock them in the same order, so
 /// they never deadlock. The families are inserted highest ID first, so a scan
 /// meets them out of ID order; a transaction holds the lowest while the deletion,
@@ -291,4 +392,65 @@ async fn deletion_and_logout_never_deadlock() {
     holder.commit().await.expect("commit");
     deletion.await.expect("task").expect("deletion");
     logout.await.expect("task").expect("logout");
+}
+
+/// An owner's deletion in the console locks the accounts of the app's devices
+/// before the owner's session, as a sign-in to one of them from the owner's
+/// browser does, so the two never deadlock. Here a transaction holds the lower
+/// device account while the deletion queues: the sign-in to the higher one
+/// finishes without waiting for it, and ends the session the deletion needs.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn console_deletion_and_an_account_switch_never_deadlock() {
+    let owner = Account::new().await;
+    let database = &owner.database;
+    let app = owner.create(ClientKind::Public).await;
+    let mut others = [
+        Browser::new_account(database).await,
+        Browser::new_account(database).await,
+    ];
+    others.sort_by_key(|browser| browser.user_id.as_uuid());
+    let ends = Utc::now() + chrono::Duration::hours(1);
+    for browser in &others {
+        (database.sessions())
+            .insert_for_device(SessionId::new(), browser.session_id, &app, ends)
+            .await
+            .expect("insert")
+            .expect("device session");
+    }
+    let [lower, higher] = others;
+    let app = owner.find(owner.owner().await, &app).await;
+
+    let mut holder = database.begin().await.expect("transaction");
+    holder
+        .users()
+        .find_active_by_id_for_update(lower.user_id)
+        .await
+        .expect("lock")
+        .expect("the lower account");
+    let deletion = tokio::spawn({
+        let service = AccountService::new(database.clone());
+        async move { service.delete_client(&app).await }
+    });
+    holder.until_blocked(1).await;
+    let switch = async {
+        let mut tx = database.begin().await.expect("transaction");
+        let (headers, passkey) = (owner.browser.headers(), AuthenticationMethod::Passkey);
+        let context = crate::security::RequestContext::TEST;
+        Session::sign_in(&mut tx, context, &headers, higher.user_id, passkey.into())
+            .await
+            .map(drop)?;
+        tx.commit()
+            .await
+            .map_err(crate::security::SessionError::from)
+    };
+    let switched = tokio::time::timeout(Database::TEST_WAIT, switch).await;
+    let switched = switched.expect("the sign-in must not wait for the deletion");
+    holder.commit().await.expect("commit");
+    let deleted = deletion.await.expect("task");
+    assert!(switched.is_ok(), "{switched:?}");
+    assert!(
+        matches!(deleted, Err(AccountError::Owner(_))),
+        "{deleted:?}"
+    );
 }

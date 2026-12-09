@@ -3,7 +3,10 @@
 
 use super::*;
 use crate::oidc::device::UserCode;
-use sourceorigin_common::{clients::GrantTypes, events::GrantEvent};
+use sourceorigin_common::{
+    clients::GrantTypes,
+    events::{GrantEvent, SessionEvent},
+};
 use sourceorigin_repository::SessionScope;
 use std::net::IpAddr;
 
@@ -514,6 +517,138 @@ async fn a_device_signs_out_with_its_app() {
     assert!(
         flow.device_sessions().await.is_empty(),
         "removing signs it out"
+    );
+}
+
+/// Deleting an app signs out the devices that signed in to it, as removing it
+/// from an account does. The account's history says its device signed out, by
+/// the app, so it never names whoever deleted it, and the deleted app is sent no
+/// logout token.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn a_device_signs_out_when_its_app_is_deleted() {
+    let mut flow = device_flow(false).await;
+    let uri = "https://deleted-device-app.example/backchannel-logout";
+    flow.client.backchannel_logout_uri = Some(uri.parse().expect("logout URI"));
+    crate::tests::replace(&flow.app.database, &flow.client)
+        .await
+        .expect("register the logout URI");
+    flow.signed_in_device().await;
+    let devices = flow.device_sessions().await;
+    assert_eq!(devices.len(), 1);
+    let client_id = flow.client.id.clone();
+    crate::tests::change(&flow.app.database, async |registry| {
+        registry.delete(&client_id).await
+    })
+    .await
+    .expect("delete");
+    assert!(
+        flow.device_sessions().await.is_empty(),
+        "deleting signs it out"
+    );
+    let signed_out = DomainEvent::Session(SessionEvent::Revoked {
+        session_id: devices[0].id,
+        reason: RevocationReason::RelyingPartyLogout {
+            client_id: client_id.clone(),
+        },
+    });
+    let history = (flow.app.database.events())
+        .history_for_user(flow.user_id, 100)
+        .await
+        .expect("history");
+    let stored = history
+        .iter()
+        .find(|stored| stored.event.known() == Some(&signed_out))
+        .expect("recorded");
+    assert_eq!(stored.actor.known(), Some(&Actor::Client { client_id }));
+    let queued = (flow.app.database.deliveries()).payloads(uri).await;
+    assert!(
+        queued.expect("deliveries").is_empty(),
+        "a logout was queued"
+    );
+}
+
+/// A deletion locks a device's account before its family, as the app's logout of
+/// the device does, so the two never deadlock. Here a transaction holds the
+/// device's family while the deletion, then the app's logout naming the device's
+/// session in its `id_token_hint`, queue for it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn deletion_and_an_rp_logout_never_deadlock() {
+    let flow = device_flow(false).await;
+    let tokens = flow.signed_in_device().await;
+    let hint = tokens["id_token"].as_str().expect("ID token").to_owned();
+    let database = flow.app.database.clone();
+    let grants = database.tokens().list_for_user(flow.user_id).await;
+    let family = grants.expect("grants")[0].id;
+
+    let mut holder = database.begin().await.expect("transaction");
+    holder
+        .tokens()
+        .lock_family(family)
+        .await
+        .expect("hold the device's family");
+    let client = flow.client.id.clone();
+    let deletion = tokio::spawn({
+        let database = database.clone();
+        async move {
+            crate::tests::change(&database, async |registry| registry.delete(&client).await).await
+        }
+    });
+    holder.until_blocked(1).await;
+    let app = Flow {
+        cookie: String::new(),
+        ..flow.clone()
+    };
+    let logout =
+        tokio::spawn(async move { app.log_out(&[("id_token_hint", &hint)]).await.status() });
+    holder.until_blocked(2).await;
+    holder.commit().await.expect("commit");
+    deletion.await.expect("task").expect("deletion");
+    assert_eq!(logout.await.expect("task"), StatusCode::SEE_OTHER);
+}
+
+/// A device's approval waits for its app's deletion, so the deletion never misses
+/// a device that signs in meanwhile. Here a transaction holds a browser's family of
+/// the app while the deletion, then the approval, queue: the approval is refused,
+/// and no device is signed in.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn a_device_approved_during_its_apps_deletion_is_refused() {
+    let flow = device_flow(false).await;
+    let database = flow.app.database.clone();
+    let browser = (database.sessions().list_active_for_user(flow.user_id)).await;
+    let family = TokenId::new();
+    let browser = browser.expect("sessions")[0].id;
+    crate::tests::refresh_grant(&database, flow.user_id, browser, &flow.client.id, family).await;
+    let started = flow.device_authorization(REFRESH_SCOPES).await;
+    let user_code = started["user_code"].as_str().expect("user code").to_owned();
+
+    let mut holder = database.begin().await.expect("transaction");
+    holder
+        .tokens()
+        .lock_family(family)
+        .await
+        .expect("hold the browser's family");
+    let client = flow.client.id.clone();
+    let deletion = tokio::spawn({
+        let database = database.clone();
+        async move {
+            crate::tests::change(&database, async |registry| registry.delete(&client).await).await
+        }
+    });
+    holder.until_blocked(1).await;
+    let approval = tokio::spawn({
+        let flow = flow.clone();
+        async move { flow.device_page(&user_code, Some("approve")).await.status() }
+    });
+    holder.until_blocked(2).await;
+    holder.commit().await.expect("commit");
+    deletion.await.expect("task").expect("deletion");
+    assert_eq!(approval.await.expect("task"), StatusCode::NOT_FOUND);
+    assert!(
+        flow.device_sessions().await.is_empty(),
+        "a device signed in"
     );
 }
 
