@@ -59,7 +59,8 @@ Some output is easier to review whole than through assertions, such as every
 kind of email Origin Auth sends. A snapshot test renders it and compares it with
 a file under `snapshots/` beside the test, with [insta](https://insta.rs). When
 the output changes on purpose, accept the new one, then review its diff with the
-rest of the change:
+rest of the change. GitHub collapses that diff, as `.gitattributes` marks
+snapshots generated, so expand it to review it:
 
 ```console
 INSTA_UPDATE=always just test -p auth-service -E 'test(every_email_reads_as_its_snapshot)'

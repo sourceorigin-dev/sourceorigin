@@ -47,6 +47,8 @@ in the same commit as their source:
 | `tests/sdk-vectors/` | `crates/crypto/tests/sdk_vectors.rs` | `just sdk-vectors` |
 | `packages/auth/src/protocol.ts` | the wire types and SDK constants in `crates/common` | `just sdk-types` |
 | `docs/dev/operations/variables/`, `docs/dev/operations/cli-commands.md` | the variables' doc comments, and the CLI's clap definitions | `just docs reference` |
+| `snapshots/` beside a [snapshot test](testing.md#snapshot-tests) | the output the test renders | `INSTA_UPDATE=always just test …` |
+| `.agents/skills/cleanup/`, `.agents/skills/docs/`, `.agents/skills/standard/` | the skills the sourceorigin-standard crate ships | `cargo xtask standard skills` |
 
 List a new generated file in `.gitattributes`, so GitHub collapses it in diffs.
 
