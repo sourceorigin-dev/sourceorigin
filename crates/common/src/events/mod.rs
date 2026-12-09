@@ -44,7 +44,8 @@ macro_rules! tagged_enum {
 /// Declares [`DomainEvent`] with one variant per group of events, each group an enum
 /// declared by [`tagged_enum!`], so each event's serde tag is written once, in its
 /// rename. `DomainEvent` serializes as its group's event alone, and reads back through
-/// the group whose tag the stored `kind` is; `kind` returns that tag.
+/// the group whose tag the stored `kind` is; `kind` returns that tag, and `columns`
+/// the IDs the group's event is filtered by.
 macro_rules! domain_events {
     (
         $(#[doc = $doc:literal])*
@@ -103,6 +104,14 @@ macro_rules! domain_events {
             pub const fn kind(&self) -> &'static str {
                 match self {
                     $(Self::$group(event) => event.kind(),)*
+                }
+            }
+
+            /// The IDs the event is filtered by, each stored in a column of its own, as
+            /// its group decides them for each of its events.
+            const fn columns(&self) -> Columns<'_> {
+                match self {
+                    $(Self::$group(event) => event.columns(),)*
                 }
             }
         }
@@ -856,33 +865,6 @@ impl DomainEvent {
             | Self::Delivery(_)
             | Self::Messaging(_)
             | Self::NotificationPreference(_) => Self::FIRST_VERSION,
-        }
-    }
-
-    /// The IDs the event is filtered by, each stored in a column of its own, as
-    /// its group decides them for each of its events.
-    const fn columns(&self) -> Columns<'_> {
-        match self {
-            Self::Account(event) => event.columns(),
-            Self::Session(event) => event.columns(),
-            Self::Passkey(event) => event.columns(),
-            Self::Identity(event) => event.columns(),
-            Self::Email(event) => event.columns(),
-            Self::Grant(event) => event.columns(),
-            Self::Invitation(event) => event.columns(),
-            Self::Administrator(event) => event.columns(),
-            Self::Profile(event) => event.columns(),
-            Self::Handle(event) => event.columns(),
-            Self::Client(event) => event.columns(),
-            Self::Resource(event) => event.columns(),
-            Self::Recovery(event) => event.columns(),
-            Self::Delivery(event) => event.columns(),
-            Self::RelatedOrigin(event) => event.columns(),
-            Self::Audit(event) => event.columns(),
-            Self::Messaging(event) => event.columns(),
-            Self::Alert(event) => event.columns(),
-            Self::NotificationPreference(event) => event.columns(),
-            Self::SigningKey(event) => event.columns(),
         }
     }
 
