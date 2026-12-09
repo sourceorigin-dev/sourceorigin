@@ -44,7 +44,7 @@ impl AccountPage for Overview {
         (): (),
         outcome: (StatusCode, Messages<'_>),
     ) -> Result<Response, Failure> {
-        let app = web.read_app(cx, reader).await?;
+        let app = web.app(cx, reader.owner().clone()).await?;
         let client = app.client();
         let secrets = (client.kind == ClientKind::Confidential)
             .then(|| developers::of(APP_SECRETS, &client.id));
@@ -89,7 +89,7 @@ impl AccountPage for Insights {
         (): (),
         outcome: (StatusCode, Messages<'_>),
     ) -> Result<Response, Failure> {
-        let app = web.read_app(cx, reader).await?;
+        let app = web.app(cx, reader.owner().clone()).await?;
         let page = match &web.analytics {
             None => Charted::Off,
             Some(analytics) => match app.insights(analytics, &web.noise).await {
@@ -216,7 +216,7 @@ impl AccountPage for AppSettings {
         state: AppSettingsState,
         outcome: (StatusCode, Messages<'_>),
     ) -> Result<Response, Failure> {
-        let app = web.read_app(cx, reader).await?;
+        let app = web.app(cx, reader.owner().clone()).await?;
         let client = app.client();
         let page = developers::of(APP_SETTINGS, &client.id);
         let row = ClientRow::from(client);
@@ -282,7 +282,7 @@ impl AccountPage for AppSecrets {
         state: SecretsState,
         outcome: (StatusCode, Messages<'_>),
     ) -> Result<Response, Failure> {
-        let app = web.read_app(cx, reader).await?;
+        let app = web.app(cx, reader.owner().clone()).await?;
         let client = app.client();
         if client.kind == ClientKind::Public {
             return Err(Failure::Missing);
