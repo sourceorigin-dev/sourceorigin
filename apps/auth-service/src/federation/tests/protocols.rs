@@ -9,18 +9,20 @@ use sourceorigin_common::protocol::registered::ClaimsError;
 use sourceorigin_crypto::Rs256Key;
 use tracing::Instrument;
 
-/// Google's verification facts, trusting only `key`'s signatures.
-fn google_protocol(key: &Rs256Key) -> GoogleProtocol {
-    let IdentityStrategy::Google(mut protocol) = ProviderEndpoints::new(Provider::Google)
-        .expect("Google facts")
-        .identity
-    else {
-        panic!("Google must use signed ID tokens");
-    };
-    protocol.keys = KeyCache::fixed(
-        KeySet::parse(&serde_json::to_vec(&key.jwks()).expect("JWKS")).expect("key set"),
-    );
-    protocol
+impl GoogleProtocol {
+    /// Google's verification facts, trusting only `key`'s signatures.
+    fn trusting(key: &Rs256Key) -> Self {
+        let IdentityStrategy::Google(mut protocol) = ProviderEndpoints::new(Provider::Google)
+            .expect("Google facts")
+            .identity
+        else {
+            panic!("Google must use signed ID tokens");
+        };
+        protocol.keys = KeyCache::fixed(
+            KeySet::parse(&serde_json::to_vec(&key.jwks()).expect("JWKS")).expect("key set"),
+        );
+        protocol
+    }
 }
 
 /// A key cache fetching `path` from `router`, served over TLS on localhost, since the
@@ -55,14 +57,10 @@ async fn google_token_responses_yield_identities_without_email() {
         .expect("signed token");
     let body = serde_json::json!({"id_token":token}).to_string();
     let response = reqwest::Response::from(axum::http::Response::new(body));
-    let identity = FederationApplication::google_identity(
-        response,
-        "test-client",
-        "test-nonce",
-        &google_protocol(&rsa),
-    )
-    .await
-    .expect("valid Google identity without email");
+    let identity = GoogleProtocol::trusting(&rsa)
+        .identity(response, "test-client", "test-nonce")
+        .await
+        .expect("valid Google identity without email");
     assert_eq!(identity.subject, "12345");
     assert!(identity.email.is_none());
 }
@@ -137,7 +135,7 @@ async fn google_key_fetch_is_a_client_span_of_its_request() {
 #[tokio::test]
 async fn google_signed_tokens_are_verified() {
     let rsa = Rs256Key::generate("google-test").expect("RSA key");
-    let protocol = google_protocol(&rsa);
+    let protocol = GoogleProtocol::trusting(&rsa);
     let now = DateTime::from_timestamp(1_767_225_600, 0).expect("time");
     let at = |seconds: i64| now.timestamp() + seconds;
     let valid = serde_json::json!({"iss":"https://accounts.google.com","aud":"client","sub":"subject","iat":at(0),"exp":at(300),"nonce":"nonce"});

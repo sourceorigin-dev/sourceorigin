@@ -315,7 +315,7 @@ impl FederationApplication {
         match &endpoints.identity {
             IdentityStrategy::GitHub(protocol) => self.github_identity(response, protocol).await,
             IdentityStrategy::Google(protocol) => {
-                Self::google_identity(response, &config.client_id, nonce, protocol).await
+                protocol.identity(response, &config.client_id, nonce).await
             }
         }
     }
