@@ -15,7 +15,7 @@
 //! let claims: AccessTokenClaims = serde_json::from_str(r#"{
 //!     "iss": "https://auth.sourceorigin.dev",
 //!     "sub": "01936f3e-8c00-7000-8000-000000000001",
-//!     "aud": "notes-api",
+//!     "aud": "https://notes.example/api",
 //!     "client_id": "notes-web",
 //!     "jti": "01936f3e-8c00-7000-8000-000000000003",
 //!     "scope": "openid notes:read",

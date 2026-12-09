@@ -12,12 +12,15 @@ and
 
 ## Before you start
 
-- Know which tokens your API accepts: those whose `aud` is its identifier. For
-  an [API you registered](apis.md), that is the `https` address you gave it,
-  and apps ask for its tokens by naming it. The tokens an app gets without
-  naming an API are addressed to its client ID, and carry only Origin Auth's
-  own four scopes. [How sign-in works](how-sign-in-works.md#tokens) explains
-  the tokens.
+- [Register your API](apis.md#register-the-api),
+  [define its scopes](apis.md#define-its-scopes), such as `notes:read` and
+  `notes:write`, and [give access](apis.md#give-an-app-access) to the apps that
+  call it. Your API accepts the tokens whose `aud` is its identifier, the
+  `https` address you gave it, such as the examples'
+  `https://notes.example/api`. Apps ask for those tokens by naming it.
+- An app's own backend that needs no scopes of its own can skip registering:
+  see [Scopes](#scopes), and [how sign-in works](how-sign-in-works.md#tokens)
+  for the tokens.
 - Add an SDK to your API, as [signing in with Rust](sign-in-rust.md#before-you-start)
   or [with TypeScript](sign-in-typescript.md#before-you-start) shows. The Rust
   layer and extractors below need its `axum` feature.
@@ -44,10 +47,7 @@ Add a `BearerLayer` for the API's identifier, the `aud` its tokens carry:
 {{#include ../../../crates/auth-sdk/examples/notes.rs:api}}
 ```
 
-Replace the example's `notes-api` with your [registered API's](apis.md)
-`https` identifier: only tokens addressed to it carry its scopes, such as
-`notes:read`
-([#893](https://github.com/sourceorigin-dev/sourceorigin/issues/893)).
+Use your API's identifier in place of `https://notes.example/api`.
 
 Then take what each handler needs:
 
@@ -78,10 +78,7 @@ import { AuthError, Issuer, defineScopes } from '@sourceorigin/auth';
 {{#include ../../../packages/auth/examples/resource.ts:resource}}
 ```
 
-Replace the example's `notes-api` with your [registered API's](apis.md)
-`https` identifier: only tokens addressed to it carry its scopes, such as
-`notes:read`
-([#893](https://github.com/sourceorigin-dev/sourceorigin/issues/893)).
+Use your API's identifier in place of `https://notes.example/api`.
 
 Then authenticate each request:
 
@@ -160,8 +157,8 @@ a key ID the set lacks fails with `unknown_key`.
 
 1. Call the API without a token. It answers `401`, with a `WWW-Authenticate`
    header that names the scopes the route needs, if it needs any.
-2. Call it with an access token from a signed-in app, as
-   `Authorization: Bearer <token>`. It answers.
+2. Call it with an access token that an app with access got by naming your
+   API, as `Authorization: Bearer <token>`. It answers.
 3. Call it with a token lacking a scope. It answers `403`, with
    `error="insufficient_scope"`.
 

@@ -69,7 +69,7 @@ export class Scopes<S extends string = string> {
  *
  * ```ts
  * const notes = defineScopes('notes:read', 'notes:write');
- * const api = issuer.resource({ identifier: 'notes-api', scopes: notes });
+ * const api = issuer.resource({ identifier: 'https://notes.example/api', scopes: notes });
  * const token = await api.authenticate(request);
  * token.require('notes:write'); // AccessToken proving notes:write
  * token.require('notes:delete'); // does not compile

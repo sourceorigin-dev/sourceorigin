@@ -1,8 +1,11 @@
 //! A small notes service using both halves of the axum integration: an API that
-//! accepts access tokens for `notes-api`, and a page that signs users in and refuses
-//! the sessions a back-channel logout ended.
+//! accepts access tokens for the registered API `https://notes.example/api`, and a
+//! page that signs users in and refuses the sessions a back-channel logout ended.
 //!
-//! Register a client with auth, then run:
+//! Register a client and the API with Origin Auth, define the API's scopes
+//! `notes:read` and `notes:write`, and give access to the apps that call it. The
+//! page's own sign-in gets tokens for the client, which `/api/notes` refuses: call
+//! it with a token an app with access gets by naming the API. Then run:
 //!
 //! ```sh
 //! NOTES_CLIENT_ID=notes-web NOTES_CLIENT_SECRET=… \
@@ -94,7 +97,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
         .route("/notes", get(list).post(create))
         .with_state(Notes::default())
         .layer(BearerLayer::new(
-            issuer.resource(Resource::new("notes-api")?),
+            issuer.resource(Resource::new("https://notes.example/api")?),
         ));
     // ANCHOR_END: api
 

@@ -77,7 +77,10 @@ export type IssuerOptions = HttpOptions & {
  *
  * ```ts
  * const issuer = await Issuer.discover('https://auth.sourceorigin.dev');
- * const notes = issuer.resource({ identifier: 'notes-api', scopes: defineScopes('notes:read') });
+ * const notes = issuer.resource({
+ *   identifier: 'https://notes.example/api',
+ *   scopes: defineScopes('notes:read')
+ * });
  * ```
  */
 export class Issuer {

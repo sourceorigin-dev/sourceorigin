@@ -24,7 +24,7 @@
 //! let issuer = Issuer::discover("https://auth.sourceorigin.dev").await?;
 //! let app: Router = Router::new()
 //!     .route("/notes", get(list))
-//!     .layer(BearerLayer::new(issuer.resource(Resource::new("notes-api")?)));
+//!     .layer(BearerLayer::new(issuer.resource(Resource::new("https://notes.example/api")?)));
 //! # Ok(()) }
 //! ```
 //!

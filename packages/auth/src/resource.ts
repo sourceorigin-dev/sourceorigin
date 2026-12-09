@@ -31,7 +31,10 @@ export type ResourceConfig<S extends string, X = undefined> = {
  * ones {@link AccessToken.require} accepts, and `X` its application claims.
  *
  * ```ts
- * const api = issuer.resource({ identifier: 'notes-api', scopes: defineScopes('notes:read') });
+ * const api = issuer.resource({
+ *   identifier: 'https://notes.example/api',
+ *   scopes: defineScopes('notes:read')
+ * });
  * try {
  *   const token = (await api.authenticate(request)).require('notes:read');
  * } catch (error) {
