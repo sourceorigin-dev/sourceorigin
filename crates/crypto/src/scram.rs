@@ -21,7 +21,7 @@ pub struct ScramVerifier {
 impl ScramVerifier {
     /// `PostgreSQL`'s default iteration count.
     const ITERATIONS: NonZeroU32 = NonZeroU32::MIN.saturating_add(4095);
-    /// Salt length in bytes.
+    /// `PostgreSQL`'s default salt length, in bytes.
     const SALT_BYTES: usize = 16;
 
     /// Derives a verifier of `password` with a fresh random salt. The password is
