@@ -18,7 +18,7 @@ use sourceorigin_common::{
 use sourceorigin_crypto::{Digest, Secret};
 use sourceorigin_repository::{CeremonyKind, DatabaseTransaction, InsertCeremony};
 use webauthn_rs::prelude::{
-    DiscoverableAuthentication, PasskeyAuthentication, PasskeyRegistration,
+    DiscoverableAuthentication, Passkey, PasskeyAuthentication, PasskeyRegistration,
 };
 
 /// Browser proofs expire after five minutes regardless of cookie lifetime.
@@ -200,32 +200,56 @@ struct BoundCeremony {
 pub(super) trait CeremonyState: Sized {
     /// Database purpose to consume exactly once.
     const KIND: CeremonyKind;
+    /// Who alone may finish it: the account and session of a signed-in session
+    /// that started it, or `()` for a ceremony anyone holding its browser may
+    /// finish. [`PasskeyApplication::consume`] compares it.
+    type Binding: PartialEq;
     /// Extracts the expected payload without exposing variants to HTTP handlers.
     fn extract(ceremony: Ceremony) -> Option<Self>;
+    /// The binding the payload was started with.
+    fn binding(&self) -> Self::Binding;
 }
 
-/// Implements `CeremonyState` for a payload stored in exactly one `Ceremony` variant.
+/// Implements `CeremonyState` for a payload stored in exactly one `Ceremony`
+/// variant. Marked `bound`, its payload's `user_id` and `session_id` are its
+/// binding; otherwise it has none.
 macro_rules! ceremony_state {
     ($state:ident, $variant:ident, $kind:ident) => {
         impl CeremonyState for $state {
-            const KIND: CeremonyKind = CeremonyKind::$kind;
-            /// Returns the payload if the ceremony is this variant.
-            fn extract(ceremony: Ceremony) -> Option<Self> {
-                if let Ceremony::$variant(state) = ceremony {
-                    Some(state)
-                } else {
-                    None
-                }
+            type Binding = ();
+            ceremony_state!(@payload $variant, $kind);
+            /// Has no binding.
+            fn binding(&self) -> Self::Binding {}
+        }
+    };
+    ($state:ident, $variant:ident, $kind:ident, bound) => {
+        impl CeremonyState for $state {
+            type Binding = (UserId, SessionId);
+            ceremony_state!(@payload $variant, $kind);
+            /// Returns the payload's account and session.
+            fn binding(&self) -> Self::Binding {
+                (self.user_id, self.session_id)
+            }
+        }
+    };
+    (@payload $variant:ident, $kind:ident) => {
+        const KIND: CeremonyKind = CeremonyKind::$kind;
+        /// Returns the payload if the ceremony is this variant.
+        fn extract(ceremony: Ceremony) -> Option<Self> {
+            if let Ceremony::$variant(state) = ceremony {
+                Some(state)
+            } else {
+                None
             }
         }
     };
 }
 ceremony_state!(RegistrationCeremony, Register, Registration);
-ceremony_state!(ConfirmationCeremony, Confirm, PurposeAuthentication);
-ceremony_state!(EnrollmentCeremony, Enroll, Enrollment);
+ceremony_state!(ConfirmationCeremony, Confirm, PurposeAuthentication, bound);
+ceremony_state!(EnrollmentCeremony, Enroll, Enrollment, bound);
 ceremony_state!(RecoveryCeremony, Recover, Enrollment);
 ceremony_state!(UndoCeremony, Undo, PurposeAuthentication);
-ceremony_state!(AdminProofCeremony, AdminProof, PurposeAuthentication);
+ceremony_state!(AdminProofCeremony, AdminProof, PurposeAuthentication, bound);
 
 /// Either supported account sign-in payload, sharing one database purpose.
 #[derive(Serialize, Deserialize)]
@@ -253,6 +277,7 @@ pub(super) struct RelatedCeremony {
 
 impl CeremonyState for AuthenticationCeremony {
     const KIND: CeremonyKind = CeremonyKind::Authentication;
+    type Binding = ();
     /// Accepts both login forms and rejects all registration or settings payloads.
     fn extract(ceremony: Ceremony) -> Option<Self> {
         match ceremony {
@@ -266,6 +291,8 @@ impl CeremonyState for AuthenticationCeremony {
             | Ceremony::AdminProof(_) => None,
         }
     }
+    /// Has no binding: a sign-in has no session yet.
+    fn binding(&self) -> Self::Binding {}
 }
 
 impl PasskeyApplication {
@@ -343,11 +370,14 @@ impl PasskeyApplication {
         serde_json::from_value(record.state).map_err(PasskeyError::StoredCeremony)
     }
 
-    /// Consumes the expected payload once, checking its browser binding before extraction.
+    /// Consumes the expected payload once, checking its browser binding before
+    /// extraction, then requires `binding`, the account and session finishing
+    /// it, to be the one it was started with.
     pub(super) async fn consume<T: CeremonyState>(
         &self,
         headers: &HeaderMap,
         id: TokenId,
+        binding: T::Binding,
     ) -> Result<T, PasskeyError> {
         let browser = BrowserCookie::Ceremony
             .read(headers)
@@ -362,6 +392,23 @@ impl PasskeyApplication {
         if bound.browser_digest != browser.digest().as_bytes() {
             return Err(PasskeyError::BrowserMismatch);
         }
-        T::extract(bound.ceremony).ok_or(PasskeyError::WrongCeremony)
+        let ceremony = T::extract(bound.ceremony).ok_or(PasskeyError::WrongCeremony)?;
+        if ceremony.binding() != binding {
+            return Err(PasskeyError::SessionChanged);
+        }
+        Ok(ceremony)
+    }
+
+    /// Starts a passkey proof by one of `keys`, in the ceremony `ceremony` makes
+    /// of its challenge state, bound to the browser whose cookies `headers`
+    /// carries.
+    pub(super) async fn start_authentication(
+        &self,
+        headers: &HeaderMap,
+        keys: &[Passkey],
+        ceremony: impl FnOnce(PasskeyAuthentication) -> Ceremony,
+    ) -> Result<Response, PasskeyError> {
+        let (challenge, state) = self.webauthn.start_passkey_authentication(keys)?;
+        self.start(headers, ceremony(state), challenge).await
     }
 }

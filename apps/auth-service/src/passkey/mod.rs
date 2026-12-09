@@ -14,7 +14,7 @@ use axum::{
     routing::{get, post},
 };
 use sourceorigin_common::{
-    PasskeyId, UserId,
+    Handle, PasskeyId, UserId,
     config::Origin,
     events::{DomainEvent, EventContext, PasskeyEvent},
 };
@@ -233,9 +233,9 @@ impl PasskeyApplication {
         Self::signed_in(tx, &session).await
     }
 
-    /// Commits the new account `user_id` that `tx` created together with its first
-    /// sign-in with `credential`, whose browser becomes one of the account's
-    /// devices without an alert.
+    /// Commits what `tx` made of account `user_id`, created or recovered,
+    /// together with a fresh sign-in with `credential`, whose browser becomes
+    /// one of the account's devices without an alert.
     async fn complete_sign_up(
         mut tx: DatabaseTransaction<'_>,
         context: RequestContext,
@@ -310,7 +310,7 @@ impl PasskeyApplication {
     fn registration(
         &self,
         user_id: UserId,
-        handle: &str,
+        handle: &Handle,
         name: &str,
         exclusions: Option<Vec<CredentialID>>,
         kind: PasskeyKind,
@@ -325,7 +325,7 @@ impl PasskeyApplication {
                     .webauthn
                     .start_google_passkey_in_google_password_manager_only_registration(
                         user_id.as_uuid(),
-                        handle,
+                        handle.as_str(),
                         name,
                         exclusions,
                     )?)
@@ -333,7 +333,7 @@ impl PasskeyApplication {
             PasskeyKind::Standard => {
                 let (mut challenge, state) = self.webauthn.start_passkey_registration(
                     user_id.as_uuid(),
-                    handle,
+                    handle.as_str(),
                     name,
                     exclusions,
                 )?;

@@ -37,7 +37,7 @@ impl PasskeyApplication {
         let account = recovery.account();
         let (challenge, state) = app.registration(
             user_id,
-            account.handle.as_str(),
+            &account.handle,
             &account.display_name,
             Some(exclusions),
             input.passkey_kind,
@@ -70,7 +70,7 @@ impl PasskeyApplication {
             user_id,
             state,
         } = app
-            .consume::<RecoveryCeremony>(&headers, input.ceremony_id)
+            .consume::<RecoveryCeremony>(&headers, input.ceremony_id, ())
             .await?;
         let key = app
             .webauthn
@@ -86,15 +86,8 @@ impl PasskeyApplication {
             context,
         )
         .await?;
-        let session = security::Session::sign_in_anew(
-            &mut tx,
-            context,
-            &headers,
-            user_id,
-            Credential::Probation(probation),
-        )
-        .await?;
-        Ok(Self::signed_in(tx, &session).await?)
+        let credential = Credential::Probation(probation);
+        Ok(Self::complete_sign_up(tx, context, &headers, user_id, credential).await?)
     }
 
     /// Starts undoing the recovery the undo page names, challenging every passkey
@@ -107,20 +100,14 @@ impl PasskeyApplication {
         Json(input): Json<RecoveryUndo>,
     ) -> Result<Response, ApiError> {
         let (user_id, passkeys) = app.service().undo_passkeys(input.recovery_id).await?;
-        let (challenge, state) = app
-            .webauthn
-            .start_passkey_authentication(&Self::decode(passkeys)?)
-            .map_err(PasskeyError::from)?;
         Ok(app
-            .start(
-                &headers,
+            .start_authentication(&headers, &Self::decode(passkeys)?, |state| {
                 Ceremony::Undo(UndoCeremony {
                     recovery_id: input.recovery_id,
                     user_id,
                     state,
-                }),
-                challenge,
-            )
+                })
+            })
             .await?)
     }
 
@@ -175,7 +162,7 @@ impl PasskeyApplication {
             user_id,
             state,
         } = self
-            .consume::<UndoCeremony>(headers, input.ceremony_id)
+            .consume::<UndoCeremony>(headers, input.ceremony_id, ())
             .await?;
         let verified = self
             .webauthn
