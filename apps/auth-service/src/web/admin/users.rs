@@ -177,10 +177,14 @@ struct AccountUrls {
 }
 
 impl AccountUrls {
-    /// Those of the account `id`, in `status`, each short change `inline` when
-    /// the dashboard is confirmed.
-    fn of(cx: &Cx, id: UserId, status: AccountStatus, inline: bool) -> Result<Self> {
-        let action = |href: String| Action { href, inline };
+    /// Those of the account `id`, in `status`, each short change's button
+    /// written by `action`, as [`App::actions`] writes them.
+    fn of(
+        cx: &Cx,
+        id: UserId,
+        status: AccountStatus,
+        action: impl Fn(String) -> Action,
+    ) -> Result<Self> {
         let events = EventSearch {
             user: Some(id),
             ..EventSearch::default()
@@ -561,16 +565,15 @@ impl App {
         let mut recent = app.service.events(&admin.operator, filter).await?;
         recent.events.truncate(RECENT_EVENTS);
         let changeable = !shown.administrator;
-        let inline = admin.operator.is_confirmed(super::FORM_TIME);
-        let urls = AccountUrls::of(cx, id, shown.user.status, inline)?;
+        let action = App::actions(admin);
+        let urls = AccountUrls::of(cx, id, shown.user.status, &action)?;
         let sessions: Vec<_> = shown
             .sessions
             .iter()
             .map(|session| SessionRow {
                 session,
-                revoke: changeable.then(|| Action {
-                    href: href!(revoke_session, Account(id), Session(session.id)).resolve(cx),
-                    inline,
+                revoke: changeable.then(|| {
+                    action(href!(revoke_session, Account(id), Session(session.id)).resolve(cx))
                 }),
             })
             .collect();

@@ -24,7 +24,7 @@ use sourceorigin_common::{
     clients::{ClientKind, ClientRegistration, ClientStatus},
 };
 use sourceorigin_ui::{
-    Action, AdminClientRow, Change, ClientChanges, ClientDraft, ClientPage, ClientRow, Crumb,
+    AdminClientRow, Change, ClientChanges, ClientDraft, ClientPage, ClientRow, Crumb,
     NewClientForm, OperatorDraft, Query, Registration, Revealed, SecretRow, SecretsChange,
     SecretsState,
 };
@@ -90,8 +90,7 @@ pub(super) async fn detail(cx: &Cx) -> Result<Response> {
     } else {
         Err("Only trusted clients' pages sign users in themselves.")
     };
-    let inline = admin.operator.is_confirmed(super::FORM_TIME);
-    let action = |href: String| Action { href, inline };
+    let action = App::actions(admin);
     let changes = client.deleted_at.is_none().then(|| ClientChanges {
         settings: href!(edit, page()).resolve(cx),
         status: match row.status {

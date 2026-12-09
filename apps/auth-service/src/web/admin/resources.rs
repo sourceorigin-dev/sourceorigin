@@ -13,7 +13,7 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use sourceorigin_common::{ClientId, ResourceId};
-use sourceorigin_ui::{Action, AdminResourceRow, Change, Crumb, Query, ResourcePage, Target};
+use sourceorigin_ui::{AdminResourceRow, Change, Crumb, Query, ResourcePage, Target};
 use topcoat::{
     Result,
     context::Cx,
@@ -154,13 +154,7 @@ pub(super) async fn detail(cx: &Cx) -> Result<Response> {
         .service
         .resource_detail(&admin.operator, id)
         .await?;
-    let inline = admin.operator.is_confirmed(super::FORM_TIME);
-    let action = |page: String, query: &dyn ErasedQuery| -> Result<Action> {
-        Ok(Action {
-            href: query.link(&page)?,
-            inline,
-        })
-    };
+    let action = App::actions(admin);
     let scopes = found
         .scopes
         .iter()
@@ -169,7 +163,7 @@ pub(super) async fn detail(cx: &Cx) -> Result<Response> {
                 scope: scope.name.clone(),
             };
             let page = href!(remove_scope, Resource(id)).resolve(cx);
-            Ok((scope, action(page, &query)?))
+            Ok((scope, action(query.on(&page)?)))
         })
         .collect::<Result<_>>()?;
     let access = found
@@ -181,7 +175,7 @@ pub(super) async fn detail(cx: &Cx) -> Result<Response> {
             };
             let page = href!(revoke, Resource(id)).resolve(cx);
             let client = href!(clients::detail, Client(access.client_id.clone())).resolve(cx);
-            Ok((access, client, action(page, &query)?))
+            Ok((access, client, action(query.on(&page)?)))
         })
         .collect::<Result<_>>()?;
     let shown = ResourcePage {
@@ -334,19 +328,6 @@ impl From<InvalidResourceInput> for Refusal {
     /// The form says what its field takes.
     fn from(error: InvalidResourceInput) -> Self {
         Self::Form(error.into())
-    }
-}
-
-/// A query whose link is written without naming its type, so one closure writes
-/// the links of the scope and client rows alike.
-trait ErasedQuery {
-    /// The link to `page` with this query.
-    fn link(&self, page: &str) -> Result<String>;
-}
-
-impl<Q: Query> ErasedQuery for Q {
-    fn link(&self, page: &str) -> Result<String> {
-        Ok(self.on(page)?)
     }
 }
 
