@@ -299,7 +299,8 @@ value to a ClickHouse query parameter (`{name:Type}`), never as SQL text.
 `Read::rows` reads the rows as a struct deriving `clickhouse::Row`: the client
 checks each field against the name and type of the column ClickHouse returns,
 so a query and its struct can't drift apart unnoticed, and the ClickHouse tests
-run every query. An error names the query and the column that didn't match. A
+run every query. An error names the query and the column that didn't match,
+or says ClickHouse couldn't be reached, as an insert or a statement does. A
 column keeps its type through a filter, so a `Nullable` one read as a plain
 field takes `assumeNotNull`; in `WHERE`, the table's name then picks the
 column over its alias. The page's queries run at once, each from the start of

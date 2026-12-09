@@ -159,6 +159,20 @@ pub enum StoreError {
     },
 }
 
+impl StoreError {
+    /// `error`, as [`StoreError::Unreachable`] when the request did not
+    /// complete, or else as `otherwise` makes it.
+    fn unreachable_or(
+        error: clickhouse::error::Error,
+        otherwise: impl FnOnce(clickhouse::error::Error) -> Self,
+    ) -> Self {
+        match error {
+            clickhouse::error::Error::Network(_) => Self::Unreachable(error),
+            error => otherwise(error),
+        }
+    }
+}
+
 impl Store {
     /// The connection `ANALYTICS_URL` and `ANALYTICS_PASSWORD` configure, if any.
     ///
@@ -322,7 +336,8 @@ impl Store {
     /// a table.
     ///
     /// # Errors
-    /// Returns what ClickHouse refused the insert with.
+    /// Returns what ClickHouse refused the insert with, or that it could not
+    /// reach ClickHouse.
     #[cfg(any(test, feature = "test-util"))]
     pub async fn insert_rows(&self, table: &'static str, rows: String) -> Result<(), StoreError> {
         self.insert(table, Bytes::from(rows)).await
@@ -331,7 +346,8 @@ impl Store {
     /// The first column of `query`'s rows, as text, one row per line.
     ///
     /// # Errors
-    /// Returns what ClickHouse refused the query with.
+    /// Returns what ClickHouse refused the query with, or that it could not
+    /// reach ClickHouse.
     #[cfg(any(test, feature = "test-util"))]
     pub async fn select(&self, query: &str) -> Result<String, StoreError> {
         Ok(self.answer(query, "TSV").await?.trim_end().to_owned())
@@ -344,8 +360,8 @@ impl Store {
     /// come back as `JSONEachRow`.
     ///
     /// # Errors
-    /// Returns what ClickHouse refused the statement with, or the row of its
-    /// answer that did not parse.
+    /// Returns what ClickHouse refused the statement with, that it could not
+    /// reach ClickHouse, or the row of its answer that did not parse.
     pub async fn rows(
         &self,
         statement: &str,
@@ -415,12 +431,11 @@ impl Store {
             insert.end().await
         })
         .await?;
-        sent.map_err(|error| match error {
-            clickhouse::error::Error::Network(_) => StoreError::Unreachable(error),
-            error => StoreError::Insert {
+        sent.map_err(|error| {
+            StoreError::unreachable_or(error, |error| StoreError::Insert {
                 table,
                 code: Self::code(&error),
-            },
+            })
         })
     }
 
@@ -490,9 +505,11 @@ impl Store {
                 timeout: self.timeout,
                 source,
             })?
-            .map_err(|source| StoreError::Statement {
-                statement: statement.to_owned(),
-                source,
+            .map_err(|source| {
+                StoreError::unreachable_or(source, |source| StoreError::Statement {
+                    statement: statement.to_owned(),
+                    source,
+                })
             })
     }
 
@@ -505,7 +522,8 @@ impl Store {
     /// changes nothing; a column's type and a table's order never change.
     ///
     /// # Errors
-    /// Returns the first statement ClickHouse refuses.
+    /// Returns the first statement ClickHouse refuses, or that it could not
+    /// reach ClickHouse.
     pub async fn migrate(
         &self,
         tables: &[Table],
@@ -614,15 +632,17 @@ impl Read {
     /// types of the columns ClickHouse returns.
     ///
     /// # Errors
-    /// Returns what ClickHouse refused the query with, or the column that does
-    /// not match `T`.
+    /// Returns what ClickHouse refused the query with, that it could not reach
+    /// ClickHouse, or the column that does not match `T`.
     pub async fn rows<T: clickhouse::RowOwned + clickhouse::RowRead>(
         self,
     ) -> Result<Vec<T>, StoreError> {
         let query = self.query;
         Store::within(self.timeout, self.request.fetch_all())
             .await?
-            .map_err(|source| StoreError::Query { query, source })
+            .map_err(|source| {
+                StoreError::unreachable_or(source, |source| StoreError::Query { query, source })
+            })
     }
 }
 
