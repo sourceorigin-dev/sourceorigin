@@ -130,8 +130,8 @@ impl AuthScheme {
     #[must_use]
     pub fn credentials(self, value: &str) -> Option<&str> {
         let (scheme, credentials) = value.split_once(' ')?;
-        Some(credentials.trim_start_matches(' '))
-            .filter(|credentials| self.matches(scheme) && !credentials.is_empty())
+        let credentials = credentials.trim_start_matches(' ');
+        (self.matches(scheme) && !credentials.is_empty()).then_some(credentials)
     }
 }
 

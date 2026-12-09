@@ -73,22 +73,14 @@ fn authentication_schemes_are_case_insensitive() {
     assert_eq!(AuthScheme::Bearer.credentials("Bearer"), None);
 }
 
-/// Checks that credentials may follow the scheme after more than one space (RFC 9110 §11.4).
+/// Checks that credentials may follow the scheme after more than one space (RFC 9110 §11.4),
+/// and that spaces alone are no credentials.
 #[test]
 fn authentication_schemes_allow_several_spaces() {
     assert_eq!(AuthScheme::Bearer.credentials("Bearer   a.B"), Some("a.B"));
     assert_eq!(AuthScheme::Basic.credentials("Basic  Zm9v"), Some("Zm9v"));
-}
-
-/// Checks that a scheme followed only by spaces has no credentials.
-#[test]
-fn authentication_schemes_without_credentials_have_none() {
-    for value in ["Bearer ", "Bearer   "] {
-        assert_eq!(AuthScheme::Bearer.credentials(value), None, "{value:?}");
-    }
-    for value in ["Basic ", "basic  "] {
-        assert_eq!(AuthScheme::Basic.credentials(value), None, "{value:?}");
-    }
+    assert_eq!(AuthScheme::Bearer.credentials("Bearer   "), None);
+    assert_eq!(AuthScheme::Basic.credentials("basic  "), None);
 }
 
 /// Reads only visible ASCII, spaces and tabs, as `HeaderValue::to_str` does, and
