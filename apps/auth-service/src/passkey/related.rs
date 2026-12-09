@@ -142,8 +142,7 @@ impl PasskeyApplication {
                 .await
                 .into());
         }
-        let webauthn =
-            Self::webauthn(&app.origin, Some(origin.url())).map_err(PasskeyError::from)?;
+        let webauthn = Self::relying_party(&app.origin, origin.url())?;
         let (user_id, verified) = app
             .verify(&webauthn, context, sign_in, &input.credential)
             .await?;
