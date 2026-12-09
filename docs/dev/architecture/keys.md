@@ -9,7 +9,7 @@ revoking and changing them are in [signing keys](../operations/signing-keys.md).
 | --- | --- | --- | --- |
 | Signing keys | `signing_keys`, sealed under the key-encryption key | ID, access and logout tokens | rotate every 90 days by themselves |
 | Key-encryption keys | `AUTH_KEY_ENCRYPTION_KEY`, and `AUTH_KEY_ENCRYPTION_KEY_ACCEPTED` during a change | the signing keys' private keys at rest | by hand, in two deploys and a `keys rewrap` |
-| Token digest keys | `AUTH_TOKEN_DIGEST_KEY`, and `AUTH_TOKEN_DIGEST_KEY_ACCEPTED` during a change | stored opaque tokens, and the links of emails: verification, recovery, invitation, unsubscribe and sign-out | by hand, in two deploys |
+| Token digest keys | `AUTH_TOKEN_DIGEST_KEY`, and `AUTH_TOKEN_DIGEST_KEY_ACCEPTED` during a change | stored opaque tokens and device user codes, the links of emails (verification, recovery, invitation, unsubscribe and sign-out), and the noise of each app's Insights | by hand, in two deploys |
 | Audit key | `AUTH_AUDIT_KEY_PROVIDER` | the audit chain's checkpoints | by hand |
 
 Every replica must run with the same keys. The keys are read in
@@ -114,12 +114,13 @@ holds exactly `alg`, `kid` and `typ`.
 ## Token digest keys
 
 Opaque tokens are stored as HMAC digests, never as themselves: pending
-authorizations, authorization codes and refresh tokens
-([opaque tokens](oidc.md#opaque-tokens)). `TokenDigestKeys` holds the current key,
-which makes every new digest, and, during a change, an accepted one, which only
-checks digests. A presented token is looked up by its digest under each.
+authorizations, authorization codes, refresh tokens and device codes ([opaque
+tokens](oidc.md#opaque-tokens)), and device user codes, which are first derived
+into a secret of an opaque token's length. `TokenDigestKeys` holds the current
+key, which makes every new digest, and, during a change, an accepted one, which
+only checks digests. A presented token is looked up by its digest under each.
 
-`TokenDigestKey::derive` derives seven keys from the configured bytes, each with
+`TokenDigestKey::derive` derives eight keys from the configured bytes, each with
 HMAC-SHA256 under a context of its own, so none can stand in for another:
 
 - **The token digest key itself.** Its fingerprint, the first 8 bytes of its
@@ -133,6 +134,9 @@ HMAC-SHA256 under a context of its own, so none can stand in for another:
 - **The invitation link key** (`InvitationLinks` in `src/invitations.rs`).
 - **The unsubscribe link key** (`UnsubscribeLinks` in `src/notifications`).
 - **The sign-out link key** (`SignOutLinks` in `src/notifications`).
+- **The Insights noise key** (`Noise` in `src/clients/insights`), which picks
+  how much each app's [Insights](analytics.md#reading-it-back) counts move each
+  day, the same on every replica. A change of key draws it again.
 
 The five link keys are `LinkKeys`. A verification, recovery or invitation link's
 token is an HMAC of the ID of what it acts on, an address, a recovery or an

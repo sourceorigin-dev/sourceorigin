@@ -15,12 +15,14 @@ built yet are marked *(planned)*.
 The auth executable owns everything that authenticates someone or issues a
 credential: discovery, JWKS, authorization, token, userinfo, logout, and the
 pages a ceremony needs (login, signup, consent, passkey confirmation, account
-recovery at `/recover` and `/recover/undo`, device verification at `/device`). It
-also serves the account settings at `/settings`, an overview first, then the
-inbox at `/settings/notifications`, the sign-in methods at `/settings/sign-in` and
-the other pages under `/settings`, and redirects its root there, and the developer console, where
-accounts register their own OIDC clients, at `/developers`. The admin dashboard is the same
-executable too, on another listener and host (see admin.sourceorigin.dev below).
+recovery at `/recover` and `/recover/undo`, device verification at `/device`).
+It also serves the account settings at `/settings`, an overview first, then the
+inbox at `/settings/notifications`, the sign-in methods at `/settings/sign-in`
+and the other pages under `/settings`, and redirects its root there, and the
+developer console, where accounts register their own OIDC clients and, under
+**Your APIs**, the APIs those clients call, at `/developers`. The admin
+dashboard is the same executable too, on another listener and host (see
+admin.sourceorigin.dev below).
 
 The pages' scripts call a few JSON routes under `/account/`, in the same
 executable: the passkey ceremonies that confirm a session, add a passkey and
@@ -245,6 +247,13 @@ each clears, and links those that cleared; `auth-service alerts` does the same
 Raising an alert notifies every active administrator, in their inbox and by
 email. While an alert has no update yet, the overview's banner, the sidebar's
 dot and the top bar's count point to the page.
+
+Administrators also read what the service records: the **Analytics** page charts
+the analytics database. An event with a trace ID links, from its details page,
+to the trace page, `/traces/{trace}`, with its spans and log lines. Both pages
+read ClickHouse through `AdminService`, as `auth-service analytics` does at the
+terminal, and say so when it does not answer (see
+[reading it back](analytics.md#reading-it-back)).
 
 Administrators manage the administrator list too, but never their own rights or
 the last active administrator's, and the dashboard never changes an administrator's

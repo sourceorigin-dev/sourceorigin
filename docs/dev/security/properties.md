@@ -51,9 +51,11 @@ detail.
   it; plain registration ignores it. A social login can never replace an
   established account's passkeys.
 - Sensitive changes (changing the handle, adding or removing a passkey, linking or unlinking a provider,
-  adding, removing or changing the primary email address, and registering an OIDC
+  adding, removing or changing the primary email address, registering an OIDC
   client or changing one in any way: its settings, enabling or disabling it,
-  rotating its secret or deleting it) need a passkey confirmation of the current
+  rotating its secret or deleting it, registering an API or changing one in any
+  way, exporting the account's data, and scheduling its deletion) need a passkey
+  confirmation of the current
   browser session from the last five minutes. A passkey sign-in counts; social
   sign-in never does. The age counts from the confirmation and is never extended
   by use, and it never applies to another session. Adding a passkey checks it

@@ -20,7 +20,8 @@ crosses a crate or a process.
                                    ├──▶ apps' back-channel logout URIs
                                    └──▶ SMTP relay
 
- auth-service, sourceorigin-web ──spans, logs, rows──▶ ClickHouse ◀── /play*
+ auth-service, sourceorigin-web ──spans, logs, rows──▶ ClickHouse
+                                     analytics.sourceorigin.dev* ──▶ ClickHouse's /play, /dashboard
 
  * a private route: reachable on the tailnet only
 ```
@@ -62,7 +63,7 @@ Auth renders every page itself, sign-in included, and the account settings at
 
 | Location | Responsibility |
 | --- | --- |
-| `apps/auth-service` | The auth authority: browser ceremonies, social sign-in, OIDC, the server-rendered pages, the admin dashboard and the CLI. `assets/passkey.js` runs the WebAuthn ceremonies and the form hooks that start them, `assets/picture.js` lets the picture form choose its crop, `assets/search.js` ranks the top bar's search, `assets/copy.js` copies a value to the clipboard, `assets/client-form.js` sets a new client's scopes and grant types to its kind's defaults, `assets/tips.js` closes a tip on Escape, and `assets/dashboard.js` confirms the admin dashboard with a passkey |
+| `apps/auth-service` | The auth authority: browser ceremonies, social sign-in, OIDC, the server-rendered pages, the admin dashboard and the CLI. `assets/vitals.js`, which each of auth's own pages loads first, reports how fast the page loaded and the errors its scripts hit, `assets/passkey.js` runs the WebAuthn ceremonies and the form hooks that start them, `assets/picture.js` lets the picture form choose its crop, `assets/search.js` ranks the top bar's search, `assets/copy.js` copies a value to the clipboard, `assets/client-form.js` sets a new client's scopes and grant types to its kind's defaults, `assets/tips.js` closes a tip on Escape, and `assets/dashboard.js` keeps the admin dashboard's once-only forms from posting twice |
 | `apps/web` | `sourceorigin-web`, sourceorigin.dev's own web server, with SourceOrigin's policies in `assets/policies/` |
 | `packages/auth` | `@sourceorigin/auth`, the TypeScript SDK, published to npm: its `.` entry point (discovery, token validation, typed scopes, challenges, the JWKS cache and the login client), `./server` (server-side login over `Request` and `Response`) and `./browser` (a public client, with passkey sign-in on the app's page). It has no runtime dependencies, and `src/protocol.ts` is generated from `sourceorigin_common::protocol` |
 | `tests/sdk-vectors` | Generated cases every SDK must pass; see [SDK design](sdk.md#test-vectors) |
@@ -89,7 +90,7 @@ services fit together.
 | --- | --- |
 | `sourceorigin-common` (`crates/common`) | Shared types: IDs, handles, vocabularies, domain events, notifications, and under `protocol` the wire types auth and the SDKs share. Its server-only parts sit behind the `server`, `admin`, `config`, `email`, `events`, `similarity` and `sqlx` features, so the Rust SDK compiles none of them: `server` holds client registrations, handles, the public IP ranges, auth's views of an account, the response headers and the IDs and vocabularies only servers use |
 | `sourceorigin-crypto` (`crates/crypto`) | Every cryptographic primitive, on `aws-lc-rs`. The Rust SDK builds only secrets, digests, HMAC, PKCE challenges, RS256 verification and AES-256-GCM sealing; the `server` feature adds the PKCE verifier check, client secrets, RS256 signing and key sets, the key-encryption key, Ed25519 signed notes and SCRAM verifiers |
-| `sourceorigin-repository` (`crates/database`) | The only crate that runs SQL: connections, migrations, repositories, transactions, events and the delivery queue's storage |
+| `sourceorigin-repository` (`crates/database`) | The only crate that queries PostgreSQL: connections, migrations, repositories, transactions, events and the delivery queue's storage. It reports each committed event, and samples of its pool's connections, through `sourceorigin-telemetry` |
 | `sourceorigin-telemetry` (`crates/telemetry`) | Logs, traces and analytics signals, and the HTTP layer every router uses |
 | `sourceorigin-ui` (`crates/ui`) | The Topcoat components of auth's pages and the admin dashboard, and the bodies of its emails, which know nothing of the database or HTTP. It uses `sourceorigin-common`'s types, never the other way round |
 | `sourceorigin-auth` (`crates/auth-sdk`) | The Rust SDK, which depends only on `sourceorigin-common` and `sourceorigin-crypto` |

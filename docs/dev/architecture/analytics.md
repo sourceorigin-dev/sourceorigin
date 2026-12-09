@@ -111,10 +111,11 @@ sourceorigin_telemetry::signal! {
 ```
 
 The product signals are `passkeys_used`, which kinds of passkeys people assert
-with, and `authorization_steps`, how far each app's sign-ins get: `requested`,
-each time auth sends the browser to the `sign_in` or `consent` page (a reload
-of the page counts nothing), then `authorized` or `denied`, for the redirect
-flow and sign-ins on an app's own page alike. A device's sign-in with a code
+with, and `authorization_steps`, how far each app's sign-ins get. `requested`
+counts when an app starts a sign-in. `sign_in` and `consent` count each time
+auth sends the browser to that page, and a reload of the page counts nothing.
+`authorized` or `denied` ends it. A sign-in on an app's own page counts
+`requested`, then `authorized` once it succeeds. A device's sign-in with a code
 (the device authorization grant, `oidc/device.rs`) counts the same steps:
 `requested` when the device asks for its codes, `consent` when the device page
 shows its person what it asks, each time the code is looked up, then the
@@ -145,7 +146,7 @@ Record a product row about a change with `DatabaseTransaction::after_commit`,
 so a change that rolls back records nothing:
 
 ```rust
-if let Some(consent) = context.consent(&mut tx, user_id).await? {
+if let Some(consent) = context.consent(&mut tx, Some(user_id)).await? {
     tx.after_commit(move || used.record(consent));
 }
 ```
@@ -243,8 +244,10 @@ release working. Fix what it names, and deploy again.
 
 Connected as ClickHouse's owner (`ANALYTICS_OWNER_URL`), `migrate` also
 creates or resets the writer that `ANALYTICS_URL` names, with the
-`ANALYTICS_PASSWORD` password, allowed only to insert rows: a compromised
-service can add rows, but read none. One `GRANT … WITH REPLACE OPTION` sets
+`ANALYTICS_PASSWORD` password, allowed only to insert rows: a service that
+holds only the writer, as sourceorigin.dev's web server does, can add rows but
+read none. Auth also holds the reader (see
+[reading it back](#reading-it-back)). One `GRANT … WITH REPLACE OPTION` sets
 its privileges, so running replicas never lose them while it does; a role
 someone grants it by hand stays.
 
