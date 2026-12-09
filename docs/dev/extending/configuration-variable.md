@@ -60,6 +60,10 @@ which the reference shows; leave it out when there is none.
 
 Name it `AUTH_…` for auth-service, `WEB_…` for sourceorigin-web, and
 `ANALYTICS_…` for analytics: recording, auth's reading, and its migrations.
+Analytics has a block for each, with its own list: `VARIABLES` for every
+service that records, `READER_VARIABLES` for auth's reading, and
+`OWNER_VARIABLES` for `migrate`. sourceorigin-web's reference lists only
+`VARIABLES`.
 
 ## 2. Read it
 

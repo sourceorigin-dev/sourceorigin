@@ -39,8 +39,8 @@ PictureRemoved,
 
 A notification is stored as it serializes, under its snake_case `kind`, such as
 `picture_removed`, so never rename one once released. It holds only enums,
-flags, timestamps, IDs, text administrators or operators wrote and an alert's
-text, never an address, a secret or a `Personal` value: it must read the same
+flags, timestamps, IDs, and the text of a message, an announcement or an
+alert, never an address, a secret or a `Personal` value: it must read the same
 once its event's personal data is erased. An older release skips a kind it
 doesn't know, so adding one is safe during a deploy.
 

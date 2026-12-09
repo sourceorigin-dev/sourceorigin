@@ -51,9 +51,10 @@ Then **Last 30 days**:
 - **Passkeys used**: which kinds of passkeys people used, with each kind's
   share.
 
-Those two follow each person's choice of usage statistics and their browser's
-Global Privacy Control, as [consent](../architecture/analytics.md#consent)
-describes.
+Those two leave out a request that sends Global Privacy Control and, once
+auth knows who signs in, a person who left usage statistics.
+[Consent](../architecture/analytics.md#consent) says which steps count before
+that.
 
 Last, **Storage**: how many rows each table holds, and the disk they take.
 

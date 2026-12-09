@@ -18,7 +18,8 @@ apply them in.
 You need PostgreSQL 18's server binaries, sqlx-cli and Docker for the database
 recipes: `just install-tools` installs sqlx-cli, and `just db test` runs auth's
 analytics tests against a scratch ClickHouse container unless
-`TEST_ANALYTICS_URL` names one. Every recipe below runs against a scratch
+`TEST_ANALYTICS_URL` names one, as its owner, with the owner's password in
+`TEST_ANALYTICS_PASSWORD`. Every recipe below runs against a scratch
 cluster it creates and deletes, so you need no database of your own.
 
 Read the paragraphs on migrations in
