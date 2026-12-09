@@ -92,9 +92,9 @@ as the `key_rotation` job's.
 key signs, `next` and `retiring` keys are published in JWKS and verify, and
 `retired` keys verify `id_token_hint`s only, which may be expired. A `next` or
 `retiring` key that cannot be opened is left out, and the key set loaded at
-startup and on each reload logs it once, with the key, its state and why. The check before a change and a refused
-promotion don't log it again. An active key that cannot be opened fails the
-reload.
+startup and on each reload logs it once, with the key, its state and why. The
+check before a change and a refused promotion don't log it again. An active key
+that cannot be opened fails the reload.
 
 A failed reload keeps the current set in use, while it is fresh enough:
 

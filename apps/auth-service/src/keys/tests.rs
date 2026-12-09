@@ -549,9 +549,9 @@ async fn a_next_key_that_cannot_sign_is_never_promoted() {
     tx.rollback().await.expect("rollback");
 }
 
-/// A `next` key that cannot be opened, once due for promotion, is logged once
-/// per step and reload: by the reload, with the key, its state and why, and not
-/// again by the check before the step or by the promotion it refuses.
+/// A `next` key that cannot be opened, once due for promotion, is logged once,
+/// by the reload, with the key, its state and why, and not by the check before
+/// the step or by the promotion it refuses.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn a_next_key_that_cannot_be_opened_is_logged_once() {
