@@ -885,7 +885,7 @@ changes! {
     /// Publishing a new signing key.
     RotateSigningKey {
         title: "Rotate the signing key",
-        description: "Publishes a new key, which signs after a day, once verifiers have fetched it; the current key signs until then. A key already waiting is kept. Every replica picks up the change within a minute.",
+        description: "Publishes a new key, which signs after a day, once verifiers have fetched it; the current key signs until then. A key already waiting is kept, unless it cannot be opened: then the rotation is refused, and you revoke that key first. Every replica picks up the change within a minute.",
         button: "Rotate",
         reason: Some(REASON),
     },
