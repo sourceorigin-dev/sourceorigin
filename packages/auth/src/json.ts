@@ -46,7 +46,10 @@ export function parse(text: string): unknown {
   }
 }
 
-/** @internal Parses UTF-8 JSON bytes, throwing a {@link DecodeError} when they are not UTF-8 or not JSON. */
+/**
+ * @internal Parses UTF-8 JSON bytes, throwing a {@link DecodeError} when they are not
+ * UTF-8 or not JSON.
+ */
 export function parseBytes(bytes: Uint8Array): unknown {
   let text: string;
   try {
