@@ -24,7 +24,9 @@ mod tests;
 enum Convention {
     /// No `Result` has `()` as its error, nor does a trait's `Err` or `Error`.
     UnitError,
-    /// Auth's pages name no browser cookie but the ones they keep themselves.
+    /// Auth's pages name no browser cookie but the ones they keep themselves,
+    /// nor rename `BrowserCookie`. A macro's arguments, which aren't Rust
+    /// syntax until it expands, go unread.
     PageCookies,
 }
 
@@ -414,5 +416,13 @@ impl<'ast> Visit<'ast> for Source {
             self.imported_page_cookies(&path.tree);
         }
         visit::visit_use_path(self, path);
+    }
+
+    fn visit_use_rename(&mut self, rename: &'ast syn::UseRename) {
+        if self.page && rename.ident == "BrowserCookie" {
+            self.found
+                .push((rename.rename.span().start().line, Convention::PageCookies));
+        }
+        visit::visit_use_rename(self, rename);
     }
 }
