@@ -57,13 +57,13 @@ impl Reject for OAuthCode {
     }
 
     fn reject(self, description: impl Into<Cow<'static, str>>) -> OAuthError {
-        OAuthError::Protocol {
+        OAuthError::Protocol(Rejection {
             code: self,
             description: description.into(),
             redirect: None,
             challenge: None,
             source: None,
-        }
+        })
     }
 
     fn reject_with(
@@ -71,13 +71,13 @@ impl Reject for OAuthCode {
         description: impl Into<Cow<'static, str>>,
         error: impl StdError + Send + Sync + 'static,
     ) -> OAuthError {
-        OAuthError::Protocol {
+        OAuthError::Protocol(Rejection {
             code: self,
             description: description.into(),
             redirect: None,
             challenge: None,
             source: Some(Box::new(error)),
-        }
+        })
     }
 }
 
@@ -113,27 +113,35 @@ impl Challenge {
     }
 }
 
+/// A request rejected with `code` and `description`, which tell the client what to
+/// fix. The cause, if any, is logged but never sent. Only [`Reject::reject`] and
+/// [`Reject::reject_with`] build one, so every rejection sends an
+/// `error_description` (RFC 6749 §5.2).
+#[derive(Debug, Error)]
+#[error("OAuth request rejected with {code}: {description}")]
+pub(crate) struct Rejection {
+    /// Code sent to the client.
+    code: OAuthCode,
+    /// Sent to the client as `error_description`.
+    description: Cow<'static, str>,
+    /// Client redirect carrying the error; only set once the redirect URI is verified.
+    /// Boxed to keep `Result<_, OAuthError>` small.
+    redirect: Option<Box<Url>>,
+    /// The challenge of a rejected credential. Boxed for the same reason.
+    challenge: Option<Box<Challenge>>,
+    /// Why the input was rejected.
+    #[source]
+    source: Option<Box<dyn StdError + Send + Sync>>,
+}
+
 /// Error of every OIDC endpoint and of the consent and logout pages, which show what
 /// its OAuth code means rather than an `ApiError` message.
 #[derive(Debug, Error)]
 pub(crate) enum OAuthError {
-    /// The request was rejected with `code` and `description`. The cause, if any, is
-    /// logged but never sent.
-    #[error("OAuth request rejected with {code}: {description}")]
-    Protocol {
-        /// Code sent to the client.
-        code: OAuthCode,
-        /// Sent to the client as `error_description`.
-        description: Cow<'static, str>,
-        /// Client redirect carrying the error; only set once the redirect URI is verified.
-        /// Boxed to keep `Result<_, OAuthError>` small.
-        redirect: Option<Box<Url>>,
-        /// The challenge of a rejected credential. Boxed for the same reason.
-        challenge: Option<Box<Challenge>>,
-        /// Why the input was rejected.
-        #[source]
-        source: Option<Box<dyn StdError + Send + Sync>>,
-    },
+    /// The request was rejected: build one with [`Reject::reject`] or
+    /// [`Reject::reject_with`].
+    #[error(transparent)]
+    Protocol(Rejection),
     /// A database operation failed.
     #[error(transparent)]
     Database(#[from] DatabaseError),
@@ -199,11 +207,8 @@ impl OAuthError {
     /// Answers the rejection with `challenge`, which then sets its status.
     /// Internal failures are never challenged.
     pub(super) fn challenged(mut self, challenge: Challenge) -> Self {
-        if let Self::Protocol {
-            challenge: slot, ..
-        } = &mut self
-        {
-            *slot = Some(Box::new(challenge));
+        if let Self::Protocol(rejection) = &mut self {
+            rejection.challenge = Some(Box::new(challenge));
         }
         self
     }
@@ -231,14 +236,10 @@ impl OAuthError {
     /// Sends a rejection back to the client's verified redirect URI.
     /// Internal failures stay JSON 500 responses.
     pub(super) fn redirected(mut self, to: &ClientRedirect<'_>) -> Self {
-        if let Self::Protocol {
-            code,
-            description,
-            redirect,
-            ..
-        } = &mut self
-        {
-            *redirect = Some(Box::new(code.redirect_url(to, description)));
+        if let Self::Protocol(rejection) = &mut self {
+            rejection.redirect = Some(Box::new(
+                rejection.code.redirect_url(to, &rejection.description),
+            ));
         }
         self
     }
@@ -252,20 +253,19 @@ impl OAuthError {
     /// trigger them.
     pub(crate) fn public(&self) -> (StatusCode, OAuthCode, &str) {
         let (code, description) = match self {
-            Self::Protocol {
-                code,
-                description,
-                challenge,
-                source,
-                ..
-            } => {
-                if source.is_some() {
+            Self::Protocol(rejection) => {
+                if rejection.source.is_some() {
                     tracing::debug!(error = %ErrorChain(self), "OAuth request rejected");
                 }
-                let status = challenge
-                    .as_ref()
-                    .map_or_else(|| Self::status(code), |challenge| challenge.status());
-                return (status, code.clone(), description.as_ref());
+                let status = rejection.challenge.as_ref().map_or_else(
+                    || Self::status(&rejection.code),
+                    |challenge| challenge.status(),
+                );
+                return (
+                    status,
+                    rejection.code.clone(),
+                    rejection.description.as_ref(),
+                );
             }
             Self::Keys(_) => {
                 ApiError::log_error(self);
@@ -298,22 +298,17 @@ impl IntoResponse for OAuthError {
     /// reads on its error page.
     fn into_response(self) -> Response {
         let (status, code, description) = self.public();
-        if let Self::Protocol {
-            redirect: Some(location),
-            ..
-        } = &self
-        {
-            return Redirect::to(location.as_str()).into_response();
-        }
-        let challenge = if let Self::Protocol {
-            challenge: Some(challenge),
-            ..
-        } = &self
-        {
-            Some(challenge.header())
+        let rejection = if let Self::Protocol(rejection) = &self {
+            Some(rejection)
         } else {
             None
         };
+        if let Some(location) = rejection.and_then(|rejection| rejection.redirect.as_ref()) {
+            return Redirect::to(location.as_str()).into_response();
+        }
+        let challenge = rejection
+            .and_then(|rejection| rejection.challenge.as_ref())
+            .map(|challenge| challenge.header());
         let explanation = Explanation(format!("The app's request was refused: {description}."));
         let body = ErrorResponse {
             error: code,
@@ -337,7 +332,7 @@ impl From<OAuthError> for ApiError {
     /// explains it; internal failures stay internal.
     fn from(error: OAuthError) -> Self {
         match error {
-            OAuthError::Protocol { description, .. } => Self::bad_request(description),
+            OAuthError::Protocol(rejection) => Self::bad_request(rejection.description),
             OAuthError::Database(error) => error.into(),
             OAuthError::Keys(error) => error.into(),
             error @ (OAuthError::Crypto(_)

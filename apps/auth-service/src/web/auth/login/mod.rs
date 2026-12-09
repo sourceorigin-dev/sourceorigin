@@ -634,7 +634,7 @@ impl WebApplication {
         let linked = self.just_linked(cx, &query).await?;
         let (targets, target_acr) = match self.targets(&continuation, &query).await {
             Err(Failure::Explained {
-                error: OAuthError::Protocol { .. },
+                error: OAuthError::Protocol(_),
                 ..
             }) if linked.is_some() => (Vec::new(), None),
             found => found?,
