@@ -59,9 +59,8 @@ pub(super) enum CorsGrant {
     /// Public, credential-free documents that any origin may read.
     Public,
     /// An allowed origin, on any endpoint but the public ones and related
-    /// sign-in: auth's own pages, or, on the back channel and userinfo, a public
-    /// client's, which calls without the browser's cookies. A request refused
-    /// for overload grants it to whichever origin sent it.
+    /// sign-in: the listener's own pages, or, on the back channel and userinfo,
+    /// a public client's, which calls without the browser's cookies.
     Client(HeaderValue),
     /// An approved related origin, whose page signs users in with passkeys,
     /// without cookies but with Origin Auth's CSRF header.
@@ -400,11 +399,11 @@ impl HttpSecurity {
         Ok(header.to_str()?.parse()?)
     }
 
-    /// Whether a browser at the exact `origin` may reach `endpoint`: auth's own
-    /// pages reach every endpoint, and other origins those whose [`Origins`]
-    /// take them. Public clients' and related origins are looked up per
-    /// request, so registration changes apply at once; same-origin requests skip
-    /// the query.
+    /// Whether a browser at the exact `origin` may reach `endpoint`: the
+    /// listener's own pages reach every endpoint, and other origins those whose
+    /// [`Origins`] take them. Public clients' and related origins are looked up
+    /// per request, so registration changes apply at once; same-origin requests
+    /// skip the query.
     async fn allowed_origin(
         &self,
         endpoint: Endpoint,
