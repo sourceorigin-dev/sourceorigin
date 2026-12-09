@@ -26,13 +26,6 @@ Validation belongs on the value it produces, such as `ReturnTo::parse` or
 for trivial helpers with no natural owner. Avoid structs used only as namespaces
 when an existing type can own the operations.
 
-A page never sets or clears a flow cookie: the federation operation it calls
-returns the change as a `FlowCookie`, which the page applies to its response.
-Pages write only the notice cookie, with `BrowserCookie::set_notice_on`, the
-theme and sidebar preferences, with `set_preferences_on` from
-`POST /preferences`, and the session cookie only through
-`AccountService::sign_out`, whose `SignedOut` clears it on the response.
-
 ## Errors
 
 Return explicit `thiserror` errors. Preserve sources with `#[source]` or `#[from]`;
