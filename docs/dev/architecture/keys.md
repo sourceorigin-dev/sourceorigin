@@ -66,8 +66,8 @@ as it does.
 - Once the active key is 90 days old, a `next` key is generated.
 - Once `next` has been published for 24 hours, it is promoted: it signs, and the
   active key becomes `retiring`. Promotion first opens `next` and checks its
-  public key, so a key that cannot sign is refused, logged, and the active key
-  keeps signing.
+  public key, so a key that cannot sign is refused, and the active key keeps
+  signing. The key set loaded after the step logs it.
 - `retiring` keys become `retired`, and `retired` ones are deleted, once their
   window passed.
 
@@ -91,8 +91,10 @@ as the `key_rotation` job's.
 `KeyStore::key_set` builds a replica's key set from the stored keys: the active
 key signs, `next` and `retiring` keys are published in JWKS and verify, and
 `retired` keys verify `id_token_hint`s only, which may be expired. A `next` or
-`retiring` key that cannot be opened is left out and logged; an active key that
-cannot be opened fails the reload.
+`retiring` key that cannot be opened is left out, and the key set loaded at
+startup and on each reload logs it once, with the key, its state and why. The
+check before a change and a refused promotion don't log it again. An active key
+that cannot be opened fails the reload.
 
 A failed reload keeps the current set in use, while it is fresh enough:
 
