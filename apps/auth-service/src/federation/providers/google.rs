@@ -90,21 +90,18 @@ impl GoogleProtocol {
             .append_pair("nonce", nonce)
             .append_pair("prompt", Prompt::SelectAccount.as_str());
     }
-}
 
-impl FederationApplication {
-    /// Takes Google's identity only from an `RS256` ID token signed by a published key,
-    /// looked up in the protocol's key cache.
-    pub(in crate::federation) async fn google_identity(
+    /// Takes Google's identity from its code-exchange `response`, only from an `RS256`
+    /// ID token for `client_id` and `nonce`, signed by a key in this protocol's cache.
+    pub(in crate::federation) async fn identity(
         &self,
         response: reqwest::Response,
         client_id: &str,
         nonce: &str,
-        protocol: &GoogleProtocol,
     ) -> Result<VerifiedIdentity, ProviderError> {
-        let token: GoogleToken = Self::json(response).await?;
+        let token: GoogleToken = FederationApplication::json(response).await?;
         let claims =
-            GoogleClaims::verify(&token.id_token, protocol, client_id, nonce, Utc::now()).await?;
+            GoogleClaims::verify(&token.id_token, self, client_id, nonce, Utc::now()).await?;
         let authoritative = claims.authoritative();
         VerifiedIdentity::new(
             Provider::Google,
