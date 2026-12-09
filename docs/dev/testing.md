@@ -201,7 +201,8 @@ says how to run them.
 
 Ordinary tests compare each committed generated file with what the code
 generates now, so `just test` fails while one is stale. The query cache is checked
-when the code compiles, and by `just db prepare-check`.
+when the code compiles, and by `just db prepare-check`; the synced skills by
+`just standard`.
 [Generated files](contributing.md#generated-files) lists each one and the recipe
 that regenerates it.
 
