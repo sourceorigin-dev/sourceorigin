@@ -2,7 +2,7 @@
  * A resource server validating access tokens with `@sourceorigin/auth`: `handle` answers a
  * standard `Request`, so Node, Bun, Workers, Hono or SvelteKit can serve it. It
  * accepts tokens whose `aud` is `https://notes.example/api`, the identifier of an API
- * registered with auth, and declares the scopes defined on it. An app outside this
+ * registered with Origin Auth, and declares the scopes defined on it. An app outside this
  * repository imports `@sourceorigin/auth` instead of the sources. The `ANCHOR` comments
  * mark the parts `docs/user/apps/protect-an-api.md` shows.
  */

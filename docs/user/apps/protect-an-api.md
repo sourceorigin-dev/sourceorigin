@@ -18,10 +18,9 @@ and
   call it. Your API accepts the tokens whose `aud` is its identifier, the
   `https` address you gave it, such as the examples'
   `https://notes.example/api`. Apps ask for those tokens by naming it.
-- An app's own backend that needs no scopes of its own can skip registering,
-  and accept the tokens the app gets without naming an API instead: they are
-  addressed to its client ID, and carry only Origin Auth's own four scopes.
-  [How sign-in works](how-sign-in-works.md#tokens) explains the tokens.
+- An app's own backend that needs no scopes of its own can skip registering:
+  see [Scopes](#scopes), and [how sign-in works](how-sign-in-works.md#tokens)
+  for the tokens.
 - Add an SDK to your API, as [signing in with Rust](sign-in-rust.md#before-you-start)
   or [with TypeScript](sign-in-typescript.md#before-you-start) shows. The Rust
   layer and extractors below need its `axum` feature.

@@ -2,8 +2,10 @@
 //! accepts access tokens for the registered API `https://notes.example/api`, and a
 //! page that signs users in and refuses the sessions a back-channel logout ended.
 //!
-//! Register a client and the API with auth, define the API's scopes `notes:read`
-//! and `notes:write`, and give the client access to them, then run:
+//! Register a client and the API with Origin Auth, define the API's scopes
+//! `notes:read` and `notes:write`, and give access to the apps that call it. The
+//! page's own sign-in gets tokens for the client, which `/api/notes` refuses: call
+//! it with a token an app with access gets by naming the API. Then run:
 //!
 //! ```sh
 //! NOTES_CLIENT_ID=notes-web NOTES_CLIENT_SECRET=… \
