@@ -8,6 +8,14 @@ cargo-in-ci = [
     "cargo install --locked piquelctl",
 ]
 
+# Tokens and protocol documents are built from `sourceorigin-common`'s structs,
+# so auth and the SDKs share one definition.
+no-json-macro = ["auth-service", "sourceorigin-auth", "sourceorigin-common"]
+
+# Every path auth's routers, discovery, redirects and endpoint policy use, and
+# the paths the Rust SDK's login routes mount.
+route-modules = ["auth_service::routes", "sourceorigin_auth::axum::login::paths"]
+
 # The pull request checks of .github/workflows/pr.yml, read at a pull
 # request's base. The scopes are the ones titles on main use.
 [pr-checks]

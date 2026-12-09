@@ -10,7 +10,7 @@ use crate::{
         account::{AccountPage, Applied, Reader},
     },
 };
-use serde::Deserialize;
+use serde::{Deserialize, de::value::MapDeserializer};
 use sourceorigin_common::ErrorChain;
 use sourceorigin_ui::{
     Audience, Messages, Notice, ProfileChange, ProfileDialog, ProfileState, Section, Tab,
@@ -118,8 +118,10 @@ impl Profile {
                 }
             }
         }
-        let action = serde_json::json!({ "action": action? });
-        Some(match serde_json::from_value(action).ok()? {
+        let action = action?;
+        let fields = std::iter::once(("action", action.as_str()));
+        let fields = MapDeserializer::<_, serde::de::value::Error>::new(fields);
+        Some(match ProfileChange::deserialize(fields).ok()? {
             ProfileChange::Upload => {
                 ProfileEdit::Upload(turn, picture.map_or_default(Vec::from), crop)
             }

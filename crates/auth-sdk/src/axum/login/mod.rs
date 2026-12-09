@@ -5,6 +5,7 @@
 mod extract;
 /// The layer around the app's routes.
 mod layer;
+mod paths;
 /// Reading the session, refreshing its access token.
 mod refresh;
 /// The `/login`, `/callback`, `/logout` and `/backchannel-logout` handlers.
@@ -398,12 +399,12 @@ impl LoginRoutes {
     /// The routes, to nest at the mount point.
     pub fn router(&self) -> Router {
         let mut router = Router::new()
-            .route("/login", get(Login::start))
-            .route("/callback", get(Login::callback))
-            .route("/logout", post(Login::logout));
+            .route(paths::LOGIN, get(Login::start))
+            .route(paths::CALLBACK, get(Login::callback))
+            .route(paths::LOGOUT, post(Login::logout));
         if self.0.on_logout.is_some() {
             router = router.route(
-                "/backchannel-logout",
+                paths::BACKCHANNEL_LOGOUT,
                 post(Login::backchannel_logout)
                     .layer(DefaultBodyLimit::max(MAX_LOGOUT_REQUEST_BYTES)),
             );
@@ -541,7 +542,7 @@ impl Login {
             }
             query.append_pair("step_up", "true");
         }
-        format!("{}/login?{}", self.mount.prefix(), query.finish())
+        format!("{}{}?{}", self.mount.prefix(), paths::LOGIN, query.finish())
     }
 
     /// Whether the request is a browser navigating to a page with `GET`
