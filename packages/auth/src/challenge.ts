@@ -38,8 +38,7 @@ export function readAcrValues(value: string): Acr | undefined {
 
 /**
  * @internal `value` as Rust parses an unsigned integer up to `max`: ASCII digits after
- * an optional `+`, leading zeros included. Only digits that could fit `max` reach
- * `BigInt`, so a long value costs no more than reading it.
+ * an optional `+`, leading zeros included.
  */
 export function readUnsigned(value: string, max: bigint): number | undefined {
   const digits = /^\+?([0-9]+)$/.exec(value)?.[1];
