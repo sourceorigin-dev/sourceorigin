@@ -37,8 +37,9 @@ just test -p auth-service -E 'test(step_up)'
 
 `just test` runs the workspace's tests with
 [nextest](https://nexte.st), and passes its arguments on. Unit tests live in a
-`tests.rs` beside their module, as the
-[Rust conventions](rust-conventions.md#documentation-and-tests) describe.
+`tests.rs` beside their module. One that outgrows a single read becomes a
+`tests/` directory: `tests/mod.rs` holds the shared fixtures, and each flow gets
+a file.
 
 Each test's thread has an 8 MiB stack, which `.cargo/config.toml` sets with
 `RUST_MIN_STACK`, whatever the shell sets: a page's view is one deep future,

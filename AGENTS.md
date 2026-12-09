@@ -122,8 +122,8 @@ before breaking it.
 
 The engineering standard is the `sourceorigin-standard` crate, whose README lists
 its rules: `just standard` checks them, and the `standard` skill says how to fix
-a violation or challenge a rule. Follow `docs/dev/rust-conventions.md` for what
-is particular to SourceOrigin, and `docs/dev/testing.md` for which tests to write.
+a violation or challenge a rule. It also runs `cargo xtask conventions`,
+SourceOrigin's own rules. `docs/dev/testing.md` says which tests to write.
 
 ## Validation
 

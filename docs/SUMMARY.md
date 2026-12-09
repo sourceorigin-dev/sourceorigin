@@ -59,7 +59,6 @@
 - [Getting started](dev/getting-started.md)
 - [Contributing](dev/contributing.md)
 - [Testing](dev/testing.md)
-- [Rust conventions](dev/rust-conventions.md)
 - [Changing the documentation](dev/documentation.md)
 - [Releasing](dev/releasing.md)
 
