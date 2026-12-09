@@ -149,6 +149,17 @@ impl LoginQuery {
         }
     }
 
+    /// The sign-in page's query that brings the browser back to `here`, a path on
+    /// auth, once it is signed in, as the pages a signed-out browser asks for link
+    /// to it.
+    #[must_use]
+    pub fn returning_to(here: String) -> Self {
+        Self {
+            return_to: Some(here),
+            ..Self::default()
+        }
+    }
+
     /// What the links between the sign-in pages keep: where the browser goes on to,
     /// and the class of authentication it must reach.
     fn continued(&self) -> Self {

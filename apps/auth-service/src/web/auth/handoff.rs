@@ -161,9 +161,8 @@ impl WebApplication {
             Refusal::SignIn => {
                 let here = query.on(routes::page::ADMIN)?;
                 let login = LoginQuery {
-                    return_to: Some(here),
                     acr: Some(Acr::PhishingResistant),
-                    ..LoginQuery::default()
+                    ..LoginQuery::returning_to(here)
                 }
                 .on(routes::page::LOGIN)?;
                 Ok(see_other(login).into_response(cx)?)
