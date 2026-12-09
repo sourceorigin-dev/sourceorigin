@@ -59,11 +59,12 @@ pub(super) enum CorsGrant {
     /// Public, credential-free documents that any origin may read.
     Public,
     /// An allowed origin, on any endpoint but the public ones and related
-    /// sign-in: the listener's own pages, or, on the back channel and userinfo,
-    /// a public client's, which calls without the browser's cookies.
+    /// sign-in, such as the listener's own pages or, on the back channel and
+    /// userinfo, a public client's, which calls without the browser's cookies.
     Client(HeaderValue),
-    /// An approved related origin, whose page signs users in with passkeys,
-    /// without cookies but with Origin Auth's CSRF header.
+    /// An allowed origin on related sign-in, such as an approved related
+    /// origin, whose page signs users in with passkeys, without cookies but
+    /// with Origin Auth's CSRF header.
     Related(HeaderValue),
 }
 

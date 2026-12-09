@@ -73,7 +73,6 @@ pub(super) enum Endpoint {
 /// Which browser origins an [`Endpoint`] serves, besides the listener's own
 /// pages, which reach every endpoint: what its origin check allows, and what
 /// its CORS grant names.
-#[derive(Clone, Copy)]
 pub(super) enum Origins {
     /// Any origin, without credentials: public data, granted to all.
     Anyone,
