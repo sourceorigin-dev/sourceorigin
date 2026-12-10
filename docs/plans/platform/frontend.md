@@ -96,7 +96,7 @@ engines, above all on repository home pages.
 
 **Decided.** Origin Auth had about 30 JSON routes under `/account/`. Nothing
 called most of them, since its settings pages make every change with plain
-forms, and sourceorigin#849 removes them. piquel considered keeping them for
+forms, and sourceorigin#849 removed them. piquel considered keeping them for
 the new frontend and decided to delete:
 
 - The logic is not in those routes. It is in `AccountService`, as typed

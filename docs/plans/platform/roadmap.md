@@ -22,6 +22,59 @@ The web UI is not what gates the move. Things that only speak git do:
 | Notifications | The platform's notification system | 4 |
 | Issues | Linear, which piquel is moving all development to. A Linear integration is planned | Not this plan's |
 
+## Where things stand on 10 December 2026
+
+This section is the current one. The one after it is kept as the starting
+point.
+
+### Origin
+
+- `main` has the stack up to origin#124, merged between 23 and 25 November:
+  targets, policy and the landing queue, workspaces, the operation log,
+  `OriginService`, the HTTP API with its client SDK, `origin serve` and
+  `origin repo create`. The engineering standard followed on 26 November.
+  Nothing but two dependency updates has merged since.
+- The rest of the stack was split into smaller pull requests, and all of it
+  is open: origin#125 to origin#137 for clone, push, fetch and remote
+  landing, origin#138 to origin#152 for permissions and tokens, and
+  origin#153 to origin#164 for CI. The original origin#5, origin#6, origin#16
+  and origin#17 sit on top of their parts.
+- About 25 pull requests that bring the code to the engineering standard are
+  open beside the stack, origin#186 to origin#221.
+- origin#39 is fixed and closed. origin#19 is fixed by origin#158, which is
+  still open.
+- Nothing else in v0.1 has started: origin#76 ignore files and origin#77
+  times on records. No v0.2 issue has started.
+- So v0.1 is about half merged, and Origin still cannot be hosted: `main`
+  serves a repository but has no clone or push, and no permissions.
+
+### SourceOrigin
+
+- Sign-in for Origin is done. Device sign-in (sourceorigin#68), APIs as
+  resources (sourceorigin#71), the client credentials grant
+  (sourceorigin#69) and the handle lookup (sourceorigin#773) merged on
+  29 November.
+- sourceorigin#849 merged on 6 December, see
+  [the account API](frontend.md#the-account-api).
+- The cleanup pull requests that touched every crate have merged, about 330
+  commits since this plan was branched. Seven pull requests are open, none
+  of them wide. The reorganization, sourceorigin#775, no longer waits for
+  anything.
+- Not started: the reorganization, token exchange (sourceorigin#70), CI by
+  area (sourceorigin#776), the SvelteKit app, and moving the Rust pages from
+  Topcoat to maud.
+- Origin Auth now writes analytics to ClickHouse, deployed as a service of
+  the `sourceorigin` application. This plan's pages on databases and backups
+  were written before it and don't cover it yet.
+
+### piqueld
+
+- Volumes as daemon objects (PQD-83) are done. Backup repositories (PQD-84)
+  and volumes, backups and daemon settings (PQD-89) are in progress. Restore
+  drills (PQD-88) have not started.
+- Building from an Origin repository (PQD-180) and deploying on a landing
+  (PQD-181) are still in triage. Both wait on Origin.
+
 ## Where things stood on 13 November 2026
 
 ### Origin
@@ -197,12 +250,13 @@ while piquel merges Origin's stack.
 - **Sign-in for Origin.** Device sign-in (sourceorigin#68), APIs as resources
   with their own scopes (sourceorigin#71), the client credentials grant
   (sourceorigin#69), and a lookup from an account's ID to its handle
-  (sourceorigin#773). A thread of its own is doing these.
+  (sourceorigin#773). All four merged on 29 November 2026.
 - **The frontend experiment,** sourceorigin#774. It ran, and SvelteKit was
   chosen. See [the frontend](frontend.md#the-experiment).
 - **Reorganize the repository,** sourceorigin#775. See
-  [the repository](repository.md). It waits until the cleanup pull requests
-  that touch every crate have merged, since every rename conflicts with them.
+  [the repository](repository.md). It waited for the cleanup pull requests
+  that touched every crate, since every rename conflicts with them. They
+  have merged, so it can start.
 - **CI by area,** sourceorigin#776. See
   [CI by area](repository.md#ci-by-area). It waits for the platform's first
   service.
