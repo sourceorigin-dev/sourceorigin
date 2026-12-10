@@ -22,6 +22,12 @@ scratch *ARGS:
     set -euo pipefail
     [[ "${1-}" == -- ]] && shift
     image=$(sed -n 's/^image = "\(clickhouse\/clickhouse-server:[^"]*\)"$/\1/p' infra/piqueld.toml)
+    # A run killed outright (SIGKILL) skips the trap below and leaves its
+    # container: remove those whose run, the PID in their name, has ended.
+    docker ps --all --filter name='^sourceorigin-analytics-[0-9]+-' --format '{{{{.Names}}' | while read -r old; do
+        pid=${old#sourceorigin-analytics-}
+        ps -p "${pid%%-*}" >/dev/null || docker rm --force "$old" >/dev/null 2>&1 || true
+    done
     name="sourceorigin-analytics-$$-$RANDOM"
     trap 'docker rm --force "$name" >/dev/null 2>&1 || true' EXIT
     docker run --detach --name "$name" --publish 127.0.0.1::8123 \
