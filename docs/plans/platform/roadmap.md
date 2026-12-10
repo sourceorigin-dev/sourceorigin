@@ -208,8 +208,8 @@ To host the first repository, which is milestone 1:
 3. origin#54 health endpoints, which piqueld's health check needs.
 4. origin#57 `origin verify` and origin#85 taking back acceptances after a
    restore, with piqueld's backups.
-5. origin#58 the git mirror, then origin#59 colocated mode and origin#61 the
-   agent skills.
+5. origin#58 the git mirror and origin#61 the agent skills. origin#59 colocated
+   mode is on hold pending measuring T3 Code's git dependency.
 
 origin#51, repositories that start closed, was on this list. It now comes
 with the authorization system, before accounts open to anyone: see
@@ -238,13 +238,13 @@ before outside users arrive.
 | Milestone | What ships | Done when |
 | --- | --- | --- |
 | 0. Groundwork | Repository reorganization, CI by area, device sign-in in Origin Auth, the frontend experiment, the Origin format decisions | The milestones below are unblocked |
-| 1. Hosted remote | One stock Origin node behind Origin Auth, backups with a restore drill, the git mirror, colocated mode, agent skills for the Origin workflow | The Origin repository's source of truth is Origin, and GitHub is a read-only mirror |
+| 1. Hosted remote | One stock Origin node behind Origin Auth, backups with a restore drill, the git mirror, agent skills for the Origin workflow (plus colocated mode or a T3 Code workspace adapter) | The Origin repository's source of truth is Origin, and GitHub is a read-only mirror |
 | 2. Landing and deploys | The landing queue replacing the merge queue, checks run by hand after review, piqueld building from an Origin acceptance | sourceorigin and piqueld have moved |
 | 3. Web UI | Browsing, history, change and stack views, diffs, review | piquel reviews agent changes in the UI |
 | 4. Notifications and integrations | Rules over events, Discord, Linear, the T3 Code provider | piquel has stopped checking GitHub notifications |
 | 5. Open to others | Projects and organizations, GitHub import, quotas, moderation, billing | The first outside user |
 
-**Proposed:** v0.2 is milestones 0 and 1. This was suggested and not answered.
+**Decided:** v0.2 is milestones 0 and 1.
 
 **Decided:** milestone 1 is not split. The council suggested a private node
 with static tokens first, and sign-in second. piquel works on Origin and
@@ -266,7 +266,7 @@ while piquel merges Origin's stack.
   [the repository](repository.md). It waited for the cleanup pull requests
   that touched every crate, since every rename conflicts with them. They
   have merged, and a thread of its own started the renames on 10 December
-  2026. Splitting the piqueld application follows them, see
+  2026. Splitting the piqueld application waits for milestone 1, see
   [piqueld applications](repository.md#piqueld-applications).
 - **CI by area,** sourceorigin#776. See
   [CI by area](repository.md#ci-by-area). It waits for the platform's first

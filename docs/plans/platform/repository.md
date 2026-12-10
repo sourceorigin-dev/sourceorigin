@@ -105,14 +105,13 @@ tables are created by Origin Auth's `migrate` job, and the admin dashboard is
 what reads it. The other two applications import it over a private link and
 only insert. They keep running when it is down.
 
-**Decided:** the split is part of the reorganization, after the renames.
-Today one application named `sourceorigin` runs everything. This plan first
-kept the split apart, because it would move the production database's volume
-to another application. piquel said on 10 December 2026 that the database
-holds nothing worth keeping and may be dropped. So nothing moves:
+**Decided:** the split waits for milestone 1, when `sourceorigin-origin`
+actually exists to be deployed. Today one application named `sourceorigin`
+runs everything, and milestone 0 only runs the three repository renames.
+piquel said on 10 December 2026 that the database holds nothing worth keeping
+and may be dropped when the split happens, so nothing moves:
 `sourceorigin-auth` is deployed fresh, with a new database, and the old
-application is deleted. The thread prepares the manifests and the steps, and
-piquel runs them.
+application is deleted.
 
 ## CI by area
 

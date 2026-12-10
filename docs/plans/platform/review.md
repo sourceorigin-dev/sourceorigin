@@ -131,5 +131,3 @@ harder.
 
 - How private changes work in detail. See
   [private changes](origin.md#private-changes).
-- What happens when a reader gains access to a hidden folder they already
-  have local files in. See [hidden paths](origin.md#hidden-paths).

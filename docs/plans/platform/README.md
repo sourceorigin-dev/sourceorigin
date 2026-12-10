@@ -73,7 +73,7 @@ Every item carries one of these:
 | Projects | The project is the main unit: it groups repositories, is in the URL, and has a default repository so that one repository looks like `<owner>/<repository>`. Members are defined on the project and written into each repository's policy. Only membership is shared, never rules, and the default repository's policy is the one source | Decided | [platform](platform.md#projects) |
 | Organizations | An owner that isn't a person: a name, administrators, a roster and billing. No teams at first. Users and organizations share one namespace | Decided, far away | [later](later.md#organizations) |
 | Repositories | Private when created, public by the owner's choice, three per account unless an administrator changes it. A public one can be cloned without an account | Decided | [platform](platform.md#projects) |
-| Colocated mode | A working copy that is an Origin workspace and a git worktree at once, so git tools can read it. Built in Origin's v0.2 | Decided | [origin](origin.md#colocated-mode) |
+| Colocated mode | A working copy that is an Origin workspace and a git worktree at once, so git tools can read it. On hold pending measuring T3 Code's git dependency | On hold | [origin](origin.md#colocated-mode) |
 | Encrypted remotes | The client has no TLS, which blocks a hosted node. Fixed in v0.2 | Decided | [origin](origin.md#operations) |
 | Backups | piqueld's backups with the node stopped, a restore drill, and a restored node that takes back what it signed | Decided | [platform](platform.md#hosting-and-backups) |
 | Git mirror | A one-way Origin-to-git mirror, built before the web UI, for Nix, Cargo and as the fallback. It continues the existing git history | Decided | [origin](origin.md#the-git-mirror) |
@@ -120,8 +120,7 @@ offered and declined for now.
 - How private changes work. See [private changes](origin.md#private-changes).
 - How the Origin node's telemetry reaches ClickHouse. See
   [the analytics database](repository.md#the-analytics-database).
-- Whether v0.2 is exactly milestones 0 and 1. It was proposed and not answered.
-  See [the roadmap](roadmap.md#milestones).
-- How deeply T3 Code depends on git, which decides how much the fork must
-  change. It was not measured.
+- How deeply T3 Code depends on git, which decides whether colocated mode can
+  be avoided in favor of an Origin workspace adapter in the fork. It was not
+  measured.
 - Everything in [not discussed yet](platform.md#not-discussed-yet).

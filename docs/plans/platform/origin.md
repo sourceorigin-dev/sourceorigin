@@ -230,7 +230,7 @@ permission system.
 it orders for good, and a leaked one can land a policy that names an
 attacker's key. piquel wants a rotation system, cheap enough to rotate
 regularly once each repository has its own key. It needs more thought, and it
-likely adds to `policy.toml`, so it is designed before real history exists.
+likely adds to `policy.toml`.
 piqueld's backups include secrets, so the backup repository holds this key.
 Tracked in origin#79.
 
@@ -355,9 +355,12 @@ repository's history into Origin is origin#82.
 
 ## Colocated mode
 
-**Decided.** A working copy that is both an Origin workspace and a git
-worktree, so tools that expect git keep working during the move. piquel first
-answered "we'll see", then decided for it once it was clear how it works.
+**On hold** (10 December 2026). A working copy that is both an Origin workspace
+and a git worktree, so tools that expect git keep working during the move.
+piquel first decided for it, then put it on hold pending measuring how deeply
+T3 Code depends on git: maintaining a live `.git/index` synchronizer inside
+Origin is high complexity for read-only git access, and a T3 Code fork with
+native Origin workspace support may avoid needing colocated mode altogether.
 
 The design already reserves both `.origin` and `.git` as names that are never
 stored.
@@ -403,8 +406,10 @@ Tracked in origin#59, in Origin's v0.2 because milestone 1 needs it.
   the beginning, and there is no CI engine with runners.
 - Checks are run by hand, with `origin ci run`, and only after a change has
   been reviewed. Nothing then runs code nobody has read.
-- A repository on SourceOrigin starts with a policy that lets only its owner
-  in, so nobody else can land or ask for a check.
+- Accounts are by invitation only for now. Until Origin's
+  [authorization system](#authorization) lands, only invited accounts exist,
+  and a repository is as closed as the policy its owner writes (or the initial
+  policy created by origin#84).
 - The macOS run of `origin-platform`'s conformance tests is by hand on a Mac.
   `origin ci run` still issues a statement, so a manual run leaves evidence.
 - **Deferred:** `origin ci worker`. When it comes, it runs in a sandbox with
