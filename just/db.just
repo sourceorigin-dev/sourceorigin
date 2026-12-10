@@ -65,7 +65,7 @@ scratch *ARGS:
     bin=$(dirname "$(realpath "$(command -v initdb)")")
     # A run killed outright (SIGKILL) skips the trap below and leaves its folder:
     # remove yours whose server is gone, once they are an hour old.
-    find /tmp -maxdepth 1 -ignore_readdir_race -name 'sourceorigin-db.*' -user "$(id -un)" -mmin +60 | while read -r old; do
+    find -H /tmp -maxdepth 1 -ignore_readdir_race -name 'sourceorigin-db.*' -user "$(id -un)" -mmin +60 | while read -r old; do
         "$bin/pg_ctl" status --pgdata "$old/data" >/dev/null 2>&1 || rm -rf "$old"
     done
     dir=$(mktemp -d /tmp/sourceorigin-db.XXXXXX)
