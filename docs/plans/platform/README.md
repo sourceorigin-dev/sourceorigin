@@ -64,14 +64,14 @@ Every item carries one of these:
 | Display names | The identity provider is the only source of names. Origin asks it through a lookup | Decided | [origin](origin.md#display-names) |
 | Readable policy files | How `policy.toml` stays readable when it holds IDs | Open | [origin](origin.md#readable-policy-files) |
 | Authorization in Origin | Origin's defaults are too open for a public host. piquel is designing a proper authorization system | Open | [origin](origin.md#authorization) |
-| Hosting | One Origin node with a local volume. No replicas for now. Every environment has its own node and key | Decided | [origin](origin.md#one-node-first) |
+| Hosting | One Origin node with a local volume, built in `apps/origin-host` over Origin's `origin-server` library crate (Apache-2.0). Stock `origin serve` uses the same crate. Every environment has its own node and key | Decided | [origin](origin.md#finding-repositories) |
 | Authority key | One node key for every hosted repository, mounted as a piqueld secret. Rotation and recovery are still to design | Decided in part | [origin](origin.md#authority-keys) |
 | Formats | Records carry a time, a repository's identity is in its genesis, content can be redacted, and Origin has ignore files | Decided | [origin](origin.md#ignore-files) |
 | Origin's roadmap | Four milestones in `sourceorigin-dev/origin`, with epics as parent issues: v0.1 the prototype merged, v0.2 hostable, v0.3 daily use, v1.0 the rest | Decided | [roadmap](roadmap.md#origins-milestones) |
 | The open pull requests | Nothing in the stack has to change for hosting. piquel reviews and merges it from the bottom | Decided | [roadmap](roadmap.md#origin) |
-| Finding repositories | The server reads which repositories exist from a registry named in its configuration, one repository at a time, and caches the answer. Creating one is an explicit call | Decided | [origin](origin.md#finding-repositories) |
-| Projects | The project is the main unit: it groups repositories, is in the URL, and has a default repository so that one repository looks like `<owner>/<repository>`. Members are defined on the project and written into each repository's policy. Only membership is shared, never rules, and the default repository's policy is the one source | Decided | [platform](platform.md#projects) |
-| Organizations | An owner that isn't a person: a name, administrators, a roster and billing. No teams at first. Users and organizations share one namespace | Decided, far away | [later](later.md#organizations) |
+| Finding repositories | `origin-server` exposes an async `RepoCatalog` trait over two-segment `{namespace}/{repo}` routes. `apps/origin-host` backs it with PostgreSQL directly, superseding the HTTP registry (origin#53) and private create listener (origin#84) | Decided | [origin](origin.md#finding-repositories) |
+| Projects | Projects are top-level (`<project>/<repo>`), sharing one namespace with user handles so owners aren't in URLs. Members use a project template plus admin-driven `policy` fan-out via token exchange (no sync bot) | Decided | [platform](platform.md#projects) |
+| Organizations | An owner that isn't a person: a name, administrators, a roster and billing. No teams at first. Moving a project to an org changes zero URLs | Decided, far away | [later](later.md#organizations) |
 | Repositories | Private when created, public by the owner's choice, three per account unless an administrator changes it. A public one can be cloned without an account | Decided | [platform](platform.md#projects) |
 | Colocated mode | A working copy that is an Origin workspace and a git worktree at once, so git tools can read it. On hold pending measuring T3 Code's git dependency | On hold | [origin](origin.md#colocated-mode) |
 | Encrypted remotes | The client has no TLS, which blocks a hosted node. Fixed in v0.2 | Decided | [origin](origin.md#operations) |
@@ -83,8 +83,8 @@ Every item carries one of these:
 | Release channels | Nightly and stable map to targets for the CLI and the SDKs. The hosted service uses feature flags on one version | Deferred | [origin](origin.md#releases-and-channels) |
 | Frontend framework | SvelteKit, chosen by an experiment against React with TanStack Start. The product renders on a server | Decided | [frontend](frontend.md#the-experiment) |
 | Topcoat | It goes entirely. The pages that stay in Rust move to maud, last. One stylesheet is the source of the look for both kinds of page, and a browser test compares them | Decided | [frontend](frontend.md#topcoat-goes) |
-| Origin Auth's pages | Sign-in, consent and recovery stay in Origin Auth. The settings, on a hostname of their own, the developer console and the admin dashboard move to the product's frontend, as one admin app for both services | Decided | [review](review.md#the-auth-port-and-the-admin-dashboard) |
-| Between services | Calls between the node and SourceOrigin's services use private listeners, linked through piqueld | Decided | [origin](origin.md#between-services) |
+| Origin Auth's pages | Sign-in, consent and recovery stay in Origin Auth (`rp_id = "auth.sourceorigin.dev"`, step-up redirect for passkey confirmation). Settings on their own hostname, developer console and unified admin dashboard move to SvelteKit | Decided | [frontend](frontend.md#the-account-api) |
+| Between services | Internal calls use private listeners linked through piqueld; `apps/origin-host` serves the data plane (and streamed diffs directly to the browser) while `apps/sourceorigin` serves the control plane | Decided | [platform](platform.md#services) |
 | Private changes | A change can be made private by choice, for sensitive fixes | Decided | [origin](origin.md#private-changes) |
 | Diff performance | Diffs must be as fast as Pierre's diffshub. Origin gains a diff endpoint | Decided | [frontend](frontend.md#what-pierre-provides) |
 | Reviewed marks | Which files a person has reviewed is private state in PostgreSQL, not statements | Decided | [platform](platform.md#marking-files-as-reviewed) |
@@ -92,7 +92,7 @@ Every item carries one of these:
 | T3 Code | Origin appears in piquel's T3 Code fork only as a pull request provider. It plays no part in choosing the frontend | Deferred | [platform](platform.md#t3-code) |
 | Repository layout | Origin stays its own repository. `apps/auth-service` becomes `apps/auth`, `apps/web` becomes `apps/sourceorigin`, the database crate is renamed, each service gets its own database | Decided | [repository](repository.md) |
 | piqueld applications | Three: `sourceorigin-auth`, `sourceorigin-origin` and `sourceorigin`. Telemetry and analytics are in each environment's ClickHouse | Decided |
-| The analytics database | ClickHouse is never the source of truth, every service records into it the same way, and it runs in `sourceorigin-auth`, and its backup is not drilled | Decided | [repository](repository.md#piqueld-applications) |
+| The analytics database | ClickHouse is never the source of truth, every service (including `apps/origin-host` via `tracing`) records into it the same way, it runs in `sourceorigin-auth`, and its backup is not drilled | Decided | [repository](repository.md#the-analytics-database) |
 | Issues | Issues live in Linear. No project management system is built | Decided | [platform](platform.md#dropped) |
 | Issues as changes, `production` as a target, reviewed marks as statements | Not built | Dropped | [platform](platform.md#dropped) |
 
@@ -118,8 +118,6 @@ offered and declined for now.
 - How authority keys are rotated and recovered. It is needed, and deferred.
   See [authority keys](origin.md#authority-keys).
 - How private changes work. See [private changes](origin.md#private-changes).
-- How the Origin node's telemetry reaches ClickHouse. See
-  [the analytics database](repository.md#the-analytics-database).
 - How deeply T3 Code depends on git, which decides whether colocated mode can
   be avoided in favor of an Origin workspace adapter in the fork. It was not
   measured.

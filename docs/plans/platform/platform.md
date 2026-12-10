@@ -43,22 +43,32 @@ What Origin's own authorization looks like is still open. See
 
 ## Services
 
-**Proposed.**
+**Decided** (10 December 2026) on the control-plane / data-plane split:
 
-- One Rust service for the API, on axum, sqlx and utoipa. Origin uses axum and
-  utoipa too; it has no database.
-- It reads and writes Origin only through Origin's public API. That matches
-  Origin's own rule that a plugin can do nothing the API can't.
-- Every API is described with OpenAPI. That is from piquel's notes.
-- The web UI is a client of that API. See [the frontend](frontend.md).
-- **Decided:** the product's pages render on a server, for search engines. So
-  a second process serves the frontend beside the Rust API.
-- **Decided:** calls between the platform and the node use private listeners.
-  See [between services](origin.md#between-services).
-- **Decided:** the platform writes to Origin as the user. A review only counts
-  if its issuer is the caller, so the platform's own credential can't issue
-  one. Origin Auth's token exchange, sourceorigin#70, was moved from its v1.0
-  to its v0.3 for this.
+- **Control plane (`apps/sourceorigin`):** one Rust service on axum, sqlx and
+  utoipa for projects, reviewed marks, notifications, integrations and
+  settings. Every API is described with OpenAPI.
+- **Data plane (`apps/origin-host`):** a Rust binary built on Origin's
+  `origin-server` library crate, deployed in `sourceorigin-origin` beside the
+  authority key and repository volume. It serves repositories, files, trees,
+  history and streamed diffs directly, plugging in PostgreSQL (`RepoCatalog`),
+  `auth-sdk` (`Authenticator`) and `sourceorigin-telemetry` (`tracing` spans to
+  ClickHouse).
+- **Web UI (`apps/web`):** SvelteKit rendering pages on a server for search
+  engines.
+- **No three-hop diff streaming:** on a change page, SvelteKit SSR fetches
+  lightweight metadata from `apps/sourceorigin` plus the file tree and first
+  few files directly from `apps/origin-host` over the private link; the browser
+  streams the remaining file diffs directly from `apps/origin-host` into
+  Pierre's `CodeView` worker pool. `apps/sourceorigin` never sits in the middle
+  buffering diffs.
+- **Private listeners:** internal calls between `apps/origin-host`,
+  `apps/sourceorigin`, `apps/web` and Origin Auth use private listeners linked
+  through piqueld. See [between services](origin.md#between-services).
+- **The platform writes to Origin as the user.** A review only counts if its
+  issuer is the caller, so the platform's own credential can't issue one.
+  Origin Auth's token exchange, sourceorigin#70, was moved from its v1.0 to its
+  v0.3 for this.
 
 ## Hosting and backups
 
@@ -204,43 +214,43 @@ repository. See [hidden paths](origin.md#hidden-paths).
 
 ### Projects
 
-**Decided.** The project is the main unit of organization, as in piquel's
-notes. A project groups the repositories of one product, and a user or an
-organization owns it. piquel's own would be SourceOrigin, piqueld and
-DirkEngine.
+**Decided** (updated 10 December 2026). The project is the top-level unit of
+organization, as in piquel's notes. A project groups the repositories of one
+product, and a user or an organization owns it. piquel's own would be
+`sourceorigin`, `piqueld` and `dirkengine`.
 
-GitHub has only owners and repositories, so people create an organization
-for each project to group its repositories: `sourceorigin-dev` is one.
+GitHub has only owners and repositories, so people create an organization for
+each project to group its repositories: `sourceorigin-dev` is one.
 
-- **The project is in the URL.** Every repository belongs to one project, and
-  a project has a default repository. `piquel/dirkengine` is both the
-  project's page and its default repository, so a project with one repository
-  looks like GitHub's `<owner>/<repository>`. Another repository is
-  `piquel/sourceorigin/origin`. Bitbucket's way, where projects only group
-  and stay out of the URL, was considered and not chosen.
-- **Two levels under an owner, never nested.** GitLab's nested groups and
-  Azure DevOps' four levels are where inherited permissions became hard.
-- **The project owns** its members, integration settings, notification rules
-  and the default for visibility. **A repository owns** its code and its
+- **Projects are the top level (`<project>/<repo>`).** Every repository URL is
+  strictly two segments: `sourceorigin/sourceorigin`, `sourceorigin/origin`,
+  `sourceorigin/infra`. Project pages live at `/<project>`, project settings
+  and members at `/<project>/-/settings`, and repositories at
+  `/<project>/<repo>/...`. Fixed two-segment paths avoid both web-route
+  collisions and Origin HTTP prefix ambiguity.
+- **One global top-level namespace for projects and personal handles.** Every
+  user handle automatically reserves a matching personal project
+  (`piquel/dotfiles`, `piquel/scratch`), sharing the namespace with named
+  projects (`sourceorigin`, `piqueld`, `dirkengine`).
+- **Owners are not in the URL.** Transferring a project from a person to an
+  organization (or another owner) breaks zero URLs.
+- **The project owns** its member template, integration settings, notification
+  rules and the default for visibility. **A repository owns** its code and its
   policy.
-- **Members are defined once on the project, and the platform writes them
-  into each repository's policy.** Every policy stays complete by itself,
-  which Origin's verification needs. It costs one landing per repository.
-- **Origin doesn't learn about projects.** It sees a name of segments mapped
-  to an ID, so moving a repository between projects is a rename in the
-  registry.
+- **Shared membership via template and admin fan-out (no sync bot).** Creating
+  a repository in a project seeds its `policy.toml` from the project's member
+  template. Editing members on the project page submits a `policy` landing to
+  each repository **as that human admin** (via token exchange). There is no
+  god-mode platform bot in `policy.toml`, per-repository `policy` review rules
+  are respected (opening a change where review is required), and hand edits in
+  a repository are never silently overwritten (the UI flags diverged
+  repositories and offers a one-click sync).
+- **Origin doesn't learn about projects.** It sees a fixed two-segment
+  `{namespace}/{repo}` mapped to a stable repository ID.
 
-**Decided,** to keep shared members from growing into inheritance:
-
-- **Only membership is shared, never rules.** The platform copies who is in
-  which group. What a group may do, the path rules and the landing
-  requirements stay in each repository. Shared rules, if ever wanted, are a
-  template applied when a repository is created, not a live link.
-- **One source, one direction.** The project's groups are the ones in its
-  default repository's policy, and a worker copies them to the project's
-  other repositories whenever that policy changes. The member list then
-  lives in Origin, not in PostgreSQL. A group edited by hand in another
-  repository is overwritten by the next copy.
+An earlier design was **dropped** on 10 December 2026: three-segment
+`<owner>/<project>/<repo>` URLs and a background worker overwriting every
+repository's `policy.toml` from the default repository.
 
 Origin favours one large repository with hidden folders over satellite
 repositories, so most projects should hold one to three repositories.

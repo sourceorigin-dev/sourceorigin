@@ -13,8 +13,9 @@ service in the database crate are still **proposed**.
 
 ```text
 apps/auth          # was auth-service
-apps/sourceorigin  # was web: the platform's API and workers
-apps/web           # the frontend app
+apps/sourceorigin  # was web: the platform's control-plane API and workers
+apps/origin-host   # the hosted Origin data-plane node, built on `origin-server`
+apps/web           # the SvelteKit frontend app
 crates/database    # shared pool, migrations and fixtures; one module per service
 packages/ui        # the shared component library
 ```
@@ -77,11 +78,11 @@ page was written. This is how it is built today:
   description or a diff. Origin Auth's signals already leave out which
   account a row concerns.
 
-**Open:** how the Origin node's telemetry gets there. The node is stock
-Origin and can't use this crate. Nothing in an environment receives
-OpenTelemetry any more, since the Grafana stack is gone. It is decided with
-origin#55. Until then the node logs to its output, and the platform records
-the calls it makes to the node.
+**Decided** (10 December 2026) for the Origin node's telemetry: because
+`apps/origin-host` imports `origin-server` (which emits standard `tracing`
+spans) and initializes `sourceorigin-telemetry`, its internal spans (push,
+fetch, diff, verify, landing) and logs flow straight into ClickHouse with no
+OpenTelemetry collector. Stock `origin serve` logs structured JSON to stdout.
 
 ## piqueld applications
 
@@ -106,10 +107,12 @@ what reads it. The other two applications import it over a private link and
 only insert. They keep running when it is down.
 
 **Decided:** the split waits for milestone 1, when `sourceorigin-origin`
-actually exists to be deployed. Today one application named `sourceorigin`
-runs everything, and milestone 0 only runs the three repository renames.
-piquel said on 10 December 2026 that the database holds nothing worth keeping
-and may be dropped when the split happens, so nothing moves:
+actually exists to be deployed. The three repository rename pull requests
+merged on 10 December 2026, and the split draft pull request
+([sourceorigin#953](https://github.com/sourceorigin-dev/sourceorigin/pull/953))
+is held until then. Today one application named `sourceorigin` runs
+everything. piquel said on 10 December 2026 that the database holds nothing
+worth keeping and may be dropped when the split happens, so nothing moves:
 `sourceorigin-auth` is deployed fresh, with a new database, and the old
 application is deleted.
 

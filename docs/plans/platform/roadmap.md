@@ -220,9 +220,12 @@ until the platform has an API.
 
 To build the platform's service against:
 
-1. origin#53 the registry and origin#84 creating a repository.
-2. origin#47 the display-name lookup.
-3. origin#81 diffs.
+1. Extract `origin-server` as an Apache-2.0 library crate (after the open stack
+   merges) with async `RepoCatalog`, async `Authenticator`, and two-segment
+   `{namespace}/{repo}` routes — replacing origin#53 and origin#84 for
+   SourceOrigin hosting.
+2. origin#47 the display-name lookup (for stock `origin serve` and the CLI).
+3. origin#81 diffs (streamed directly from `apps/origin-host` to the browser).
 4. origin#24 webhooks, origin#63 deploy statements and origin#64 exporting a
    snapshot.
 
@@ -263,10 +266,10 @@ while piquel merges Origin's stack.
 - **The frontend experiment,** sourceorigin#774. It ran, and SvelteKit was
   chosen. See [the frontend](frontend.md#the-experiment).
 - **Reorganize the repository,** sourceorigin#775. See
-  [the repository](repository.md). It waited for the cleanup pull requests
-  that touched every crate, since every rename conflicts with them. They
-  have merged, and a thread of its own started the renames on 10 December
-  2026. Splitting the piqueld application waits for milestone 1, see
+  [the repository](repository.md). The three rename pull requests merged on
+  10 December 2026; splitting the piqueld application
+  ([sourceorigin#953](https://github.com/sourceorigin-dev/sourceorigin/pull/953))
+  waits for milestone 1, see
   [piqueld applications](repository.md#piqueld-applications).
 - **CI by area,** sourceorigin#776. See
   [CI by area](repository.md#ci-by-area). It waits for the platform's first

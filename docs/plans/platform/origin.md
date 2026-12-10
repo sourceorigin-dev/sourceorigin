@@ -1,7 +1,11 @@
 # What the platform needs from Origin
 
-SourceOrigin hosts stock Origin. This page lists what Origin must gain or
-change for that to work, and the reasoning behind each item.
+SourceOrigin hosts Origin by importing Origin's server library (`origin-server`,
+Apache-2.0) into its own server binary (`apps/origin-host`) and plugging in
+PostgreSQL, Origin Auth and `sourceorigin-telemetry`. Stock `origin serve` uses
+the exact same library crate with local config and generic OpenID Connect. This
+page lists what Origin must gain or change for both to work, and the reasoning
+behind each item.
 
 What this page says about Origin comes from `docs/design.md` in
 `sourceorigin-dev/origin`, and from reading the open stack of pull requests
@@ -241,72 +245,50 @@ Until then the protection is a copy of the node key kept offline.
 
 ## Finding repositories
 
-Repositories are created with `origin repo create` on the server's own
-machine. The HTTP API has no way to create one, and the platform needs to.
+**Decided** (10 December 2026): split Origin's server into an Apache-2.0
+library crate (`origin-server`) parameterized by clean Rust traits instead of
+running stock `origin serve` as a black-box binary behind an HTTP registry:
 
-**Decided.** piquel designed the registry:
+- **`RepoCatalog` (async trait):** resolves a two-segment `{namespace}/{repo}`
+  name (e.g. `sourceorigin/origin`, `piquel/dotfiles`) to an
+  `Arc<OriginService>` and repository state (`active`, `read_only`,
+  `suspended`). Fixed two-segment routes (`/api/v1/repos/{namespace}/{repo}/...`)
+  eliminate variable-segment prefix collisions.
+- **`Authenticator` (async trait):** validates bearer tokens into a `Caller`
+  with principal, capabilities and expiry.
+- **`EventSink` / mutation hook:** notifies subscribers of pushes and landings
+  without HTTP self-polling.
+- **Stock `origin serve`** stays a thin binary in `sourceorigin-dev/origin`
+  wiring `origin-server` to local disk, a static file catalog and generic OIDC.
+- **SourceOrigin's `apps/origin-host`** imports `origin-server` and plugs in
+  `sourceorigin-database` (PostgreSQL) as `RepoCatalog`, `auth-sdk` as
+  `Authenticator` and `sourceorigin-telemetry` as the `tracing` subscriber.
+  Creating, renaming and suspending repositories become instant and atomic in
+  PostgreSQL, and internal spans flow straight into ClickHouse.
 
-- The server's configuration names a registry: where the list of repositories
-  is. The value is a URL whose scheme says how to read it, such as
-  `https://sourceorigin.dev/repositories` or
-  `file:///var/origin/repositories.json`.
-- The registry says which repositories exist, and what the server needs to
-  know about each.
-
-This settles how SourceOrigin manages repositories. The platform's own API
-creates a repository: it adds it to its database, serves the registry from
-there, and tells the node to create it. What exists is recorded in one place.
-
-1. **The server asks about one repository and caches the answer** for about
-   30 seconds. Asking on every request would add a network call to each one.
-2. **Two limits on staleness.** The cache's lifetime decides how fast a
-   suspension applies. A second, longer limit decides how long the server
-   keeps serving a repository when the registry can't be reached. After it,
-   the server stops taking writes. Without it, a suspended repository would
-   stay writable for as long as the registry is down.
-3. **It looks up by the name in the URL and stores by a stable ID.** The entry
-   returns the repository's ID, which names it on disk. Renaming a repository
-   then changes the registry only.
-4. **A name is one or more segments separated by `/`,** each of letters,
-   digits, `.`, `_` and `-`, so SourceOrigin can use `<owner>/<repository>`.
-   Arbitrary text was considered and dropped: it brings look-alike characters,
-   case folding and URL encoding, which Origin Auth's handles already had to
-   solve.
-5. **No secret keys in the registry.** See [authority keys](#authority-keys).
-6. **No path for now.** The server derives where a repository is from its ID,
-   so a registry can't point a name at an arbitrary directory. When other
-   kinds of storage arrive, an entry gains a storage location in its place.
-7. **An entry carries a state.** A state such as read-only lets the platform
-   suspend a repository without touching the node.
-8. **`file://` first.** Milestone 1 has no platform service to answer over
-   HTTP, and reading a file is the same code as reading a static list. The
-   HTTP registry arrives with the platform's API.
-9. **No Valkey.** piquel suggested keeping the registry in Valkey so changes
-   apply at once. A 30-second cache is nearly that, and Valkey would be a new
-   service that stock Origin has to speak to.
-
-Tracked in origin#53.
+An earlier design was **superseded** on 10 December 2026: running stock
+`origin serve` as a separate binary polling an HTTP registry with a 30-second
+cache and two staleness limits (origin#53) plus a private HTTP create listener
+(origin#84). The crate boundary keeps Apache-2.0 self-hosting intact while
+deleting that entire layer of accidental complexity.
 
 ### Creating a repository
 
-**Decided.** Nothing is created implicitly. Someone calls SourceOrigin's
-"create" endpoint, and the platform then calls an explicit create on the
-node, with the repository's ID and its first admin. A request that names a
-repository the node hasn't created is refused, even if the registry lists it.
+**Decided.** Nothing is created implicitly. SourceOrigin's "create" flow adds
+the repository to PostgreSQL and initializes its store on `apps/origin-host`
+with its ID and first admin. A request for a repository whose store hasn't been
+initialized is refused.
 
-An earlier proposal was **dropped**: the node creating a listed repository the
-first time a request names it.
-
-The create call is on a private listener of the node. See
-[between services](#between-services). Tracked in origin#84.
+An earlier proposal was **dropped**: creating a listed repository the first
+time a request names it.
 
 ### Between services
 
-**Decided.** Not everything goes over the public internet. Calls between the
-node and SourceOrigin's own services use private listeners, linked through
-piqueld, as the telemetry collector is linked today. That covers the
-registry, creating a repository, the display-name directory and the webhooks
-Origin sends.
+**Decided.** Internal calls between `apps/origin-host`, `apps/sourceorigin`,
+SvelteKit SSR and Origin Auth use private listeners, linked through piqueld.
+With `origin-server` imported directly into `apps/origin-host`, the node reads
+its catalog from PostgreSQL and emits telemetry straight to ClickHouse without
+extra HTTP hops.
 
 ## The git mirror
 
@@ -606,9 +588,11 @@ two records, streamed file by file. Tracked in origin#81.
   repository as a whole has none. Tracked in origin#56.
 - A command that verifies a repository. This also applies to local
   repositories. Tracked in origin#57.
-- Health endpoints and telemetry. Tracked in origin#54 and origin#55. Where
-  the node's telemetry goes on SourceOrigin is open: see
-  [the analytics database](repository.md#the-analytics-database).
+- Health endpoints and telemetry. Tracked in origin#54 and origin#55. Because
+  `origin-server` uses standard `tracing` spans, SourceOrigin's
+  `apps/origin-host` initializes `sourceorigin-telemetry` and sends internal
+  spans straight into ClickHouse; stock `origin serve` logs structured JSON.
+  See [the analytics database](repository.md#the-analytics-database).
 
 ## More than one server
 

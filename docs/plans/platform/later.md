@@ -26,20 +26,17 @@ Its shape:
 - An organization is an owner that isn't a person: a name, the people who
   administer it, a roster of members and billing.
 - Each project picks its members from the roster. Removing someone from the
-  roster removes them from every project's groups, through the same copy that
-  writes a project's members into its repositories' policies.
+  roster removes them from every project's repositories through the same
+  admin-driven `policy` fan-out used for project member edits.
 - **No teams at the organization's level at first.** They would be a third
   place where membership is defined, and that is the complexity projects
   avoid.
 - **The roster lives in the platform's database.** It is tenancy, and no
   repository can hold it. That fits the rule for
   [what PostgreSQL may store](platform.md#data-lives-in-origin).
-- **Users and organizations share one namespace of names,** with the same
-  look-alike rules as handles, since both are the first part of a URL. This
-  is the one part worth settling early, because it constrains the rules for
-  names.
-- **A project can move from a person to an organization.** The registry makes
-  that a rename.
+- **Owners are not in repository URLs.** Because projects are top-level
+  (`<project>/<repo>`) and share one namespace with user handles, moving a
+  project from a person to an organization breaks zero URLs.
 
 ## Also far away
 

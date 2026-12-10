@@ -113,6 +113,20 @@ One property of the removed routes has to be rebuilt in it: a route whose
 change needs a passkey confirmation checked for it before it read the path or
 the body, so the browser was always asked to confirm first.
 
+**Decided** (10 December 2026) for passkey confirmation from
+`settings.sourceorigin.dev`:
+
+- **Keep `rp_id = "auth.sourceorigin.dev"`** and never duplicate WebAuthn
+  ceremony code (`navigator.credentials`, `passkey.js`) into SvelteKit.
+- When an API call returns `ConfirmationRequired`, `settings.sourceorigin.dev`
+  redirects to `auth.sourceorigin.dev/confirm?return_to=...`, which runs the
+  passkey check on Origin Auth's Rust/maud page and redirects back (GitHub
+  sudo-mode style). Passkey enrollment follows the same boundary.
+- Using `rp_id = "sourceorigin.dev"` for inline prompts on `settings.` was
+  considered and rejected: it widens the RP ID blast radius across all
+  subdomains and duplicates WebAuthn JS for actions taken only a few times a
+  year.
+
 Two smaller things went with the removed routes, both **decided** on
 10 December 2026:
 
