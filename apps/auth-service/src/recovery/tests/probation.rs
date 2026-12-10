@@ -1,7 +1,10 @@
 //! What a probation passkey can and cannot do, and what nobody may remove meanwhile.
 
 use super::*;
-use crate::{account::Subject, security::SessionError};
+use crate::{
+    account::Subject,
+    security::{ApiError, SessionError},
+};
 
 /// A link signs its browser in with a new session, whatever session the browser
 /// had. A probation passkey signing in again renews an unconfirmed session,
@@ -79,6 +82,24 @@ async fn a_probation_passkey_signs_in_anew_and_never_confirms() {
         StatusCode::NO_CONTENT,
         "from a confirmed browser"
     );
+}
+
+/// A probation passkey proves no handoff to the admin dashboard: the proof is
+/// refused as one of a recovery in probation, and leaves the session
+/// unconfirmed.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn a_probation_passkey_proves_no_handoff() {
+    let mut scenario = Scenario::new().await;
+    let token = scenario.recover().await;
+    let cookie = scenario.enroll(&token).await;
+    scenario.swap();
+    let refused = scenario.keys.prove_handoff(&cookie).await.err();
+    let settles_at = scenario.latest().await.settles_at.expect("in probation");
+    let probation = ApiError::from(RecoveryError::Probation { settles_at });
+    assert_eq!(refused.expect("refused").public(), probation.public());
+    let session = scenario.session(&cookie).await.expect("session");
+    assert_eq!(session.passkey_confirmed_at, None, "still not confirmed");
 }
 
 /// While a recovery can be undone, nobody removes a passkey but the recovery's

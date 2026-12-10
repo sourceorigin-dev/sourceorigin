@@ -1,7 +1,7 @@
 //! Browser binding, session confirmation and the admin proofs of a handoff.
 
 use super::*;
-use crate::security::{ApiError, SessionError};
+use crate::security::SessionError;
 use axum::response::IntoResponse;
 use sourceorigin_common::events::{PasskeyEvent, RevocationReason, SessionEvent};
 
@@ -255,12 +255,6 @@ async fn an_admin_proof_counts_for_its_handoff_only() {
     let cookie = fixture.login().await;
     let session = fixture.session(&cookie).await.expect("session");
     let owner = fixture.owner(&cookie).await;
-    let prove = async |fixture: &mut Fixture, start: &str, cookie: &str| {
-        let (started, browser) = fixture.start(start, cookie, json!({})).await;
-        let credential = fixture.assertion(&started);
-        let assertion = json!({"ceremony_id": started["ceremony_id"], "credential": credential});
-        (assertion.to_string(), format!("{cookie}; {browser}"))
-    };
     let refused_as =
         async |fixture: &Fixture, browser: &str, assertion: &str, error: PasskeyError| {
             let refused = fixture
@@ -277,16 +271,16 @@ async fn an_admin_proof_counts_for_its_handoff_only() {
         (response.headers().get(header::SET_COOKIE).is_some()).then(|| Fixture::cookie(&response))
     };
 
-    let (confirmation, browser) =
-        prove(&mut fixture, routes::passkey::CONFIRM_START, &cookie).await;
+    let (confirmation, browser) = fixture.prove(routes::passkey::CONFIRM_START, &cookie).await;
     let refused = fixture
         .app
         .verify_admin_proof(&cookies(&browser), &owner, &confirmation)
         .await;
     assert!(refused.is_err(), "a confirmation of the session");
 
-    let (assertion, browser) =
-        prove(&mut fixture, routes::passkey::ADMIN_PROOF_START, &cookie).await;
+    let (assertion, browser) = fixture
+        .prove(routes::passkey::ADMIN_PROOF_START, &cookie)
+        .await;
     refused_as(
         &fixture,
         &cookie,
@@ -294,7 +288,9 @@ async fn an_admin_proof_counts_for_its_handoff_only() {
         PasskeyError::CeremonyBrowserMissing,
     )
     .await;
-    let (elsewhere, _) = prove(&mut fixture, routes::passkey::ADMIN_PROOF_START, &cookie).await;
+    let (elsewhere, _) = fixture
+        .prove(routes::passkey::ADMIN_PROOF_START, &cookie)
+        .await;
     refused_as(
         &fixture,
         &browser,
@@ -321,18 +317,7 @@ async fn an_admin_proof_counts_for_its_handoff_only() {
     assert!(replayed.is_err(), "once only");
 
     let social = fixture.social_sign_in().await;
-    let owner = social.owner(fixture.database()).await;
-    let (assertion, browser) = prove(
-        &mut fixture,
-        routes::passkey::ADMIN_PROOF_START,
-        &social.cookie,
-    )
-    .await;
-    let proof = fixture
-        .app
-        .verify_admin_proof(&cookies(&browser), &owner, &assertion)
-        .await
-        .expect("proved");
+    let proof = fixture.prove_handoff(&social.cookie).await.expect("proved");
     assert_eq!(proof.session_id(), social.session_id);
     let renewed = renewed(&proof).expect("a new cookie");
     assert!(fixture.session(&social.cookie).await.is_none(), "replaced");
