@@ -55,7 +55,7 @@ reload it or open another.
 
 ## Background jobs
 
-Jobs run through one runner (`apps/auth-service/src/jobs/mod.rs`):
+Jobs run through one runner (`apps/auth/src/jobs/mod.rs`):
 
 - **Exclusive jobs** hold a PostgreSQL advisory lock while they run, so one
   replica at a time runs each, and the others skip that run. They include

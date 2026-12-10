@@ -109,7 +109,7 @@ Another crate's tests get them through the `test-util` feature. A test in
 `crates/database` that inserts rows with plain SQL connects through
 `Database::test_pool()` instead, and auth-service's tests use `Replicas`,
 `Browser`, and the `html`, `json` and `reply` readers in
-`apps/auth-service/src/tests.rs`. A test that needs a migrated database no other
+`apps/auth/src/tests.rs`. A test that needs a migrated database no other
 test shares gets one from `Database::isolated`.
 
 The other tests share one database, its rows and its advisory locks. Give a test

@@ -35,7 +35,7 @@ New tables or columns come first: [adding a migration](migration.md).
 ## 1. Name the operation
 
 Add a variant, with its doc comment, to `AccountOperation` in
-`apps/auth-service/src/account/mod.rs`:
+`apps/auth/src/account/mod.rs`:
 
 ```rust
 /// Remove the account's profile picture.
@@ -53,7 +53,7 @@ The next steps fill in what this breaks:
 ## 2. Write the service method
 
 Write the method in an `impl AccountService` block of the setting's module, such
-as `apps/auth-service/src/pictures/mod.rs`:
+as `apps/auth/src/pictures/mod.rs`:
 
 - **A read** takes `&Viewer` and calls `viewer.authorize(&self.database)` first.
   For an administrator, that checks their rights and records a view of the
@@ -87,7 +87,7 @@ administrator acts, for `subject.revocation()`.
 
 Its refusals are the module's error, such as `PictureError`, with its own `From`
 into `ApiError`, which sets each refusal's status and message. A new module's
-error joins `AccountError` (`apps/auth-service/src/account/error.rs`) as a
+error joins `AccountError` (`apps/auth/src/account/error.rs`) as a
 `#[from]` variant, with its arm in `From<AccountError> for ApiError`.
 
 ## 3. Give a script its route, if one needs it
@@ -97,13 +97,13 @@ one only when a script on one of auth's pages must call it, as `passkey.js` runs
 the passkey ceremonies at `/account/passkeys/confirm/*` and
 `/account/passkeys/enroll/*`:
 
-1. Name its path under `/account/` in `apps/auth-service/src/routes.rs`. The
+1. Name its path under `/account/` in `apps/auth/src/routes.rs`. The
    security layer gives every route under `ACCOUNT_PREFIX` the account's rate
    budget, and accepts it only from auth's origin with the CSRF header.
 2. Route it in its feature's application, such as `PasskeyApplication::routes`,
    with a handler that extracts the `Owner` and calls the service method.
 3. Call it from the script with the `x-sourceorigin-csrf: 1` header, as
-   `Passkeys.#post` in `apps/auth-service/assets/passkey.js` does.
+   `Passkeys.#post` in `apps/auth/assets/passkey.js` does.
 
 A route whose change needs a recent passkey confirmation extracts `Confirmed`
 first, before its path and its body. `PasskeyApplication::start_enrollment`
@@ -135,7 +135,7 @@ the query opening the dialog.
 
 ## 5. Add the CLI command
 
-In `apps/auth-service/src/cli/account.rs`, add a command to the setting's
+In `apps/auth/src/cli/account.rs`, add a command to the setting's
 subcommand enum, such as `Picture`, or a new `Setting` variant for a new setting:
 
 ```rust
@@ -162,7 +162,7 @@ The dashboard shows an account on one page, `user_page` in
 `crates/ui/src/admin/users.rs`, which renders the owner's own `sourceorigin-ui`
 sections with `Audience::Administrator`, or `Audience::Reader` for an
 administrator's account. Each section has an address under the account's, in
-`apps/auth-service/src/web/admin/settings.rs`: its `GET` shows the account's page
+`apps/auth/src/web/admin/settings.rs`: its `GET` shows the account's page
 with the row its query opens, and its `POST` makes the owner's change with a
 reason:
 
@@ -187,7 +187,7 @@ mounted with `.route(settings::…)` in `AdminApplication::routes`
 ## 7. Add it to the data export
 
 The owner downloads everything auth stores about their account, as
-`AccountExport` (`apps/auth-service/src/deletion/export/mod.rs`). If the setting
+`AccountExport` (`apps/auth/src/deletion/export/mod.rs`). If the setting
 stores something new:
 
 1. Add a field to `Records`, the export's sections, with a doc comment saying
@@ -211,16 +211,16 @@ apart by its actor: see [adding a notification](notification.md).
 ## Test it
 
 1. Test the method in the setting's module, such as
-   `apps/auth-service/src/pictures/tests.rs`, as the owner and as an operator.
+   `apps/auth/src/pictures/tests.rs`, as the owner and as an operator.
 2. Say whether the operation reads, in `AccountOperation::read`
-   (`apps/auth-service/src/account/tests.rs`).
+   (`apps/auth/src/account/tests.rs`).
    `every_settings_read_checks_its_administrator` runs every read as an
    administrator who may no longer read.
 3. Give it a command line in `AccountOperation::invocation`
-   (`apps/auth-service/src/cli/tests.rs`), which
+   (`apps/auth/src/cli/tests.rs`), which
    `every_operation_has_its_command` parses.
 4. Test the settings page and the dashboard page, in
-   `apps/auth-service/src/web/settings/tests.rs` and `web/admin/tests/accounts.rs`.
+   `apps/auth/src/web/settings/tests.rs` and `web/admin/tests/accounts.rs`.
 5. If the export grew, add the new field to
    `serializes_every_section_in_its_documented_shape`
    (`deletion/export/tests.rs`), which builds an export and checks each

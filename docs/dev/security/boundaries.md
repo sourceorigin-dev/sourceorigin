@@ -51,13 +51,13 @@ routes, so only the tailnet reaches them
 ([deploying](../operations/deploying.md)).
 
 **What is checked**, by `HttpSecurity` in
-`apps/auth-service/src/security/http.rs`, before any route runs:
+`apps/auth/src/security/http.rs`, before any route runs:
 
 - **The client's address.** Only a peer in `AUTH_TRUSTED_PROXIES`, or piqueld's
   `PIQUELD_INGRESS_PROXIES`, may name the client in `X-Forwarded-For`, and a
   missing or repeated header from one fails closed (`client_ip`).
 - **The request budget.** Each route belongs to a rate category
-  (`apps/auth-service/src/security/endpoint.rs`), counted per client IP in
+  (`apps/auth/src/security/endpoint.rs`), counted per client IP in
   PostgreSQL. Only health probes and discovery are uncounted.
 - **The browser's origin.** A JSON mutation needs an allowed `Origin` and the
   `x-sourceorigin-csrf` header. A form posted to a page must come from auth's own pages
@@ -65,13 +65,13 @@ routes, so only the tailnet reaches them
   credentials: client authentication, PKCE, codes and tokens.
 - **Size and time.** Bodies are limited to 64 KiB, except a profile picture's
   upload, and each request to 30 seconds (`MAX_REQUEST_BODY_BYTES` in
-  `apps/auth-service/src/lib.rs`, `REQUEST_TIMEOUT`).
+  `apps/auth/src/lib.rs`, `REQUEST_TIMEOUT`).
 - **Caching.** Auth sets every `Cache-Control` itself, and anything not marked
   cacheable is `no-store` ([caching](../operations/deploying.md#caching)).
 
 Behind those checks, the session cookie (`__Host-sourceorigin_session`) identifies the
 account. Auth stores only its SHA-256 digest
-(`apps/auth-service/src/security/session.rs`). Sensitive changes also need a
+(`apps/auth/src/security/session.rs`). Sensitive changes also need a
 passkey confirmation from the last five minutes
 ([properties](properties.md)).
 
@@ -90,7 +90,7 @@ handoff from their auth session, which a passkey proves each time, and which
 confirms a session that signed in without one, and every change
 needs the dashboard's own passkey confirmation from the last five minutes. Only
 `DashboardSignIn` builds an `AdminSession`
-(`apps/auth-service/src/admin/operator.rs`), so no other code acts as an
+(`apps/auth/src/admin/operator.rs`), so no other code acts as an
 administrator.
 
 The tailnet also reaches ClickHouse's HTTP interface, its `/play` and
@@ -134,7 +134,7 @@ as sensitive as the accounts themselves.
 
 piqueld mounts each secret into the auth containers as a file
 (`infra/piqueld.toml`), and auth reads it through an `env://` or `file://`
-reference at startup (`apps/auth-service/src/config`). No secret goes to a
+reference at startup (`apps/auth/src/config`). No secret goes to a
 frontend or into the image.
 
 | Secret | Where it comes from | What it protects | Who can read it |
@@ -165,7 +165,7 @@ connects as the runtime role and runs the same `AdminService` and
 needs no passkey: whoever can run it is trusted. It records its changes as
 `Actor::Cli`, with its operator's name, from `--operator`, else `AUTH_OPERATOR`,
 else `$USER`, and the host name (`Operator::terminal` in
-`apps/auth-service/src/admin/operator.rs`). The `keys` commands that change
+`apps/auth/src/admin/operator.rs`). The `keys` commands that change
 signing keys also need the key-encryption key, and `user recover`,
 `invite create` and `keys digest-usage` the token digest key.
 
@@ -181,7 +181,7 @@ authorizations and their polls, code exchanges, refreshes, client credentials
 requests, UserInfo calls and logout. Out go ID and access tokens, signed with
 RS256, and back-channel logout tokens.
 
-**What is checked** (`apps/auth-service/src/oidc`):
+**What is checked** (`apps/auth/src/oidc`):
 
 - Redirect URIs must match a registered one exactly, and a public client must
   use S256 PKCE (`oidc/authorize/parameters.rs`). A confidential client
@@ -206,7 +206,7 @@ protect; ending the session doesn't recall it.
 
 **What crosses:** the browser's redirect to the provider and back, then auth's
 own calls to exchange the code and read the identity
-(`apps/auth-service/src/federation`).
+(`apps/auth/src/federation`).
 
 **What is checked:** the flow is bound to the browser that started it by a
 cookie, and the code exchange uses PKCE. Google's ID token is checked for its
@@ -231,7 +231,7 @@ profile picture a social signup imports, and email
 **What is checked:**
 
 - **HTTP.** Destinations come from client registrations, which any account can
-  supply. `OutboundClient` (`apps/auth-service/src/deliveries/outbound.rs`)
+  supply. `OutboundClient` (`apps/auth/src/deliveries/outbound.rs`)
   sends only over HTTPS, to hosts that resolve only to public addresses,
   connects to the addresses it checked, uses no proxy, follows no redirect, and
   reads no answer's body except a profile picture's, up to its size limit

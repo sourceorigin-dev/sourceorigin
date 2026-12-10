@@ -1,5 +1,5 @@
 ---
-source: apps/auth-service/src/deliveries/email/tests.rs
+source: apps/auth/src/deliveries/email/tests.rs
 expression: read
 ---
 Subject: A recovery added a passkey to your account

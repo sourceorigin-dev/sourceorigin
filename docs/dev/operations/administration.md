@@ -6,8 +6,8 @@ rules, message an account, send announcements, respond to alerts, and repair
 auth's own state.
 
 Two surfaces run the same code (`AdminService` in
-`apps/auth-service/src/admin`, and `AccountService` in
-`apps/auth-service/src/account` for an account's settings):
+`apps/auth/src/admin`, and `AccountService` in
+`apps/auth/src/account` for an account's settings):
 
 - **The admin dashboard**, for administrators, at `admin.sourceorigin.dev`, from the
   tailnet only.

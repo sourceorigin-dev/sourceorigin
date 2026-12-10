@@ -33,7 +33,7 @@ checks its operator itself and both surfaces run the same rules.
 ## 1. Name the operation
 
 Add a variant, with its doc comment, to `AdminOperation` in
-`apps/auth-service/src/admin/operation.rs`:
+`apps/auth/src/admin/operation.rs`:
 
 ```rust
 /// Reserve a handle, so nobody takes it until an administrator gives it.
@@ -50,7 +50,7 @@ The next steps fill in what this breaks:
 ## 2. Write the service method
 
 Add the method to `AdminService`, in the module of its area under
-`apps/auth-service/src/admin/service/`, such as `accounts.rs`. It takes the
+`apps/auth/src/admin/service/`, such as `accounts.rs`. It takes the
 `Operator` first, and checks it itself:
 
 - **A read** calls `operator.authorize_read(&self.database)` before it reads
@@ -90,7 +90,7 @@ before `finish`, such as through another service. A read records with
 such as an announcement's text, records `Reason::see_message()` instead of
 asking for one.
 
-A refusal is an `AdminError` variant in `apps/auth-service/src/admin/error.rs`:
+A refusal is an `AdminError` variant in `apps/auth/src/admin/error.rs`:
 its message says what to fix, its `reason()` names it, and its arm in
 `From<AdminError> for ApiError` sets its status.
 
@@ -124,7 +124,7 @@ still read what a newer one writes.
 
 ## 4. Add the CLI command
 
-Add a variant to the command enum of its area in `apps/auth-service/src/cli/`,
+Add a variant to the command enum of its area in `apps/auth/src/cli/`,
 such as `HandleCommand` in `handle.rs`. Its doc comments are what `--help`
 prints, and the [command reference](../operations/cli-commands.md):
 
@@ -146,7 +146,7 @@ Then:
 1. Run it in the enum's `run`, through the `Console`'s `service` and `operator`.
    An account is named by `UserRef` and resolved with `console.user`.
 2. Name its operation in `Administration::operation`, in
-   `apps/auth-service/src/cli/mod.rs`:
+   `apps/auth/src/cli/mod.rs`:
    `HandleCommand::Reserve { .. } => Op::ReserveHandle`.
 3. If it cuts off access, as disabling an account does, flatten a `Confirm` into
    it: the command then asks on a terminal, and needs `--yes` without one.
@@ -156,7 +156,7 @@ A new group of commands is a variant of `Administration`, with its arm in
 
 ## 5. Add the dashboard page
 
-Add the page to the module of its tab in `apps/auth-service/src/web/admin/`, such
+Add the page to the module of its tab in `apps/auth/src/web/admin/`, such
 as `handles.rs`. A change's page shows its form on `GET` and makes the change on
 `POST`. In outline:
 
@@ -189,8 +189,8 @@ pub(super) async fn reserve(
   that read an empty value as `None`, don't. A form with one declares its own
   `#[serde(default)] reason` instead, as the administrator grant's
   `GrantForm` does. So do `CreateInvitation`
-  (`apps/auth-service/src/web/admin/invitations.rs`), `ApproveOrigin`
-  (`apps/auth-service/src/web/admin/origins.rs`) and `OperatorDraft`
+  (`apps/auth/src/web/admin/invitations.rs`), `ApproveOrigin`
+  (`apps/auth/src/web/admin/origins.rs`) and `OperatorDraft`
   (`crates/ui/src/admin/clients.rs`), and the alert update's `UpdateForm`
   posts its reason as `note`.
 - `App::submit` makes the change, goes back to `back` once it is made, and
@@ -223,7 +223,7 @@ people search for it by, and search links it by its route. Any other
 operation returns `None`.
 
 Map the operation to its page in `AdminApplication::page`
-(`apps/auth-service/src/web/admin/mod.rs`): `Op::ReserveHandle => &handles::reserve`.
+(`apps/auth/src/web/admin/mod.rs`): `Op::ReserveHandle => &handles::reserve`.
 The router mounts every page it maps, under the paths of
 `routes::dashboard::PREFIXES`; a page under a new top-level path adds it there.
 
@@ -246,16 +246,16 @@ inbox and by email. Support's changes usually tell them: see
 
 ## Test it
 
-1. Test the service method in `apps/auth-service/src/admin/tests/`, in the file
+1. Test the service method in `apps/auth/src/admin/tests/`, in the file
    of its area: what it changes, the event it records, and what it refuses.
 2. Say whether the operation reads, in `AdminOperation::read`
    (`admin/tests/reads.rs`). A read runs there as an administrator who may no
    longer read, and must be refused before it reads; a change returns `None`.
 3. Give the operation a command line in `AdminOperation::invocation`
-   (`apps/auth-service/src/cli/tests.rs`).
+   (`apps/auth/src/cli/tests.rs`).
    `every_operation_has_its_command` parses it and checks that it names the
    operation.
-4. Test the dashboard page in `apps/auth-service/src/web/admin/tests/`, and in
+4. Test the dashboard page in `apps/auth/src/web/admin/tests/`, and in
    a browser in `tests/browser/admin.spec.ts`, if it does more than the pages
    tested already.
 

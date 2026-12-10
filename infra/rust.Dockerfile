@@ -34,7 +34,7 @@ COPY Cargo.toml Cargo.lock ./
 # Checked SQL compiles from crates/database/.sqlx; no database is reachable here.
 COPY .cargo .cargo
 # With the shared stylesheet in crates/ui/assets, the passkey script in
-# apps/auth-service/assets and the policies in apps/web/assets, which the
+# apps/auth/assets and the policies in apps/web/assets, which the
 # executables embed.
 COPY crates crates
 COPY apps apps

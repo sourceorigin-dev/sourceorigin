@@ -2,7 +2,7 @@
 
 This page explains how auth stores an account's email addresses, verifies them,
 keeps verified ownership unique, and sends mail. Read it before changing
-anything under `apps/auth-service/src/emails` or the `email` delivery channel.
+anything under `apps/auth/src/emails` or the `email` delivery channel.
 
 ## Data model
 

@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
 members = [
-    "apps/auth-service",
+    "apps/auth",
     "apps/web",
     "crates/auth-sdk",
     "crates/common",

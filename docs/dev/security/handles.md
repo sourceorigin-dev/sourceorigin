@@ -6,15 +6,15 @@ parties receive it as `preferred_username`, and published profiles will live at
 Auth doesn't hide which handles have an account:
 
 - Handle sign-in refuses a handle without an active account at once: "No active
-  account has this handle." (`start_login` in `apps/auth-service/src/passkey/login.rs`).
+  account has this handle." (`start_login` in `apps/auth/src/passkey/login.rs`).
 - Signup and renames say why a handle can't be taken, naming the look-alike
-  that blocks it (`Handles::claimable` in `apps/auth-service/src/handles/mod.rs`).
+  that blocks it (`Handles::claimable` in `apps/auth/src/handles/mod.rs`).
 
 This was decided in [#255](https://github.com/sourceorigin-dev/sourceorigin/issues/255).
 
 Auth also names an account from its ID. `GET /accounts` answers the current
 handle of each active account among the IDs it is given
-(`apps/auth-service/src/directory`), to anyone, so that services can keep IDs
+(`apps/auth/src/directory`), to anyone, so that services can keep IDs
 in their records and show names
 ([#773](https://github.com/sourceorigin-dev/sourceorigin/issues/773)).
 [From an ID to a handle](#from-an-id-to-a-handle) says what that gives away.
@@ -58,7 +58,7 @@ confirmation in a signed-in session, and the undo of a recovery from the owner's
 link.
 The authenticator names the account in its answer, and auth refuses a passkey
 of any account other than the one the handle named (`verify` in
-`apps/auth-service/src/passkey/login.rs`). It says so only once the passkey
+`apps/auth/src/passkey/login.rs`). It says so only once the passkey
 signed: the account an assertion names is the client's claim, so a forged one
 fails as any bad signature does, and sign-in confirms no guess of the handle an
 account's ID has now. The lookup answers that question outright, for an active
@@ -129,7 +129,7 @@ Knowing that a handle has an account gives an attacker little:
 - **Nothing to guess.** Sign-in needs a passkey. A handle doesn't help forge
   one, and passkeys resist phishing.
 - **No lockout.** Rate limits count requests per client IP, never per account
-  (`apps/auth-service/src/security/http.rs`), so naming an account can't lock its
+  (`apps/auth/src/security/http.rs`), so naming an account can't lock its
   owner out.
 - **Not evidence.** Support's evidence policy never counts knowing a handle
   ([account recovery](account-recovery.md#supports-evidence-policy)).

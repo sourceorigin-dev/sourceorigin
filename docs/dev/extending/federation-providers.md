@@ -21,7 +21,7 @@ The examples add a hypothetical GitLab provider. Replace `gitlab`, `GitLab` and
 ## Before you start
 
 The shared code exchange, `FederationApplication::exchange` in
-`apps/auth-service/src/federation/providers/mod.rs`, requires the provider to
+`apps/auth/src/federation/providers/mod.rs`, requires the provider to
 support:
 
 - the authorization code flow with PKCE `S256`;
@@ -77,7 +77,7 @@ previous release never writes the new value.
 
 ## 3. Declare its variables
 
-In `apps/auth-service/src/config/federation.rs`, add two variables to the
+In `apps/auth/src/config/federation.rs`, add two variables to the
 `sourceorigin_common::variables!` block, then map them in `ProviderConfig::variables`:
 
 ```rust
@@ -105,7 +105,7 @@ write them for operators. See
 
 ## 4. Write the provider module
 
-Create `apps/auth-service/src/federation/providers/gitlab.rs`. Model it on
+Create `apps/auth/src/federation/providers/gitlab.rs`. Model it on
 `google.rs` for OpenID Connect, or on `github.rs` for OAuth. It holds everything
 specific to the provider:
 
@@ -134,7 +134,7 @@ specific to the provider:
 
 ## 5. Connect it in `providers/mod.rs`
 
-In `apps/auth-service/src/federation/providers/mod.rs`:
+In `apps/auth/src/federation/providers/mod.rs`:
 
 1. Declare `mod gitlab;` and `pub(super) use gitlab::GitLabProtocol;`.
 2. Add `GitLab(#[from] gitlab::GitLabError)` to `ProviderError`, and list it in
@@ -154,7 +154,7 @@ In `apps/auth-service/src/federation/providers/mod.rs`:
 
 ## Test it
 
-Add tests to `apps/auth-service/src/federation/tests/protocols.rs`, serving the
+Add tests to `apps/auth/src/federation/tests/protocols.rs`, serving the
 provider's endpoints from a local mock, as the Google tests there do. Cover the
 evidence the provider must reject, such as a wrong audience, a wrong nonce, an
 expired token or a bad signature, not only the successful sign-in. `TestApp`
@@ -194,7 +194,7 @@ flows, which need a database. See [testing](../testing.md).
 ## Document it
 
 1. Name the provider in the help of `account <user> identities unlink`, the
-   doc comment of `Identities::Unlink` in `apps/auth-service/src/cli/account.rs`.
+   doc comment of `Identities::Unlink` in `apps/auth/src/cli/account.rs`.
    Then run `just docs reference`, which adds the two variables to the
    [configuration](../operations/configuration.md) reference and the help to
    [the command reference](../operations/cli-commands.md).

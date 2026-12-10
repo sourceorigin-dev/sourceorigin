@@ -13,11 +13,11 @@ revoking and changing them are in [signing keys](../operations/signing-keys.md).
 | Audit key | `AUTH_AUDIT_KEY_PROVIDER` | the audit chain's checkpoints | by hand |
 
 Every replica must run with the same keys. The keys are read in
-`apps/auth-service/src/config/keys.rs`; the cryptography is in `sourceorigin-crypto`.
+`apps/auth/src/config/keys.rs`; the cryptography is in `sourceorigin-crypto`.
 
 ## Signing keys
 
-Auth signs tokens with RS256 keys. `apps/auth-service/src/keys` holds two types:
+Auth signs tokens with RS256 keys. `apps/auth/src/keys` holds two types:
 
 - `KeyStore` is the keys in the database: it lists them, makes every change to
   them, and seals and opens their private keys. The `keys` commands use it

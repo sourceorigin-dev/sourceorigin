@@ -13,7 +13,7 @@ receiver must not slow a login, and a message must survive a restart.
 
 The repository owns the queue (`crates/database/src/repositories/deliveries/`).
 Auth-service owns sending: the workers, the retry policy and the HTTP client
-(`apps/auth-service/src/deliveries/`). Operators list, retry and cancel
+(`apps/auth/src/deliveries/`). Operators list, retry and cancel
 deliveries with `auth-service deliveries` or on the admin dashboard's Deliveries
 page.
 
@@ -151,7 +151,7 @@ blocks: paragraphs, text kept as written, an action and small print. A `Mail`
 renders the blocks twice, as the plain-text body and as the HTML body, styled
 inline, so every sentence is written once and the two bodies always agree. Each
 kind's subject and bodies are a snapshot in
-`apps/auth-service/src/deliveries/email/snapshots/`, so a change to what an
+`apps/auth/src/deliveries/email/snapshots/`, so a change to what an
 email says shows in review.
 
 ## Announcements

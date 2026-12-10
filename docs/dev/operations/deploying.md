@@ -304,7 +304,7 @@ ingress writes in `X-Forwarded-For` from the gateway ranges in
 
 Auth sets every response's `Cache-Control` itself, so the edge needs no rule.
 Handlers mark a response cacheable with `Cached`
-(`apps/auth-service/src/security`). Anything else, including every error and
+(`apps/auth/src/security`). Anything else, including every error and
 every response that sets a cookie, is `no-store`. Every value also carries
 `no-transform`, so Cloudflare never rewrites a body: its Email Address
 Obfuscation would replace addresses with a link to a script the pages'

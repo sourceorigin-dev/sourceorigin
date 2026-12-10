@@ -105,7 +105,7 @@ stylesheet and its typefaces.
 Auth serves the admin dashboard itself, on its admin listener
 (`AUTH_ADMIN_LISTENER`), for the dashboard's own origin (`AUTH_ADMIN_ORIGIN`). Only
 a private route reaches that listener, so the dashboard is reachable only on the
-tailnet. Its pages are server-rendered in `apps/auth-service/src/web/admin`,
+tailnet. Its pages are server-rendered in `apps/auth/src/web/admin`,
 render the views of `sourceorigin_common::admin` with `sourceorigin-ui`'s dashboard
 components, and call `AdminService` in-process, as the CLI does, and
 `AccountService` for an account's settings (see below): there is no admin API.
