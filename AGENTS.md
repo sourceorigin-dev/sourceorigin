@@ -70,8 +70,8 @@ can recognise a case it doesn't name.
 - **Shared containers and ports:** `just auth mailpit` starts a Docker
   container with a fixed name and ports, and `just docs serve` takes port 3000.
   Another worktree may be using them: reuse one that is running, and don't stop
-  it. `just analytics scratch` names its container after itself, and removes
-  it when done.
+  it. `just analytics scratch` removes its `sourceorigin-analytics-<pid>-<n>`
+  container when done, and the others whose `<pid>` has ended.
 
 ## Surfaces
 

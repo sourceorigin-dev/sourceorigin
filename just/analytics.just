@@ -24,6 +24,7 @@ scratch *ARGS:
     image=$(sed -n 's/^image = "\(clickhouse\/clickhouse-server:[^"]*\)"$/\1/p' infra/piqueld.toml)
     # A run killed outright (SIGKILL) skips the trap below and leaves its
     # container: remove those whose run, the PID in their name, has ended.
+    # Every run on this Docker daemon must share this PID namespace.
     docker ps --all --filter name='^sourceorigin-analytics-[0-9]+-' --format '{{{{.Names}}' | while read -r old; do
         pid=${old#sourceorigin-analytics-}
         ps -p "${pid%%-*}" >/dev/null || docker rm --force "$old" >/dev/null 2>&1 || true
