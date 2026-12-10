@@ -93,7 +93,7 @@ What Origin's own authorization looks like is still open. See
 - Continuous backup is not piqueld's job. See
   [continuous backup](origin.md#continuous-backup).
 
-**Proposed,** not answered yet, for
+**Decided** for
 [the analytics database](repository.md#the-analytics-database):
 
 - Its volume is backed up each night with the application's other volumes.

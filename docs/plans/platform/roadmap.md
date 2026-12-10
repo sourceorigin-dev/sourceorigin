@@ -266,7 +266,7 @@ while piquel merges Origin's stack.
   [the repository](repository.md). It waited for the cleanup pull requests
   that touched every crate, since every rename conflicts with them. They
   have merged, and a thread of its own started the renames on 10 December
-  2026. Splitting the piqueld application is planned apart, see
+  2026. Splitting the piqueld application follows them, see
   [piqueld applications](repository.md#piqueld-applications).
 - **CI by area,** sourceorigin#776. See
   [CI by area](repository.md#ci-by-area). It waits for the platform's first

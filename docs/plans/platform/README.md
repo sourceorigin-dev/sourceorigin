@@ -92,7 +92,7 @@ Every item carries one of these:
 | T3 Code | Origin appears in piquel's T3 Code fork only as a pull request provider. It plays no part in choosing the frontend | Deferred | [platform](platform.md#t3-code) |
 | Repository layout | Origin stays its own repository. `apps/auth-service` becomes `apps/auth`, `apps/web` becomes `apps/sourceorigin`, the database crate is renamed, each service gets its own database | Decided | [repository](repository.md) |
 | piqueld applications | Three: `sourceorigin-auth`, `sourceorigin-origin` and `sourceorigin`. Telemetry and analytics are in each environment's ClickHouse | Decided |
-| The analytics database | ClickHouse is never the source of truth, every service records into it the same way, and its backup is not drilled | Proposed | [repository](repository.md#piqueld-applications) |
+| The analytics database | ClickHouse is never the source of truth, every service records into it the same way, and it runs in `sourceorigin-auth`, and its backup is not drilled | Decided | [repository](repository.md#piqueld-applications) |
 | Issues | Issues live in Linear. No project management system is built | Decided | [platform](platform.md#dropped) |
 | Issues as changes, `production` as a target, reviewed marks as statements | Not built | Dropped | [platform](platform.md#dropped) |
 
@@ -118,10 +118,8 @@ offered and declined for now.
 - How authority keys are rotated and recovered. It is needed, and deferred.
   See [authority keys](origin.md#authority-keys).
 - How private changes work. See [private changes](origin.md#private-changes).
-- Where ClickHouse runs once the applications are split, how the Origin
-  node's telemetry reaches it, and when the split happens. See
-  [the analytics database](repository.md#the-analytics-database) and
-  [piqueld applications](repository.md#piqueld-applications).
+- How the Origin node's telemetry reaches ClickHouse. See
+  [the analytics database](repository.md#the-analytics-database).
 - Whether v0.2 is exactly milestones 0 and 1. It was proposed and not answered.
   See [the roadmap](roadmap.md#milestones).
 - How deeply T3 Code depends on git, which decides how much the fork must

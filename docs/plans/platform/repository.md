@@ -8,8 +8,8 @@ See [the plan's overview](README.md) for what each status means.
 ## Layout
 
 **Decided** for the renames: piquel asked on 10 December 2026 for the
-reorganization, sourceorigin#775, to start. `packages/ui` and the shape of
-the database crate are still **proposed**.
+reorganization, sourceorigin#775, to start. `packages/ui` and one module per
+service in the database crate are still **proposed**.
 
 ```text
 apps/auth          # was auth-service
@@ -31,8 +31,7 @@ packages/ui        # the shared component library
   `apps/auth`, and the executable and the operator CLI stay `auth-service`,
   the name the documentation and the deployments use. piquel confirmed it.
 - **The database crate is named `sourceorigin-database`,** after its folder.
-  This was chosen when the thread was started, and piquel has not confirmed
-  it.
+  piquel confirmed it.
 
 ## Databases
 
@@ -66,7 +65,7 @@ page was written. This is how it is built today:
 - **A service runs without it.** Recording a row never waits and never
   fails. A deployment does need it, since `migrate` fails without it.
 
-**Proposed** for the platform, not answered yet:
+**Decided** for the platform:
 
 - **It is never the source of truth.** Product data is in Origin, and the
   platform's own state is in PostgreSQL. No service reads ClickHouse to
@@ -101,15 +100,19 @@ The notes, and this plan at first, also had `sourceorigin-observability`. It
 went away: traces, logs and analytics are in a ClickHouse in each
 environment, and the Grafana stack is removed. That merged in December 2026.
 
-**Proposed,** not answered yet: ClickHouse runs in `sourceorigin-auth`. Its
+**Decided:** ClickHouse runs in `sourceorigin-auth`. Its
 tables are created by Origin Auth's `migrate` job, and the admin dashboard is
 what reads it. The other two applications import it over a private link and
 only insert. They keep running when it is down.
 
-**Open:** when the split happens. Today one application named `sourceorigin`
-runs everything. Splitting it moves the production database's volume to
-another application, which is an operation on live data and not a rename. It
-is planned apart from the renames.
+**Decided:** the split is part of the reorganization, after the renames.
+Today one application named `sourceorigin` runs everything. This plan first
+kept the split apart, because it would move the production database's volume
+to another application. piquel said on 10 December 2026 that the database
+holds nothing worth keeping and may be dropped. So nothing moves:
+`sourceorigin-auth` is deployed fresh, with a new database, and the old
+application is deleted. The thread prepares the manifests and the steps, and
+piquel runs them.
 
 ## CI by area
 
