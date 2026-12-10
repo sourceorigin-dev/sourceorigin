@@ -21,7 +21,7 @@ TCP listener (HTTP/1.1, peer address attached, 10 s header and write timeouts)
 
 ## Listeners and routers
 
-`Command::serve` (`apps/auth-service/src/cli/serve/mod.rs`) binds the public
+`Command::serve` (`apps/auth/src/cli/serve/mod.rs`) binds the public
 listener and, when the dashboard is configured, the admin listener.
 `Command::listen` serves each router over HTTP/1.1 with hyper, and attaches the
 TCP peer's address to every request (`ConnectInfo<SocketAddr>`). A client must

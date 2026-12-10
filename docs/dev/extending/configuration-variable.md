@@ -20,11 +20,11 @@ code that reads them:
 
 | Section | File |
 | --- | --- |
-| auth-service itself: origins, listeners, rate limits | `apps/auth-service/src/config/mod.rs` |
-| The database connections | `apps/auth-service/src/config/database.rs` |
-| Keys | `apps/auth-service/src/config/keys.rs` |
-| Sign-in providers | `apps/auth-service/src/config/federation.rs` |
-| Email | `apps/auth-service/src/config/email.rs` |
+| auth-service itself: origins, listeners, rate limits | `apps/auth/src/config/mod.rs` |
+| The database connections | `apps/auth/src/config/database.rs` |
+| Keys | `apps/auth/src/config/keys.rs` |
+| Sign-in providers | `apps/auth/src/config/federation.rs` |
+| Email | `apps/auth/src/config/email.rs` |
 | sourceorigin-web | `apps/web/src/main.rs` |
 | Analytics: recording, auth's reading, and its migrations | `crates/telemetry/src/analytics/store.rs` |
 
@@ -93,7 +93,7 @@ ending.
 
 The reason a value is rejected says what the operator must change and never
 repeats the value. auth-service's sections return its `ConfigError`
-(`apps/auth-service/src/config/error.rs`), and reject a value with
+(`apps/auth/src/config/error.rs`), and reject a value with
 `VariableExt`'s methods: `variable.refuse(reason)`, or `variable.because(reason,
 source)` to keep the failure as its source, a `ConfigCause`. A failure of a
 new type joins `ConfigCause` as a variant with `#[from]`:
@@ -115,7 +115,7 @@ A variable joins the list of its section's block. A new section of
 auth-service is a `<Feature>Config`, such as `PasskeyConfig` or `AuditConfig`,
 with its own `from_environment`, which returns `ConfigError`, and a field of
 `AuthConfig`, which combines one section per feature. Its block declares its own `VARIABLES` list and joins the sections
-of `configuration_reference_is_current`, in `apps/auth-service/src/config/tests.rs`,
+of `configuration_reference_is_current`, in `apps/auth/src/config/tests.rs`,
 in the order the reference lists them. sourceorigin-web has one section, in
 `apps/web/src/main.rs`.
 

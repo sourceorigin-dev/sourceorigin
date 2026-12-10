@@ -39,7 +39,7 @@ own. It builds on the [security boundaries](boundaries.md); the
 | Threat | Mitigation |
 | --- | --- |
 | Guessing or phishing a credential | There are no passwords. Passkeys require user verification and are bound to auth's RP ID, so a phishing site cannot use them ([properties](properties.md)). |
-| Cross-site requests | Cookies are host-only, Secure and HttpOnly. JSON mutations need an allowed origin and the CSRF header, and page forms must come from auth's own pages (`check_browser` in `apps/auth-service/src/security/http.rs`). |
+| Cross-site requests | Cookies are host-only, Secure and HttpOnly. JSON mutations need an allowed origin and the CSRF header, and page forms must come from auth's own pages (`check_browser` in `apps/auth/src/security/http.rs`). |
 | Taking over a flow started elsewhere | WebAuthn ceremonies, provider redirects and pending social signups are bound to the browser that started them by a cookie ([properties](properties.md)). |
 | Brute force and floods from one source | Per-IP budgets per category, in PostgreSQL; never per account, so naming an account cannot lock its owner out ([handles](handles.md#threat-model)). |
 | Learning who has an account | Accepted: handles are public, and handle sign-in says whether one has an active account ([handles](handles.md)). |

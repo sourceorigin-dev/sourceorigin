@@ -156,7 +156,7 @@ struct Source {
 )]
 impl Source {
     /// Auth's pages, which only name the cookies of [`Self::PAGE_COOKIES`].
-    const PAGES: &str = "apps/auth-service/src/web";
+    const PAGES: &str = "apps/auth/src/web";
     /// The `BrowserCookie` variants a page writes itself.
     const PAGE_COOKIES: [&str; 2] = ["Notice", "DashboardReveal"];
 

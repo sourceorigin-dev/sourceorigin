@@ -107,7 +107,7 @@ its `label` and `description`, which settings and the dashboard show:
   when it is sent, as the `announcements_emailed` SQL function does for the
   `announcement` channel: the `email` channel checks no preference;
 - a decision about its unsubscribe link, which `AccountService::unsubscribe`
-  (`apps/auth-service/src/notifications/preferences.rs`) only handles for
+  (`apps/auth/src/notifications/preferences.rs`) only handles for
   announcements.
 
 See [email preferences](../architecture/notifications.md#email-preferences).
@@ -141,7 +141,7 @@ so name the kind there too: add it to `NotificationKind` in
    the list of `a_notification_s_kind_is_the_one_it_is_stored_under`.
 2. If the email goes to `Affected` or `Verified` addresses, add the kind to
    `notifications_are_emailed_to_the_addresses_their_kind_names`, in
-   `apps/auth-service/src/deliveries/email/tests.rs`, which checks that each
+   `apps/auth/src/deliveries/email/tests.rs`, which checks that each
    address receives it once.
 
 ```console
@@ -167,7 +167,7 @@ surface needs a change.
   both read: a recovery's undo page or the dashboard's Alerts tab. A new kind of
   action needs a `NotificationAction` variant, and each surface must say where
   it links: the notification page
-  (`apps/auth-service/src/web/settings/notifications.rs`) and the email
+  (`apps/auth/src/web/settings/notifications.rs`) and the email
   (`EmailSender::content`).
 - **During a deploy or a rollback.** A release that doesn't know the kind can't
   decode its emails, and leaves them pending for one that does, until the email

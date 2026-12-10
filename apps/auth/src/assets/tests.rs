@@ -70,7 +70,7 @@ impl Pages {
         let mut views = String::new();
         for dir in [
             "crates/ui/src",
-            "apps/auth-service/src",
+            "apps/auth/src",
             "apps/web/src",
             "apps/web/assets",
         ] {

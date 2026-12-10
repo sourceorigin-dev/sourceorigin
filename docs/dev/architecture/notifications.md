@@ -230,7 +230,7 @@ credential.
 Reading and marking are split by who may do them:
 
 - **Reads** are shared settings operations on `AccountService`
-  (`apps/auth-service/src/notifications`), which take a `Viewer`: the owner, an
+  (`apps/auth/src/notifications`), which take a `Viewer`: the owner, an
   administrator on the dashboard, or an operator with
   `auth-service account <user> notifications list|show`. Reading never marks
   anything, so an administrator's look does not change what the owner sees.

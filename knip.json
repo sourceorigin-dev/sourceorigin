@@ -3,14 +3,14 @@
   "workspaces": {
     ".": {
       "entry": [
-        "apps/auth-service/assets/passkey.js",
-        "apps/auth-service/assets/picture.js",
-        "apps/auth-service/assets/dashboard.js",
-        "apps/auth-service/assets/search.js",
-        "apps/auth-service/assets/copy.js",
-        "apps/auth-service/assets/client-form.js",
-        "apps/auth-service/assets/tips.js",
-        "apps/auth-service/assets/vitals.js"
+        "apps/auth/assets/passkey.js",
+        "apps/auth/assets/picture.js",
+        "apps/auth/assets/dashboard.js",
+        "apps/auth/assets/search.js",
+        "apps/auth/assets/copy.js",
+        "apps/auth/assets/client-form.js",
+        "apps/auth/assets/tips.js",
+        "apps/auth/assets/vitals.js"
       ]
     },
     "packages/auth": {

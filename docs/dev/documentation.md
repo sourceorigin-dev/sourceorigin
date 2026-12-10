@@ -28,11 +28,11 @@ their source, then run `just docs reference`; `just test` fails while they are
 stale:
 
 - `docs/dev/operations/cli-commands.md` comes from the `auth-service` command
-  line's clap definitions in `apps/auth-service/src/cli`: their doc comments are
+  line's clap definitions in `apps/auth/src/cli`: their doc comments are
   also what `--help` prints.
 - `docs/dev/operations/variables/` comes from the doc comments of the variables
   that `sourceorigin_common::variables!` declares, in
-  `apps/auth-service/src/config`, `apps/web/src/main.rs` and, for the
+  `apps/auth/src/config`, `apps/web/src/main.rs` and, for the
   `ANALYTICS_*` variables,
   `crates/telemetry/src/analytics/store.rs`. The configuration page includes
   them with `{{#include}}`. Write those doc comments for operators: what the

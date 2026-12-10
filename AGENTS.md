@@ -7,7 +7,7 @@ everything people read.
 
 This repository contains everything under the sourceorigin.dev domain:
 
-- `apps/auth-service`: auth.sourceorigin.dev (OIDC, its sign-in pages, the account
+- `apps/auth`: auth.sourceorigin.dev (OIDC, its sign-in pages, the account
   settings and the developer console), the admin dashboard and the operator CLI.
 - `apps/web`: sourceorigin.dev's own site.
 - `crates/`: `crates/auth-sdk` (the Rust SDK), `crates/common`, `crates/crypto`,
@@ -78,9 +78,9 @@ can recognise a case it doesn't name.
 A feature reaches every surface it applies to. Before handing one back, walk
 this list and say which entries applied:
 
-- the operator CLI (`apps/auth-service/src/cli`), the most complete surface;
+- the operator CLI (`apps/auth/src/cli`), the most complete surface;
 - the user settings (`/settings`) and the developer console (`/developers`);
-- the admin dashboard (`apps/auth-service/src/web/admin`);
+- the admin dashboard (`apps/auth/src/web/admin`);
 - the Rust SDK (`crates/auth-sdk`) and the TypeScript SDK (`packages/auth`);
 - the SDK test vectors (`tests/sdk-vectors`), when both SDKs must agree;
 - for what an account holds, its history (`DomainEvent`), its data export and
@@ -96,11 +96,11 @@ needs delete, enable needs disable, grant needs revoke, and each state shows
 where people look for it.
 
 Every admin operation is an `AdminOperation`: `AdminApplication::page()`
-(`apps/auth-service/src/web/admin/mod.rs`) fails to compile until it maps it to
+(`apps/auth/src/web/admin/mod.rs`) fails to compile until it maps it to
 a dashboard page or `None`, and the CLI's `every_operation_has_its_command` test
 fails until a command names it. An operation may stay CLI-only (`None`) only
 with a documented reason in its `AdminOperation` variant's doc comment
-(`apps/auth-service/src/admin/operation.rs`), as `PurgeUser`, `ApplyClient` and
+(`apps/auth/src/admin/operation.rs`), as `PurgeUser`, `ApplyClient` and
 `PruneAuditChain` have.
 
 ## Guidelines

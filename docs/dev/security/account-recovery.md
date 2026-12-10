@@ -32,16 +32,16 @@ app consent. No list of what changed, and no timestamp comparisons.
 A feature added later inherits this by needing a confirmation (P2). Nothing
 recovery-specific has to remember it.
 
-The code is `apps/auth-service/src/recovery` (links, the probation passkey,
+The code is `apps/auth/src/recovery` (links, the probation passkey,
 undo), `AdminService::recover_account`, `recent_recoveries` and `undo_recovery`
-(`apps/auth-service/src/admin/service/recovery.rs`), the passkey routes
-(`apps/auth-service/src/passkey`), the pages `/recover` and `/recover/undo`
-(`apps/auth-service/src/web/auth/recovery`, with their views in
+(`apps/auth/src/admin/service/recovery.rs`), the passkey routes
+(`apps/auth/src/passkey`), the pages `/recover` and `/recover/undo`
+(`apps/auth/src/web/auth/recovery`, with their views in
 `crates/ui/src/recovery/mod.rs`), the account recoveries section of
 `crates/database/migrations/0001_initial.sql`, the CLI's
 `user recover` and `user undo-recovery`, and the dashboard's Recover and Undo
-recovery pages (`apps/auth-service/src/web/admin/users.rs`). Tests named below
-live in `apps/auth-service/src/recovery/tests/` unless another file is given;
+recovery pages (`apps/auth/src/web/admin/users.rs`). Tests named below
+live in `apps/auth/src/recovery/tests/` unless another file is given;
 `crates/database/tests/recoveries.rs` is shortened to `db:`.
 
 ## States

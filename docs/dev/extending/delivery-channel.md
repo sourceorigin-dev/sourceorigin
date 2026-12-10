@@ -9,7 +9,7 @@ works.
 
 The examples follow the back-channel logout channel:
 `crates/database/src/repositories/deliveries/backchannel.rs` and
-`apps/auth-service/src/deliveries/backchannel.rs`.
+`apps/auth/src/deliveries/backchannel.rs`.
 
 ## What you'll have at the end
 
@@ -111,7 +111,7 @@ destination.
 
 ## 4. Send it
 
-In `apps/auth-service/src/deliveries/`, add a type that implements `Sender`, with
+In `apps/auth/src/deliveries/`, add a type that implements `Sender`, with
 `type Channel` set to the new channel:
 
 - `MAX_AGE` bounds how long a delivery keeps being retried, counted from its
@@ -125,7 +125,7 @@ In `apps/auth-service/src/deliveries/`, add a type that implements `Sender`, wit
 
 ## 5. Start its workers
 
-In `Jobs::start` (`apps/auth-service/src/jobs/mod.rs`), start the channel's
+In `Jobs::start` (`apps/auth/src/jobs/mod.rs`), start the channel's
 workers and its backlog count on every replica:
 
 ```rust

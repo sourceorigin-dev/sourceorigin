@@ -2,7 +2,7 @@
 
 This page explains how auth exports an account's data and deletes the account:
 the states an account goes through, the code that moves it between them, and what
-each step guarantees. Read it before changing `apps/auth-service/src/deletion`,
+each step guarantees. Read it before changing `apps/auth/src/deletion`,
 the purge job, or anything that stores data about an account, which the export
 and the purge must then cover.
 

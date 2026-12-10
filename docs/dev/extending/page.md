@@ -34,7 +34,7 @@ instead: they are routes of the admin listener, not auth's pages.
 
 ## 1. Name its path
 
-Add the path to `routes::page` in `apps/auth-service/src/routes.rs`: under
+Add the path to `routes::page` in `apps/auth/src/routes.rs`: under
 `page::settings` for a settings tab, `page::developers` for a console page, or
 directly in `page` for a page of its own. Then add it to `page::ALL`, whose
 length grows by one:
@@ -46,7 +46,7 @@ pub(crate) const CODES: &str = "/settings/codes";
 
 The security layer classifies a request as a page by the route template it
 matched, against `page::ALL` (`Endpoint::classify` in
-`apps/auth-service/src/security/endpoint.rs`). A path missing from it is
+`apps/auth/src/security/endpoint.rs`). A path missing from it is
 `Endpoint::Other`: it spends the sign-in budget instead of the page budget, and
 gets a JSON route's browser rules instead of a page's.
 
@@ -148,8 +148,8 @@ fails for a section heading that is no `Part`.
 
 ## 4. Write its handler
 
-**An account page** implements `AccountPage` (`apps/auth-service/src/web/account.rs`)
-in its own module, such as `apps/auth-service/src/web/settings/codes.rs`. Model
+**An account page** implements `AccountPage` (`apps/auth/src/web/account.rs`)
+in its own module, such as `apps/auth/src/web/settings/codes.rs`. Model
 it on `ConnectedApps` in `web/settings/connected.rs`:
 
 - `SECTION`, `PATH` and `TITLE`, and the `Change` and `Row` types of step 2;
@@ -163,11 +163,11 @@ it on `ConnectedApps` in `web/settings/connected.rs`:
 
 Then export it from `web/settings/mod.rs` (or `web/developers/mod.rs`), add
 `Self::entry::<settings::Codes>()` to `WebApplication::pages` in
-`apps/auth-service/src/web/mod.rs`, whose length grows by one, and for a new
+`apps/auth/src/web/mod.rs`, whose length grows by one, and for a new
 tab, its entry in `TABS`.
 
 **A page of its own** has two handlers in an `impl WebApplication` block, under
-`apps/auth-service/src/web/auth/`: one for `GET`, taking `&Cx`, and one for
+`apps/auth/src/web/auth/`: one for `GET`, taking `&Cx`, and one for
 `POST`, taking `&Cx` and the `Body`, each returning `Result<Response, Failure>`.
 Add them to `WebApplication::pages` with `page!`, and its title to `Title` in
 `crates/ui/src/layout/html.rs`:
@@ -209,7 +209,7 @@ The page only asks for it first:
 
 Every response is `Cache-Control: no-store, no-transform` unless its handler
 wraps it in `Cached(CacheClass::Immutable, …)` or `Cached(CacheClass::Public { … }, …)`
-(`apps/auth-service/src/security/http.rs`). Pages are never cached: they show
+(`apps/auth/src/security/http.rs`). Pages are never cached: they show
 the account and its secrets. Only content that never changes at its URL, such as
 a profile picture, is `Immutable`, and only credential-free data the same for
 every caller is `Public`. A response that sets a cookie, or isn't a `200`, stays
@@ -229,7 +229,7 @@ JSON routes are axum routes, not pages:
    `impl XApplication` block, whose `routes(self)` mounts it. A new feature gets
    an application of its own: `new` takes what it needs, such as the
    `Database`, and returns `Self`, or `Result<Self, XConfigError>` when it can
-   fail. `AuthConfig::router` (`apps/auth-service/src/lib.rs`) merges it.
+   fail. `AuthConfig::router` (`apps/auth/src/lib.rs`) merges it.
 3. Extract who acts: `Owner`, from the session cookie, or `Session` or
    `Confirmed` when the ceremony needs only the session. `Confirmed` comes
    first, before the path and the body, so the route answers `step_up_required`
@@ -240,7 +240,7 @@ JSON routes are axum routes, not pages:
 ## Test it
 
 Test the page through the whole service, in `tests.rs` beside its module, such as
-`apps/auth-service/src/web/settings/tests.rs`. `Replicas::new()` builds two
+`apps/auth/src/web/settings/tests.rs`. `Replicas::new()` builds two
 replicas on one database, `Browser::new_account` signs a browser up, and
 `browser.visit` and `browser.post` show the page and post its change:
 

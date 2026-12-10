@@ -161,7 +161,7 @@ audit history together: consent decides whether a person is counted at all.
 ## What auth's pages report
 
 Most rows are recorded on the server. Two come from the browser: every page of
-auth's own loads the vitals script (`apps/auth-service/assets/vitals.js`) before
+auth's own loads the vitals script (`apps/auth/assets/vitals.js`) before
 its other scripts, so it can measure how fast the page loaded and catch the
 errors the other scripts throw:
 
@@ -181,7 +181,7 @@ errors the other scripts throw:
 Once, when the page is hidden or left, the script posts one JSON body to
 `/telemetry/page`, with the CSRF header and `keepalive`, so the request
 outlives the page. The body holds the page's `location.pathname`, never its
-query or fragment. `VitalsApplication` (`apps/auth-service/src/vitals`)
+query or fragment. `VitalsApplication` (`apps/auth/src/vitals`)
 records it:
 
 1. It maps the path to the page route it is an instance of
@@ -220,7 +220,7 @@ Logging reports.
 ## Tables
 
 `auth-service migrate` brings ClickHouse to the declarations of the signals in
-`ANALYTICS_TABLES` (`apps/auth-service/src/cli/mod.rs`). List a new signal
+`ANALYTICS_TABLES` (`apps/auth/src/cli/mod.rs`). List a new signal
 there. It creates the database if it doesn't exist, and, connected as the
 owner, the writer (below), then, for each table:
 
@@ -279,7 +279,7 @@ Unset, every row is discarded.
 ## Reading it back
 
 The admin dashboard's **Analytics** page reads ClickHouse through
-`AdminService::analytics` (`apps/auth-service/src/admin/analytics`), as
+`AdminService::analytics` (`apps/auth/src/admin/analytics`), as
 `sourceorigin_reader`, a user `migrate` allows only to read each table it
 knows, `spans` and `logs` included, and their sizes, with a time, memory and
 row limit on each query. ClickHouse answers the reader once a query ends, so a
@@ -288,7 +288,7 @@ the dashboard and each app's Insights, on auth's public listener, so that
 listener holds a credential that reads every span and log line: what keeps an
 app's owner to their own counts is that every query is a fixed statement with
 its values bound, never the grant. Its trace page, `AdminService::trace`
-(`apps/auth-service/src/admin/traces`), reads one trace's spans and log lines
+(`apps/auth/src/admin/traces`), reads one trace's spans and log lines
 through it, and `AdminApplication::charted` turns what either page reads into
 `Charted`: off, unavailable, or shown. `auth-service analytics` runs the same
 reads at the terminal, `report` and `trace`, and `query`, an operator's own
@@ -320,7 +320,7 @@ the line chart's `strip`, on a scale of its own, so the other's doesn't flatten
 it.
 
 Each app's **Insights** tab, in the developer console, reads the same way,
-through `OwnedClient::insights` (`apps/auth-service/src/clients/insights`).
+through `OwnedClient::insights` (`apps/auth/src/clients/insights`).
 Only `AccountService::owned_client` makes an `OwnedClient`, once it has found
 the owner's own app, and the queries take the client ID from it, as a bound
 parameter, so an owner reads only their app's rows. The owner already knows
@@ -360,7 +360,7 @@ They count steps, not people, approximately. What remains:
 - an app with few users still learns about how far its users get, as any
   analytics would.
 
-`charted` (`apps/auth-service/src/charted.rs`)
+`charted` (`apps/auth/src/charted.rs`)
 holds what both pages read: `Period`, its `period!` macro, and `StepCount`.
 The reader runs at most 16 queries at once, so pages that read can't take
 ClickHouse over.

@@ -3,7 +3,7 @@
 This page explains how auth runs OpenID Connect inside: what it stores at each
 step of an authorization, how codes become tokens, and how refresh tokens,
 revocation, userinfo and logout work. Read it before changing anything under
-`apps/auth-service/src/oidc`. For the protocol as apps see it, read the
+`apps/auth/src/oidc`. For the protocol as apps see it, read the
 [OpenID Connect reference](../../user/reference/oidc.md) instead.
 
 | Module | Holds |
@@ -92,7 +92,7 @@ Nothing references a resource by key from a grant. `ResourceRepository`
 therefore ends the grants itself, in the statement that removes what they rely
 on: revoking a client's access revokes its families for the resource, and
 deleting a resource revokes every family and deletes every consent for it, as
-purging its owner does. `ResourceRegistry` (`apps/auth-service/src/resources`)
+purging its owner does. `ResourceRegistry` (`apps/auth/src/resources`)
 is the one place that changes resources, for the console, the dashboard and the
 `resource` command, and records each change's event.
 

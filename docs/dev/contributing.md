@@ -16,7 +16,7 @@ expected, and there are no real users whose data a change must migrate.
 
 A feature reaches every surface it applies to:
 
-- the operator CLI (`apps/auth-service/src/cli`), the most complete surface;
+- the operator CLI (`apps/auth/src/cli`), the most complete surface;
 - the user settings, at `auth.sourceorigin.dev/settings`;
 - the developer console, at `auth.sourceorigin.dev/developers`;
 - the admin dashboard, at `admin.sourceorigin.dev`;
@@ -35,7 +35,7 @@ where people look for it.
 An admin operation may stay CLI-only, mapped to `None` in
 `AdminApplication::page()`, only with a documented reason in its
 `AdminOperation` variant's doc comment
-(`apps/auth-service/src/admin/operation.rs`), as `PurgeUser`, `ApplyClient` and
+(`apps/auth/src/admin/operation.rs`), as `PurgeUser`, `ApplyClient` and
 `PruneAuditChain` have.
 
 ## Generated files

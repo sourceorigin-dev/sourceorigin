@@ -5,7 +5,7 @@ cookie, how a sign-in creates or re-authenticates one, how a passkey confirms
 it, and how it ends. Read it before changing anything that signs a browser in or
 out, or checks how it signed in.
 
-The code is in `apps/auth-service/src/security/session.rs` (`Session` and its
+The code is in `apps/auth/src/security/session.rs` (`Session` and its
 extractors), `src/sessions` (listing and signing out, for the settings and the
 CLI) and `crates/database/src/repositories/sessions.rs` (`SessionRepository`).
 

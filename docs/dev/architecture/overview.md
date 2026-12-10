@@ -26,7 +26,7 @@ crosses a crate or a process.
  * a private route: reachable on the tailnet only
 ```
 
-- **`auth-service`** (`apps/auth-service`) is one executable. `serve` runs a public
+- **`auth-service`** (`apps/auth`) is one executable. `serve` runs a public
   listener (`AUTH_PUBLIC_LISTENER`) for auth.sourceorigin.dev and, when the dashboard is
   configured, an admin listener (`AUTH_ADMIN_LISTENER`) for admin.sourceorigin.dev, which
   only a private route reaches. Each listener has its own router and security
@@ -63,7 +63,7 @@ Auth renders every page itself, sign-in included, and the account settings at
 
 | Location | Responsibility |
 | --- | --- |
-| `apps/auth-service` | The auth authority: browser ceremonies, social sign-in, OIDC, the server-rendered pages, the admin dashboard and the CLI. `assets/vitals.js`, which each of auth's own pages loads first, reports how fast the page loaded and the errors its scripts hit, `assets/passkey.js` runs the WebAuthn ceremonies and the form hooks that start them, `assets/picture.js` lets the picture form choose its crop, `assets/search.js` ranks the top bar's search, `assets/copy.js` copies a value to the clipboard, `assets/client-form.js` sets a new client's scopes and grant types to its kind's defaults, `assets/tips.js` closes a tip on Escape, and `assets/dashboard.js` keeps the admin dashboard's once-only forms from posting twice |
+| `apps/auth` | The auth authority: browser ceremonies, social sign-in, OIDC, the server-rendered pages, the admin dashboard and the CLI. `assets/vitals.js`, which each of auth's own pages loads first, reports how fast the page loaded and the errors its scripts hit, `assets/passkey.js` runs the WebAuthn ceremonies and the form hooks that start them, `assets/picture.js` lets the picture form choose its crop, `assets/search.js` ranks the top bar's search, `assets/copy.js` copies a value to the clipboard, `assets/client-form.js` sets a new client's scopes and grant types to its kind's defaults, `assets/tips.js` closes a tip on Escape, and `assets/dashboard.js` keeps the admin dashboard's once-only forms from posting twice |
 | `apps/web` | `sourceorigin-web`, sourceorigin.dev's own web server, with SourceOrigin's policies in `assets/policies/` |
 | `packages/auth` | `@sourceorigin/auth`, the TypeScript SDK, published to npm: its `.` entry point (discovery, token validation, typed scopes, challenges, the JWKS cache and the login client), `./server` (server-side login over `Request` and `Response`) and `./browser` (a public client, with passkey sign-in on the app's page). It has no runtime dependencies, and `src/protocol.ts` is generated from `sourceorigin_common::protocol` |
 | `tests/sdk-vectors` | Generated cases every SDK must pass; see [SDK design](sdk.md#test-vectors) |

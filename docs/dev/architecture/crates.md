@@ -140,7 +140,7 @@ it.
 
 Dependencies point one way: ui uses `sourceorigin-common`'s types, and auth's
 services never name ui's. A service's inputs, rules, views, outcomes and errors
-are its own types or common's. The pages in `apps/auth-service/src/web` convert
+are its own types or common's. The pages in `apps/auth/src/web` convert
 between them and ui's, such as a rotation form's `Grace` into the service's
 `GracePeriod`.
 
