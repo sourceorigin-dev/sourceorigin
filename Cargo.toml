@@ -2,7 +2,7 @@
 resolver = "3"
 members = [
     "apps/auth",
-    "apps/web",
+    "apps/sourceorigin",
     "crates/auth-sdk",
     "crates/common",
     "crates/crypto",

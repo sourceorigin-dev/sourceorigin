@@ -55,7 +55,7 @@ skipped there.
 | `E2E_INVITE` | A command that prints a new signup link, for a deployment whose signup needs an invitation, as CI's does. Every signup runs it, with a `--reason` appended. | Signups go to `/register`. |
 | `E2E_MAIL_URL` | The API origin of a [Mailpit](https://mailpit.axllent.org) that receives the deployment's email. `just auth mailpit` runs one on `http://localhost:8025`. | The tests that read email are skipped. |
 | `E2E_RECOVER` | A command that runs `auth-service user recover` on the deployment. The test appends the handle, a reason and `--yes`. | The recovery test is skipped. |
-| `E2E_WEB_URL` | The origin of sourceorigin.dev's web server, `apps/web`. | The web test is skipped. |
+| `E2E_WEB_URL` | The origin of sourceorigin.dev's web server, `apps/sourceorigin`. | The web test is skipped. |
 | `E2E_SERVER_CLIENT_SECRET` | The secret of the `browser-e2e-server` client. | The server SDK test is skipped. |
 | `CHROMIUM_EXECUTABLE` | A Chromium to use instead of Playwright's. | Playwright's Chromium |
 | `E2E_ALLOW_SELF_SIGNED_TLS` | Any value, such as `1`, accepts certificates no browser trusts, such as Caddy's local CA in CI. Only for test deployments. | Certificates must be valid. |

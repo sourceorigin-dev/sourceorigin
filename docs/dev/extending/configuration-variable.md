@@ -25,7 +25,7 @@ code that reads them:
 | Keys | `apps/auth/src/config/keys.rs` |
 | Sign-in providers | `apps/auth/src/config/federation.rs` |
 | Email | `apps/auth/src/config/email.rs` |
-| sourceorigin-web | `apps/web/src/main.rs` |
+| sourceorigin-web | `apps/sourceorigin/src/main.rs` |
 | Analytics: recording, auth's reading, and its migrations | `crates/telemetry/src/analytics/store.rs` |
 
 OIDC clients and signing keys are not configuration: they live in the database.
@@ -117,7 +117,7 @@ with its own `from_environment`, which returns `ConfigError`, and a field of
 `AuthConfig`, which combines one section per feature. Its block declares its own `VARIABLES` list and joins the sections
 of `configuration_reference_is_current`, in `apps/auth/src/config/tests.rs`,
 in the order the reference lists them. sourceorigin-web has one section, in
-`apps/web/src/main.rs`.
+`apps/sourceorigin/src/main.rs`.
 
 ## 4. Regenerate the reference
 

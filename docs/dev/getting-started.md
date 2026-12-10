@@ -51,7 +51,7 @@ The executables are `target/release/auth-service` and
 its parts joined into one file) and its typefaces (`crates/ui/assets/fonts`,
 under the SIL Open Font License). Auth also embeds its pages' scripts
 (`apps/auth/assets/`), and sourceorigin-web the policies
-(`apps/web/assets/policies/`). Rebuild after changing them.
+(`apps/sourceorigin/assets/policies/`). Rebuild after changing them.
 
 ## Run your changes
 
