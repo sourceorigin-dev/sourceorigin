@@ -32,7 +32,7 @@ owner.
 
 ```sh
 branch=$(git branch --show-current)
-run() { piquelctl preview exec sourceorigin "$branch" auth -- auth-service --operator "$USER-agent" --json analytics "$@"; }
+run() { piquelctl preview exec sourceorigin-auth "$branch" auth -- auth-service --operator "$USER-agent" --json analytics "$@"; }
 run report                       # what the dashboard's Analytics page charts
 run trace 4bf92f3577b34da6a3ce929d0e0e4736   # one trace's spans and log lines
 run query "SELECT kind, count() FROM events GROUP BY kind ORDER BY count() DESC"
@@ -40,7 +40,7 @@ run query "SELECT kind, count() FROM events GROUP BY kind ORDER BY count() DESC"
 
 Add `--slot NAME` after the branch when you share a branch's preview. When the
 owner asks for staging or production, the same commands run through
-`piquelctl app exec sourceorigin auth --env staging -- auth-service …`, or
+`piquelctl app exec sourceorigin-auth auth --env staging -- auth-service …`, or
 `--env production`. That is the environment's own container, with the whole
 operator CLI: run nothing through it but `auth-service analytics`.
 

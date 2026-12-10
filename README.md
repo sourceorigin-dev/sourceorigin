@@ -30,7 +30,7 @@ app developers, and a contributor guide, for people who change SourceOrigin.
 ```console
 just install-tools   # once
 just build
-just preview         # deploy this checkout to a private preview
+just preview         # deploy this checkout's Origin Auth to a private preview
 ```
 
 See [getting started](docs/dev/getting-started.md) for the tools these need.

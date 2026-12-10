@@ -29,11 +29,10 @@ it, against the debug binary behind Caddy; see the `e2e` job in
 
    ```console
    branch=$(git branch --show-current)
-   export E2E_AUTH_URL=$(piquelctl preview url sourceorigin "$branch" --route auth)
-   export E2E_ADMIN_URL=$(piquelctl preview url sourceorigin "$branch" --route admin)
-   export E2E_WEB_URL=$(piquelctl preview url sourceorigin "$branch" --route web)
-   export E2E_GRANT_ADMIN="piquelctl preview exec sourceorigin $branch auth -- auth-service --operator e2e admin grant"
-   export E2E_RECOVER="piquelctl preview exec sourceorigin $branch auth -- auth-service --operator e2e user recover"
+   export E2E_AUTH_URL=$(piquelctl preview url sourceorigin-auth "$branch" --route auth)
+   export E2E_ADMIN_URL=$(piquelctl preview url sourceorigin-auth "$branch" --route admin)
+   export E2E_GRANT_ADMIN="piquelctl preview exec sourceorigin-auth $branch auth -- auth-service --operator e2e admin grant"
+   export E2E_RECOVER="piquelctl preview exec sourceorigin-auth $branch auth -- auth-service --operator e2e user recover"
    export E2E_SERVER_CLIENT_SECRET=<secret>   # printed when you registered browser-e2e-server
    just web test-browser
    ```
@@ -43,7 +42,9 @@ it, against the debug binary behind Caddy; see the `e2e` job in
 Playwright, such as a spec's name: `just web test-browser admin`.
 
 A preview sends real email and has no Mailpit, so the tests that read email are
-skipped there.
+skipped there. So is the web test: a preview of auth links staging's
+sourceorigin.dev, not a preview of it, and only CI runs the two servers
+together.
 
 ## Environment variables
 
@@ -87,7 +88,7 @@ unpadded base64url.
 Previews don't register them. Register them on the preview through its CLI:
 
 ```console
-cli() { piquelctl preview exec sourceorigin "$(git branch --show-current)" auth -- auth-service --operator e2e "$@" --reason 'Browser tests'; }
+cli() { piquelctl preview exec sourceorigin-auth "$(git branch --show-current)" auth -- auth-service --operator e2e "$@" --reason 'Browser tests'; }
 cli client create browser-e2e --name 'Browser E2E' \
     --redirect-uri https://browser-e2e.test/callback
 cli client create browser-e2e-sdk --name 'Browser E2E SDK' --trusted --require-par \

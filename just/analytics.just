@@ -21,7 +21,7 @@ scratch *ARGS:
     #!/usr/bin/env bash
     set -euo pipefail
     [[ "${1-}" == -- ]] && shift
-    image=$(sed -n 's/^image = "\(clickhouse\/clickhouse-server:[^"]*\)"$/\1/p' infra/piqueld.toml)
+    image=$(sed -n 's/^image = "\(clickhouse\/clickhouse-server:[^"]*\)"$/\1/p' infra/sourceorigin-auth.toml)
     # A run killed outright (SIGKILL) skips the trap below and leaves its
     # container: remove those whose run, the PID in their name, has ended.
     # Every run on this Docker daemon must share this PID namespace.

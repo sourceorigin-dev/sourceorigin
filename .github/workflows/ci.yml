@@ -188,7 +188,7 @@ jobs:
         ports: ['5432:5432']
         options: >-
           --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 15
-      # The image infra/piqueld.toml runs, with the owner `just analytics scratch` creates.
+      # The image infra/sourceorigin-auth.toml runs, with the owner `just analytics scratch` creates.
       clickhouse: &clickhouse
         image: ${{ github.event_name != 'push' && 'clickhouse/clickhouse-server:26.8.46.6' || '' }}
         env:

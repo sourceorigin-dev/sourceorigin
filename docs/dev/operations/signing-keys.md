@@ -112,7 +112,7 @@ two deployments, so that during each rolling deployment, and after a rollback,
 every release opens the keys the other seals. A third deployment then removes
 the old key.
 
-Each step is a change to `infra/piqueld.toml`, which reaches staging when it
+Each step is a change to `infra/sourceorigin-auth.toml`, which reaches staging when it
 merges and production when you [promote](deploying.md#promote-to-production).
 Take each step in every environment before the next. The names below are for
 the first change: the next one adds `key-encryption-key-3`, and so on.
@@ -161,7 +161,7 @@ the first change: the next one adds `key-encryption-key-3`, and so on.
    delete the old secret in each environment:
 
    ```sh
-   piquelctl env secret sourceorigin --env production delete key-encryption-key
+   piquelctl env secret sourceorigin-auth --env production delete key-encryption-key
    ```
 
 Don't rewrap while replicas of the deployment before step 2 still run: they

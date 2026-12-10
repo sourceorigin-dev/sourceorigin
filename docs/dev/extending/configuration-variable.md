@@ -130,8 +130,11 @@ which the configuration page includes. `just test` fails while they are stale.
 
 ## 5. Set it in each environment
 
-Set the variable in the service's `[spec.services.environment]` in
-[`infra/piqueld.toml`](https://github.com/sourceorigin-dev/sourceorigin/blob/main/infra/piqueld.toml).
+Set the variable in the service's `[spec.services.environment]`, in
+[`infra/sourceorigin-auth.toml`](https://github.com/sourceorigin-dev/sourceorigin/blob/main/infra/sourceorigin-auth.toml)
+for auth-service or
+[`infra/sourceorigin.toml`](https://github.com/sourceorigin-dev/sourceorigin/blob/main/infra/sourceorigin.toml)
+for sourceorigin-web.
 A required variable must be set in the same pull request, or the next deploy
 fails to start. The `migrate` job runs with `auth`'s environment and secrets,
 and piqueld refuses a name the job repeats. A variable only `auth-service
@@ -156,8 +159,8 @@ error, which must name the variable:
 just test -p auth-service config
 ```
 
-To try it end to end, `just preview` deploys the checkout with the manifest's
-preview values.
+To try it end to end, `just preview` deploys the checkout's auth-service with
+its manifest's preview values, and `just preview-site` its sourceorigin-web.
 
 ## Document it
 

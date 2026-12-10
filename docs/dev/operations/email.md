@@ -29,8 +29,8 @@ SourceOrigin, so auth can still email people while it is broken.
 4. Store it before the first deployment that mounts it, which fails without it:
 
    ```sh
-   piquelctl app secret sourceorigin set resend-production --stdin --environments production --no-previews
-   piquelctl app secret sourceorigin set resend-dev --stdin --environments staging --previews
+   piquelctl app secret sourceorigin-auth set resend-production --stdin --environments production --no-previews
+   piquelctl app secret sourceorigin-auth set resend-dev --stdin --environments staging --previews
    ```
 
 ## Rotate a Resend key
@@ -42,7 +42,7 @@ SourceOrigin, so auth can still email people while it is broken.
 3. Deploy the environments that mount it. For `resend-production`, deploy
    production's own release again (see
    [pick up a changed secret](deploying.md#pick-up-a-changed-secret-in-production)).
-   For `resend-dev`, run `piquelctl --wait-timeout 30m env deploy sourceorigin staging`;
+   For `resend-dev`, run `piquelctl --wait-timeout 30m env deploy sourceorigin-auth staging`;
    each preview uses the new key from its next deployment.
 4. Check that mail goes out: the newest deliveries in
    `auth-service deliveries list --channel email` are `succeeded`, and Resend's

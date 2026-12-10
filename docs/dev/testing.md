@@ -143,7 +143,7 @@ just analytics test
 
 Tests that need ClickHouse are marked `#[ignore]`, with a reason that names
 `TEST_ANALYTICS_URL`, and have `analytics` in their names. `just analytics test`
-starts a throwaway ClickHouse in Docker, the image `infra/piqueld.toml` runs, on
+starts a throwaway ClickHouse in Docker, the image `infra/sourceorigin-auth.toml` runs, on
 a free loopback port, runs them, and deletes it. It leaves out the pages' tests,
 under `web::` (the dashboard's Analytics and trace pages and each app's
 Insights), which need PostgreSQL too: `just db test` runs them. To run any
@@ -281,7 +281,7 @@ expressions included.
 | Browser tests, against a running deployment | `just web test-browser` |
 | Register the browser tests' clients with auth on `localhost` | `just web browser-client` |
 | Dependency audits: cargo-deny's advisories, licenses, `*` requirements, banned crates and sources other than crates.io, and pnpm's | `just audit` (`just rust audit` / `just web audit`) |
-| Validate the piqueld manifest with piquelctl, and ClickHouse's config with the image that runs it (needs Docker) | `just infra check` |
+| Validate the piqueld manifests with piquelctl, and ClickHouse's config with the image that runs it (needs Docker) | `just infra check` |
 | Regenerate the query cache, the SDK vectors, the TypeScript SDK's wire types and shared constants, or the generated documentation | `just db prepare` / `just sdk-vectors` / `just sdk-types` / `just docs reference` |
 | Build the book and check its links | `just docs` |
 | Package and build the SDKs as `just publish` publishes them, without uploading | `just publish --dry-run --allow-dirty` |
@@ -313,7 +313,7 @@ A pull request runs only the jobs its changes can affect, by the paths it change
 Rust jobs for Rust code and the files it reads, such as the committed audit keys
 and the generated reference pages, the web job for files Prettier, ESLint or tsc
 can see, `e2e` and `docker` for anything the service, its images, the TypeScript
-SDK or the browser suite is built from, and `infra` for the piqueld manifest and
+SDK or the browser suite is built from, and `infra` for the piqueld manifests and
 ClickHouse's config. Other Markdown changes run only `docs` and `standard`, which
 run on every pull request: a change anywhere can break a link, and the rules
 read more than the Rust sources. The `changes` job of
@@ -345,7 +345,7 @@ merge queue start from, since GitHub lets every branch read `main`'s caches:
   Dylint lints and rustdoc, and compiles the doc tests without running them.
   `rust` runs `just coverage-build` and `just db check`, `e2e` builds the binaries without
   starting the browser suite, and `infra` installs piquelctl without checking
-  the manifest. `rust` and `e2e` start no Postgres, ClickHouse or Mailpit.
+  a manifest. `rust` and `e2e` start no Postgres, ClickHouse or Mailpit.
 
 Steps marked `if: *tests` or `if: *builds` in `ci.yml` are the ones `main` skips:
 the first test what the queue tested, and the second build only when no cache

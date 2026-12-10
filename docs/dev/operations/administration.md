@@ -32,14 +32,14 @@ deployed. In production (for staging, use `--env staging` and its own hosts):
 1. Create an invitation, since signing up needs one:
 
    ```sh
-   piquelctl app exec sourceorigin auth --env production -- auth-service --operator alice invite create --reason "First administrator"
+   piquelctl app exec sourceorigin-auth auth --env production -- auth-service --operator alice invite create --reason "First administrator"
    ```
 
 2. Open the link it prints, and sign up with a passkey.
 3. Grant the new account administrator rights:
 
    ```sh
-   piquelctl app exec sourceorigin auth --env production -- auth-service --operator alice admin grant <handle> --reason "First administrator"
+   piquelctl app exec sourceorigin-auth auth --env production -- auth-service --operator alice admin grant <handle> --reason "First administrator"
    ```
 
 4. From a device on the tailnet, open `https://admin.sourceorigin.dev`, and sign in

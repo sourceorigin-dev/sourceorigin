@@ -39,7 +39,7 @@ no real users yet so breaking things doesn't matter.
 What you run here can reach beyond your worktree. Each rule says why, so you
 can recognise a case it doesn't name.
 
-- **Never deploy, promote or delete staging or production**, or change the
+- **Never deploy, promote or delete staging or production**, or change an
   application on piqueld (`piquelctl env …`, `app deploy`, `app apply`). They
   are the owner's, and only merges to `main` and the owner's promotions change
   them.
@@ -56,7 +56,7 @@ can recognise a case it doesn't name.
   accounts, create databases and users, and create and drop roles, server-wide.
   `auth-service` commands, `just auth` included, act on whatever database their
   `AUTH_DATABASE_*` variables name: run them on your preview
-  (`piquelctl preview exec sourceorigin <branch> auth -- auth-service --operator <you> …`).
+  (`piquelctl preview exec sourceorigin-auth <branch> auth -- auth-service --operator <you> …`).
 - **Analytics:** read what the environments record with `auth-service
   analytics`, through the `sourceorigin-analytics` skill: on your own preview at
   will, on staging or production only when the owner asks, and always as its

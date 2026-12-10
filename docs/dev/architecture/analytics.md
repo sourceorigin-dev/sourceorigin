@@ -6,7 +6,7 @@ in ClickHouse. It tells you how to add one, and what a signal may hold.
 Telemetry says what one request did, and is kept for days. Analytics counts
 what many did, and is kept for months: every committed event, for example, so
 a chart of sign-ins counts them exactly. Each environment has its own
-ClickHouse, `clickhouse` in `infra/piqueld.toml`, beside its PostgreSQL. See
+ClickHouse, `clickhouse` in `infra/sourceorigin-auth.toml`, beside its PostgreSQL. See
 [analytics](../operations/analytics.md) to run it and read it.
 
 ## Signals
