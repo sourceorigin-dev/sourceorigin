@@ -1,4 +1,4 @@
-/** The key cache's fetch rules: one refetch per unknown kid, spacing, freshness and outages, and fixed sets; and a header that isn't UTF-8. */
+/** The key cache's fetch rules: one refetch per unknown kid, spacing, freshness and outages, fixed sets, and a header that isn't UTF-8. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AuthError, Jws, KeyCache, KeySet } from '../src/index.ts';
@@ -137,12 +137,16 @@ test('a fixed set verifies its keys, and a kid it lacks is unknown', async () =>
 });
 
 test("a header that isn't UTF-8 is malformed, with the SDK's DecodeError as its cause", () => {
-  const header = base64.encode(new Uint8Array([0xff, 0xfe]));
+  const text = new TextEncoder();
+  const header = base64.encode(
+    Uint8Array.from([...text.encode('{"alg":"RS256","x":"'), 0xff, ...text.encode('"}')])
+  );
   assert.throws(
     () => Jws.parse(`${header}.${OLD.split('.').slice(1).join('.')}`),
     (error) =>
       error instanceof AuthError &&
       error.reason === 'malformed' &&
-      error.cause instanceof DecodeError
+      error.cause instanceof DecodeError &&
+      error.cause.message === 'the document is not UTF-8'
   );
 });
