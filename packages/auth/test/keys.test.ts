@@ -1,8 +1,9 @@
-/** The key cache's fetch rules: one refetch per unknown kid, spacing, freshness and outages, and fixed sets. */
+/** The key cache's fetch rules: one refetch per unknown kid, spacing, freshness and outages, and fixed sets; and a header that isn't UTF-8. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AuthError, Jws, KeyCache, KeySet } from '../src/index.ts';
 import * as base64 from '../src/base64.ts';
+import { DecodeError } from '../src/json.ts';
 import { JWKS_URI, KeyServer, ManualClock, outcome, vector } from './vectors.ts';
 
 const jwks = (name: string) => vector('jwks', name).input.jwks;
@@ -133,4 +134,15 @@ test('a fixed set verifies its keys, and a kid it lacks is unknown', async () =>
       error: { code: 'invalid_token', reason: 'unknown_key' }
     });
   }
+});
+
+test("a header that isn't UTF-8 is malformed, with the SDK's DecodeError as its cause", () => {
+  const header = base64.encode(new Uint8Array([0xff, 0xfe]));
+  assert.throws(
+    () => Jws.parse(`${header}.${OLD.split('.').slice(1).join('.')}`),
+    (error) =>
+      error instanceof AuthError &&
+      error.reason === 'malformed' &&
+      error.cause instanceof DecodeError
+  );
 });
