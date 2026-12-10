@@ -88,5 +88,5 @@ probe, and its telemetry's `service.name` is `sourceorigin-web`.
 
 {{#include variables/sourceorigin-web.md}}
 
-The policies are HTML in `apps/web/assets/policies/`. Keep them true to what the
+The policies are HTML in `apps/sourceorigin/assets/policies/`. Keep them true to what the
 code does: a change to what auth stores, keeps or shares changes them too.

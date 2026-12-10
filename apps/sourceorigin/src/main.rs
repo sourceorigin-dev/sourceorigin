@@ -134,7 +134,7 @@ fn configuration_reference_is_current() {
                 },
             ],
             3,
-            "the variables in `apps/web/src/main.rs`",
+            "the variables in `apps/sourceorigin/src/main.rs`",
         )
         .expect("rendered"),
     }

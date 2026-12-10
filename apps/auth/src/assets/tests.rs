@@ -71,8 +71,8 @@ impl Pages {
         for dir in [
             "crates/ui/src",
             "apps/auth/src",
-            "apps/web/src",
-            "apps/web/assets",
+            "apps/sourceorigin/src",
+            "apps/sourceorigin/assets",
         ] {
             Self::append_sources(&root.join(dir), &mut views);
         }

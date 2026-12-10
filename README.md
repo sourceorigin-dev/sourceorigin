@@ -40,7 +40,7 @@ See [getting started](docs/dev/getting-started.md) for the tools these need.
 | Path | What it is |
 | --- | --- |
 | `apps/auth` | auth.sourceorigin.dev, the admin dashboard and the operator CLI |
-| `apps/web` | sourceorigin.dev's own site |
+| `apps/sourceorigin` | sourceorigin.dev's own site |
 | `crates/` | `auth-sdk` (the Rust SDK), `common`, `crypto`, `database`, `telemetry` and `ui` |
 | `packages/auth` | the TypeScript SDK |
 | `infra/` | Dockerfiles and piqueld deployments |

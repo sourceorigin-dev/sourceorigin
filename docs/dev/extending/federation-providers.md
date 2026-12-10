@@ -202,7 +202,7 @@ flows, which need a database. See [testing](../testing.md).
    [sign-in providers](../operations/sign-in-providers.md).
 3. Name the provider where the others are named: the user guide's
    [introduction](../../user/introduction.md), and the privacy policy and terms
-   in `apps/web/assets/policies/`, which say what each provider tells SourceOrigin.
+   in `apps/sourceorigin/assets/policies/`, which say what each provider tells SourceOrigin.
 
 The settings, the dashboard and the CLI list providers from `Provider::ALL`, so
 every surface gets the provider without more work; see

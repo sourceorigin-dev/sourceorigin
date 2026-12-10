@@ -75,7 +75,7 @@ pasted instead, and auth reads the token from it.
 
 ## sourceorigin.dev
 
-sourceorigin.dev is its own product, served by its own web server, `apps/web`. It relies
+sourceorigin.dev is its own product, served by its own web server, `apps/sourceorigin`. It relies
 on auth only to sign people in: it links auth's pages and never shares auth's
 database, keys or process. Today it serves the homepage, which says what SourceOrigin's
 sign-in is and links each surface, the privacy policy at `/privacy` and the terms
