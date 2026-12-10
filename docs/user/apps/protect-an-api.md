@@ -166,8 +166,8 @@ a key ID the set lacks fails with `unknown_key`.
 
 - **Every token is refused with `invalid_token`:** check the identifier. It must
   equal the token's `aud` exactly: your API's identifier for a
-  [registered API](apis.md), or your app's client ID for tokens the app got for
-  itself.
+  [registered API](apis.md), or your app's client ID for tokens from a sign-in
+  that named no API.
 - **The API answers `503`:** it could not fetch Origin Auth's signing keys.
   While Origin Auth is unreachable, the SDKs keep verifying with the keys they
   last fetched, for up to 15 minutes after those keys' cache lifetime ends. Past
