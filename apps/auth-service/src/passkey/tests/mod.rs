@@ -11,6 +11,7 @@ use super::{
 };
 use crate::{
     account::{AccountError, AccountService, Owner, Subject},
+    security::ApiError,
     tests::{AUTH_ORIGIN, Browser, Replicas, json},
 };
 use axum::{
@@ -283,6 +284,23 @@ impl Fixture {
             .await
             .expect("session lookup")
             .expect("signed in")
+    }
+    /// Proves a handoff to the admin dashboard with the signing key, as the
+    /// owner of the session the `cookie` pair names, as auth's handoff page does.
+    pub(crate) async fn prove_handoff(&mut self, cookie: &str) -> Result<AdminProof, ApiError> {
+        let owner = self.owner(cookie).await;
+        let (started, browser) = self
+            .start(routes::passkey::ADMIN_PROOF_START, cookie, json!({}))
+            .await;
+        let credential = self.assertion(&started);
+        let assertion = json!({"ceremony_id": started["ceremony_id"], "credential": credential});
+        self.app
+            .verify_admin_proof(
+                &cookies(&format!("{cookie}; {browser}")),
+                &owner,
+                &assertion.to_string(),
+            )
+            .await
     }
     /// Removes the passkey `id` as the owner of the session the `cookie` pair
     /// names, as the sign-in methods page does.

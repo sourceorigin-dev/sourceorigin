@@ -1,7 +1,7 @@
 //! Browser binding, session confirmation and the admin proofs of a handoff.
 
 use super::*;
-use crate::security::{ApiError, SessionError};
+use crate::security::SessionError;
 use axum::response::IntoResponse;
 use sourceorigin_common::events::{PasskeyEvent, RevocationReason, SessionEvent};
 
@@ -321,18 +321,7 @@ async fn an_admin_proof_counts_for_its_handoff_only() {
     assert!(replayed.is_err(), "once only");
 
     let social = fixture.social_sign_in().await;
-    let owner = social.owner(fixture.database()).await;
-    let (assertion, browser) = prove(
-        &mut fixture,
-        routes::passkey::ADMIN_PROOF_START,
-        &social.cookie,
-    )
-    .await;
-    let proof = fixture
-        .app
-        .verify_admin_proof(&cookies(&browser), &owner, &assertion)
-        .await
-        .expect("proved");
+    let proof = fixture.prove_handoff(&social.cookie).await.expect("proved");
     assert_eq!(proof.session_id(), social.session_id);
     let renewed = renewed(&proof).expect("a new cookie");
     assert!(fixture.session(&social.cookie).await.is_none(), "replaced");
