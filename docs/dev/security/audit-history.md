@@ -269,14 +269,14 @@ against the newest recorded verification. The command verifies again first.
 ## Rotating the audit key
 
 1. Generate a seed with `openssl rand -hex 32 > seed`, and store it under a new
-   name, e.g. `piquelctl app secret sourceorigin set audit-key-production-3 --file
+   name, e.g. `piquelctl app secret sourceorigin-auth set audit-key-production-3 --file
    seed --environments production --no-previews`.
 2. Print its verifier key with your local configuration, overriding the key and
    host: `AUTH_AUDIT_KEY_PROVIDER=file://$PWD/seed
    AUTH_PUBLIC_BASE_URL=https://auth.sourceorigin.dev just auth keys audit`.
    Then delete `seed`.
 3. In one change, add that line to `audit-key.pub`, keeping the old key, and
-   point the environment's `audit_key` variable in `infra/piqueld.toml` at the
+   point the environment's `audit_key` variable in `infra/sourceorigin-auth.toml` at the
    new secret. Checkpoints signed by either key then verify.
 
 Removing a key from the file makes the checkpoints it signed fail verification,

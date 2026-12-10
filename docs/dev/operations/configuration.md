@@ -25,12 +25,13 @@ deploy it over HTTPS with `just preview`.
 
 ## Change a setting in an environment
 
-1. Change `infra/piqueld.toml`:
-   - the `[spec.services.environment]` table of the `auth` or `web` service, for
-     a value every deployment shares;
+1. Change the service's manifest, `infra/sourceorigin-auth.toml` for `auth` or
+   `infra/sourceorigin.toml` for `web`:
+   - the service's `[spec.services.environment]` table, for a value every
+     deployment shares;
    - or a variable, under `[spec.environments.<name>.variables]` or
      `[spec.previews.variables]`, for a value one deployment sets.
-2. Merge the change to `main`. Staging deploys it.
+2. Merge the change to `main`. The application's staging deploys it.
 3. [Promote](deploying.md#promote-to-production) staging to apply it to
    production.
 

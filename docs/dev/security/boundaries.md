@@ -46,7 +46,7 @@ insert rows into any analytics table, but read none.
 **What crosses:** every browser request to auth.sourceorigin.dev and every relying
 party's call to the OIDC endpoints. TLS ends at the Cloudflare Tunnel or the
 gateway; auth listens on plain HTTP on the application's private network
-(`AUTH_PUBLIC_LISTENER`, `infra/piqueld.toml`). Staging and previews are private
+(`AUTH_PUBLIC_LISTENER`, `infra/sourceorigin-auth.toml`). Staging and previews are private
 routes, so only the tailnet reaches them
 ([deploying](../operations/deploying.md)).
 
@@ -79,7 +79,7 @@ passkey confirmation from the last five minutes
 
 **What crosses:** administrators' requests to the admin dashboard. Its route is
 private in every environment, so only the tailnet reaches it
-(`infra/piqueld.toml`, route `admin`).
+(`infra/sourceorigin-auth.toml`, route `admin`).
 
 **What is checked:** the network path is a second wall, not the authorization
 ([admin.sourceorigin.dev](../architecture/surfaces.md#adminsourceorigindev)). The admin
@@ -95,7 +95,7 @@ administrator.
 
 The tailnet also reaches ClickHouse's HTTP interface, its `/play` and
 `/dashboard` pages included, on the private `analytics` route
-(`infra/piqueld.toml`). Auth checks nothing there: any ClickHouse user's
+(`infra/sourceorigin-auth.toml`). Auth checks nothing there: any ClickHouse user's
 password works. People sign in as ClickHouse's `sourceorigin` user, which
 manages the analytics database and its users, so its password reads and changes
 every analytics row, span and log line.
@@ -133,7 +133,7 @@ as sensitive as the accounts themselves.
 ## Secrets and keys
 
 piqueld mounts each secret into the auth containers as a file
-(`infra/piqueld.toml`), and auth reads it through an `env://` or `file://`
+(`infra/sourceorigin-auth.toml`), and auth reads it through an `env://` or `file://`
 reference at startup (`apps/auth/src/config`). No secret goes to a
 frontend or into the image.
 
@@ -246,9 +246,11 @@ code or kind, never the receiver's answer.
 ## Telemetry
 
 **What crosses:** spans, logs and analytics rows, over HTTP to the
-environment's ClickHouse on the application's private network
-(`ANALYTICS_URL`), as `sourceorigin_writer`, which may insert rows but read
-none.
+environment's ClickHouse (`ANALYTICS_URL`), as `sourceorigin_writer`, which may
+insert rows but read none. Auth reaches it on its application's private
+network. sourceorigin.dev's web server, in another application, reaches it over
+a private link that joins it to ClickHouse alone
+(`infra/sourceorigin-auth.toml`, `[[spec.exports]]`).
 
 **What is checked:** nothing secret may be recorded: no cookie, code, token,
 ceremony state, invitation or client secret, no request path, query string,

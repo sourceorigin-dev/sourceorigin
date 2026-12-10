@@ -1,0 +1,162 @@
+#:schema https://raw.githubusercontent.com/sourceorigin-dev/piqueld/main/docs/application-manifest.schema.json
+# sourceorigin.dev and the documentation on piqueld. infra/sourceorigin-auth.toml
+# deploys Origin Auth, its database and ClickHouse as the `sourceorigin-auth`
+# application. The environments below are the application's only ones: staging
+# builds `main` on every push, production only receives releases promoted from
+# staging, and previews deploy branches or local worktrees. See
+# docs/dev/operations/deploying.md.
+api_version = "piqueld.dev/v1alpha1"
+kind = "Application"
+
+[metadata]
+name = "sourceorigin"
+
+[spec.manifest]
+path = "infra/sourceorigin.toml"
+sync = { mode = "webhook" }
+
+[spec.manifest.repository]
+url = "https://github.com/sourceorigin-dev/sourceorigin.git"
+branch = "main"
+
+# Hostnames have no default: an environment without its own fails to deploy
+# instead of competing for another one's. `auth_host` is auth's, which the
+# `sourceorigin-auth` application serves and sourceorigin.dev sends people to.
+[spec.variables]
+# The analytics database, ClickHouse in the `sourceorigin-auth` environment of
+# the same name, which the import below reaches.
+analytics_url = "http://sourceorigin_writer@clickhouse.sourceorigin-auth:8123/sourceorigin"
+
+[spec.environments.production]
+promote_from = "staging"
+
+[spec.environments.production.variables]
+web_host = "sourceorigin.dev"
+www_host = "www.sourceorigin.dev"
+docs_host = "docs.sourceorigin.dev"
+auth_host = "auth.sourceorigin.dev"
+analytics_writer_secret = "analytics-writer-production"
+
+[spec.environments.staging]
+sync = true
+visibility = "private"
+
+[spec.environments.staging.variables]
+web_host = "staging.sourceorigin.dev"
+www_host = "www.staging.sourceorigin.dev"
+docs_host = "docs.staging.sourceorigin.dev"
+auth_host = "auth.staging.sourceorigin.dev"
+analytics_writer_secret = "analytics-writer-staging"
+
+# Flat hostnames, so the `*.dev.sourceorigin.dev` certificate covers every preview.
+# A preview sends people to staging's auth: a preview of `sourceorigin-auth` has
+# a slug of its own, which nothing here can name. It records no analytics: an
+# empty `ANALYTICS_URL` discards them, and the placeholder is mounted but never
+# read, since no preview may import ClickHouse.
+[spec.previews]
+visibility = "private"
+
+[spec.previews.variables]
+web_host = "${{ env.slug }}.dev.sourceorigin.dev"
+www_host = "www-${{ env.slug }}.dev.sourceorigin.dev"
+docs_host = "docs-${{ env.slug }}.dev.sourceorigin.dev"
+auth_host = "auth.staging.sourceorigin.dev"
+analytics_url = ""
+analytics_writer_secret = "no-analytics-writer"
+
+# sourceorigin.dev, its own web server: the homepage and the policies. It redirects
+# every other path, with its query, to the same one on auth, so links to
+# sourceorigin.dev's settings paths keep working. See "sourceorigin.dev" in
+# docs/dev/operations/deploying.md.
+[[spec.routes]]
+name = "web"
+hostname = "${{ vars.web_host }}"
+service = "web"
+port = 8080
+visibility = "public"
+
+# The documentation book, as its deployment's commit has it.
+[[spec.routes]]
+name = "docs"
+hostname = "${{ vars.docs_host }}"
+service = "docs"
+port = 8080
+visibility = "public"
+
+# Routes cannot be limited to one environment, so staging and previews redirect
+# their own `www` name too. The gateway answers; path and query are kept.
+[[spec.routes]]
+name = "www"
+hostname = "${{ vars.www_host }}"
+redirect = { to = "https://${{ vars.web_host }}", status = 308, preserve_path = true }
+visibility = "public"
+
+# ClickHouse, which `sourceorigin-auth` exports to this application, reached as
+# `clickhouse.sourceorigin-auth` in the environment of the same name. The link
+# connects once both sides have deployed it, and ClickHouse restarts with auth's
+# deployments: sourceorigin.dev keeps serving meanwhile, and discards the rows it
+# can't insert. A preview's import never connects.
+[[spec.imports]]
+application = "sourceorigin-auth"
+service = "clickhouse"
+
+# Mounted as the analytics writer's password by previews, which record nothing,
+# since every mount needs a secret.
+[[spec.secrets]]
+name = "no-analytics-writer"
+generate = { type = "random", bytes = 32, encoding = "hex" }
+
+# sourceorigin.dev's web server. It needs no database, and only the analytics
+# writer's secret, for its rows, spans and logs: it relies on auth only to sign
+# people in, through links and redirects.
+[[spec.services]]
+name = "web"
+
+[spec.services.source]
+type = "git"
+repository = "self"
+
+[spec.services.source.build]
+type = "docker"
+dockerfile = "infra/rust.Dockerfile"
+target = "web"
+
+[spec.services.environment]
+WEB_LISTENER = "0.0.0.0:8080"
+WEB_AUTH_ORIGIN = "https://${{ vars.auth_host }}"
+ANALYTICS_URL = "${{ vars.analytics_url }}"
+ANALYTICS_PASSWORD = "file:///run/secrets/analytics-writer-password"
+
+# A copy of the password `sourceorigin-auth` generates for `sourceorigin_writer`
+# in the same environment, stored by hand with `piquelctl app secret`: see
+# "Stored secrets" in docs/dev/operations/secrets.md.
+[[spec.services.secrets]]
+name = "${{ vars.analytics_writer_secret }}"
+target = "/run/secrets/analytics-writer-password"
+
+[spec.services.healthcheck]
+type = "http"
+port = 8080
+path = "/health"
+
+# The documentation book, built by infra/docs.Dockerfile from this commit's docs/.
+[[spec.services]]
+name = "docs"
+
+[spec.services.source]
+type = "git"
+repository = "self"
+
+[spec.services.source.build]
+type = "docker"
+dockerfile = "infra/docs.Dockerfile"
+
+# static-web-server uses a few MiB serving static files.
+[spec.services.resources]
+cpu_millis = 500
+memory_bytes = 67108864 # 64 MiB
+
+[spec.services.healthcheck]
+type = "http"
+port = 8080
+path = "/"

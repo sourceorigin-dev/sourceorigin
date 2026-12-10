@@ -6,7 +6,7 @@ down, or mail stops going out. Each runbook says how you notice, what to do in
 order, and how to check that it's over.
 
 Run every `auth-service` command below in the affected environment, with
-`piquelctl app exec -t sourceorigin auth --env production -- auth-service --operator <you> …` (see
+`piquelctl app exec -t sourceorigin-auth auth --env production -- auth-service --operator <you> …` (see
 [running auth-service commands](deploying.md#running-auth-service-commands)).
 `-t` gives the command a terminal: most commands below ask you to confirm what
 they will change, and refuse without one. The
@@ -28,11 +28,11 @@ compromised when both may have leaked: a copy of the database and the
 `key-encryption-key` secret together, or a host that runs auth.
 
 piqueld may also still store an environment's old `signing-key` secret, which
-nothing mounts any more: `piquelctl env secret sourceorigin --env <env> list`
+nothing mounts any more: `piquelctl env secret sourceorigin-auth --env <env> list`
 lists it. It holds the private key of `primary`, the key it was imported as,
 in plaintext PEM. If that value leaks, `primary` is compromised on its own:
 revoke it if `keys list` still lists it, then delete the secret with
-`piquelctl env secret sourceorigin --env <env> delete signing-key`.
+`piquelctl env secret sourceorigin-auth --env <env> delete signing-key`.
 
 ### What to do
 
@@ -139,7 +139,7 @@ signing key in that copy.
   or a `next` key that will sign within a day.
 - The dashboard's **Events** page, filtered by `signing_key_changed`, lists
   **Signing key rewrapped** for every key that had a private key.
-- `piquelctl env secret sourceorigin --env <env> list` no longer lists the old
+- `piquelctl env secret sourceorigin-auth --env <env> list` no longer lists the old
   `key-encryption-key`.
 
 ## A leaked client secret
@@ -211,11 +211,11 @@ For a leaked key, replace it at once instead:
 1. Generate a new key:
 
    ```sh
-   piquelctl env secret sourceorigin --env production regenerate token-digest-key
+   piquelctl env secret sourceorigin-auth --env production regenerate token-digest-key
    ```
 2. Deploy production's own release again, as
    [pick up a changed secret](deploying.md#pick-up-a-changed-secret-in-production)
-   describes. For staging, run `piquelctl --wait-timeout 30m env deploy sourceorigin staging`.
+   describes. For staging, run `piquelctl --wait-timeout 30m env deploy sourceorigin-auth staging`.
 
    Every refresh token, code, device sign-in and login in progress under the
    old key ends, so apps sign their users in again. During the rollout, each
@@ -279,11 +279,11 @@ reads and changes the accounts and sessions auth stores.
    the volume. If you have none, or can't tell whether anyone connected, check
    at least these before you rotate. Compare each with the same query on a
    fresh preview, whose database is new, run with
-   `piquelctl preview exec sourceorigin <branch> postgres -- psql -U sourceorigin -d sourceorigin -c "…"`:
+   `piquelctl preview exec sourceorigin-auth <branch> postgres -- psql -U sourceorigin -d sourceorigin -c "…"`:
    - The roles that can log in:
 
      ```sh
-     piquelctl app exec sourceorigin postgres --env <environment> -- psql -U sourceorigin -d sourceorigin -c "SELECT rolname FROM pg_roles WHERE rolcanlogin"
+     piquelctl app exec sourceorigin-auth postgres --env <environment> -- psql -U sourceorigin -d sourceorigin -c "SELECT rolname FROM pg_roles WHERE rolcanlogin"
      ```
 
      Only `sourceorigin` and `sourceorigin_auth` should. Remove any other with
@@ -304,13 +304,13 @@ reads and changes the accounts and sessions auth stores.
 3. Generate a new value for the secret that leaked:
 
    ```sh
-   piquelctl env secret sourceorigin --env <environment> regenerate database-password
+   piquelctl env secret sourceorigin-auth --env <environment> regenerate database-password
    ```
 
    For `database-runtime-password`, regenerate that one instead.
 4. Deploy production's own release again, as
    [pick up a changed secret](deploying.md#pick-up-a-changed-secret-in-production)
-   describes. For staging, run `piquelctl --wait-timeout 30m env deploy sourceorigin staging`.
+   describes. For staging, run `piquelctl --wait-timeout 30m env deploy sourceorigin-auth staging`.
 
    For the superuser's password, PostgreSQL restarts with the new one before
    `migrate` runs. For the runtime role's, `migrate` sets the new one, and
@@ -328,7 +328,7 @@ reads and changes the accounts and sessions auth stores.
 ### Check that it's over
 
 - The deployment succeeded: its `migrate` job logged in with the new value.
-- `piquelctl env secret sourceorigin --env <environment> list` shows the new
+- `piquelctl env secret sourceorigin-auth --env <environment> list` shows the new
   version of the secret.
 - If someone may have connected, the database was loaded from a copy made
   before the leak, or its login roles, authentication rules, settings and event
@@ -414,7 +414,7 @@ leaked, starting with the runbooks above.
 - auth.sourceorigin.dev answers errors, or nothing, and users report it.
 - `https://auth.sourceorigin.dev/health/ready` doesn't answer `204`. It checks the
   database and that the replica's signing keys were reloaded recently.
-- `piquelctl env show sourceorigin production` reports a service unhealthy.
+- `piquelctl env show sourceorigin-auth production` reports a service unhealthy.
 - Server errors rise in the `requests` table, which ClickHouse's `/play` page
   shows without auth (see [sign in to ClickHouse](analytics.md#sign-in-to-clickhouse)):
 
@@ -429,8 +429,8 @@ leaked, starting with the runbooks above.
 1. See what piqueld sees:
 
    ```sh
-   piquelctl env history sourceorigin production
-   piquelctl env logs sourceorigin production --service auth --since-seconds 900
+   piquelctl env history sourceorigin-auth production
+   piquelctl env logs sourceorigin-auth production --service auth --since-seconds 900
    ```
 
 2. If a deployment caused it, return to the previous one. When its rollout
@@ -445,7 +445,7 @@ leaked, starting with the runbooks above.
    WHERE level = 'ERROR' AND time > now() - INTERVAL 1 HOUR ORDER BY time DESC
    ```
 4. If the replicas aren't ready because of the database, read
-   `piquelctl env logs sourceorigin production --service postgres`.
+   `piquelctl env logs sourceorigin-auth production --service postgres`.
 5. If they aren't ready because of their signing keys, the logs say which key
    failed. A replica that can't reload its keys fails readiness after 5 minutes,
    and answers `503` where it signs or verifies after 15. A key that won't open
@@ -462,12 +462,12 @@ tailnet, PostgreSQL, DNS, the tunnel, ClickHouse and Resend (see
 
 ### Check that it's over
 
-- `piquelctl --wait-timeout 10m env wait sourceorigin production --ready routes`
+- `piquelctl --wait-timeout 10m env wait sourceorigin-auth production --ready routes`
   returns: the deployment runs healthy, and every route answers. It waits for
   the deployment that was newest when it started, so if that one failed and
   production rolled back, check
-  `piquelctl env history sourceorigin production` and
-  `piquelctl env url sourceorigin production` instead.
+  `piquelctl env history sourceorigin-auth production` and
+  `piquelctl env url sourceorigin-auth production` instead.
 - `https://auth.sourceorigin.dev/health/ready` answers `204`.
 - Server errors in the `requests` table are back to their usual level.
 

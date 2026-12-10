@@ -52,7 +52,7 @@ impl ProviderConfig {
     /// Reads optional credentials; configuring either requires both. An empty
     /// client ID turns the provider off whatever the secret says, so a deployment
     /// manifest can set both everywhere and leave the ID empty where the provider
-    /// has no app, such as previews (see infra/piqueld.toml).
+    /// has no app, such as previews (see infra/sourceorigin-auth.toml).
     fn from_environment(provider: Provider) -> Result<Option<Self>, ConfigError> {
         let (id, secret) = Self::variables(provider);
         let client_id = match id.optional()? {

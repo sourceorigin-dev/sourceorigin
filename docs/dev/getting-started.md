@@ -22,7 +22,7 @@ your changes on a preview.
 - For previews, [piquelctl](https://docs.piqueld.dev), piqueld's CLI
   (`cargo install --locked piquelctl`), signed in to the daemon that runs
   SourceOrigin's previews with a token that has `previews:deploy` and
-  `previews:delete` on `sourceorigin`. Ask [contact@sourceorigin.dev](mailto:contact@sourceorigin.dev)
+  `previews:delete` on `sourceorigin-auth` and `sourceorigin`. Ask [contact@sourceorigin.dev](mailto:contact@sourceorigin.dev)
   for one.
 
 Then install the rest:
@@ -63,12 +63,12 @@ just preview
 
 This snapshots the checkout, uncommitted changes included, builds auth and the
 admin dashboard, applies migrations, and prints the preview's URLs. The settings
-are at `/settings` on its auth URL, the developer console at `/developers`, and
-the documentation on its docs URL.
+are at `/settings` on its auth URL, and the developer console at `/developers`.
 The preview has its own database and keys, and its URLs work from any device on
 the tailnet. Run the same command again after changing code, and
-`just preview-delete` to remove it. See [deploying](operations/deploying.md#previews)
-for what a preview runs.
+`just preview-delete` to remove it. `just preview-site` deploys sourceorigin.dev
+and the documentation the same way. See [deploying](operations/deploying.md#previews)
+for what each preview runs.
 
 Agents use the `preview` and `test-change` skills in `.agents/skills/`, which
 follow the same steps.

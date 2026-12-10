@@ -11,7 +11,7 @@ adds no capacity.
 
 ## Change the number of replicas
 
-1. Set `auth_replicas` in `infra/piqueld.toml`. The default is 1. To change one
+1. Set `auth_replicas` in `infra/sourceorigin-auth.toml`. The default is 1. To change one
    environment only, set it in that environment's `variables`:
 
    ```toml
@@ -23,7 +23,7 @@ adds no capacity.
 3. [Promote](deploying.md#promote-to-production) staging to apply it to
    production.
 
-Change it in the file: sourceorigin reads its manifest from the repository.
+Change it in the file: `sourceorigin-auth` reads its manifest from the repository.
 
 ## What replicas share
 

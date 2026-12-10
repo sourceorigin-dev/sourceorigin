@@ -177,7 +177,7 @@ Give each image alt text that says what it shows, for readers who can't see it:
   `[claims](../reference/oidc.md#authentication-claims)`. These links work
   both on GitHub and in the book.
 - Link to a repository file outside `docs/` with its GitHub URL on `main`, such
-  as `https://github.com/sourceorigin-dev/sourceorigin/blob/main/infra/piqueld.toml`
+  as `https://github.com/sourceorigin-dev/sourceorigin/blob/main/infra/sourceorigin-auth.toml`
   (`tree` instead of `blob` for a directory). A relative path would break in
   the book. The link check resolves these URLs against your checkout, so the
   file must exist on your branch, and fails links to any other branch or
@@ -207,7 +207,7 @@ The `docs` CI job runs `just docs` on every pull request, because a change
 anywhere in the repository can break a link to it.
 
 Every deployment publishes the book of its own commit: production at
-<https://docs.sourceorigin.dev>, staging at `docs.staging.sourceorigin.dev`, and `just preview`
+<https://docs.sourceorigin.dev>, staging at `docs.staging.sourceorigin.dev`, and `just preview-site`
 at the `docs-<slug>.dev.sourceorigin.dev` it prints. See
 [documentation](operations/deploying.md#documentation).
 

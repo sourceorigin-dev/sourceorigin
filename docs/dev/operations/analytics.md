@@ -5,8 +5,10 @@ server, and read it: chart it on the admin dashboard, sign in to its own pages,
 look up a failed request by its trace ID, follow what administrators do, and
 check how much disk it uses.
 
-Every environment and preview runs `clickhouse`, beside `postgres`, from
-`infra/piqueld.toml`. Auth and sourceorigin.dev's web server write their
+Every environment and preview of `sourceorigin-auth` runs `clickhouse`, beside
+`postgres`, from `infra/sourceorigin-auth.toml`. Auth and sourceorigin.dev's web
+server, which reaches it over [a link](deploying.md#the-link-between-the-applications),
+write their
 [signals](../architecture/analytics.md) there, and their
 [spans and logs](../architecture/telemetry.md). It needs neither auth nor the
 admin dashboard to be read, so it works when they don't.
@@ -87,7 +89,7 @@ only read, within the same limits on each query, and needs
 sets them:
 
 ```sh
-piquelctl app exec sourceorigin auth --env production -- auth-service --operator alice analytics report
+piquelctl app exec sourceorigin-auth auth --env production -- auth-service --operator alice analytics report
 ```
 
 - `analytics report` prints what the Analytics page charts.
@@ -117,10 +119,10 @@ tailnet only:
 1. Print the password of ClickHouse's `sourceorigin` user:
 
    ```sh
-   piquelctl app exec sourceorigin clickhouse --env production -- cat /run/secrets/analytics-password
+   piquelctl app exec sourceorigin-auth clickhouse --env production -- cat /run/secrets/analytics-password
    ```
 
-   For a preview, run `piquelctl preview exec sourceorigin <branch> clickhouse -- cat /run/secrets/analytics-password`.
+   For a preview, run `piquelctl preview exec sourceorigin-auth <branch> clickhouse -- cat /run/secrets/analytics-password`.
 
 2. Open `/play` at the environment's address, such as
    `https://analytics.sourceorigin.dev/play`, and sign in as `sourceorigin`
@@ -138,7 +140,7 @@ off the metric logs they read, to keep the disk small. From a terminal, the
 same queries run through `clickhouse-client`:
 
 ```sh
-piquelctl app exec sourceorigin clickhouse --env production -- clickhouse-client --user sourceorigin --password "<password>" --database sourceorigin
+piquelctl app exec sourceorigin-auth clickhouse --env production -- clickhouse-client --user sourceorigin --password "<password>" --database sourceorigin
 ```
 
 ## Look up a failed request
@@ -234,7 +236,7 @@ caps its memory at three quarters of the container's 1 GiB.
 | User | Password | Used by | Allowed to |
 | --- | --- | --- | --- |
 | `sourceorigin` | `analytics-password` | the `migrate` job, and you on its pages | everything, and managing users |
-| `sourceorigin_writer` | `analytics-writer-password` | `auth`, `web` | insert rows, into any table |
+| `sourceorigin_writer` | `analytics-writer-password` | `auth`, and `web` with [its application's copy](secrets.md#the-analytics-writers-password) | insert rows, into any table |
 | `sourceorigin_reader` | `analytics-reader-password` | `auth`: the dashboard's Analytics and trace pages and each app's Insights | read each table `migrate` knows, `spans` and `logs` too, and their sizes: 5 seconds, 512 MiB and 10,000 rows a query, 16 queries at once |
 
 The image configures `sourceorigin` from the password it mounts each time

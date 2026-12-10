@@ -42,7 +42,9 @@ crosses a crate or a process.
 - **PostgreSQL** holds all of auth's state. Auth needs no separate cache, RPC
   service, event bus or key-management service, so it runs as several replicas
   ([running several replicas](../operations/replicas.md)).
-- **piqueld** deploys everything from `infra/piqueld.toml`. Its gateway
+- **piqueld** deploys everything, as two applications: Origin Auth with
+  PostgreSQL and ClickHouse from `infra/sourceorigin-auth.toml`, and
+  sourceorigin.dev with the documentation from `infra/sourceorigin.toml`. Its gateway
   terminates HTTPS, answers the `www` redirect itself, and overwrites
   `X-Forwarded-For`, which auth trusts only from the gateway's ranges
   ([deploying](../operations/deploying.md)).

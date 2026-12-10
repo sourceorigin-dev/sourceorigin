@@ -16,24 +16,36 @@ run, against real PostgreSQL behind real HTTPS, then let the user try it.
 
 Run only the checks for what changed: `just test -p <crate>`, `just rust lint`
 or `just web lint`, and `just web check`. For changes to
-`infra/piqueld.toml` or `infra/clickhouse/`, run `just infra check` (needs
+a manifest in `infra/` or `infra/clickhouse/`, run `just infra check` (needs
 Docker).
 Fix failures before deploying: a preview build costs minutes.
 
 ## 2. Deploy a preview
 
 Follow the `preview` skill: `just preview` in the background, then note the URLs
-it prints. Below, `$auth` is `https://auth-<slug>.dev.sourceorigin.dev`, which
-serves the settings at `/settings`. `$web`,
-`https://<slug>.dev.sourceorigin.dev`, serves sourceorigin.dev's homepage and
-policies, and redirects every other path to `$auth`.
+it prints. Below, `$auth` is its auth URL, `https://<slug>.dev.sourceorigin.dev`,
+which serves the settings at `/settings`.
+
+A change to sourceorigin.dev (`apps/sourceorigin`) or to the documentation needs
+`just preview-site` instead, or too. Below, `$web` is its web URL, which serves
+sourceorigin.dev's homepage and policies, and redirects every other path to
+staging's auth, not to `$auth`.
 
 ## 3. Smoke-test the deployment
+
+For a preview of auth:
 
 ```sh
 curl -fsS "$auth/health/ready"
 curl -fsS -o /dev/null -D - "$auth/settings"   # content-security-policy: default-src 'none'; ...; connect-src 'self'; ...
-curl -sSI "$web/settings?x=1"                  # 307, location: $auth/settings?x=1
+piquelctl preview logs sourceorigin-auth "$(git branch --show-current)" --tail 200
+```
+
+For a preview of sourceorigin.dev:
+
+```sh
+curl -fsS "$web/health"
+curl -sSI "$web/settings?x=1"                  # 307, location: https://auth.staging.sourceorigin.dev/settings?x=1
 piquelctl preview logs sourceorigin "$(git branch --show-current)" --tail 200
 ```
 
@@ -80,7 +92,8 @@ Leave the preview running and tell the user, in chat:
 - what to try: concrete steps for the changed behaviour;
 - what you verified and how, and what you could not (real devices, Google or
   GitHub sign-in, production-only configuration);
-- that `just preview-delete` removes the preview once they are done.
+- that `just preview-delete`, or `just preview-site-delete`, removes the preview
+  once they are done.
 
 Report failures as failures, with the command and its output. Don't present a
 partially working preview as done.
