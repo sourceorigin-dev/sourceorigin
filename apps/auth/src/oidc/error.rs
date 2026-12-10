@@ -18,7 +18,7 @@ use sourceorigin_common::{
     },
 };
 use sourceorigin_crypto::CryptoError;
-use sourceorigin_repository::DatabaseError;
+use sourceorigin_database::DatabaseError;
 use std::{borrow::Cow, error::Error as StdError};
 use thiserror::Error;
 use url::Url;
@@ -362,19 +362,18 @@ impl From<SessionError> for OAuthError {
     }
 }
 
-impl From<sourceorigin_repository::CodeRedemptionError> for OAuthError {
+impl From<sourceorigin_database::CodeRedemptionError> for OAuthError {
     /// Redemption failures reject the grant; persistence failures retain their internal status.
-    fn from(error: sourceorigin_repository::CodeRedemptionError) -> Self {
+    fn from(error: sourceorigin_database::CodeRedemptionError) -> Self {
         match error {
-            sourceorigin_repository::CodeRedemptionError::Database(source) => source.into(),
-            error @ sourceorigin_repository::CodeRedemptionError::Invalid => {
-                OAuthCode::InvalidGrant.reject_with(
+            sourceorigin_database::CodeRedemptionError::Database(source) => source.into(),
+            error @ sourceorigin_database::CodeRedemptionError::Invalid => OAuthCode::InvalidGrant
+                .reject_with(
                     "code is unknown or expired, or its client, account or sign-in session no \
                      longer allows it",
                     error,
-                )
-            }
-            error @ sourceorigin_repository::CodeRedemptionError::Replay { .. } => {
+                ),
+            error @ sourceorigin_database::CodeRedemptionError::Replay { .. } => {
                 OAuthCode::InvalidGrant.reject_with(
                     "code was already used, so any refresh tokens issued from it are revoked",
                     error,
@@ -384,22 +383,22 @@ impl From<sourceorigin_repository::CodeRedemptionError> for OAuthError {
     }
 }
 
-impl From<sourceorigin_repository::RefreshRedemptionError> for OAuthError {
+impl From<sourceorigin_database::RefreshRedemptionError> for OAuthError {
     /// Redemption failures reject the grant; persistence failures retain their internal status.
-    fn from(error: sourceorigin_repository::RefreshRedemptionError) -> Self {
+    fn from(error: sourceorigin_database::RefreshRedemptionError) -> Self {
         match error {
-            sourceorigin_repository::RefreshRedemptionError::Database(source) => source.into(),
-            error @ sourceorigin_repository::RefreshRedemptionError::Invalid => {
+            sourceorigin_database::RefreshRedemptionError::Database(source) => source.into(),
+            error @ sourceorigin_database::RefreshRedemptionError::Invalid => {
                 OAuthCode::InvalidGrant
                     .reject_with("refresh_token is unknown, expired or revoked", error)
             }
-            error @ sourceorigin_repository::RefreshRedemptionError::Replay { .. } => {
+            error @ sourceorigin_database::RefreshRedemptionError::Replay { .. } => {
                 OAuthCode::InvalidGrant.reject_with(
                     "refresh_token was already used, so its whole token family is now revoked",
                     error,
                 )
             }
-            error @ sourceorigin_repository::RefreshRedemptionError::Policy { .. } => {
+            error @ sourceorigin_database::RefreshRedemptionError::Policy { .. } => {
                 OAuthCode::InvalidGrant.reject_with(
                     "the client or account no longer allows this grant, so its token family \
                      is now revoked",

@@ -16,7 +16,7 @@ use sourceorigin_common::{
     alerts::{Alert, AlertKind},
     events::{EventContext, JobName},
 };
-use sourceorigin_repository::{
+use sourceorigin_database::{
     Database, DatabaseError, DatabaseTransaction, ExclusiveConnection, LockKey,
 };
 use sourceorigin_telemetry::analytics::Signal;

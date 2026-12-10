@@ -30,7 +30,7 @@ use sourceorigin_common::{
     events::{Actor, DomainEvent, SessionEvent},
 };
 use sourceorigin_crypto::Secret;
-use sourceorigin_repository::{Database, InsertHandoff};
+use sourceorigin_database::{Database, InsertHandoff};
 use sourceorigin_ui::{Confirming, HandoffQuery, Query};
 use std::sync::Arc;
 use url::Url;

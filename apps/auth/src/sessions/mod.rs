@@ -13,7 +13,7 @@ use sourceorigin_common::{
     admin::{DashboardSession, KnownDevice},
     events::{RevocationReason, UserAgentFamily},
 };
-use sourceorigin_repository::{DatabaseError, OidcRepository, SessionScope, StoredSession};
+use sourceorigin_database::{DatabaseError, OidcRepository, SessionScope, StoredSession};
 use std::{collections::BTreeMap, net::IpAddr};
 
 /// Sign-out failures and their browser response mapping.

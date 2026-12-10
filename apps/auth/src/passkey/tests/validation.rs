@@ -52,7 +52,7 @@ fn typed_ceremonies_preserve_persistence_and_check_the_expected_payload() {
     let ceremony = Ceremony::Discover(DiscoverCeremony { state });
     assert_eq!(
         ceremony.kind(),
-        sourceorigin_repository::CeremonyKind::Authentication
+        sourceorigin_database::CeremonyKind::Authentication
     );
     let encoded = serde_json::to_value(ceremony).expect("ceremony");
     assert_eq!(encoded, json!({"Discover":{"state":encoded_state}}));

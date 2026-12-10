@@ -1,4 +1,4 @@
-# sourceorigin-repository
+# sourceorigin-database
 
 Typed PostgreSQL persistence for Origin Auth. SQLx pools and SQL
 remain private; callers use repositories or a `DatabaseTransaction`.

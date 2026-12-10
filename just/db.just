@@ -10,7 +10,7 @@ test *ARGS:
     set -euo pipefail
     if [[ -z "${TEST_DATABASE_URL:-}" ]]; then exec just db scratch just db test "$@"; fi
     if [[ -z "${TEST_ANALYTICS_URL:-}" ]]; then exec just analytics scratch just db test "$@"; fi
-    cargo nextest run --locked -p auth-service -p sourceorigin-repository --run-ignored all "$@"
+    cargo nextest run --locked -p auth-service -p sourceorigin-database --run-ignored all "$@"
     just db prepare-check
 
 # Catches a migration that renames a column a cached query uses, and a cached

@@ -12,7 +12,7 @@ use sourceorigin_common::{
     events::{AccountEvent, Actor, DomainEvent, EventContext, RequestOrigin, RevocationReason},
     protocol::{claims::Acr, step_up::StepUpRequirement},
 };
-use sourceorigin_repository::{
+use sourceorigin_database::{
     Database, DatabaseError, DatabaseTransaction, SessionAuthentication, StoredSession, StoredUser,
 };
 use std::str::FromStr;

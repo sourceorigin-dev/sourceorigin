@@ -5,7 +5,7 @@ use crate::deliveries::{BackchannelLogoutSender, OutboundClient, Sender};
 use sourceorigin_common::SessionId;
 use sourceorigin_common::clients::{BackchannelLogoutUri, ClientOwner};
 use sourceorigin_common::protocol::claims::{BACKCHANNEL_LOGOUT_EVENT, LogoutTokenClaims};
-use sourceorigin_repository::BackchannelLogout;
+use sourceorigin_database::BackchannelLogout;
 use std::{collections::HashMap, sync::Mutex};
 
 /// A client's back-channel logout endpoint on a local HTTPS port: its URI, a client

@@ -19,7 +19,7 @@ use sourceorigin_common::{
     },
 };
 use sourceorigin_crypto::{ClientSecret, CryptoError};
-use sourceorigin_repository::{DatabaseError, DatabaseTransaction, StoredOidcClient};
+use sourceorigin_database::{DatabaseError, DatabaseTransaction, StoredOidcClient};
 use std::collections::BTreeSet;
 use thiserror::Error;
 use url::Url;
@@ -464,7 +464,7 @@ impl<'a, 't> ClientRegistry<'a, 't> {
     /// then the clients' refresh families. Returns the accounts, which no device
     /// approval adds to until the transaction ends. A transaction that locks an
     /// account or a session before deleting a client takes
-    /// [`OidcRepository::lock_client_deletions`](sourceorigin_repository::OidcRepository::lock_client_deletions),
+    /// [`OidcRepository::lock_client_deletions`](sourceorigin_database::OidcRepository::lock_client_deletions),
     /// then these accounts, before it.
     ///
     /// # Errors

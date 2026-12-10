@@ -10,7 +10,7 @@ use crate::oidc::{
 use chrono::{Duration, Utc};
 use serde::Deserialize;
 use sourceorigin_common::{UserId, clients::ClientKind, protocol::claims::Acr};
-use sourceorigin_repository::{InsertAuthorizationRequest, StoredOidcClient};
+use sourceorigin_database::{InsertAuthorizationRequest, StoredOidcClient};
 use url::Url;
 
 /// Authorization request parameters, from the browser or pushed by the client.

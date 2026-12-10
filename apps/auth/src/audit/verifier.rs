@@ -8,7 +8,7 @@ use sourceorigin_common::{
     alerts::Alert,
     events::{AuditEvent, DomainEvent, EventContext, JobName},
 };
-use sourceorigin_repository::{ExclusiveConnection, LockKey, RecordedEvent, Verifications};
+use sourceorigin_database::{ExclusiveConnection, LockKey, RecordedEvent, Verifications};
 use sourceorigin_telemetry::analytics::Signal;
 use std::time::Duration;
 

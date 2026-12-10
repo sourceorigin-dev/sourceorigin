@@ -258,7 +258,7 @@ async fn oauth_failures_preserve_sources_and_statuses() {
     use crate::security::Explanation;
     use axum::response::IntoResponse;
     use std::error::Error;
-    let error = OAuthError::from(sourceorigin_repository::DatabaseError::operation(
+    let error = OAuthError::from(sourceorigin_database::DatabaseError::operation(
         u8::try_from(-1_i32).expect_err("out of range"),
     ));
     assert_eq!(

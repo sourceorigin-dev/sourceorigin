@@ -412,7 +412,7 @@ async fn a_probation_passkey_signs_in_on_auths_pages_only() {
     let recovery = sourceorigin_common::RecoveryId::new();
     let mut recoveries = fixture.database().recoveries();
     recoveries
-        .insert(&sourceorigin_repository::InsertRecovery {
+        .insert(&sourceorigin_database::InsertRecovery {
             id: recovery,
             user_id: fixture.user_id,
             secret_digest: &recovery.as_uuid().as_bytes().repeat(2),

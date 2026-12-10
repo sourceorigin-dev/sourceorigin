@@ -14,7 +14,7 @@ use crate::{
 use axum::http::HeaderMap;
 use serde::{Deserialize, Deserializer};
 use sourceorigin_common::{ClientId, events::RevocationReason};
-use sourceorigin_repository::SessionScope;
+use sourceorigin_database::SessionScope;
 use sourceorigin_ui::LoginQuery;
 use url::Url;
 

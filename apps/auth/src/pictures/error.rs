@@ -2,7 +2,7 @@
 
 use super::MAX_UPLOAD_BYTES;
 use crate::{deliveries::DeliveryError, security::ApiError};
-use sourceorigin_repository::DatabaseError;
+use sourceorigin_database::DatabaseError;
 use std::time::Duration;
 use thiserror::Error;
 

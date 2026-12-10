@@ -21,7 +21,7 @@ use serde_json::{Value, json};
 use sourceorigin_common::{
     AuthenticationMethod, ClientId, EmailId, Provider, TokenId, clients::ClientKind,
 };
-use sourceorigin_repository::{
+use sourceorigin_database::{
     Database, InsertExternalIdentity, InsertUnverifiedEmail, StoredSession,
 };
 use std::collections::HashSet;

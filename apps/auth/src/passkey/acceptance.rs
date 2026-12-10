@@ -8,7 +8,7 @@ use serde_json::Value;
 use sourceorigin_common::{
     AccountStatus, AuthenticationMethod, PasskeyId, UserId, admin::PasskeyTransport, events::Actor,
 };
-use sourceorigin_repository::{DatabaseError, DatabaseTransaction};
+use sourceorigin_database::{DatabaseError, DatabaseTransaction};
 use sourceorigin_telemetry::analytics::Product;
 use webauthn_rs::prelude::*;
 

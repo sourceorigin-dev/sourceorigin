@@ -52,7 +52,7 @@ pub(crate) use admin::AdminApplication;
 use auth::SignInPage;
 use serde::de::DeserializeOwned;
 use sourceorigin_common::config::Origin;
-use sourceorigin_repository::Database;
+use sourceorigin_database::Database;
 use sourceorigin_telemetry::{HttpTelemetry, analytics::Store};
 use sourceorigin_ui::{Onward, PreferenceChange, QueryError, Title};
 use std::fmt;

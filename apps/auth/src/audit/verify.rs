@@ -14,7 +14,7 @@ use sourceorigin_common::{
     events::{AuditEvent, DomainEvent, EventContext},
 };
 use sourceorigin_crypto::CryptoError;
-use sourceorigin_repository::{
+use sourceorigin_database::{
     AuditRepository, ChainLink, ChainedEvent, Checkpoint, DatabaseTransaction, RecordedEvent,
     Verifications,
 };

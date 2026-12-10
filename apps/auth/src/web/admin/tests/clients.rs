@@ -81,7 +81,7 @@ async fn related_origins_are_approved_and_removed_from_the_dashboard() {
 }
 
 /// The stored registration of client `id`.
-async fn stored_client(database: &Database, id: &str) -> sourceorigin_repository::StoredOidcClient {
+async fn stored_client(database: &Database, id: &str) -> sourceorigin_database::StoredOidcClient {
     database
         .oidc()
         .find_client(id)

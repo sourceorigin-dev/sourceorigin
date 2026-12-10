@@ -6,7 +6,7 @@ use sourceorigin_common::{
     Handle, HandleError, Personal, UserId,
     events::{DomainEvent, ProfileEvent},
 };
-use sourceorigin_repository::{Database, DatabaseError, DatabaseTransaction, StoredUser};
+use sourceorigin_database::{Database, DatabaseError, DatabaseTransaction, StoredUser};
 
 /// Refusals and their response mapping.
 mod error;

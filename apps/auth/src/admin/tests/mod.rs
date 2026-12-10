@@ -9,7 +9,7 @@ use sourceorigin_common::{
     AccountStatus, AuthenticationMethod, Handle, Personal, SessionId, TokenId, UserId,
     admin::EventSearch, events::DomainEvent, protocol::step_up::StepUpRequirement,
 };
-use sourceorigin_repository::{Database, DatabaseTransaction, InsertUser};
+use sourceorigin_database::{Database, DatabaseTransaction, InsertUser};
 use std::mem::discriminant;
 
 /// The operator of CLI-side changes.

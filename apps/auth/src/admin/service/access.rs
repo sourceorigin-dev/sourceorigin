@@ -16,7 +16,7 @@ use sourceorigin_common::{
     email::NormalizedEmail,
     events::{AdministratorEvent, DomainEvent, InvitationEvent, SessionEvent},
 };
-use sourceorigin_repository::{DatabaseTransaction, InsertInvitation, InvitationKey};
+use sourceorigin_database::{DatabaseTransaction, InsertInvitation, InvitationKey};
 
 impl AdminService {
     /// Lists invitations that have not been purged yet, newest first.

@@ -6,7 +6,7 @@ use crate::config::PolicyLinks;
 use sourceorigin_common::AccountStatus;
 use sourceorigin_common::clients::{AllowedScopes, GrantTypes};
 use sourceorigin_common::events::{GrantEvent, GrantRevocation, SessionEvent};
-use sourceorigin_repository::SessionScope;
+use sourceorigin_database::SessionScope;
 
 /// Checks refresh narrowing, that a confidential client keeps its token, client
 /// binding and logout.

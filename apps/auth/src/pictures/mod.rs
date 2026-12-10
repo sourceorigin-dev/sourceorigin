@@ -39,7 +39,7 @@ use sourceorigin_common::{
     PictureId, UserId,
     events::{DomainEvent, EventContext, ProfileEvent},
 };
-use sourceorigin_repository::{Database, DatabaseError, DatabaseTransaction, StoredPicture};
+use sourceorigin_database::{Database, DatabaseError, DatabaseTransaction, StoredPicture};
 
 /// The account's picture, as the CLI shows it.
 #[derive(Clone, Debug, Serialize)]

@@ -21,7 +21,7 @@ use sourceorigin_common::{
     protocol::claims::Acr,
 };
 use sourceorigin_crypto::Secret;
-use sourceorigin_repository::{Database, PendingFederation};
+use sourceorigin_database::{Database, PendingFederation};
 use sourceorigin_ui::{Checkbox, LoginChange, LoginQuery, PendingDestination, Query};
 use url::Position;
 

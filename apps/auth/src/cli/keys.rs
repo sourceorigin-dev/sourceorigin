@@ -15,7 +15,7 @@ use crate::{
 use clap::Subcommand;
 use serde::Serialize;
 use sourceorigin_common::{admin::SigningKey, protocol::jwt::KeyId};
-use sourceorigin_repository::{Database, DigestUsage};
+use sourceorigin_database::{Database, DigestUsage};
 use std::sync::Arc;
 
 /// Inspecting, rotating, revoking and rewrapping signing keys, and checking token

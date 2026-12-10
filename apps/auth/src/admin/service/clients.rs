@@ -12,7 +12,7 @@ use sourceorigin_common::{
     clients::{ClientField, ClientRegistration, RelatedOrigin},
 };
 use sourceorigin_crypto::ClientSecret;
-use sourceorigin_repository::StoredOidcClient;
+use sourceorigin_database::StoredOidcClient;
 
 impl AdminService {
     /// Lists every OIDC client, enabled or not.

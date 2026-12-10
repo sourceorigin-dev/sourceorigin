@@ -10,7 +10,7 @@ use sourceorigin_common::{
     clients::{ClientKind, ClientOwner},
     events::{AccountEvent, AdministratorEvent, EventContext, JobName, PasskeyEvent, SessionEvent},
 };
-use sourceorigin_repository::{RefreshRedemption, RefreshRedemptionError};
+use sourceorigin_database::{RefreshRedemption, RefreshRedemptionError};
 
 /// The history operations over the test database.
 struct Harness {

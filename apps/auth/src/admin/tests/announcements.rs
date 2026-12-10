@@ -2,7 +2,7 @@
 
 use super::*;
 use sourceorigin_common::{AnnouncementId, EmailId, events::MessagingEvent};
-use sourceorigin_repository::{EventFilter, InsertVerifiedEmail};
+use sourceorigin_database::{EventFilter, InsertVerifiedEmail};
 
 /// An announcement's draft to `recipients`.
 pub(super) fn announcement(recipients: AnnouncementRecipients) -> AnnouncementDraft {

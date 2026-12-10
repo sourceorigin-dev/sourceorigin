@@ -6,7 +6,7 @@ use sourceorigin_common::{
     alerts::{Alert, AlertKind, StoredAlert},
     events::{AlertEvent, DomainEvent, EventContext},
 };
-use sourceorigin_repository::{DatabaseError, DatabaseTransaction};
+use sourceorigin_database::{DatabaseError, DatabaseTransaction};
 
 /// Raises and clears alerts in a transaction, recording each change as caused
 /// as its context says.

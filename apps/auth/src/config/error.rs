@@ -3,7 +3,7 @@
 use crate::{admin::InvalidOperatorName, audit::AuditError};
 use sourceorigin_common::config::{ConfigurationError, Variable};
 use sourceorigin_crypto::CryptoError;
-use sourceorigin_repository::DatabaseConnectionError;
+use sourceorigin_database::DatabaseConnectionError;
 use std::str::FromStr;
 use thiserror::Error;
 

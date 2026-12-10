@@ -20,7 +20,7 @@ use sourceorigin_common::{
     PasskeyId, RecoveryId, UserId,
     events::{Actor, DomainEvent, RecoveryEvent},
 };
-use sourceorigin_repository::DatabaseTransaction;
+use sourceorigin_database::DatabaseTransaction;
 use webauthn_rs::prelude::*;
 
 impl PasskeyApplication {

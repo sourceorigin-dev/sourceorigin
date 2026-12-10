@@ -2,7 +2,7 @@
 
 use super::*;
 use sourceorigin_common::events::GrantEvent;
-use sourceorigin_repository::SessionScope;
+use sourceorigin_database::SessionScope;
 
 /// Checks public-client consent, PKCE, scoped claims and one-use authorization codes:
 /// a redemption with the wrong verifier expires its code, so it cannot be tried

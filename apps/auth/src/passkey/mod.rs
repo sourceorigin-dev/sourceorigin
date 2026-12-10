@@ -18,7 +18,7 @@ use sourceorigin_common::{
     config::Origin,
     events::{DomainEvent, EventContext, PasskeyEvent},
 };
-use sourceorigin_repository::{
+use sourceorigin_database::{
     Database, DatabaseError, DatabaseTransaction, InsertPasskey, InvitationKey, OpenInvitation,
     PasskeyRepository, StoredPasskey,
 };

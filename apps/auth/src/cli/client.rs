@@ -17,7 +17,7 @@ use sourceorigin_common::{
     protocol::oauth::{GrantType, Scope},
 };
 use sourceorigin_crypto::ClientSecret;
-use sourceorigin_repository::StoredOidcClient;
+use sourceorigin_database::StoredOidcClient;
 
 /// Registering, inspecting and changing OIDC clients.
 #[derive(Subcommand)]

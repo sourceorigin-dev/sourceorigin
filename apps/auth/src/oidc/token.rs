@@ -32,7 +32,7 @@ use sourceorigin_common::{
         oauth::{self, TokenResponse},
     },
 };
-use sourceorigin_repository::{
+use sourceorigin_database::{
     CodeRedemptionError, ConsumedAuthorizationCode, DatabaseTransaction, InsertRefreshFamily,
     InsertRefreshToken, RedeemedRefreshToken, RefreshOutcome, RefreshRedemption,
     RefreshRedemptionError, RefreshSuccessor, SessionAuthentication, SessionScope,

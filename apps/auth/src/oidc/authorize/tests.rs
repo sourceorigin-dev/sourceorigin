@@ -4,7 +4,7 @@ use super::*;
 use crate::oidc::Interaction;
 use chrono::{Duration, Utc};
 use sourceorigin_common::{AuthenticationMethod, SessionId, UserId};
-use sourceorigin_repository::StoredSession;
+use sourceorigin_database::StoredSession;
 
 /// Duplicates are allowed, unknown values are rejected, and `none` stands alone.
 #[test]

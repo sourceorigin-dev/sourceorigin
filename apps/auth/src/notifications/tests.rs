@@ -16,7 +16,7 @@ use sourceorigin_common::{
     },
     notifications::EmailCategory,
 };
-use sourceorigin_repository::Database;
+use sourceorigin_database::Database;
 
 /// The inbox operations over the test database.
 struct Harness {
@@ -449,7 +449,7 @@ async fn support_signing_an_account_out_tells_its_owner_once() {
         tx.revoke_sessions(
             &context,
             alice.user_id,
-            sourceorigin_repository::SessionScope::All,
+            sourceorigin_database::SessionScope::All,
             &RevocationReason::Operator,
         )
         .await

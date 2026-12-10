@@ -11,7 +11,7 @@ use sourceorigin_common::{
         RequestOrigin, RevocationReason, UserAgentFamily,
     },
 };
-use sourceorigin_repository::{
+use sourceorigin_database::{
     Database, DatabaseError, EventFilter, EventRepository, OidcRepository, SessionScope,
     StoredEvent, StoredOidcClient,
 };

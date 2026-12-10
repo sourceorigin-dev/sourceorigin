@@ -61,7 +61,7 @@ use sourceorigin_common::{
         resource::ResourceIdentifier,
     },
 };
-use sourceorigin_repository::{Database, StoredOidcClient};
+use sourceorigin_database::{Database, StoredOidcClient};
 use sourceorigin_ui::Query;
 use std::sync::Arc;
 use url::Url;

@@ -24,7 +24,7 @@ use sourceorigin_common::{
     clients::ClientKind,
     protocol::oauth::{GrantType, Scope},
 };
-use sourceorigin_repository::Database;
+use sourceorigin_database::Database;
 use sourceorigin_telemetry::analytics::Store;
 use sourceorigin_ui::{
     AppChange, AppSettingsState, Checkbox, ClientDraft, Grace, Lines, MISSING, NewAppChange, Query,

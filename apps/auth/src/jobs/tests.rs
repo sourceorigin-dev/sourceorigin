@@ -269,7 +269,7 @@ async fn cleanup_that_keeps_falling_behind_raises_its_alert() {
         let expired = Utc::now() - chrono::Duration::days(1);
         database
             .security()
-            .create_invitation(&sourceorigin_repository::InsertInvitation {
+            .create_invitation(&sourceorigin_database::InsertInvitation {
                 id: sourceorigin_common::TokenId::new(),
                 secret_digest: &digest,
                 expires_at: expired,

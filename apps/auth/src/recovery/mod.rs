@@ -29,7 +29,7 @@ use sourceorigin_common::{
     },
 };
 use sourceorigin_crypto::Secret;
-use sourceorigin_repository::{
+use sourceorigin_database::{
     DatabaseError, DatabaseTransaction, SessionScope, StoredPasskey, StoredRecovery,
 };
 use url::Url;

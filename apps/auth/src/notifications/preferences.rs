@@ -16,7 +16,7 @@ use sourceorigin_common::{
     events::{DomainEvent, NotificationPreferenceEvent},
     notifications::{EmailCategory, NotificationPreference},
 };
-use sourceorigin_repository::DatabaseTransaction;
+use sourceorigin_database::DatabaseTransaction;
 
 /// The owner's email preferences, which any administrator may also read.
 impl AccountService {

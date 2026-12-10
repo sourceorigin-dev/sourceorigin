@@ -25,7 +25,7 @@ use sourceorigin_common::{
     email::NormalizedEmail,
     events::{AccountEvent, Actor, DomainEvent, EventContext, InvitationEvent},
 };
-use sourceorigin_repository::{DatabaseError, DatabaseTransaction, InsertUser, OpenInvitation};
+use sourceorigin_database::{DatabaseError, DatabaseTransaction, InsertUser, OpenInvitation};
 use tracing::Instrument;
 use webauthn_rs::{Webauthn, prelude::*};
 

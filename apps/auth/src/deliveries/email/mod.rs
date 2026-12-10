@@ -31,7 +31,7 @@ use sourceorigin_common::{
     config::Origin,
     notifications::{Notification, NotificationAction},
 };
-use sourceorigin_repository::{
+use sourceorigin_database::{
     Announcement, Database, DatabaseError, Delivery, Email, EmailMessage, Invitation,
     InvitationKey, OpenInvitation,
 };

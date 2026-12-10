@@ -85,7 +85,7 @@ Since it is published, it depends on only two workspace crates:
 `sourceorigin-common`, with `client-spans` alone, and `sourceorigin-crypto`,
 with no features.
 
-## `sourceorigin-repository`
+## `sourceorigin-database`
 
 `crates/database` is the only crate that runs SQL: PostgreSQL connections,
 migrations, typed repositories, transactions, and the storage vocabulary, such

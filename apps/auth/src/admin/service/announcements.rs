@@ -8,7 +8,7 @@ use sourceorigin_common::{
     admin::{Announcement, AnnouncementDetail},
     events::{DomainEvent, MessagingEvent},
 };
-use sourceorigin_repository::{DraftedAnnouncement, Recipients};
+use sourceorigin_database::{DraftedAnnouncement, Recipients};
 
 /// Announcements listed, the latest first.
 const ANNOUNCEMENT_LIST_SIZE: u32 = 100;

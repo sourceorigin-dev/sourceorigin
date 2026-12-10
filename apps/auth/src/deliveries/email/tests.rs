@@ -18,7 +18,7 @@ use sourceorigin_common::{
     notifications::{Notification, NotificationAction},
 };
 use sourceorigin_crypto::Secret;
-use sourceorigin_repository::{
+use sourceorigin_database::{
     DraftedAnnouncement, InsertInvitation, InsertRecovery, InsertUnverifiedEmail, Recipients,
 };
 use std::{

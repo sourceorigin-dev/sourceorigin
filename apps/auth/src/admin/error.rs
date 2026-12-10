@@ -11,7 +11,7 @@ use sourceorigin_common::{
     protocol::{return_to::InvalidReturnTo, step_up::StepUpRequirement},
 };
 use sourceorigin_crypto::CryptoError;
-use sourceorigin_repository::DatabaseError;
+use sourceorigin_database::DatabaseError;
 use sourceorigin_telemetry::analytics::StoreError;
 
 /// Failures of an administrative operation, or of signing its administrator in.

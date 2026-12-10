@@ -11,7 +11,7 @@ use sourceorigin_common::{
     events::{DomainEvent, EventContext, IdentityEvent, RevocationReason},
     protocol::api::Identity,
 };
-use sourceorigin_repository::{
+use sourceorigin_database::{
     Database, DatabaseTransaction, InsertExternalIdentity, PendingFederation,
 };
 use std::net::IpAddr;

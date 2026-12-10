@@ -20,7 +20,7 @@ use sourceorigin_common::{
         InvalidResourceIdentifier, InvalidResourceScope, ResourceIdentifier, ResourceScope,
     },
 };
-use sourceorigin_repository::{DatabaseError, DatabaseTransaction};
+use sourceorigin_database::{DatabaseError, DatabaseTransaction};
 use thiserror::Error;
 
 /// The resources an account owns: the owner's operations.

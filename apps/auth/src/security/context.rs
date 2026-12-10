@@ -15,7 +15,7 @@ use sourceorigin_common::{
     },
 };
 use sourceorigin_crypto::Digest;
-use sourceorigin_repository::{Database, DatabaseError, DatabaseTransaction, StoredSession};
+use sourceorigin_database::{Database, DatabaseError, DatabaseTransaction, StoredSession};
 use sourceorigin_telemetry::analytics::Consent;
 use std::{fmt, net::IpAddr, time::Duration};
 

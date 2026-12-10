@@ -4,7 +4,7 @@
 use super::{AdminError, AdminService, Operator};
 use chrono::{DateTime, Duration, Utc};
 use sourceorigin_common::admin::{Event, EventSearch, User};
-use sourceorigin_repository::{DeliveryBacklog, Email};
+use sourceorigin_database::{DeliveryBacklog, Email};
 
 /// How many of the newest events the overview shows.
 const EVENTS_SHOWN: usize = 8;

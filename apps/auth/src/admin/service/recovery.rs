@@ -16,7 +16,7 @@ use sourceorigin_common::{
     admin::Recovery,
     events::{DomainEvent, EventContext, IdentityEvent, RecoveryEvent, RecoveryRevocation},
 };
-use sourceorigin_repository::{DatabaseTransaction, InsertRecovery};
+use sourceorigin_database::{DatabaseTransaction, InsertRecovery};
 use url::Url;
 
 impl AdminService {

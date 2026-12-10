@@ -3,7 +3,7 @@
 use super::*;
 use crate::tests::{invitation_links, verified_address};
 use sourceorigin_common::{admin::InvitationSent, email::NormalizedEmail};
-use sourceorigin_repository::{Channel, Invitation, InvitationKey};
+use sourceorigin_database::{Channel, Invitation, InvitationKey};
 
 /// A mailed invitation needs email, and an address the sender can send to:
 /// otherwise, the service refuses before anything is created, and a link to pass

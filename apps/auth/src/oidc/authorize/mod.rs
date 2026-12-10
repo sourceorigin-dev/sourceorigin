@@ -34,7 +34,7 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use sourceorigin_common::{
     ClientId, RecoveryId, UserId, admin::AuthorizationStepKind, protocol::claims::Acr,
 };
-use sourceorigin_repository::{Database, StoredAuthorizationRequest};
+use sourceorigin_database::{Database, StoredAuthorizationRequest};
 use sourceorigin_telemetry::analytics::{Consent, Product};
 use sourceorigin_ui::{Checkbox, LoginQuery};
 use url::Url;

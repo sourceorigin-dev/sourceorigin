@@ -64,7 +64,7 @@ telemetry for free and adds the rest in one line.
 ## Adding telemetry
 
 **A log line:** the `tracing` macros. Auth's own targets
-(`auth_service`, `sourceorigin_repository`) are traced and logged at `info`; use
+(`auth_service`, `sourceorigin_database`) are traced and logged at `info`; use
 `debug!` for detail nobody needs in production.
 
 **A span:** around work that takes time of its own or fails on its own, such as

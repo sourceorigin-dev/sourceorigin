@@ -5,11 +5,11 @@ auth-service = 27
 sourceorigin-auth = 2
 sourceorigin-common = 8
 sourceorigin-crypto = 9
-sourceorigin-repository = 19
+sourceorigin-database = 19
 sourceorigin-telemetry = 4
 sourceorigin-ui = 4
 xtask = 4
 
 [wall-clock]
 auth-service = 2
-sourceorigin-repository = 2
+sourceorigin-database = 2

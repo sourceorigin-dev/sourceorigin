@@ -23,7 +23,7 @@ use sourceorigin_common::{
     clients::{ClientKind, ClientRegistration},
     events::{Actor, DomainEvent, PasskeyEvent},
 };
-use sourceorigin_repository::{Database, InsertPasskey, StoredPasskey};
+use sourceorigin_database::{Database, InsertPasskey, StoredPasskey};
 use sourceorigin_ui::{
     Checkbox, HistoryChange, LoginChange, LoginQuery, Query, RecoverChange, SignInState, UndoChange,
 };

@@ -24,7 +24,7 @@ use sourceorigin_common::{
         same_origin::BrowserRequest,
     },
 };
-use sourceorigin_repository::{Database, DatabaseError};
+use sourceorigin_database::{Database, DatabaseError};
 use sourceorigin_telemetry::{HttpTelemetry, analytics::Signal};
 use std::{
     net::{IpAddr, SocketAddr},

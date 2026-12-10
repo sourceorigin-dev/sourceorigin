@@ -18,7 +18,7 @@ use sourceorigin_common::{
     admin::{AuthorizationStepKind, GrantedResource},
     events::{DomainEvent, GrantEvent},
 };
-use sourceorigin_repository::{
+use sourceorigin_database::{
     DatabaseTransaction, InsertAuthorizationCode, SessionAuthentication,
     StoredAuthorizationRequest, StoredSession,
 };

@@ -12,7 +12,7 @@ use sourceorigin_common::{
     alerts::{AlertAuthor, AlertState, AlertStatus, AlertsShown},
     events::{Actor, AlertEvent, JobName},
 };
-use sourceorigin_repository::{Database, EventFilter, RecordedEvent};
+use sourceorigin_database::{Database, EventFilter, RecordedEvent};
 
 /// A broken chain at `position`.
 fn broken(position: u64) -> Alert {

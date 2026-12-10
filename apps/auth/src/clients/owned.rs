@@ -25,7 +25,7 @@ use sourceorigin_common::{
     protocol::oauth::{GrantType, Scope},
 };
 use sourceorigin_crypto::{ClientSecret, Secret};
-use sourceorigin_repository::{DatabaseTransaction, StoredOidcClient};
+use sourceorigin_database::{DatabaseTransaction, StoredOidcClient};
 use std::error::Error;
 use thiserror::Error;
 

@@ -12,7 +12,7 @@ use sourceorigin_common::{
     admin::{Event, EventPage, EventSearch, Paging},
     events::{AccountEvent, Actor, AuditEvent, DeliveryEvent, DomainEvent, RequestOrigin},
 };
-use sourceorigin_repository::{DeliveryStatus, DeliverySummary, EventFilter, StoredEvent};
+use sourceorigin_database::{DeliveryStatus, DeliverySummary, EventFilter, StoredEvent};
 use std::collections::HashMap;
 
 /// Events per page.
