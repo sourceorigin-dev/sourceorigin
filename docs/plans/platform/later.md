@@ -56,4 +56,5 @@ that nothing is missed when this page becomes issues.
 | Storage and request budgets, and rate limits for callers who aren't signed in | Deferred. origin#83 | [platform](platform.md#projects) |
 | The T3 Code provider | Deferred | [platform](platform.md#t3-code) |
 | Moving Origin Auth's settings, developer console and admin dashboard to SvelteKit, then its remaining pages to maud | Decided, after the product's frontend exists | [frontend](frontend.md#moving-over) |
+| Standalone `apps/analytics` service (`sourceorigin-analytics`) wrapping ClickHouse for external/browser ingest, complex filtering, rollups and user-facing repo insights | Deferred | [repository](repository.md#the-analytics-database) |
 | Registries, more notification channels, money, community features, content moderation | Not discussed | [platform](platform.md#not-discussed-yet) |

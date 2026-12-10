@@ -77,6 +77,14 @@ page was written. This is how it is built today:
 - **Signals never name a repository's content,** such as a path, a
   description or a diff. Origin Auth's signals already leave out which
   account a row concerns.
+- **No separate analytics application for now.** `sourceorigin-telemetry`
+  already abstracts the write backend in-process, so services write straight to
+  ClickHouse and keep the three-application topology. ClickHouse read and
+  filtering queries stay behind one clean Rust module/crate served by
+  `apps/auth` today (and `apps/sourceorigin` once the unified admin dashboard
+  moves), never queried directly by SvelteKit. Lifting that crate and
+  ClickHouse out into a standalone `apps/analytics` service for external or
+  browser callers is deferred to [distant plans](later.md#also-far-away).
 
 **Decided** (10 December 2026) for the Origin node's telemetry: because
 `apps/origin-host` imports `origin-server` (which emits standard `tracing`
