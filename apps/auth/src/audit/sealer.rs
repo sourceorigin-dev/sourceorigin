@@ -13,7 +13,7 @@ use sourceorigin_common::{
     events::{EventContext, JobName},
 };
 use sourceorigin_crypto::NoteKey;
-use sourceorigin_repository::{ChainLink, Checkpoint, ExclusiveConnection, LockKey, SealedEvent};
+use sourceorigin_database::{ChainLink, Checkpoint, ExclusiveConnection, LockKey, SealedEvent};
 use sourceorigin_telemetry::analytics::Signal;
 use std::{
     sync::{Arc, Mutex, PoisonError},
@@ -88,7 +88,7 @@ impl Sealer {
     /// returns how many it sealed. Positions follow [`unsealed`]'s order, so no
     /// event can later need a position before one already given.
     ///
-    /// [`unsealed`]: sourceorigin_repository::AuditRepository::unsealed
+    /// [`unsealed`]: sourceorigin_database::AuditRepository::unsealed
     pub(super) async fn seal(
         &self,
         connection: &mut ExclusiveConnection,

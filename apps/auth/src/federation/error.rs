@@ -6,7 +6,7 @@ use crate::security::{ApiError, SessionError};
 use axum::http::header::InvalidHeaderValue;
 use sourceorigin_common::{VocabularyError, protocol::return_to::InvalidReturnTo};
 use sourceorigin_crypto::CryptoError;
-use sourceorigin_repository::DatabaseError;
+use sourceorigin_database::DatabaseError;
 use thiserror::Error;
 
 /// Federation failures that reach the browser, mapped to HTTP once in `From<FederationError>`.

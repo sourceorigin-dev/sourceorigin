@@ -33,7 +33,7 @@ use chrono::{DateTime, SecondsFormat, Utc};
 use serde::Serialize;
 use sourceorigin_common::config::Origin;
 use sourceorigin_crypto::{CryptoError, Digest, NoteVerifier, NoteVerifiers};
-use sourceorigin_repository::{ChainLink, Checkpoint, Database, DatabaseError, EventContent};
+use sourceorigin_database::{ChainLink, Checkpoint, Database, DatabaseError, EventContent};
 use thiserror::Error;
 
 /// The verifier keys committed to the repository, one per line: each environment's

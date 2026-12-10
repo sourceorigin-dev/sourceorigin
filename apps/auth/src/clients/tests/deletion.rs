@@ -8,7 +8,7 @@ use sourceorigin_common::{
     SessionId, TokenId,
     events::{Actor, ClientEvent},
 };
-use sourceorigin_repository::{RefreshRedemption, RefreshRedemptionError};
+use sourceorigin_database::{RefreshRedemption, RefreshRedemptionError};
 use tokio::task::JoinHandle;
 
 /// A public client and an account holding refresh grants to it, which the

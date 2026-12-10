@@ -7,7 +7,7 @@ use sourceorigin_common::{
     clients::GrantTypes,
     events::{GrantEvent, SessionEvent},
 };
-use sourceorigin_repository::SessionScope;
+use sourceorigin_database::SessionScope;
 use std::net::IpAddr;
 
 /// A scenario whose public client is registered for the device grant and for
@@ -91,7 +91,7 @@ impl Flow {
     }
 
     /// The active sessions of the scenario's account that are a device's.
-    async fn device_sessions(&self) -> Vec<sourceorigin_repository::StoredSession> {
+    async fn device_sessions(&self) -> Vec<sourceorigin_database::StoredSession> {
         (self.app.database.sessions())
             .list_active_for_user(self.user_id)
             .await

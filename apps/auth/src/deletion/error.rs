@@ -3,7 +3,7 @@
 
 use crate::{ClientRegistryError, security::ApiError};
 use sourceorigin_crypto::CryptoError;
-use sourceorigin_repository::DatabaseError;
+use sourceorigin_database::DatabaseError;
 use std::time::Duration;
 
 /// How long a refused export asks the browser to wait.

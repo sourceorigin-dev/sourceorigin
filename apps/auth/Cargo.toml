@@ -10,7 +10,7 @@ publish = false
 [dependencies]
 sourceorigin-common = { workspace = true, features = ["admin", "config", "email", "events", "server", "similarity"] }
 sourceorigin-crypto = { workspace = true, features = ["server"] }
-sourceorigin-repository.workspace = true
+sourceorigin-database.workspace = true
 sourceorigin-telemetry.workspace = true
 sourceorigin-auth.workspace = true
 sourceorigin-ui.workspace = true
@@ -49,7 +49,7 @@ webauthn-rs-proto.workspace = true
 sourceorigin-auth = { workspace = true, features = ["axum"] }
 rcgen.workspace = true
 tokio-rustls.workspace = true
-sourceorigin-repository = { workspace = true, features = ["test-util"] }
+sourceorigin-database = { workspace = true, features = ["test-util"] }
 sourceorigin-telemetry = { workspace = true, features = ["test-util"] }
 # Paused tokio time in tests: `start_paused`, `pause` and `advance`.
 tokio = { workspace = true, features = ["test-util"] }

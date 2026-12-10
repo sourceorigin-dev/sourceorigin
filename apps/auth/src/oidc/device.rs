@@ -28,7 +28,7 @@ use sourceorigin_common::{
     protocol::oauth::{DeviceAuthorization, TokenResponse},
 };
 use sourceorigin_crypto::{CryptoError, Secret};
-use sourceorigin_repository::{
+use sourceorigin_database::{
     DatabaseError, DatabaseTransaction, DeviceAuthorizationState, InsertDeviceAuthorization,
     InsertRefreshFamily, PendingDeviceAuthorization, PolledDeviceAuthorization,
     SessionAuthentication, StoredSession,

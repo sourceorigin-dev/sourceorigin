@@ -65,7 +65,7 @@ use chrono::Duration;
 use serde::Deserialize;
 use sourceorigin_common::{ClientId, ErrorChain, ResourceId, UserId, config::Origin};
 use sourceorigin_crypto::NoteVerifier;
-use sourceorigin_repository::Database;
+use sourceorigin_database::Database;
 use sourceorigin_telemetry::{HttpTelemetry, analytics::Store};
 use sourceorigin_ui::{
     Action, Change, Charted, Confirming, Crumb, Dashboard, DashboardTab, Health, PreferenceChange,

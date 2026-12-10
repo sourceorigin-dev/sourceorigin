@@ -28,7 +28,7 @@ use sourceorigin_common::{
     ClientId, PasskeyId,
     clients::{ClientKind, ClientOwner, ClientRegistration},
 };
-use sourceorigin_repository::InsertPasskey;
+use sourceorigin_database::InsertPasskey;
 use sourceorigin_ui::{DeviceChange, Section};
 use tower::ServiceExt;
 use url::{Position, Url, form_urlencoded};

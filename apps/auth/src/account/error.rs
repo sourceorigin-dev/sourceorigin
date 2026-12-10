@@ -17,7 +17,7 @@ use crate::{
     security::{ApiError, SessionError},
     sessions::SessionsError,
 };
-use sourceorigin_repository::DatabaseError;
+use sourceorigin_database::DatabaseError;
 
 /// Why an account operation failed: the setting's own failure, or the actor's.
 /// Pages and routes answer each failure as its module always has.

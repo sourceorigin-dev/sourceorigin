@@ -90,7 +90,7 @@ async fn invitations_offer_mailing_only_while_email_is_on() {
     assert!(!form.contains(r#"name="email""#), "{form}");
 }
 
-sourceorigin_repository::test_channels! {
+sourceorigin_database::test_channels! {
     /// A delivery no worker sends, which the dashboard's tests list, cancel and retry.
     Unsent = "test_dashboard_unsent": () => ();
 }

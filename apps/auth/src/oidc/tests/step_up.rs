@@ -4,7 +4,7 @@ use super::*;
 use crate::recovery::ProbationPasskey;
 use crate::security::Credential;
 use sourceorigin_common::RecoveryId;
-use sourceorigin_repository::{InsertPasskey, InsertRecovery};
+use sourceorigin_database::{InsertPasskey, InsertRecovery};
 
 /// Tokens report the class and time of the grant's authentication: a refresh keeps
 /// them after the session re-authenticates, and `acr_values` makes a weaker session

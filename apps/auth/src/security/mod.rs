@@ -10,7 +10,7 @@ use sourceorigin_common::{
     ErrorChain, HandleError,
     protocol::api::{ErrorBody, ErrorCode},
 };
-use sourceorigin_repository::DatabaseError;
+use sourceorigin_database::DatabaseError;
 use std::{borrow::Cow, time::Duration as StdDuration};
 
 /// The Content-Security-Policy of every response.

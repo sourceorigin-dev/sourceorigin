@@ -15,7 +15,7 @@ use sourceorigin_common::protocol::{
     claims::{Absent, Audience, LogoutEvents, LogoutTokenClaims},
     jwt::TokenType,
 };
-use sourceorigin_repository::{BackchannelLogout, Delivery};
+use sourceorigin_database::{BackchannelLogout, Delivery};
 use std::time::Duration;
 
 /// How long a logout token is accepted after the attempt that signed it.

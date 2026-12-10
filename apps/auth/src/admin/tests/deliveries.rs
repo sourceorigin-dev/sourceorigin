@@ -3,9 +3,9 @@
 use super::*;
 use crate::security::CONFIRMATION_MAX_AGE;
 use sourceorigin_common::{DeliveryId, events::DeliveryEvent};
-use sourceorigin_repository::{Channel, DeliveryStatus, EventFilter, NewDelivery};
+use sourceorigin_database::{Channel, DeliveryStatus, EventFilter, NewDelivery};
 
-sourceorigin_repository::test_channels! {
+sourceorigin_database::test_channels! {
     /// A delivery no worker sends, which the tests only retry and cancel.
     Unsent = "test_admin_unsent": () => ();
 }

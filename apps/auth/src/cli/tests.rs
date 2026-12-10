@@ -16,7 +16,7 @@ use sourceorigin_common::{
     clients::ClientKind,
     events::{AccountEvent, Actor, DomainEvent, GrantEvent, RevocationReason, SessionEvent},
 };
-use sourceorigin_repository::StoredEvent;
+use sourceorigin_database::StoredEvent;
 
 impl AdminOperation {
     /// A full command line that runs this operation, after `auth-service`. The

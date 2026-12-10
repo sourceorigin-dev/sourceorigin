@@ -10,7 +10,7 @@ use chrono::{DateTime, Duration, Utc};
 use sourceorigin_common::{
     AuthenticationMethod, PasskeyId, RecoveryId, SessionId, UserId, admin::RecoveryState,
 };
-use sourceorigin_repository::{
+use sourceorigin_database::{
     Database, DatabaseConfig, InsertPasskey, InsertRecovery, InsertSession, StoredRecovery,
 };
 

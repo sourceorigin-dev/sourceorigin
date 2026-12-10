@@ -14,7 +14,7 @@ use sourceorigin_common::{
     clients::ClientKind,
     events::{Actor, DomainEvent, RevocationReason, SessionEvent},
 };
-use sourceorigin_repository::{Database, InsertSession};
+use sourceorigin_database::{Database, InsertSession};
 
 /// The session operations over the test database.
 struct Harness {

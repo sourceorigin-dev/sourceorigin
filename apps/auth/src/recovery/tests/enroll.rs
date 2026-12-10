@@ -2,7 +2,7 @@
 
 use super::*;
 use sourceorigin_common::protocol::claims::Acr;
-use sourceorigin_repository::SessionAuthentication;
+use sourceorigin_database::SessionAuthentication;
 
 /// Starting a recovery signs the account out everywhere, ends its refresh grants
 /// and removes its unverified addresses, so an older verification link stops

@@ -18,7 +18,7 @@ use sourceorigin_common::{
     protocol::jwt::KeyId,
 };
 use sourceorigin_crypto::{CryptoError, Digest, PublicKey, Rs256Key, Secret, SigningKeySet};
-use sourceorigin_repository::{
+use sourceorigin_database::{
     Database, DatabaseError, DatabaseTransaction, InsertSigningKey, SigningKeyState,
     SigningKeyType, StoredSigningKey,
 };

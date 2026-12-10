@@ -5,7 +5,7 @@ use crate::handles::HandlesError;
 use crate::security::{ApiError, SessionError};
 use sourceorigin_common::{InvalidValue, events::SignInFailure};
 use sourceorigin_crypto::CryptoError;
-use sourceorigin_repository::{DatabaseError, PasskeyRepository};
+use sourceorigin_database::{DatabaseError, PasskeyRepository};
 use std::borrow::Cow;
 use webauthn_rs::prelude::WebauthnError;
 

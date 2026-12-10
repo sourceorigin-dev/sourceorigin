@@ -16,7 +16,7 @@ use sourceorigin_common::{
     ClientId, Handle, RecoveryId, SessionId, TokenId, UserId, clients::RelatedOrigin,
 };
 use sourceorigin_crypto::{Digest, Secret};
-use sourceorigin_repository::{CeremonyKind, DatabaseTransaction, InsertCeremony};
+use sourceorigin_database::{CeremonyKind, DatabaseTransaction, InsertCeremony};
 use webauthn_rs::prelude::{
     DiscoverableAuthentication, Passkey, PasskeyAuthentication, PasskeyRegistration,
 };

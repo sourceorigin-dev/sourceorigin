@@ -22,7 +22,7 @@ use sourceorigin_common::{
     },
 };
 use sourceorigin_crypto::KeyEncryptionKey;
-use sourceorigin_repository::{EventFilter, InsertSigningKey};
+use sourceorigin_database::{EventFilter, InsertSigningKey};
 use tower::ServiceExt;
 
 /// The issuer the test tokens name.

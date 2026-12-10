@@ -22,7 +22,7 @@ use sourceorigin_common::{
     events::{Actor, DomainEvent, EmailEvent, EventContext},
 };
 use sourceorigin_crypto::{Digest, Secret};
-use sourceorigin_repository::{
+use sourceorigin_database::{
     DatabaseError, DatabaseTransaction, InsertUnverifiedEmail, InsertVerifiedEmail,
     PendingFederation, StoredEmail,
 };

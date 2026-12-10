@@ -2,7 +2,7 @@
 //! re-authenticating the browser's existing session.
 
 use super::*;
-use sourceorigin_repository::InsertExternalIdentity;
+use sourceorigin_database::InsertExternalIdentity;
 
 impl TestApp {
     /// Links this fixture's provider subject to `user_id`.

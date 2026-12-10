@@ -25,7 +25,7 @@ use sourceorigin_common::{
     },
     notifications::{EmailCategory, Notification, NotificationPreference},
 };
-use sourceorigin_repository::{
+use sourceorigin_database::{
     Database, DraftedAnnouncement, Holds, InsertAuthorizationCode, InsertExternalIdentity,
     InsertPasskey, InsertRecovery, Recipients, RefreshRedemption, RefreshRedemptionError,
     SessionAuthentication, SessionScope, Table,

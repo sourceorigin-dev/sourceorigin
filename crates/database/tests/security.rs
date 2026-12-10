@@ -4,7 +4,7 @@ use sourceorigin_common::{
     AuthenticationMethod, PasskeyId, TokenId,
     events::{Actor, EventContext, RequestOrigin, RevocationReason},
 };
-use sourceorigin_repository::{
+use sourceorigin_database::{
     Database, DatabaseError, InsertInvitation, InsertSession, InvitationKey, SessionScope,
 };
 /// Invitations are single-use, and passkey confirmations belong to one session and end with it.

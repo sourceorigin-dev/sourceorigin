@@ -7,7 +7,7 @@ use sourceorigin_common::{
     events::MessagingEvent,
     notifications::{EmailCategory, Notification, NotificationPreference},
 };
-use sourceorigin_repository::{EventFilter, InsertVerifiedEmail};
+use sourceorigin_database::{EventFilter, InsertVerifiedEmail};
 
 /// The message every scenario sends.
 fn letter() -> Letter {

@@ -9,7 +9,7 @@ use crate::{
     tests::{Browser, Replicas, change, register, registration, replace},
 };
 use sourceorigin_common::{AuthenticationMethod, UserId, clients::RedirectUris};
-use sourceorigin_repository::Database;
+use sourceorigin_database::Database;
 
 mod deletion;
 mod origins;

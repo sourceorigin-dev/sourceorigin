@@ -8,7 +8,7 @@ use sourceorigin_common::{
     AuthenticationMethod, RecoveryId, UserId,
     protocol::{claims::Acr, step_up::StepUpRequirement},
 };
-use sourceorigin_repository::{
+use sourceorigin_database::{
     DatabaseError, DatabaseTransaction, SessionAuthentication, StoredAuthorizationRequest,
     StoredSession,
 };

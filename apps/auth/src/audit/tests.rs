@@ -17,7 +17,7 @@ use sourceorigin_common::{
     events::{Actor, DomainEvent, EventContext, IdentityEvent, JobName, RequestOrigin},
 };
 use sourceorigin_crypto::NoteKey;
-use sourceorigin_repository::{
+use sourceorigin_database::{
     Checkpoint, DatabaseTransaction, EventFilter, ExclusiveConnection, LockKey, Tamper,
     Verifications,
 };

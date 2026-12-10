@@ -14,7 +14,7 @@ use sourceorigin_common::{
     SessionId, UserId,
     events::{EventContext, RevocationReason},
 };
-use sourceorigin_repository::{Database, DatabaseTransaction, SessionScope, StoredSession};
+use sourceorigin_database::{Database, DatabaseTransaction, SessionScope, StoredSession};
 
 /// The signed-in owner of an account, acting through their browser session. Its
 /// fields are private and only its extractor and [`Self::resolve`] build one,

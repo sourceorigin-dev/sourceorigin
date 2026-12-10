@@ -19,7 +19,7 @@ use hyper_util::{
     service::TowerToHyperService,
 };
 use sourceorigin_common::ErrorChain;
-use sourceorigin_repository::Database;
+use sourceorigin_database::Database;
 use std::{
     io,
     pin::Pin,

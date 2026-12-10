@@ -23,7 +23,7 @@ use sourceorigin_common::{
     events::{Actor, Browser, Platform, RevocationReason, UserAgentFamily},
 };
 use sourceorigin_crypto::Digest;
-use sourceorigin_repository::{Database, SessionScope, StoredSession};
+use sourceorigin_database::{Database, SessionScope, StoredSession};
 use std::{
     net::{IpAddr, Ipv6Addr, SocketAddr},
     sync::Arc,

@@ -20,7 +20,7 @@ use sourceorigin_common::{
     notifications::EmailCategory,
 };
 use sourceorigin_crypto::Secret;
-use sourceorigin_repository::{InsertExternalIdentity, InsertRecovery};
+use sourceorigin_database::{InsertExternalIdentity, InsertRecovery};
 use sourceorigin_ui::{
     Checkbox, ConnectedAppChange, ConnectedAppsState, DataChange, DataState, DeviceChange,
     EmailChange, HistoryChange, HistoryState, InboxChange, InboxState, NotificationState,

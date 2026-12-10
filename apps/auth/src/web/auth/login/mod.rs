@@ -22,7 +22,7 @@ use crate::{
 };
 use axum::extract::Query as UriQuery;
 use sourceorigin_common::{Provider, events::RevocationReason, protocol::claims::Acr};
-use sourceorigin_repository::OpenInvitation;
+use sourceorigin_database::OpenInvitation;
 use sourceorigin_ui::{
     CallbackError, Invited, LinkKind, LoginChange, LoginQuery, Onward, Query, QueryError, SignedIn,
     Step, Title,

@@ -24,7 +24,7 @@ use sourceorigin_common::{
     protocol::claims::Acr,
 };
 use sourceorigin_crypto::Secret;
-use sourceorigin_repository::{InsertUser, SessionAuthentication, StoredSession};
+use sourceorigin_database::{InsertUser, SessionAuthentication, StoredSession};
 use tower::ServiceExt;
 use url::Url;
 use webauthn_authenticator_rs::{WebauthnAuthenticator, softpasskey::SoftPasskey};

@@ -33,8 +33,8 @@ use sourceorigin_common::{
     protocol::step_up::StepUpRequirement,
 };
 use sourceorigin_crypto::Secret;
-use sourceorigin_repository::PendingFederation;
-use sourceorigin_repository::{InsertExternalIdentity, InsertPasskey};
+use sourceorigin_database::PendingFederation;
+use sourceorigin_database::{InsertExternalIdentity, InsertPasskey};
 use std::{fmt::Debug, mem::discriminant};
 
 /// The reason the scenarios give.

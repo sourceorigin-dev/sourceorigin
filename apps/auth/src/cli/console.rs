@@ -10,7 +10,7 @@ use crate::{
 };
 use clap::Args;
 use sourceorigin_common::UserId;
-use sourceorigin_repository::Database;
+use sourceorigin_database::Database;
 use std::io::{BufRead, IsTerminal};
 
 /// Administrative commands' view of auth: every operation, run by the operator at

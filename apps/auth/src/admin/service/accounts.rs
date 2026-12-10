@@ -17,7 +17,7 @@ use sourceorigin_common::{
     email::NormalizedEmail,
     events::{AccountEvent, DomainEvent, HandleEvent, RevocationReason},
 };
-use sourceorigin_repository::{DatabaseTransaction, StoredUser};
+use sourceorigin_database::{DatabaseTransaction, StoredUser};
 
 /// Accounts per search page.
 const USER_PAGE_SIZE: u16 = 50;

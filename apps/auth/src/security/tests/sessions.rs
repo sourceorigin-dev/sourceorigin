@@ -3,7 +3,7 @@
 use super::*;
 use crate::tests::{Browser, Replicas};
 use sourceorigin_crypto::Secret;
-use sourceorigin_repository::InsertSession;
+use sourceorigin_database::InsertSession;
 
 /// A session lookup failure stays a server error rather than becoming an anonymous
 /// session. The database fails by having its pool closed.

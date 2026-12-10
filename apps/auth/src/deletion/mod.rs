@@ -29,7 +29,7 @@ use sourceorigin_common::{
     events::{AccountEvent, DomainEvent, EventContext, RevocationReason},
 };
 use sourceorigin_crypto::Secret;
-use sourceorigin_repository::{DatabaseTransaction, StoredUser};
+use sourceorigin_database::{DatabaseTransaction, StoredUser};
 
 /// How long an account scheduled for deletion can still be restored.
 pub(crate) const GRACE_PERIOD_DAYS: i64 = 30;

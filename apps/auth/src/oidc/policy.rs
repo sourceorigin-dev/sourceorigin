@@ -6,7 +6,7 @@
 
 use super::{OAuthCode, OAuthError, Reject};
 use sourceorigin_common::{ClientId, UserId, protocol::oauth::GrantType};
-use sourceorigin_repository::{
+use sourceorigin_database::{
     ConsumedAuthorizationCode, Database, DatabaseError, DatabaseTransaction, OidcRepository,
     StoredAuthorizationRequest, StoredOidcClient,
 };

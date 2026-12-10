@@ -16,7 +16,7 @@ use axum::{
 };
 use chrono::{Duration, Utc};
 use sourceorigin_common::{admin::AuthorizationStepKind, protocol::oauth::PushedAuthorization};
-use sourceorigin_repository::{OidcRepository, StoredAuthorizationRequest};
+use sourceorigin_database::{OidcRepository, StoredAuthorizationRequest};
 use std::{fmt, str::FromStr};
 use url::Url;
 

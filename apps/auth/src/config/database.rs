@@ -5,7 +5,7 @@ use super::{AuthConfig, SecretVariable};
 use super::{ConfigError, VariableExt};
 use secrecy::zeroize::Zeroizing;
 use sourceorigin_common::config::Variable;
-use sourceorigin_repository::{DatabaseConfig, RuntimeRole};
+use sourceorigin_database::{DatabaseConfig, RuntimeRole};
 use std::time::Duration;
 
 /// Default number of pooled authentication connections.

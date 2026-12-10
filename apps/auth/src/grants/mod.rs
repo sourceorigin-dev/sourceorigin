@@ -10,7 +10,7 @@ use sourceorigin_common::{
     events::{DomainEvent, GrantEvent},
     protocol::oauth::Scope,
 };
-use sourceorigin_repository::StoredApp;
+use sourceorigin_database::StoredApp;
 
 /// Removal failures and their browser response mapping.
 mod error;

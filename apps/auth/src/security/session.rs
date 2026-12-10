@@ -14,7 +14,7 @@ use sourceorigin_common::{
     protocol::{api::ErrorCode, step_up::StepUpRequirement},
 };
 use sourceorigin_crypto::{CryptoError, Secret};
-use sourceorigin_repository::{
+use sourceorigin_database::{
     Database, DatabaseError, DatabaseTransaction, InsertSession, LAST_SEEN_INTERVAL,
     SessionAuthentication, SessionScope, StoredSession,
 };

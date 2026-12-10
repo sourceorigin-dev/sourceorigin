@@ -12,7 +12,7 @@ use sourceorigin_common::{
     config::SecretError,
 };
 use sourceorigin_crypto::CryptoError;
-use sourceorigin_repository::{DatabaseConnectionError, DatabaseError};
+use sourceorigin_database::{DatabaseConnectionError, DatabaseError};
 use sourceorigin_telemetry::{TelemetryError, analytics::StoreError};
 use thiserror::Error;
 

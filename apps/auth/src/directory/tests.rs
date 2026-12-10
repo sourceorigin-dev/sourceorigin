@@ -12,7 +12,7 @@ use axum::{
 use chrono::Utc;
 use serde_json::{Value, json};
 use sourceorigin_common::{AccountStatus, UserId, protocol::directory::MAX_LOOKUP_IDS};
-use sourceorigin_repository::Database;
+use sourceorigin_database::Database;
 use tower::ServiceExt;
 
 /// Asks `replicas` for the accounts `query` names, from another site's page.

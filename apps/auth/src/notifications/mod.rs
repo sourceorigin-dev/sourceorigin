@@ -15,7 +15,7 @@ use sourceorigin_common::{
     events::{DomainEvent, RevocationReason, SessionEvent},
     notifications::{Notification, NotificationAction, NotificationPreference},
 };
-use sourceorigin_repository::StoredNotification;
+use sourceorigin_database::StoredNotification;
 
 /// Notification failures and their response mapping.
 mod error;

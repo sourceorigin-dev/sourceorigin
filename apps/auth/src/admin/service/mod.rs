@@ -24,7 +24,7 @@ pub(crate) use alerts::ALERTS_SHOWN;
 
 use super::{AdminError, Operator, Reason};
 use sourceorigin_common::{UserId, events::DomainEvent};
-use sourceorigin_repository::{Database, DatabaseTransaction};
+use sourceorigin_database::{Database, DatabaseTransaction};
 
 /// Owns each administrative operation. Dashboard pages and CLI commands are thin adapters
 /// that say which [`Operator`] acts. Every mutation, and viewing an account's details, records

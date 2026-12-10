@@ -6,7 +6,7 @@ use super::{
 };
 use clap::Subcommand;
 use sourceorigin_common::{DeliveryId, admin::DeliverySummary};
-use sourceorigin_repository::DeliveryStatus;
+use sourceorigin_database::DeliveryStatus;
 
 /// Inspecting, retrying and cancelling outbound deliveries.
 #[derive(Subcommand)]

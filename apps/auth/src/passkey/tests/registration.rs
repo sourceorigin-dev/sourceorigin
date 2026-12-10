@@ -3,7 +3,7 @@
 use super::*;
 use crate::tests::pending_sign_in;
 use sourceorigin_common::events::InvitationEvent;
-use sourceorigin_repository::InsertInvitation;
+use sourceorigin_database::InsertInvitation;
 
 impl Fixture {
     /// Registers a new account with a fresh software credential; returns the finish response.

@@ -27,7 +27,7 @@ use sourceorigin_common::{
 };
 use sourceorigin_crypto::Pkce;
 use sourceorigin_crypto::Secret;
-use sourceorigin_repository::{
+use sourceorigin_database::{
     ConsumedFederationTransaction, Database, DatabaseError, DatabaseTransaction,
     InsertFederationTransaction, PendingFederation, StoredExternalIdentity, StoredSession,
 };

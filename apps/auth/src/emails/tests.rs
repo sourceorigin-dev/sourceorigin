@@ -12,7 +12,7 @@ use axum::{
 };
 use serde_json::{Value, json};
 use sourceorigin_common::{AccountStatus, AuthenticationMethod, events::EmailEvent};
-use sourceorigin_repository::{Database, DeliverySummary};
+use sourceorigin_database::{Database, DeliverySummary};
 use std::net::{IpAddr, Ipv6Addr};
 
 /// What an address operation gives, as JSON, or the status and JSON body of the

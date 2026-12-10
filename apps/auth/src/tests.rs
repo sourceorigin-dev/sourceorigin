@@ -41,7 +41,7 @@ use sourceorigin_common::{
     },
 };
 use sourceorigin_crypto::{ClientSecret, KeyEncryptionKey, NoteKey, Secret};
-use sourceorigin_repository::{
+use sourceorigin_database::{
     Database, DatabaseError, DatabaseTransaction, InsertAuthorizationCode, InsertPasskey,
     InsertRefreshFamily, InsertRefreshToken, InsertUser, InsertVerifiedEmail, PendingFederation,
     SessionAuthentication, SessionScope,

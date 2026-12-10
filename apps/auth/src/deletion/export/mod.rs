@@ -1,6 +1,6 @@
 //! The account's data, as its owner downloads it (GDPR Art. 15 and 20): one
 //! versioned JSON document, read from one snapshot. It holds every record
-//! `sourceorigin_repository::Table` names as exported, and no secret, digest or key
+//! `sourceorigin_database::Table` names as exported, and no secret, digest or key
 //! material: passkeys show their label, dates and backup state only.
 //!
 //! Its events are unbounded, so the document streams: the request reads every
@@ -24,7 +24,7 @@ use sourceorigin_common::{
     events::{AccountEvent, DomainEvent},
     notifications::NotificationPreference,
 };
-use sourceorigin_repository::{
+use sourceorigin_database::{
     AnnouncementRecord, DatabaseError, DatabaseTransaction, EventFilter, IdentityRecord,
     NotificationRecord, RecordedEvent, SessionRecord, StoredGrant, StoredHandle, StoredOidcClient,
     StoredPasskey, StoredPicture, StoredUser,

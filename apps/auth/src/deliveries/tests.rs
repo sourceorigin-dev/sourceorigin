@@ -9,7 +9,7 @@ use axum::{
     routing::get,
 };
 use sourceorigin_common::DeliveryId;
-use sourceorigin_repository::{DeliveryStatus, DeliverySummary, NewDelivery};
+use sourceorigin_database::{DeliveryStatus, DeliverySummary, NewDelivery};
 use std::{marker::PhantomData, net::IpAddr};
 use tokio::sync::{Notify, mpsc, watch};
 
@@ -235,7 +235,7 @@ async fn responses_are_classified_by_status_alone() {
     assert_eq!(long, Ok(64 * 1024));
 }
 
-sourceorigin_repository::test_channels! {
+sourceorigin_database::test_channels! {
     /// Retryable and permanent failures.
     Failing = "test_worker": Behavior => ();
     /// An operator retry after a permanent failure.

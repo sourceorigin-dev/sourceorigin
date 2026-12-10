@@ -7,7 +7,7 @@ use sourceorigin_common::{
     alerts::{AlertDetail, AlertStatus, AlertUpdate, AlertsShown, StoredAlert},
     events::{AlertEvent, DomainEvent},
 };
-use sourceorigin_repository::{DatabaseError, DatabaseTransaction};
+use sourceorigin_database::{DatabaseError, DatabaseTransaction};
 use std::collections::HashMap;
 
 /// How many alerts a list shows.

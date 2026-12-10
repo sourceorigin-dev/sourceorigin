@@ -19,7 +19,7 @@ use axum::{
 };
 use sourceorigin_common::PasskeyId;
 use sourceorigin_crypto::Secret;
-use sourceorigin_repository::{DatabaseTransaction, InsertVerifiedEmail};
+use sourceorigin_database::{DatabaseTransaction, InsertVerifiedEmail};
 use tower::ServiceExt;
 
 /// Isolated database fixture with replaceable provider endpoints and unique subjects.

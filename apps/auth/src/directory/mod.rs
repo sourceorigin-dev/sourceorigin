@@ -12,7 +12,7 @@ use sourceorigin_common::{
     UserId,
     protocol::directory::{AccountLookup, MAX_LOOKUP_IDS},
 };
-use sourceorigin_repository::Database;
+use sourceorigin_database::Database;
 use std::collections::HashSet;
 
 /// The public lookup route.

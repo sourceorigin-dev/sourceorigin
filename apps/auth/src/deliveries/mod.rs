@@ -27,7 +27,7 @@ use crate::jobs::{Jobs, Shutdown};
 use axum::http::StatusCode;
 use chrono::{DateTime, TimeDelta, Utc};
 use sourceorigin_common::ErrorChain;
-use sourceorigin_repository::{Channel, Database, DatabaseError, Delivery, DeliveryOutcome};
+use sourceorigin_database::{Channel, Database, DatabaseError, Delivery, DeliveryOutcome};
 use sourceorigin_telemetry::analytics::Signal;
 use std::{
     hash::{BuildHasher, RandomState},

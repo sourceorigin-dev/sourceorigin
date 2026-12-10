@@ -72,7 +72,7 @@ use keys::KeysCommand;
 use output::Output;
 use resource::{ResourceCommand, ScopeCommand};
 use sourceorigin_common::ErrorChain;
-use sourceorigin_repository::{Database, EventRecorded, PoolSampled};
+use sourceorigin_database::{Database, EventRecorded, PoolSampled};
 use sourceorigin_telemetry::{
     Export, RequestServed, Telemetry,
     analytics::{Product, Signal, Store, Table},

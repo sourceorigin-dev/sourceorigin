@@ -97,7 +97,7 @@ use web::{AdminApplication, WebApplication};
 
 use assets::EmbeddedAssets;
 use axum::{Router, extract::DefaultBodyLimit, http::Uri, middleware, routing::get};
-use sourceorigin_repository::Database;
+use sourceorigin_database::Database;
 use sourceorigin_telemetry::HttpTelemetry;
 use thiserror::Error;
 
@@ -105,7 +105,7 @@ use thiserror::Error;
 pub(crate) const SERVICE_NAME: &str = "auth-service";
 /// What is traced, and logged unless `RUST_LOG` says otherwise: auth's own
 /// operations, and its database queries and committed events.
-pub(crate) const TELEMETRY_FILTER: &str = "auth_service=info,sourceorigin_repository=info";
+pub(crate) const TELEMETRY_FILTER: &str = "auth_service=info,sourceorigin_database=info";
 
 /// Bound on browser ceremony and API JSON bodies.
 const MAX_REQUEST_BODY_BYTES: usize = 64 * 1024;

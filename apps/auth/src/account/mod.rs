@@ -31,7 +31,7 @@ use sourceorigin_common::{
     events::{DomainEvent, ProfileEvent},
     protocol::api::{Identity, Passkey},
 };
-use sourceorigin_repository::{Database, StoredUser};
+use sourceorigin_database::{Database, StoredUser};
 
 operations! {
     /// Every shared settings operation: one the owner and administrators may both

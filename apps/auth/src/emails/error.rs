@@ -3,7 +3,7 @@
 use super::VERIFICATION_WINDOW;
 use crate::security::ApiError;
 use sourceorigin_common::email::InvalidEmail;
-use sourceorigin_repository::DatabaseError;
+use sourceorigin_database::DatabaseError;
 use thiserror::Error;
 
 /// Why an address could not be added, verified, made primary or removed, mapped
