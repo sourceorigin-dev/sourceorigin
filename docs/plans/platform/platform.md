@@ -248,7 +248,9 @@ repositories, so most projects should hold one to three repositories.
 **Decided** earlier:
 
 - A repository is private when it is created: its policy lets only its owner
-  in. The owner can make it public.
+  in. The owner can make it public. This arrives with Origin's
+  [authorization system](origin.md#authorization). Until then Origin's
+  defaults apply, and accounts are by invitation only.
 - An account may create up to three repositories. Administrators can change
   the limit.
 - Every environment has its own Origin node and key: production, staging and

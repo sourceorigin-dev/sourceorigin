@@ -205,12 +205,15 @@ To host the first repository, which is milestone 1:
 1. origin#33 TLS in the client.
 2. origin#45 OpenID Connect and origin#46 `origin login`, with sourceorigin#68
    on the other side.
-3. origin#51 repositories that start closed.
-4. origin#54 health endpoints, which piqueld's health check needs.
-5. origin#57 `origin verify` and origin#85 taking back acceptances after a
+3. origin#54 health endpoints, which piqueld's health check needs.
+4. origin#57 `origin verify` and origin#85 taking back acceptances after a
    restore, with piqueld's backups.
-6. origin#58 the git mirror, then origin#59 colocated mode and origin#61 the
+5. origin#58 the git mirror, then origin#59 colocated mode and origin#61 the
    agent skills.
+
+origin#51, repositories that start closed, was on this list. It now comes
+with the authorization system, before accounts open to anyone: see
+[authorization](origin.md#authorization).
 
 The first node needs no registry: `origin repo create` on the node is enough
 until the platform has an API.
@@ -224,8 +227,9 @@ To build the platform's service against:
    snapshot.
 
 Not on the path: origin#48 readable policy files, origin#50 the authorization
-design, origin#34, origin#55 telemetry, origin#80 redaction and origin#20.
-They are in v0.2 and matter before outside users arrive.
+design with origin#51, origin#34, origin#79 key rotation, origin#55
+telemetry, origin#80 redaction and origin#20. They are in v0.2 and matter
+before outside users arrive.
 
 ## Milestones
 

@@ -27,14 +27,12 @@ packages/ui        # the shared component library
 - **Telemetry** covers the whole repository, not one service. That is from the
   notes, and `sourceorigin-telemetry` already works that way: see
   [the analytics database](#the-analytics-database).
-
-Two details were chosen when the thread was started, and piquel has not
-confirmed them:
-
-- **The binary keeps its name.** `apps/auth-service` becomes `apps/auth`, and
-  the program and the operator CLI stay `auth-service`, the name the
-  documentation and the deployments use.
+- **The executable keeps its name.** `apps/auth-service` becomes
+  `apps/auth`, and the executable and the operator CLI stay `auth-service`,
+  the name the documentation and the deployments use. piquel confirmed it.
 - **The database crate is named `sourceorigin-database`,** after its folder.
+  This was chosen when the thread was started, and piquel has not confirmed
+  it.
 
 ## Databases
 

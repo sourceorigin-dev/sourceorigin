@@ -113,6 +113,16 @@ One property of the removed routes has to be rebuilt in it: a route whose
 change needs a passkey confirmation checked for it before it read the path or
 the body, so the browser was always asked to confirm first.
 
+Two smaller things went with the removed routes, both **decided** on
+10 December 2026:
+
+- **`Retry-After`.** The routes sent it on a busy picture upload and on the
+  email limit. The settings pages don't, and stay that way: the header is for
+  programs. The API for the moved pages sends it again.
+- **A page for every operation.** The removed router did not compile when an
+  `AccountOperation` had no route. That check is restored for the settings
+  pages, the way the admin dashboard has it. Tracked in sourceorigin#949.
+
 An earlier proposal was **dropped**: building every Origin Auth page as static
 files embedded in its executable. The council's three reviewers all said that
 porting the sign-in pages is not earned.

@@ -112,16 +112,16 @@ offered and declined for now.
   review.
 - How `policy.toml` stays readable once principals are IDs. See
   [readable policy files](origin.md#readable-policy-files).
-- What Origin's authorization system looks like. See
+- What Origin's authorization system looks like. It is needed before
+  accounts open to anyone, and not before the first repository. See
   [authorization](origin.md#authorization).
-- How authority keys are rotated and recovered. See
-  [authority keys](origin.md#authority-keys).
+- How authority keys are rotated and recovered. It is needed, and deferred.
+  See [authority keys](origin.md#authority-keys).
+- How private changes work. See [private changes](origin.md#private-changes).
 - Where ClickHouse runs once the applications are split, how the Origin
   node's telemetry reaches it, and when the split happens. See
   [the analytics database](repository.md#the-analytics-database) and
   [piqueld applications](repository.md#piqueld-applications).
-- What happens when a reader gains access to a hidden folder. See
-  [hidden paths](origin.md#hidden-paths).
 - Whether v0.2 is exactly milestones 0 and 1. It was proposed and not answered.
   See [the roadmap](roadmap.md#milestones).
 - How deeply T3 Code depends on git, which decides how much the fork must

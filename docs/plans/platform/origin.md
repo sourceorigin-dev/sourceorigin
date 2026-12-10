@@ -165,9 +165,23 @@ Tracked in origin#47.
 maintainers = ["user:0193a5c2-..."]
 ```
 
-The starting idea is that the CLI and the web editor accept handles and write
-IDs, and show names when they print the file. piquel wants this thought
-through more before deciding.
+Only one idea was discussed: the CLI and the web editor accept handles and
+write IDs, and show names when they print the file. piquel agreed that it
+costs readability and wants it thought through more before deciding.
+
+The options, laid out on 10 December 2026 and not chosen between:
+
+| Option | The file holds | Trouble |
+| --- | --- | --- |
+| Tools translate | IDs only | The raw file and a plain diff stay unreadable. Reading it needs the lookup, so it needs the network |
+| A label beside each ID | The ID and a name, where the name decides nothing | The ID repeats wherever a person appears, and a label can lie |
+| Names, resolved by the node | Handles | A handle that changes owner would hand over its permissions. Not an option |
+| Aliases, defined once | A `[people]` table from a short name to an ID; groups use the short names | A short name can lie, but only on the one line that defines it |
+
+**Proposed:** aliases. The file reads well raw, offline and with any identity
+provider, and a reviewer or a tool has one line per person to check against
+the lookup. The tools still accept a handle and write that line. Its cost is
+that a chosen name stays in the policy's history after an account is deleted.
 
 Tracked in origin#48.
 
@@ -181,6 +195,13 @@ Tracked in origin#48.
 
 piquel agrees and was already thinking about a proper authorization system
 inside Origin. Its design is not part of this plan yet.
+
+**Decided** on 10 December 2026: Origin needs that system, and it is not
+built before the first hosted repository. The defaults stay as they are.
+Origin Auth's accounts are by invitation only for now, so "everyone" is a
+short list of invited people. piquel designs the system before accounts open
+to anyone. Until then, a repository is as closed as the policy its owner
+writes.
 
 Tracked in origin#50 (the design), origin#51 (repositories start closed) and origin#34
 (revocable and per-repository tokens).
@@ -204,7 +225,8 @@ permission system.
 - **Deferred:** a key per repository, which would shrink what one leaked key
   can do. Tracked in origin#72.
 
-**Open:** rotating and recovering a key. A lost key freezes every repository
+**Deferred:** rotating and recovering a key. piquel confirmed on 10 December
+2026 that Origin needs it and that it is done later. A lost key freezes every repository
 it orders for good, and a leaked one can land a policy that names an
 attacker's key. piquel wants a rotation system, cheap enough to rotate
 regularly once each repository has its own key. It needs more thought, and it
@@ -466,11 +488,12 @@ The descriptions, reviews and check output of hidden code stay readable to
 everyone who can see a change. Hiding them is a choice made for each change:
 see [private changes](#private-changes).
 
-**Proposed,** not answered yet:
+**Decided:**
 
 - Gaining read access later is a sharp edge. A local folder then sits where
-  the real one wants to go. Origin must refuse and ask. It must not overwrite
-  the local files, and it must not record them as edits.
+  the real one wants to go. Origin refuses and asks. It does not overwrite
+  the local files, and it does not record them as edits. An option overrides
+  the refusal: it takes the real folder and replaces the local one.
 
 Tracked in origin#71.
 
