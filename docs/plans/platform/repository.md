@@ -7,8 +7,9 @@ See [the plan's overview](README.md) for what each status means.
 
 ## Layout
 
-**Proposed.** piquel's notes ask for `web` to be renamed. The rest was
-suggested and not answered in detail.
+**Decided** for the renames: piquel asked on 10 December 2026 for the
+reorganization, sourceorigin#775, to start. `packages/ui` and the shape of
+the database crate are still **proposed**.
 
 ```text
 apps/auth          # was auth-service
@@ -24,7 +25,16 @@ packages/ui        # the shared component library
 - **Where integrations live** follows
   [the integrations rule](platform.md#integrations).
 - **Telemetry** covers the whole repository, not one service. That is from the
-  notes.
+  notes, and `sourceorigin-telemetry` already works that way: see
+  [the analytics database](#the-analytics-database).
+
+Two details were chosen when the thread was started, and piquel has not
+confirmed them:
+
+- **The binary keeps its name.** `apps/auth-service` becomes `apps/auth`, and
+  the program and the operator CLI stay `auth-service`, the name the
+  documentation and the deployments use.
+- **The database crate is named `sourceorigin-database`,** after its folder.
 
 ## Databases
 
@@ -38,6 +48,43 @@ confusing in a product about repositories.
 - A database for each service, which goes further than the notes. Origin
   Auth's database holds credentials, and it should not share its failures or
   its leaks with another service.
+
+### The analytics database
+
+Origin Auth gained a second database in December 2026, after the rest of this
+page was written. This is how it is built today:
+
+- **One ClickHouse in each environment,** beside PostgreSQL: the `clickhouse`
+  service, with a volume named `analytics`.
+- **It holds analytics and telemetry.** An analytics row is called a signal.
+  Each signal has its own table and its own retention, 390 days for events.
+  Spans are kept 14 days and logs 30. There are no metrics: a chart is a
+  query over signals.
+- **A signal is declared once,** with `signal!` in `sourceorigin-telemetry`,
+  and the declaration is also the table. The `migrate` job creates the
+  tables.
+- **Three users:** an owner for `migrate`, a writer that only inserts, and a
+  reader with limits on every query, which the admin dashboard uses.
+- **A service runs without it.** Recording a row never waits and never
+  fails. A deployment does need it, since `migrate` fails without it.
+
+**Proposed** for the platform, not answered yet:
+
+- **It is never the source of truth.** Product data is in Origin, and the
+  platform's own state is in PostgreSQL. No service reads ClickHouse to
+  decide anything. It only feeds charts and traces.
+- **The platform's services record the same way,** through
+  `sourceorigin-telemetry`, into the same ClickHouse. Each service gets a
+  writer of its own, so a leaked password is revoked for one service.
+- **Signals never name a repository's content,** such as a path, a
+  description or a diff. Origin Auth's signals already leave out which
+  account a row concerns.
+
+**Open:** how the Origin node's telemetry gets there. The node is stock
+Origin and can't use this crate. Nothing in an environment receives
+OpenTelemetry any more, since the Grafana stack is gone. It is decided with
+origin#55. Until then the node logs to its output, and the platform records
+the calls it makes to the node.
 
 ## piqueld applications
 
@@ -53,9 +100,18 @@ Deploying auth should never restart a node that holds an authority key, which
 is why the nodes have an application of their own.
 
 The notes, and this plan at first, also had `sourceorigin-observability`. It
-goes away: traces, logs and metrics move into a ClickHouse in each
-environment, and the Grafana stack is removed. That work was waiting only for
-review on 25 November 2026.
+went away: traces, logs and analytics are in a ClickHouse in each
+environment, and the Grafana stack is removed. That merged in December 2026.
+
+**Proposed,** not answered yet: ClickHouse runs in `sourceorigin-auth`. Its
+tables are created by Origin Auth's `migrate` job, and the admin dashboard is
+what reads it. The other two applications import it over a private link and
+only insert. They keep running when it is down.
+
+**Open:** when the split happens. Today one application named `sourceorigin`
+runs everything. Splitting it moves the production database's volume to
+another application, which is an operation on live data and not a rename. It
+is planned apart from the renames.
 
 ## CI by area
 

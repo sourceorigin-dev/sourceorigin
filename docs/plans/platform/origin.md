@@ -578,7 +578,9 @@ two records, streamed file by file. Tracked in origin#81.
   repository as a whole has none. Tracked in origin#56.
 - A command that verifies a repository. This also applies to local
   repositories. Tracked in origin#57.
-- Health endpoints and telemetry. Tracked in origin#54 and origin#55.
+- Health endpoints and telemetry. Tracked in origin#54 and origin#55. Where
+  the node's telemetry goes on SourceOrigin is open: see
+  [the analytics database](repository.md#the-analytics-database).
 
 ## More than one server
 

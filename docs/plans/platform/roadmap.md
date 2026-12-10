@@ -47,6 +47,11 @@ point.
   times on records. No v0.2 issue has started.
 - So v0.1 is about half merged, and Origin still cannot be hosted: `main`
   serves a repository but has no clone or push, and no permissions.
+- **Decided:** the thread that owns the stack hears only about what changes
+  the stack. Every other decision is recorded here and in Origin's issues,
+  and waits there. The shapes of times on records, a repository's identity
+  and the subject encoding are in origin#77, origin#78 and origin#44. None of
+  them changes a pull request in the stack, so none was sent.
 
 ### SourceOrigin
 
@@ -64,8 +69,8 @@ point.
   area (sourceorigin#776), the SvelteKit app, and moving the Rust pages from
   Topcoat to maud.
 - Origin Auth now writes analytics to ClickHouse, deployed as a service of
-  the `sourceorigin` application. This plan's pages on databases and backups
-  were written before it and don't cover it yet.
+  the `sourceorigin` application. See
+  [the analytics database](repository.md#the-analytics-database).
 
 ### piqueld
 
@@ -256,7 +261,9 @@ while piquel merges Origin's stack.
 - **Reorganize the repository,** sourceorigin#775. See
   [the repository](repository.md). It waited for the cleanup pull requests
   that touched every crate, since every rename conflicts with them. They
-  have merged, so it can start.
+  have merged, and a thread of its own started the renames on 10 December
+  2026. Splitting the piqueld application is planned apart, see
+  [piqueld applications](repository.md#piqueld-applications).
 - **CI by area,** sourceorigin#776. See
   [CI by area](repository.md#ci-by-area). It waits for the platform's first
   service.

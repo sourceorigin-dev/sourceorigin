@@ -70,7 +70,7 @@ Every item carries one of these:
 | Origin's roadmap | Four milestones in `sourceorigin-dev/origin`, with epics as parent issues: v0.1 the prototype merged, v0.2 hostable, v0.3 daily use, v1.0 the rest | Decided | [roadmap](roadmap.md#origins-milestones) |
 | The open pull requests | Nothing in the stack has to change for hosting. piquel reviews and merges it from the bottom | Decided | [roadmap](roadmap.md#origin) |
 | Finding repositories | The server reads which repositories exist from a registry named in its configuration, one repository at a time, and caches the answer. Creating one is an explicit call | Decided | [origin](origin.md#finding-repositories) |
-| Projects | The project is the main unit: it groups repositories, is in the URL, and has a default repository so that one repository looks like `<owner>/<repository>`. Members are defined on the project and written into each repository's policy | Decided | [platform](platform.md#projects) |
+| Projects | The project is the main unit: it groups repositories, is in the URL, and has a default repository so that one repository looks like `<owner>/<repository>`. Members are defined on the project and written into each repository's policy. Only membership is shared, never rules, and the default repository's policy is the one source | Decided | [platform](platform.md#projects) |
 | Organizations | An owner that isn't a person: a name, administrators, a roster and billing. No teams at first. Users and organizations share one namespace | Decided, far away | [later](later.md#organizations) |
 | Repositories | Private when created, public by the owner's choice, three per account unless an administrator changes it. A public one can be cloned without an account | Decided | [platform](platform.md#projects) |
 | Colocated mode | A working copy that is an Origin workspace and a git worktree at once, so git tools can read it. Built in Origin's v0.2 | Decided | [origin](origin.md#colocated-mode) |
@@ -90,8 +90,9 @@ Every item carries one of these:
 | Reviewed marks | Which files a person has reviewed is private state in PostgreSQL, not statements | Decided | [platform](platform.md#marking-files-as-reviewed) |
 | Integrations | A worker that needs only Origin's API is an Origin plugin. One that needs accounts, tenancy or billing lives here | Decided | [platform](platform.md#integrations) |
 | T3 Code | Origin appears in piquel's T3 Code fork only as a pull request provider. It plays no part in choosing the frontend | Deferred | [platform](platform.md#t3-code) |
-| Repository layout | Origin stays its own repository. `apps/web` is renamed, the database crate is renamed, each service gets its own database | Decided in part | [repository](repository.md) |
-| piqueld applications | Three: `sourceorigin-auth`, `sourceorigin-origin` and `sourceorigin`. Telemetry moves into each environment's ClickHouse | Decided | [repository](repository.md#piqueld-applications) |
+| Repository layout | Origin stays its own repository. `apps/auth-service` becomes `apps/auth`, `apps/web` becomes `apps/sourceorigin`, the database crate is renamed, each service gets its own database | Decided | [repository](repository.md) |
+| piqueld applications | Three: `sourceorigin-auth`, `sourceorigin-origin` and `sourceorigin`. Telemetry and analytics are in each environment's ClickHouse | Decided |
+| The analytics database | ClickHouse is never the source of truth, every service records into it the same way, and its backup is not drilled | Proposed | [repository](repository.md#piqueld-applications) |
 | Issues | Issues live in Linear. No project management system is built | Decided | [platform](platform.md#dropped) |
 | Issues as changes, `production` as a target, reviewed marks as statements | Not built | Dropped | [platform](platform.md#dropped) |
 
@@ -115,6 +116,12 @@ offered and declined for now.
   [authorization](origin.md#authorization).
 - How authority keys are rotated and recovered. See
   [authority keys](origin.md#authority-keys).
+- Where ClickHouse runs once the applications are split, how the Origin
+  node's telemetry reaches it, and when the split happens. See
+  [the analytics database](repository.md#the-analytics-database) and
+  [piqueld applications](repository.md#piqueld-applications).
+- What happens when a reader gains access to a hidden folder. See
+  [hidden paths](origin.md#hidden-paths).
 - Whether v0.2 is exactly milestones 0 and 1. It was proposed and not answered.
   See [the roadmap](roadmap.md#milestones).
 - How deeply T3 Code depends on git, which decides how much the fork must

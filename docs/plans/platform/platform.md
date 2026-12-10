@@ -93,6 +93,15 @@ What Origin's own authorization looks like is still open. See
 - Continuous backup is not piqueld's job. See
   [continuous backup](origin.md#continuous-backup).
 
+**Proposed,** not answered yet, for
+[the analytics database](repository.md#the-analytics-database):
+
+- Its volume is backed up each night with the application's other volumes.
+- Nothing depends on restoring it. The restore drill leaves it out, and a
+  restore of PostgreSQL or of the node never waits for it.
+- Losing it loses charts and traces. The audit history is in PostgreSQL, and
+  landed code and its records are in Origin.
+
 ## Notifications
 
 **Proposed,** not answered:
@@ -221,8 +230,7 @@ for each project to group its repositories: `sourceorigin-dev` is one.
   to an ID, so moving a repository between projects is a rename in the
   registry.
 
-**Proposed,** not answered yet, to keep shared members from growing into
-inheritance:
+**Decided,** to keep shared members from growing into inheritance:
 
 - **Only membership is shared, never rules.** The platform copies who is in
   which group. What a group may do, the path rules and the landing
