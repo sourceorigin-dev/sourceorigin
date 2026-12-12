@@ -257,13 +257,6 @@ impl Telemetry {
     /// The SDK's resource from `OTEL_SERVICE_NAME` and `OTEL_RESOURCE_ATTRIBUTES`,
     /// named `service` when neither names it, and with a new UUID as this
     /// process's `service.instance.id` unless they give one.
-    #[cfg_attr(
-        dylint_lib = "standard_lints",
-        expect(
-            string_literal_logic,
-            reason = "the SDK says it found no name only by `unknown_service`, the text it names the service in its place"
-        )
-    )]
     fn resource(service: &'static str) -> Resource {
         let detected = Resource::builder().build();
         let named = detected
@@ -368,13 +361,6 @@ struct StderrVisitor<'writer> {
 }
 
 impl Visit for StderrVisitor<'_> {
-    #[cfg_attr(
-        dylint_lib = "standard_lints",
-        expect(
-            string_literal_logic,
-            reason = "a field's name is free text any event chooses: `message` and `otel.*` are tracing's and OpenTelemetry's conventions"
-        )
-    )]
     fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
         let separator = self.separator;
         let written = match field.name() {

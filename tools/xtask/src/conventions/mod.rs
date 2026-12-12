@@ -10,8 +10,7 @@ use std::{
     process::ExitCode,
 };
 use syn::{
-    Attribute, GenericArgument, Ident, ImplItem, Item, Meta, PathArguments, Token, TraitItem, Type,
-    UseTree,
+    Attribute, Ident, ImplItem, Item, Meta, Token, TraitItem, UseTree,
     punctuated::Punctuated,
     visit::{self, Visit},
 };
@@ -22,8 +21,6 @@ mod tests;
 /// A rule of SourceOrigin's Rust code outside tests.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Convention {
-    /// No `Result` has `()` as its error, nor does a trait's `Err` or `Error`.
-    UnitError,
     /// Auth's pages name no browser cookie but the ones they keep themselves,
     /// nor rename `BrowserCookie`. A macro's arguments, which aren't Rust
     /// syntax until it expands, and a type alias of `BrowserCookie` go unread.
@@ -34,7 +31,6 @@ impl Convention {
     /// The rule's name, which each violation ends with.
     const fn name(self) -> &'static str {
         match self {
-            Self::UnitError => "unit-error",
             Self::PageCookies => "page-cookies",
         }
     }
@@ -42,10 +38,6 @@ impl Convention {
     /// What to do instead.
     const fn help(self) -> &'static str {
         match self {
-            Self::UnitError => {
-                "a `Result` whose error is `()` says nothing of what failed: return an error type \
-                 that does, or an `Option` when absence is the only failure"
-            }
             Self::PageCookies => {
                 "a page writes no browser cookie but the notice, the preferences (through \
                  `BrowserCookie::set_preferences_on`) and the dashboard's reveal: the operation \
@@ -96,7 +88,7 @@ impl Workspace {
             "*.rs",
         ])?;
         for file in listed.lines().map(PathBuf::from) {
-            let path = self.root.join(&file);
+            let path = self.checkout.root().join(&file);
             if !path.exists() || Source::is_test_path(&file) {
                 continue;
             }
@@ -147,13 +139,6 @@ struct Source {
     found: Vec<(usize, Convention)>,
 }
 
-#[cfg_attr(
-    dylint_lib = "standard_lints",
-    expect(
-        string_literal_logic,
-        reason = "Rust syntax names its items as text: these are the names of the files and attributes that mark tests"
-    )
-)]
 impl Source {
     /// Auth's pages, which only name the cookies of [`Self::PAGE_COOKIES`].
     const PAGES: &str = "apps/auth/src/web";
@@ -346,13 +331,6 @@ macro_rules! skip_tests {
     )+};
 }
 
-#[cfg_attr(
-    dylint_lib = "standard_lints",
-    expect(
-        string_literal_logic,
-        reason = "Rust syntax names its items as text: these are the names of the items the conventions look for"
-    )
-)]
 impl<'ast> Visit<'ast> for Source {
     fn visit_item(&mut self, item: &'ast Item) {
         if !Self::is_test(Self::item_attrs(item)) {
@@ -378,30 +356,6 @@ impl<'ast> Visit<'ast> for Source {
         visit_local: syn::Local,
         visit_arm: syn::Arm,
     );
-
-    fn visit_type_path(&mut self, ty: &'ast syn::TypePath) {
-        let last = ty.path.segments.last();
-        if let Some(last) = last.filter(|last| last.ident == "Result")
-            && let PathArguments::AngleBracketed(arguments) = &last.arguments
-            && let Some(GenericArgument::Type(Type::Tuple(error))) = arguments.args.iter().nth(1)
-            && error.elems.is_empty()
-        {
-            self.found
-                .push((last.ident.span().start().line, Convention::UnitError));
-        }
-        visit::visit_type_path(self, ty);
-    }
-
-    fn visit_impl_item_type(&mut self, item: &'ast syn::ImplItemType) {
-        if (item.ident == "Err" || item.ident == "Error")
-            && let Type::Tuple(error) = &item.ty
-            && error.elems.is_empty()
-        {
-            self.found
-                .push((item.ident.span().start().line, Convention::UnitError));
-        }
-        visit::visit_impl_item_type(self, item);
-    }
 
     fn visit_path(&mut self, path: &'ast syn::Path) {
         let mut segments = path.segments.iter().rev();

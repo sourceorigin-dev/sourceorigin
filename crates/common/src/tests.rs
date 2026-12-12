@@ -110,10 +110,6 @@ fn trace_ids_are_lower_case_hex() {
 /// One event of every kind, which [`one_event_per_kind_covers_every_variant`]
 /// proves covers every variant of `DomainEvent`.
 #[cfg(feature = "events")]
-#[expect(
-    clippy::too_many_lines,
-    reason = "one literal per event kind, so it grows with `DomainEvent`"
-)]
 fn one_event_per_kind() -> Vec<events::DomainEvent> {
     use email::NormalizedEmail;
     use events::{

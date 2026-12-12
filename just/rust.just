@@ -29,13 +29,9 @@ fmt-check:
 # warn unless `DYLINT_RUSTFLAGS` denies warnings.
 [doc("Clippy over the workspace, then over each crate alone, then the standard's Dylint lints, with warnings denied.")]
 lint:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    cargo clippy --locked --workspace --all-targets -- -D warnings
-    for manifest in apps/*/Cargo.toml crates/*/Cargo.toml; do
-        cargo clippy --locked --manifest-path "$manifest" --all-targets -- -D warnings
-    done
-    CARGO_NET_GIT_FETCH_WITH_CLI=true DYLINT_RUSTFLAGS='-D warnings' cargo dylint --all -- --locked --all-targets --all-features
+    @cargo clippy --locked --workspace --all-targets -- -D warnings
+    @cargo xtask standard lint-crates
+    @CARGO_NET_GIT_FETCH_WITH_CLI=true DYLINT_RUSTFLAGS='-D warnings' cargo dylint --all -- --locked --all-targets --all-features
 
 # Dependencies a crate declares but never names, by cargo-machete.
 unused:

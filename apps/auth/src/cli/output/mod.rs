@@ -113,13 +113,6 @@ struct Stream {
 impl Stream {
     /// `writer`, in colour when it is a terminal, `NO_COLOR` is unset or empty and
     /// `TERM` is not `dumb`.
-    #[cfg_attr(
-        dylint_lib = "standard_lints",
-        expect(
-            string_literal_logic,
-            reason = "`TERM` names any terminfo entry: `dumb`, the one without colour, is not a closed set's value"
-        )
-    )]
     fn terminal(writer: impl Write + IsTerminal + Send + 'static) -> Self {
         let color = writer.is_terminal()
             && Variable::new("NO_COLOR")
@@ -305,13 +298,6 @@ impl Output {
 
     /// Asks `question` on standard error with a `[y/N]` suffix, and reads the
     /// answer from `input`: whether it is yes.
-    #[cfg_attr(
-        dylint_lib = "standard_lints",
-        expect(
-            string_literal_logic,
-            reason = "the answer is free text the operator typed, which means yes only as `y` or `yes`"
-        )
-    )]
     pub(super) fn ask(&self, question: &str, mut input: impl BufRead) -> Result<bool, CliError> {
         let question = format!("{question}. Continue? [y/N]");
         if self.0.json {

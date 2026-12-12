@@ -270,6 +270,7 @@ expressions included.
 | Unused Rust dependencies (cargo-machete), and unused web files, exports and dependencies (knip) | `just unused` (`just rust unused` / `just web unused`) |
 | Type-check Rust, and TypeScript with the pages' scripts | `just check` (`just rust check` / `just web check`) |
 | Type-check each published crate with no features, then with each feature alone, as a dependent might enable it | `just rust features` (part of `just check`) |
+| Type-check the published crates, with all their features, on their oldest supported Rust, the workspace's `rust-version`, which it installs | `just msrv` |
 | Rust unit tests, or one package's | `just test` / `just test -p auth-service` |
 | Rust docs with warnings denied, and the doc tests | `just doc` / `just doc-test` |
 | TypeScript SDK tests with coverage, and the runtime smoke test | `just web test` / `just web smoke` |
@@ -297,16 +298,16 @@ CI runs the same recipes, in these jobs:
 | `rust` | `just coverage` against PostgreSQL 18 and ClickHouse services, then `just db prepare-check` |
 | `rust-lint` | `just rust lint`, `just doc` and `just doc-test` |
 | `package` | `just publish --dry-run`: see [releasing](releasing.md#what-gets-published) |
-| `msrv` | `cargo check` of the published crates with all their features, then `just rust features`, with their oldest supported Rust, the workspace's `rust-version` |
+| `msrv` | `just msrv`, then `just rust features` |
 | `e2e` | The browser suite, against the debug binary behind Caddy, with ClickHouse holding its analytics, Mailpit receiving auth's email and sourceorigin.dev's web server on its own host |
 | `docker` | Builds the auth, web and docs images, the first two with the Rust `rust-toolchain.toml` selects and from the layers `main` cached last |
 | `infra` | `just infra check`, with the latest piquelctl |
 | `standard` | `just standard` |
 | `docs` | `just docs` |
 
-Every job but `msrv` builds with Rust stable, which `rust-toolchain.toml`
-selects, as the images do; `rust-lint` also installs the nightly the standard's
-Dylint lints build with. A new stable release can bring new rustc and Clippy
+Every job builds with Rust stable, which `rust-toolchain.toml` selects, as the
+images do; `just msrv` also installs the oldest supported Rust, and `rust-lint`
+the nightly the standard's Dylint lints build with. A new stable release can bring new rustc and Clippy
 warnings, which then fail CI until fixed.
 
 A pull request runs only the jobs its changes can affect, by the paths it changes:

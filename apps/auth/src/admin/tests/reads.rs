@@ -16,10 +16,6 @@ impl AdminOperation {
     /// with arguments that need not exist, since a read checks its operator before
     /// anything else. `None` for a change, which checks its operator before it
     /// commits. The match is exhaustive, so a new operation must say which it is.
-    #[expect(
-        clippy::too_many_lines,
-        reason = "One arm per operation, so a new one cannot skip the decision."
-    )]
     async fn read(
         self,
         service: &AdminService,

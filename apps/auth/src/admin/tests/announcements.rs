@@ -16,10 +16,6 @@ pub(super) fn announcement(recipients: AnnouncementRecipients) -> AnnouncementDr
 /// draft names that does not exist is named in the refusal.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
-#[expect(
-    clippy::too_many_lines,
-    reason = "One announcement's life, from its draft to what sending it recorded."
-)]
 async fn announcements_change_until_a_confirmed_administrator_sends_them() {
     let harness = Harness::new().await;
     let service = harness.service();

@@ -1,8 +1,9 @@
 //! `cargo xtask publish`: publishes the SDKs, the Rust crates to crates.io and
 //! `@sourceorigin/auth` to npm.
 
-use crate::{NPM_PACKAGE, Package, Run, Workspace};
+use crate::{NPM_PACKAGE, Package, Workspace};
 use anyhow::{Context, Result, ensure};
+use sourceorigin_standard::{CommandExt as _, release::Release};
 use std::process::Command;
 
 /// The license every published crate is under. The others are under
@@ -34,13 +35,6 @@ impl Publish<'_> {
 
     /// Fails unless every published crate is under [`LICENSE`], and, without
     /// `allow_dirty`, unless the working tree is clean.
-    #[cfg_attr(
-        dylint_lib = "standard_lints",
-        expect(
-            string_literal_logic,
-            reason = "a manifest's license is free text, which must be exactly the one SPDX identifier crates are published under"
-        )
-    )]
     fn check(&self) -> Result<()> {
         for package in self.workspace.published() {
             ensure!(
@@ -51,20 +45,16 @@ impl Publish<'_> {
             );
         }
         if !self.allow_dirty {
-            let changes =
-                self.workspace
-                    .git(&["status", "--porcelain", "--untracked-files=all"])?;
-            ensure!(
-                changes.is_empty(),
-                "the working tree has uncommitted changes; commit them, or pass --allow-dirty:\n{changes}"
-            );
+            Release::new(self.workspace.checkout, self.dry_run)
+                .check_clean()
+                .context("commit the changes, or pass --allow-dirty")?;
         }
         Ok(())
     }
 
     /// Publishes the crates not yet on crates.io at the workspace version.
     fn crates(&self) -> Result<()> {
-        let mut cargo = self.workspace.cargo();
+        let mut cargo = self.workspace.checkout.command("cargo");
         cargo.args(["publish", "--locked", "--workspace"]);
         if self.dry_run {
             cargo.arg("--dry-run");
@@ -88,14 +78,15 @@ impl Publish<'_> {
         if self.allow_dirty {
             cargo.arg("--allow-dirty");
         }
-        cargo.run()
+        Ok(cargo.run()?)
     }
 
     /// Whether crates.io has `package` at its version.
     fn on_crates_io(&self, package: &Package) -> Result<bool> {
         let found = Self::lookup(
             self.workspace
-                .cargo()
+                .checkout
+                .command("cargo")
                 .args(["info", "--registry", "crates-io", "--quiet"])
                 .arg(format!("{}@{}", package.name, package.version)),
             "could not find",
@@ -106,14 +97,14 @@ impl Publish<'_> {
     /// Publishes the npm package, unless npm has its version already.
     fn npm(&self) -> Result<()> {
         let package = self.workspace.npm_package(None)?;
-        let mut npm = self.workspace.command("npm");
+        let mut npm = self.workspace.checkout.command("npm");
         npm.arg("publish")
-            .current_dir(self.workspace.root.join(NPM_PACKAGE));
+            .current_dir(self.workspace.checkout.root().join(NPM_PACKAGE));
         if self.dry_run {
             npm.arg("--dry-run");
         } else {
             let found = Self::lookup(
-                self.workspace.command("npm").args([
+                self.workspace.checkout.command("npm").args([
                     "view",
                     &format!("{}@{}", package.name, package.version),
                     "version",
@@ -125,7 +116,7 @@ impl Publish<'_> {
                 return Ok(());
             }
         }
-        npm.run()
+        Ok(npm.run()?)
     }
 
     /// Runs a registry lookup: its standard output when it succeeds, and `None`

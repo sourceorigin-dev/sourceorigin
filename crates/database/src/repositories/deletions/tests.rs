@@ -129,10 +129,6 @@ async fn restore_tokens_expire_and_end_with_the_deletion() {
 /// gives the account a row in it and the purge removes that row.
 #[tokio::test]
 #[ignore = "requires a disposable TEST_DATABASE_URL"]
-#[expect(
-    clippy::too_many_lines,
-    reason = "One row in every table that references users."
-)]
 async fn purge_leaves_nothing_that_references_or_identifies_the_account() {
     let pool = Database::test_pool().await;
     let user = UserRepository::from_pool(&pool)

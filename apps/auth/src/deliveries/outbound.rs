@@ -163,9 +163,12 @@ impl OutboundClient {
     /// that is not public. Names are checked when they resolve.
     fn check(&self, destination: &str) -> Result<Url, DeliveryError> {
         let invalid = DeliveryError::Permanent(Failure::InvalidDestination);
-        #[expect(
-            clippy::map_err_ignore,
-            reason = "A delivery's failure is stored as its `Failure` kind alone, never what a parser said of the destination"
+        #[cfg_attr(
+            dylint_lib = "standard_lints",
+            expect(
+                map_err_ignore,
+                reason = "A delivery's failure is stored as its `Failure` kind alone, never what a parser said of the destination"
+            )
         )]
         let url = Url::parse(destination).map_err(|_| invalid)?;
         let address = match url.host() {
@@ -189,9 +192,9 @@ impl OutboundClient {
         let error = error.without_url();
         let error = ErrorChain(&error);
         if level == Level::WARN {
-            tracing::warn!(%error, %failure, "outbound request failed");
+            tracing::warn!(%error, failure = %ErrorChain(&failure), "outbound request failed");
         } else {
-            tracing::debug!(%error, %failure, "outbound request failed");
+            tracing::debug!(%error, failure = %ErrorChain(&failure), "outbound request failed");
         }
         failure
     }

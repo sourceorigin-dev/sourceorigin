@@ -209,10 +209,6 @@ impl EventRow<'_> {
     /// this release does not know is named by its kind. Every kind is named, so
     /// a new one cannot be added without words for the dashboard.
     #[deny(clippy::wildcard_enum_match_arm)]
-    #[expect(
-        clippy::too_many_lines,
-        reason = "One arm per event kind, so a new kind cannot skip its wording."
-    )]
     fn describe(&self) -> Description {
         let Some(event) = self.known() else {
             return Description::new(self.kind().replace('_', " "));

@@ -4,10 +4,6 @@ use crate::{Database, UserRepository};
 use chrono::{Duration, Utc};
 use sourceorigin_common::{EmailId, UserId};
 /// Verified email ownership follows verification changes.
-#[expect(
-    clippy::too_many_lines,
-    reason = "Keep the ownership lifecycle scenario of one address together."
-)]
 #[tokio::test]
 #[ignore = "requires a disposable TEST_DATABASE_URL"]
 async fn verified_email_updates_preserve_and_release_ownership() {

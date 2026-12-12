@@ -183,10 +183,6 @@ impl Fixture {
     /// dashboard session among them, and an event its history hides beside a view
     /// of it, which the export leaves out too. Returns its grant's refresh token
     /// digest.
-    #[expect(
-        clippy::too_many_lines,
-        reason = "One record in every table an export reads."
-    )]
     async fn seed(&self, browser: &Browser) -> Vec<u8> {
         let user_id = browser.user_id;
         let ended = Browser::sign_in(&self.database, user_id).await;

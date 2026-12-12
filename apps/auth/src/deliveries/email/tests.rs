@@ -869,10 +869,6 @@ async fn a_messages_email_is_its_preview() {
 /// plain-text and HTML bodies, a tag a line. A change to what any of them says
 /// shows in its snapshot under `snapshots/`.
 #[tokio::test]
-#[expect(
-    clippy::too_many_lines,
-    reason = "one literal per kind of email, so it grows with `EmailContent`"
-)]
 async fn every_email_reads_as_its_snapshot() {
     let link = |path: &str| format!("https://auth.sourceorigin.dev{path}");
     let origin: Origin = AUTH_ORIGIN.parse().expect("origin");

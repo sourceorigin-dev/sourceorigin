@@ -17,7 +17,7 @@ use axum::{
     http::{HeaderValue, Method, Request, StatusCode, header},
     routing::post,
 };
-use sourceorigin_common::PasskeyId;
+use sourceorigin_common::{ErrorChain, PasskeyId};
 use sourceorigin_crypto::Secret;
 use sourceorigin_database::{DatabaseTransaction, InsertVerifiedEmail};
 use tower::ServiceExt;
@@ -40,7 +40,7 @@ impl Drop for TestApp {
     fn drop(&mut self) {
         self.task.abort();
         if let Err(error) = std::fs::remove_file(&self.secret_file) {
-            tracing::warn!(%error, "could not remove federation fixture secret");
+            tracing::warn!(error = %ErrorChain(&error), "could not remove federation fixture secret");
         }
     }
 }

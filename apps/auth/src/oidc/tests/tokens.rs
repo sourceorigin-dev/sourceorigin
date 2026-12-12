@@ -12,10 +12,6 @@ use sourceorigin_database::SessionScope;
 /// binding and logout.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
-#[expect(
-    clippy::too_many_lines,
-    reason = "The scenario follows one refresh family through narrowing, reuse and logout."
-)]
 async fn confidential_refresh_keeps_its_token_logout_and_client_binding() {
     let flow = Flow::new(true, true).await;
     let code = flow.code(EMAIL_REFRESH_SCOPES).await;

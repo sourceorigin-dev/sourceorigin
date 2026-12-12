@@ -360,7 +360,7 @@ impl Login {
         let form = match form {
             Ok(Form(form)) => form,
             Err(rejection) => {
-                tracing::warn!(error = %rejection, "back-channel logout form rejected");
+                tracing::warn!(error = %ErrorChain(&rejection), "back-channel logout form rejected");
                 return invalid();
             }
         };

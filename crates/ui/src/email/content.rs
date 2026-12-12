@@ -108,10 +108,6 @@ impl EmailContent {
     }
 
     /// What the email says.
-    #[expect(
-        clippy::too_many_lines,
-        reason = "One arm per kind of email, each with its own words."
-    )]
     fn blocks(&self) -> Vec<Block> {
         let inbox = |href: &str| Inline::Link {
             text: "your Origin Account notifications",

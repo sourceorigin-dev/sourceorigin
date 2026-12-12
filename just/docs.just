@@ -1,24 +1,11 @@
 set working-directory := '..'
 
 # The build fails on any mdBook warning. lychee then checks every link and heading anchor in the
-# book and the repository's other Markdown files, offline (see lychee.toml), and the second remap
-# fails links to this repository that don't point at main. CI runs this on every pull request.
+# book and the repository's other Markdown files, offline (see lychee.toml), failing links to this
+# repository that don't point at main. CI runs this on every pull request.
 # Build the book into target/book and check every link and anchor.
 check:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    if ! log=$(mdbook build 2>&1) || grep -q WARN <<<"$log"; then
-        echo "$log" >&2
-        exit 1
-    fi
-    repository='https://(github\.com/sourceorigin-dev/sourceorigin/(blob|tree)|raw\.githubusercontent\.com/sourceorigin-dev/sourceorigin)'
-    # mdBook checks SUMMARY.md's links itself; its section headings are empty
-    # links, which lychee rejects.
-    git ls-files -z --cached --others --exclude-standard '*.md' ':!docs/SUMMARY.md' \
-        | xargs -0 lychee --root-dir "$PWD/target/book" \
-            --remap "$repository/main/ file://$PWD/" \
-            --remap "$repository/ file:///links-to-this-repository-must-point-at-main/" \
-            target/book
+    @cargo xtask standard docs
 
 # Serves the book on localhost:3000, rebuilding it on every change.
 serve *args:
