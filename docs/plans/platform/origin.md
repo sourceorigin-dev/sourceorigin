@@ -547,6 +547,12 @@ Changing its encoded bytes changes its ID and every reference to it.
 the issuer fixed for the repository's lifetime. Keep agent and task
 details out of principal IDs.
 
+**Open before freezing the encoding.** The
+[Origin hosting plan](https://github.com/sourceorigin-dev/origin/pull/232)
+also flags [algorithm identifiers](https://github.com/sourceorigin-dev/origin/issues/228).
+Decide whether the first encoding includes them before fixing the final
+test vectors. A layout migration cannot change the bytes of signed history.
+
 ## Ignore files
 
 **Decided.** Origin snapshots every file except `.origin` and `.git`. The

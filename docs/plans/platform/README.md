@@ -108,6 +108,8 @@ offered and declined for now.
 
 ## Open questions
 
+- Which [encoding details](origin.md#before-keeping-history) need to be
+  settled before committing the final test vectors.
 - Everything under [still to answer](review.md#still-to-answer) in the council
   review.
 - How `policy.toml` stays readable once principals are IDs. See
