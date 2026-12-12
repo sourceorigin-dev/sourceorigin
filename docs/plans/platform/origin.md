@@ -286,8 +286,9 @@ Origin API without a SourceOrigin SDK. The Origin client already adds
 as the repository. The planned two-segment routes need the parser and
 the SDK to agree on the namespace and repository (origin#53).
 
-**Proposed.** Give the node its own hostname and make remote discovery
-an optional Origin client feature that any host can use.
+**Decided in outline.** Give the node its own hostname and make remote
+discovery an optional Origin client feature that any host can use.
+The discovery path and document format remain open.
 
 1. For `https://sourceorigin.dev/sourceorigin/origin`, look up a small
    public document at `https://sourceorigin.dev/-/origin`. It advertises
@@ -308,17 +309,19 @@ Define bare hostname shorthand separately so local paths remain usable.
 
 ### Portable metadata
 
-**Open.** One idea is to rename `policy` to `meta` and keep `policy.toml`
-beside a file such as `repository.toml` for the description, homepage and
-default target. The target's name affects genesis. Each acceptance names
-the policy acceptance in force, so a description edit on a shared target
-would advance the chain used to verify policy.
+**Decided.** Keep `policy` for authority and permissions. An optional,
+ordinary `meta` target holds portable repository information such as a
+description, homepage and eventually content for a repository landing
+page. Each target can have its own editors and review requirements.
+Repositories work without `meta`.
 
-**Proposed.** Keep `policy` for authority and permissions and add an
-ordinary `meta` target for portable descriptive information when needed.
-Allow the two targets to have different editors and review requirements.
-Clones must be able to find the default target without first checking out
-that target. Decide on the split before freezing the genesis format.
+**Dropped.** Renaming `policy` to `meta` and combining the two would tie
+description edits to the policy chain. The target's name affects genesis
+and each acceptance names the policy acceptance in force.
+
+**Open.** The file format and fields, including whether `repository.toml`
+should name the default target. Clones must be able to find a default
+without first checking out that target.
 
 ### Creating a repository
 
@@ -487,6 +490,8 @@ and not a priority.
 
 - A release needs no new model. It is an acceptance on a release target, plus
   statements that link artifact digests from registries.
+  [Coordinating releases](projects.md#coordinating-releases) across
+  repositories is a separate SourceOrigin proposal.
 - piquel wants users to choose between a less stable nightly version and a
   stable release, as T3 Code does.
 - For the Origin CLI and the SDKs, channels map to targets: nightly builds

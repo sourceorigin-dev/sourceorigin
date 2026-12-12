@@ -111,7 +111,7 @@ SourceOrigin. The platform API adds no second endpoint for the change.
 Use token exchange when a platform operation needs to act on a repository
 for the caller.
 
-**Proposed addresses.** Serve the platform API at `api.sourceorigin.dev`
+**Decided.** Serve the platform API at `api.sourceorigin.dev`
 and the stock Origin API at `origin.sourceorigin.dev`. Both can use their
 own `/api/v1` routes. See [remote addresses](origin.md#remote-addresses).
 
@@ -226,6 +226,9 @@ Blacksmith as candidates.
 **Decided.** piquel develops through agents in T3 Code and will run a fork
 until T3 Code supports Origin upstream. Every SourceOrigin operation the
 fork uses must also be available to other clients through the public API.
+Keep the Origin integration usable against any standard Origin server.
+The optional SourceOrigin integration adds projects, private review
+progress and the inbox. Keep the same split in SDKs and other tools.
 
 - **Milestone 1.** Reuse `VcsDriver`, `VcsDriverRegistry` and the checkpoint
   interface. Thread creation and rollback still call Git directly. Give them
@@ -309,9 +312,8 @@ each project to group its repositories: `sourceorigin-dev` is one.
 - **The project page leads with the project.** Give the introduction and
   documentation pride of place, with releases, announcements, recent
   activity and links to the repositories. The file tree belongs in each
-  repository. **Proposed.** Use the first repository's README as the
-  introduction by default and let the project choose another file.
-- **Name reservations are under discussion.** See [names](#names).
+  repository. See the [proposal for project pages and releases](projects.md).
+- **Names share one reservation system.** See [names](#names).
 - **Owners are not in the URL.** Transferring a project from a person to an
   organization (or another owner) breaks zero URLs.
 - **The project owns** integration settings, notification rules and the
@@ -346,23 +348,19 @@ repositories, so most projects should hold one to three repositories.
 
 ### Names
 
-**Open.** The earlier plan reserved a matching personal project for every
-handle. We are reconsidering how users, organizations and projects share
-names. A project URL must survive a change of owner or account handle.
-
-**Proposed.** Keep one registry of names and look-alikes in Origin Auth.
+**Decided in outline.** Keep one registry of names and look-alikes in Origin Auth.
 Allow one profile at `/@piquel` and one project at `/piquel` under the same
 reservation. Only the name holder may initially pair them. A reservation
 alone creates no project. A profile rename leaves any project in place.
 An independent project can claim a free name first. It need not create
 an account or organization.
 
-Transferring a project would keep both addresses intact. The new owner
-would gain no rights over the profile. Require explicit consent from the
+Transferring a project keeps both addresses intact. The new owner
+gains no rights over the profile. Require explicit consent from the
 profile holder to keep the pairing across owners. Keep the name reserved
 while either address is in use, then apply the usual retention period.
 
-Settle how to allocate reserved names such as `sourceorigin` and how to
+**Open.** How to allocate reserved names such as `sourceorigin` and how to
 release a claim if project creation fails. Keep the catalog in SourceOrigin.
 Only name claims need one place to decide who won.
 

@@ -31,6 +31,7 @@ same time as Origin itself.
 | [Roadmap](roadmap.md) | The milestones, what each one waits for, and where the three repositories stood when this was written |
 | [What the platform needs from Origin](origin.md) | Identity, authorization, keys, the registry, the git mirror, hidden paths, and what running more than one server needs |
 | [The platform](platform.md) | What SourceOrigin stores, its services, hosting, notifications, integrations and product ideas |
+| [Project pages and releases](projects.md) | A proposal for versioned project content and releases across repositories |
 | [The frontend](frontend.md) | Why Topcoat goes, why SvelteKit replaces it, and what the experiment that chose it found |
 | [The repository, CI and deployment](repository.md) | The layout of this repository, the databases, the piqueld applications, CI by area and the tests to add |
 | [Distant plans and ideas](later.md) | What is agreed in outline and far away, such as organizations. It becomes issues and a roadmap once the core product is done |
@@ -59,6 +60,7 @@ Every item carries one of these:
 | --- | --- | --- | --- |
 | Where data lives | Reviews, CI results, deploys and releases are Origin statements. PostgreSQL holds only what can't live in a repository | Decided | [platform](platform.md#data-lives-in-origin) |
 | Permissions | No second permission system. The permissions page edits `policy.toml` and lands the change on `policy` | Decided | [platform](platform.md#permissions) |
+| Repository metadata | Keep `policy` separate from an optional `meta` target for descriptive information | Decided | [origin](origin.md#portable-metadata) |
 | Sign-in for Origin | Stock Origin validates tokens from an OpenID Connect issuer. On SourceOrigin, every caller signs in through Origin Auth | Decided | [origin](origin.md#sign-in-with-openid-connect) |
 | Principals | Records hold an opaque, stable ID, never a name. One issuer per repository, named in its policy | Decided | [origin](origin.md#principals) |
 | Display names | The identity provider is the only source of names. Origin asks it through a lookup | Decided | [origin](origin.md#display-names) |
@@ -71,6 +73,7 @@ Every item carries one of these:
 | The open pull requests | Nothing in the stack has to change for hosting. piquel reviews and merges it from the bottom | Decided | [roadmap](roadmap.md#origin) |
 | Finding repositories | `origin-server` exposes an async `RepoCatalog` trait over two-segment `{namespace}/{repo}` routes. `apps/origin-host` backs it with PostgreSQL directly, superseding the HTTP registry (origin#53) and private create listener (origin#84) | Decided | [origin](origin.md#finding-repositories) |
 | Projects | Top-level projects give repositories stable `<project>/<repo>` URLs. Set membership per repository initially | Decided | [platform](platform.md#projects) |
+| Names | One reservation can cover a profile and a project. Renaming a profile leaves project URLs intact | Decided in outline | [platform](platform.md#names) |
 | Project membership | Templates and administrator-driven changes across repositories | Deferred | [later](later.md#shared-project-membership) |
 | Public APIs | Use Origin directly for repository operations. SourceOrigin adds hosting and personal state. Check revision expectations where stale data could change intent | Decided | [platform](platform.md#public-apis) |
 | Organizations | An owner that isn't a person: a name, administrators, a roster and billing. No teams at first. Moving a project to an org changes zero URLs | Decided, far away | [later](later.md#organizations) |
@@ -110,10 +113,10 @@ offered and declined for now.
 
 ## Open questions
 
-- How [name reservations](platform.md#names) work across accounts,
-  organizations and projects.
-- How [remote discovery](origin.md#remote-addresses) locates the Origin
-  server and where [portable metadata](origin.md#portable-metadata) lives.
+- How to allocate reserved names and release failed [name claims](platform.md#names).
+- The wire format for [remote discovery](origin.md#remote-addresses) and
+  the file format for [portable metadata](origin.md#portable-metadata).
+- How to [publish project content and coordinate releases](projects.md).
 - Which [encoding details](origin.md#before-keeping-history) need to be
   settled before committing the final test vectors.
 - Everything under [still to answer](review.md#still-to-answer) in the council
