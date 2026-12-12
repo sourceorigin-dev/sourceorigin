@@ -222,7 +222,7 @@ impl AuditChain {
                     at: stored.occurred_at,
                     verification,
                 }),
-                RecordedEvent::Known(_) | RecordedEvent::Unknown { .. } => None,
+                _ => None,
             });
         let anchor = chain.anchor.as_ref().map_or(0, |anchor| anchor.position);
         let total = tx

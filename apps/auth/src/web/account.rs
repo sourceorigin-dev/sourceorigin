@@ -278,21 +278,7 @@ impl From<AccountError> for Failure {
             AccountError::Client(OwnedClientError::NotFound)
             | AccountError::Resource(OwnedResourceError::NotFound)
             | AccountError::Notification(NotificationError::NotFound) => Self::Missing,
-            error @ (AccountError::Passkey(..)
-            | AccountError::Identity(..)
-            | AccountError::Email(..)
-            | AccountError::Session(..)
-            | AccountError::Grant(..)
-            | AccountError::Handle(..)
-            | AccountError::Picture(..)
-            | AccountError::History(..)
-            | AccountError::Client(..)
-            | AccountError::Resource(..)
-            | AccountError::Recovery(..)
-            | AccountError::Deletion(..)
-            | AccountError::Owner(..)
-            | AccountError::Operator(..)
-            | AccountError::Database(..)) => Self::Internal(Error::from(error)),
+            error => Self::Internal(Error::from(error)),
         }
     }
 }
@@ -367,22 +353,7 @@ impl WebApplication {
                 invalid.reason().to_string(),
                 Some(invalid.field().clone()),
             ),
-            error @ (AccountError::Passkey(..)
-            | AccountError::Identity(..)
-            | AccountError::Email(..)
-            | AccountError::Session(..)
-            | AccountError::Grant(..)
-            | AccountError::Handle(..)
-            | AccountError::Picture(..)
-            | AccountError::History(..)
-            | AccountError::Notification(..)
-            | AccountError::Client(..)
-            | AccountError::Resource(..)
-            | AccountError::Recovery(..)
-            | AccountError::Deletion(..)
-            | AccountError::Owner(..)
-            | AccountError::Operator(..)
-            | AccountError::Database(..)) => {
+            error => {
                 let error = ApiError::from(error);
                 let (status, message) = error.public();
                 (status, message.to_owned(), None)

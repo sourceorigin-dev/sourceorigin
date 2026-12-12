@@ -375,25 +375,7 @@ impl FederationApplication {
             FederationError::Session(SessionError::PasskeyRequired) => {
                 CallbackError::PasskeyRequired
             }
-            error @ (FederationError::UnsupportedProvider(_)
-            | FederationError::ProviderNotConfigured
-            | FederationError::InvalidReturnTo(_)
-            | FederationError::PendingBrowserMissing
-            | FederationError::PendingSignupExpired
-            | FederationError::PendingSignInExpired
-            | FederationError::SignupRequiresLink
-            | FederationError::FirstPasskeyRequired
-            | FederationError::EmailAlreadyOwned
-            | FederationError::LinkAccountMismatch
-            | FederationError::LinkRequiresPasskey
-            | FederationError::IdentityNotLinked
-            | FederationError::Url(_)
-            | FederationError::PageAddress(_)
-            | FederationError::Database(_)
-            | FederationError::Email(_)
-            | FederationError::Session(_)
-            | FederationError::Crypto(_)
-            | FederationError::CookieHeader(_)) => return Err(error.into()),
+            error => return Err(error.into()),
         };
         Ok(self.failed_callback(reason, return_to)?)
     }

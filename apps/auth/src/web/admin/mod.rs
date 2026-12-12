@@ -306,21 +306,7 @@ impl From<AccountError> for Refusal {
     fn from(error: AccountError) -> Self {
         match error {
             AccountError::Operator(error) => error.into(),
-            error @ (AccountError::Passkey(..)
-            | AccountError::Identity(..)
-            | AccountError::Email(..)
-            | AccountError::Session(..)
-            | AccountError::Grant(..)
-            | AccountError::Handle(..)
-            | AccountError::Picture(..)
-            | AccountError::History(..)
-            | AccountError::Notification(..)
-            | AccountError::Client(..)
-            | AccountError::Resource(..)
-            | AccountError::Recovery(..)
-            | AccountError::Deletion(..)
-            | AccountError::Owner(..)
-            | AccountError::Database(..)) => Self::Form(error.into()),
+            error => Self::Form(error.into()),
         }
     }
 }
@@ -1275,16 +1261,7 @@ impl AdminApplication {
                     id: detail.resource.identifier,
                 })
             }
-            DashboardTab::Overview
-            | DashboardTab::Analytics
-            | DashboardTab::Invitations
-            | DashboardTab::Handles
-            | DashboardTab::Events
-            | DashboardTab::Deliveries
-            | DashboardTab::SigningKeys
-            | DashboardTab::Audit
-            | DashboardTab::Announcements
-            | DashboardTab::Alerts => None,
+            _ => None,
         }
     }
 
