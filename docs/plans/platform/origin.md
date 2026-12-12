@@ -490,8 +490,8 @@ and not a priority.
 
 - A release needs no new model. It is an acceptance on a release target, plus
   statements that link artifact digests from registries.
-  [Coordinating releases](projects.md#coordinating-releases) across
-  repositories is a separate SourceOrigin proposal.
+  [Coordinating releases](later.md#project-releases) across repositories
+  is deferred for design.
 - piquel wants users to choose between a less stable nightly version and a
   stable release, as T3 Code does.
 - For the Origin CLI and the SDKs, channels map to targets: nightly builds
@@ -766,6 +766,8 @@ general object storage work.
 
 - **Push.** Preserve the accepted revisions, statements, change heads and
   objects needed to recover them, even if the change never lands.
+  The [triage proposal](triage.md) gives temporary submissions their own
+  receipt. Admission into the repository carries the full push guarantee.
 - **Landing.** Preserve the signed acceptance, its evidence, the objects
   needed to verify and restore it, and the new target head. Cover every
   target, including `policy`. Reuse immutable objects already archived by

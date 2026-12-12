@@ -1,6 +1,6 @@
 # Distant plans and ideas
 
-This page collects what is agreed in outline and far away. None of it is on
+This page collects deferred decisions and proposals. None of it is on
 the path to the first core product. Once that product is done, this page is
 what gets turned into issues and a roadmap.
 
@@ -46,6 +46,137 @@ Its shape:
 - **Owners are absent from repository URLs.** Moving a project from a
   person to an organization preserves `<project>/<repo>` addresses.
 
+## Dynamic Markdown components
+
+**Deferred.** Start with a [standard sidebar](projects.md#what-visitors-see).
+Later, let authors place live information inside Markdown. For example,
+these illustrative directives could render an installation command, the
+latest release, visible repositories and recent activity.
+
+```md
+::install{package="origin" channel="stable"}
+::latest-release
+::repositories
+::activity{limit=5}
+```
+
+Provide a curated set of declarative components backed by the public
+APIs. A new release updates installation instructions and a new repository
+appears automatically. Apply the reader's access rules. In historical
+guides, pin versions to the selected release. Authors supply content and
+options. SourceOrigin provides the rendering, without running author
+scripts or application code.
+
+## Software components
+
+**Deferred.** Introduce components once hosting and management work well
+and people need to follow part of a project. A component is something
+people use or install. A repository can supply several, one or none.
+
+For example, the Origin repository could produce a CLI, server and
+client library. The SourceOrigin repository could contain the hosted
+platform, Origin Auth and both SDKs. Infrastructure might ship nothing
+publicly. A possible `project.toml` convention follows.
+
+```toml
+[[components]]
+name = "Origin CLI"
+repository = "origin"
+
+[[components]]
+name = "Rust SDK"
+repository = "sourceorigin"
+path = "crates/auth-sdk"
+
+[[components]]
+name = "TypeScript SDK"
+repository = "sourceorigin"
+path = "packages/auth"
+```
+
+Let someone browse just the TypeScript SDK's documentation, download
+its releases and subscribe to its changes or release notifications
+without subscribing to the whole monorepo. Give each component its own
+version and release cadence. Two packages from the same acceptance can
+have different versions and artifact digests.
+
+**Open.** How to keep subscriptions across renames and path moves, and
+how shared files affect which components a change touches. Paths help
+people find code. They grant no additional repository access.
+
+## Project releases
+
+**Deferred for further design.** Keep this workflow as a proposal. A
+project release could describe a tested combination of independently
+published components. For example, a self-hosted SourceOrigin release
+could pair the platform and Origin Auth with specific Origin server and
+CLI builds. A patch might update only the server.
+
+### Prepare and publish
+
+1. In T3 Code, ask an agent to prepare the next release. Start from the
+   previous manifest and gather changes since each component's recorded
+   acceptance across the relevant repositories.
+2. Propose a manifest and release notes as an ordinary Origin change in
+   a designated repository. Record the project version, documentation
+   source and exact documentation acceptance. For each component record
+   its name, version, repository genesis ID, release acceptance ID,
+   artifact digests and registry locations. A later push or new component
+   release cannot silently replace a candidate.
+3. Run compatibility checks against that exact set and attach the
+   results as statements. Show the manifest diff, component changes and
+   checks to the reviewer. A changed input needs evidence for the new set.
+4. Land the reviewed manifest on a protected release target. Its signed
+   acceptance identifies the combination. Only the publishing repository
+   needs a landing. The other repositories have already released their parts.
+5. Index the release in SourceOrigin. Workers send announcements and
+   request configured deployments from piqueld. Retry a failed delivery
+   against the same release without publishing it again. A correction
+   gets a new version, reusing the unaffected components.
+
+Keep the manifest and notes in the accepted tree so a rebuild can recover
+them even if a statement's log payload expires. A public manifest must
+only contain information intended for publication. Keep private build
+details in a restricted record.
+
+### Investigate a historical release
+
+At `/<project>/-/releases/<version>`, show the corresponding guide, exact
+source for each component, published artifacts and digests, checks that
+passed and changes since the previous release. Link authorized readers
+to the deployments that used it. piqueld remains authoritative for what
+actually ran in each environment.
+
+**Open in T3 Code** could create a workspace for each distinct repository
+and acceptance, letting someone investigating a regression open the
+sources together. Check access again and identify unavailable inputs
+explicitly. Never silently substitute today's head. Reproducing the full
+development environment would also need the matching toolchain, dependencies
+and setup instructions.
+
+**Open.** Which projects need coordinated releases, how to handle
+withdrawn components, which evidence and artifacts to retain and how to
+preserve release links when the publishing repository leaves a project.
+
+## T3 Code automations
+
+**Proposed.** A maintainer can connect a failing check or newly detected
+conflict to a webhook task configured in T3 Code. SourceOrigin supplies
+the event, repository ID, change, revision and a link to the evidence.
+T3 Code owns the prompt, execution environment and agent permissions.
+
+Start with opted-in changes from trusted contributors. Pending submissions
+never trigger a task. Group failures for the same revision, deduplicate
+delivery retries and skip resolved failures or superseded revisions.
+Limit automatic attempts per change so an agent's own failing fix cannot
+start an endless loop. A proposed fix goes through normal review.
+
+**Open.** Explore deeper integration with T3 Code later, including opening
+a project task in T3 Code that produces related stacks across repositories.
+Reconsider embedding T3 Code only if the handoff proves insufficient.
+SourceOrigin's [status view](projects.md#contributor-status) stays useful
+with any client.
+
 ## Also far away
 
 Each of these is described where it was discussed. They are listed here so
@@ -53,7 +184,7 @@ that nothing is missed when this page becomes issues.
 
 | Idea | Status | Where |
 | --- | --- | --- |
-| Projects as a product: pages, members, settings | Decided in shape | [platform](platform.md#projects) |
+| Project pages, status and settings | Decided in shape | [projects](projects.md) |
 | Release channels: nightly and stable for the CLI and the SDKs, feature flags for the hosted service | Deferred | [origin](origin.md#releases-and-channels) |
 | Private changes, for sensitive fixes | Decided, to design. origin#87 | [origin](origin.md#private-changes) |
 | Hidden folders, once the git mirror is no longer needed | Decided. origin#71 | [origin](origin.md#hidden-paths) |
@@ -65,4 +196,4 @@ that nothing is missed when this page becomes issues.
 | The T3 Code pull request provider and development inbox | Provider in milestone 4, inbox later | [platform](platform.md#t3-code) |
 | Moving Origin Auth's settings, developer console and admin dashboard to SvelteKit, then its remaining pages to maud | Decided, after the product's frontend exists | [frontend](frontend.md#moving-over) |
 | Standalone `apps/analytics` service (`sourceorigin-analytics`) wrapping ClickHouse for external/browser ingest, complex filtering, rollups and user-facing repo insights | Deferred | [repository](repository.md#the-analytics-database) |
-| Registries, more notification channels, money, community features, content moderation | Not discussed | [platform](platform.md#not-discussed-yet) |
+| Specific registry integrations, more notification channels, money, community features, content moderation | Not discussed | [platform](platform.md#not-discussed-yet) |

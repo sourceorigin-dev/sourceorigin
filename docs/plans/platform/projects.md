@@ -1,108 +1,111 @@
 # Project pages and releases
 
-**Proposed.** Give a project a useful homepage as soon as it has one
-repository. Let maintainers publish a guide and a tested set of releases
-when the project grows. The [project catalog](platform.md#the-first-catalog)
-can ship before any of this.
+**Decided.** Projects help people discover software, contribute to it and
+get a release. Aim for a homepage good enough to serve as an open-source
+project's public site. SourceOrigin understands projects. Origin hosts
+ordinary files, changes, acceptances and statements.
+
+## What visitors see
+
+At `/sourceorigin`, lead with what the project does and how to get started.
+Give the introduction the main column. Start with a simple sidebar of
+visible repositories, documentation links and the latest stable release
+where available. Hide empty sections. At `/sourceorigin/origin`, go straight
+to the repository and its file tree.
+
+| Project path | Purpose |
+| --- | --- |
+| `/<project>` | Introduction, getting started and repository navigation |
+| `/<project>/-/docs` | Guides and versioned documentation |
+| `/<project>/-/releases` | Downloads, release notes and links to the source |
+| `/<project>/-/activity` | History of visible events |
+| `/<project>/-/work` | Changes ready to land, waiting for review or blocked |
+| `/<project>/-/settings` | Project administration and page settings |
+
+Keep the overview useful at every stage.
+
+1. With no repository, show the project name and description. Give
+   maintainers setup instructions.
+2. Use the first repository as the initial default. Render its README
+   from the default target. If there is no readable README, keep the
+   description and repository links.
+3. Look for `project.toml` at the root of the default repository's
+   [`meta` target](origin.md#portable-metadata). If the target or file is
+   absent, keep the default page and show only maintainers a notice
+   explaining how to customize it.
+4. A configured page can use its own Markdown, images and guides.
+   [Dynamic Markdown components](later.md#dynamic-markdown-components)
+   can wait.
+
+Public content must be readable anonymously, including every embedded
+asset. Check current access even for cached pages and historical releases.
+Hide inaccessible repositories, activity and counts. If the source goes
+private, fall back to the catalog overview. Offer a signed-out preview.
 
 ## What goes under version control
 
-Start with the README from the default repository's default target.
-Suggest the first repository as the default. A project with no readable
-README still has its description and links to the repositories the reader
-can access.
-
-For a custom page, the project owner selects a repository, target and file
-in project settings. Use a stable repository ID. The source can be a
-directory in the product repository today and move to a documentation
-repository later. Changing the default clone destination leaves this
-selection alone.
+**Decided.** The default repository's `meta` target is the one place
+SourceOrigin looks for project configuration. A typical tree could hold
+`repository.toml` for the individual repository, `project.toml` for the
+project and `homepage.md` alongside them. The file syntax is illustrative.
 
 ```toml
-# Example project.toml in the source chosen by the owner
-overview = "welcome.md"
+homepage = "homepage.md"
 
 [[guides]]
 title = "Host your first repository"
 path = "guides/hosting.md"
-
-[[guides]]
-title = "Connect a client"
-path = "guides/clients.md"
 ```
 
-Resolve relative paths and images at the same acceptance as the file.
-Preview the complete page on a proposed change. Landing it publishes the
-update. A maintainer can revert the change through the usual review flow.
-Start with Markdown and links. SourceOrigin renders release, activity and
-repository information from the public APIs.
+Resolve the page and its relative links and assets at the same `meta`
+acceptance. Preview a proposed revision before landing. Once it lands,
+publish the update. A maintainer can revert it through the same review
+flow. A file in another repository has no effect on the project page.
 
-Selecting a source delegates editing the page to people who can land on
-that target. Show the owner who can publish before they confirm. A team
-can pick a dedicated target with stricter review rules. Finding a file
-called `project.toml` in a repository grants no rights over the project.
+The settings form, SDKs and automation use a public SourceOrigin API.
+A maintainer can choose a homepage or edit settings without reading TOML.
+Like the [permissions editor](platform.md#permissions), the API edits the
+file as the caller and follows the target's normal review rules. A pending
+change has a preview. The live page continues to show the landed version.
 
-Keep the name claim, owner, repository list, publication source and
-integration credentials in SourceOrigin. Each repository keeps its own
-[`meta` and `policy` targets](origin.md#portable-metadata). A fork can
-reuse the guide without inheriting the original project's identity.
+**Proposed details.** Create missing configuration on the first edit.
+Check both the default repository ID and the expected `meta` acceptance,
+including an absent target. Preserve unrelated keys and comments. If the
+file is invalid, show the default page and give maintainers a diagnostic
+and a link to the source. Never silently replace a hand-written file.
 
-## What visitors see
+SourceOrigin keeps the name claim, owner, repository list, default
+repository ID and integration credentials. Changing the default can
+change both the published page and who can edit it. Preview the new
+source and show who can land on it before confirming the switch.
+Keep publication settings out of `policy` and credentials out of `meta`.
 
-At `/sourceorigin`, lead with what someone can do with the project and
-how to start. Put the latest stable release and its documentation beside
-the introduction. Give each visible repository a short explanation of
-when to open it. At `/sourceorigin/origin`, go straight to the code.
+## Contributor status
 
-Give contributors a **Work** view at `/sourceorigin/-/work`. Reuse the
-[inbox](platform.md#notifications) filtered to this project. A reviewer
-can resume a change where they left off, even if it spans a stack. Keep
-the public overview available at the same address for everyone.
+**Decided.** Keep **Work** focused on status. Reuse the
+[development inbox](platform.md#notifications) filtered to this project.
+Show what is ready to land, what changed since the last review and which
+check, conflict or decision is blocking progress. Open the relevant change
+or stack at the reviewer's saved position. Keep the history in **Activity**.
 
-Public content must be readable anonymously, including every embedded
-asset. Check current access even for cached pages and old releases.
-Hide inaccessible repositories, activity and counts. If the source goes
-private, fall back to the catalog overview. Offer maintainers a preview
-as a signed-out visitor.
+Give maintainers a separate [triage queue](triage.md) for proposed
+external contributions. T3 Code handles prompts, agents and workspaces.
+A [webhook integration](later.md#t3-code-automations) could connect
+events to tasks there.
+
+## Individual releases
+
+**Decided in outline.** An [individual release](origin.md#releases-and-channels)
+uses an acceptance on a release target. Statements on that acceptance
+describe the version, build results, published artifacts and digests,
+registry locations, compatibility information and release notes.
+Allow independent release schedules from the start. A project can list
+these releases before it has a formal component model.
 
 ## Coordinating releases
 
-Show [individual releases](origin.md#releases-and-channels) first.
-A project can have several deliverables in one repository, or several
-repositories that ship independently. A version for the whole project
-only helps when someone wants to use a specific combination.
-
-For example, a compatibility release could pair an Origin CLI build with
-a particular version of the hosting software. A second release could
-update the host while keeping the CLI unchanged.
-
-1. Select the existing releases to include. For each component record a
-   name, its own version, the repository's genesis ID, the exact release
-   acceptance and any artifact digests. Two packages built from one
-   acceptance can have different names, versions and digests.
-2. Generate a small manifest and release notes in a designated repository.
-   Include the exact documentation source acceptance. Review the diff
-   from the previous release and run compatibility checks against these
-   inputs. A newer component release never silently changes the candidate.
-3. Publish by landing the reviewed manifest on a protected project release
-   target in that repository. Its signed acceptance identifies the set.
-   Use Origin statements for checks and registry results. Publication
-   needs one landing, with no coordinated writes to the other repositories.
-4. Index that acceptance in SourceOrigin. Announcements and deployments
-   follow independently. A failed delivery can retry against the same
-   acceptance. A correction gets a new release.
-
-Keep the manifest and notes in the accepted tree so a rebuild can recover
-them even if a statement's log payload expires. A public manifest must
-only contain information intended for publication. Private build details
-belong in a separate restricted record.
-
-At `/sourceorigin/-/releases/<version>`, show the corresponding guide,
-downloads and changes since the previous release. Let T3 Code open the
-exact component sources for investigation. Keep deployments in piqueld
-and show which release actually reached each environment to authorized
-users.
-
-**Open.** Which projects need coordinated releases, how to handle
-withdrawn components and how to preserve old release links when the
-publishing repository moves out of the project.
+**Deferred for design.** Keep independent releases useful on their own.
+The [component proposal](later.md#software-components) covers products
+within a monorepo. The [project release workflow](later.md#project-releases)
+explores publishing a tested combination, inspecting its history and
+recreating its sources in T3 Code. No project-wide version is required.

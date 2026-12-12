@@ -264,7 +264,7 @@ before outside users arrive.
 | 2. Landing and deploys | The landing queue replacing the merge queue, checks run by hand after review, piqueld building from an Origin acceptance | sourceorigin and piqueld have moved |
 | 3. Web UI | Browsing, history, change and stack views, diffs, review | piquel reviews agent changes in the UI |
 | 4. Notifications and integrations | Rules over events, Discord, Linear, the T3 Code provider | piquel has stopped checking GitHub notifications |
-| 5. Open to others | Projects and organizations, GitHub import, quotas, moderation, billing | The first outside user |
+| 5. Open to others | External contributions, organizations, GitHub import, quotas, moderation, billing | The first outside user |
 
 **Decided:** v0.2 is milestones 0 and 1.
 
@@ -272,6 +272,20 @@ before outside users arrive.
 with static tokens first, and sign-in second. piquel works on Origin and
 SourceOrigin at the same time, and does device sign-in before that part of
 the platform, so one milestone is enough.
+
+### Project roadmap
+
+**Decided in outline.** Build [project features](projects.md) in this order.
+The later stages have no assigned version.
+
+| Stage | What ships |
+| --- | --- |
+| v0.2 | Project catalog, ownership, names and repository provisioning |
+| First usable website | Project description, default README, simple sidebar and repository navigation |
+| Review | Project status and the development inbox |
+| Customization | Versioned homepage, settings API and guides. Dynamic Markdown can wait |
+| Distribution | Individual releases, artifacts and registry links |
+| Advanced distribution | Revisit [components](later.md#software-components), coordinated releases and historical workspaces |
 
 ### Milestone 0: groundwork
 
@@ -325,6 +339,7 @@ must also pass before Origin becomes the source of truth.
 
 ### Milestone 1: hosted remote
 
+- Provision the first repository through the [catalog](platform.md#the-first-catalog).
 - **Depends on:** Origin's v0.1 and v0.2, and piqueld's v0.2 backup features.
 - Move the Origin repository first. It is the smallest, and it makes Origin
   host itself.
@@ -353,6 +368,7 @@ must also pass before Origin becomes the source of truth.
 
 ### Milestone 3: web UI
 
+- Render the [default project homepage](projects.md#what-visitors-see).
 - Start with [incremental review](platform.md#marking-files-as-reviewed)
   across a stack of agent changes.
 - The framework comes from the experiment. See [the frontend](frontend.md).
@@ -360,12 +376,13 @@ must also pass before Origin becomes the source of truth.
 ### Milestone 4: notifications and integrations
 
 - Build the [development inbox](platform.md#notifications) and
+  [project status view](projects.md#contributor-status), then
   [integrations](platform.md#integrations).
 - The T3 Code provider goes here. See [T3 Code](platform.md#t3-code).
 
 ### Milestone 5: open to others
 
-- Projects and organizations, importing from GitHub, quotas, content
-  moderation and billing.
-- None of this was discussed in depth. See
-  [not discussed yet](platform.md#not-discussed-yet).
+- Resolve the [external contribution proposal](triage.md) before allowing
+  submissions from outside the repository.
+- Organizations, importing from GitHub, quotas, content moderation and
+  billing. See [not discussed yet](platform.md#not-discussed-yet).

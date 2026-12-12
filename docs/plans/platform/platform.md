@@ -312,7 +312,7 @@ each project to group its repositories: `sourceorigin-dev` is one.
 - **The project page leads with the project.** Give the introduction and
   documentation pride of place, with releases, announcements, recent
   activity and links to the repositories. The file tree belongs in each
-  repository. See the [proposal for project pages and releases](projects.md).
+  repository. See [project pages and releases](projects.md).
 - **Names share one reservation system.** See [names](#names).
 - **Owners are not in the URL.** Transferring a project from a person to an
   organization (or another owner) breaks zero URLs.
@@ -370,7 +370,8 @@ Only name claims need one place to decide who won.
 a person, with a roster its projects pick their members from. See
 [distant plans and ideas](later.md#organizations).
 
-Projects and organizations as a product are in milestone 5.
+The [project catalog and homepage](roadmap.md#project-roadmap) come
+earlier. Organizations are in milestone 5.
 
 ### Smaller features from the notes
 
@@ -397,8 +398,8 @@ Not discussed:
 These come from piquel's notes and have no decision:
 
 - Content moderation and scanning of hosted repositories.
-- Integrations with registries (Docker Hub, npm, crates.io), to link builds to
-  revisions.
+- How to integrate specific registries (Docker Hub, npm, crates.io) with
+  [individual releases](projects.md#individual-releases).
 - Notifications over Discord, Slack, SMS or SentDM, and announcements for a
   whole repository.
 - Money. The notes suggest paying per repository, notably for private ones.
