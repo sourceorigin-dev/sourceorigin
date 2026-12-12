@@ -1,0 +1,205 @@
+# The repository, CI and deployment
+
+This page covers how this repository is reorganized for the platform, how its
+databases and piqueld applications are split, and how CI and testing change.
+
+See [the plan's overview](README.md) for what each status means.
+
+## Layout
+
+**Decided** for the renames: piquel asked on 10 December 2026 for the
+reorganization, sourceorigin#775, to start. `packages/ui` and one module per
+service in the database crate are still **proposed**.
+
+```text
+apps/auth          # was auth-service
+apps/sourceorigin  # was web: the platform's control-plane API and workers
+apps/origin-host   # the hosted Origin data-plane node, built on `origin-server`
+apps/web           # the SvelteKit frontend app
+crates/database    # shared pool, migrations and fixtures; one module per service
+packages/ui        # the shared component library
+```
+
+- **Origin stays its own repository.** It has a different license: Apache-2.0,
+  against PolyForm Noncommercial here. Keeping it apart also keeps SourceOrigin
+  an honest consumer of Origin's API.
+- **Where integrations live** follows
+  [the integrations rule](platform.md#integrations).
+- **Telemetry** covers the whole repository, not one service. That is from the
+  notes, and `sourceorigin-telemetry` already works that way: see
+  [the analytics database](#the-analytics-database).
+- **The executable keeps its name.** `apps/auth-service` becomes
+  `apps/auth`, and the executable and the operator CLI stay `auth-service`,
+  the name the documentation and the deployments use. piquel confirmed it.
+- **The database crate is named `sourceorigin-database`,** after its folder.
+  piquel confirmed it.
+
+## Databases
+
+**Decided:** rename the crate `sourceorigin-repository`. That name is
+confusing in a product about repositories.
+
+**Decided,** with piquel tending to agree:
+
+- One database crate, as the notes ask.
+- A role for each service, as the notes ask.
+- A database for each service, which goes further than the notes. Origin
+  Auth's database holds credentials, and it should not share its failures or
+  its leaks with another service.
+
+### The analytics database
+
+Origin Auth gained a second database in December 2026, after the rest of this
+page was written. This is how it is built today:
+
+- **One ClickHouse in each environment,** beside PostgreSQL: the `clickhouse`
+  service, with a volume named `analytics`.
+- **It holds analytics and telemetry.** An analytics row is called a signal.
+  Each signal has its own table and its own retention, 390 days for events.
+  Spans are kept 14 days and logs 30. There are no metrics: a chart is a
+  query over signals.
+- **A signal is declared once,** with `signal!` in `sourceorigin-telemetry`,
+  and the declaration is also the table. The `migrate` job creates the
+  tables.
+- **Three users:** an owner for `migrate`, a writer that only inserts, and a
+  reader with limits on every query, which the admin dashboard uses.
+- **A service runs without it.** Recording a row never waits and never
+  fails. A deployment does need it, since `migrate` fails without it.
+
+**Decided** for the platform:
+
+- **It is never the source of truth.** Product data is in Origin, and the
+  platform's own state is in PostgreSQL. No service reads ClickHouse to
+  decide anything. It only feeds charts and traces.
+- **The platform's services record the same way,** through
+  `sourceorigin-telemetry`, into the same ClickHouse. Each service gets a
+  writer of its own, so a leaked password is revoked for one service.
+- **Signals never name a repository's content,** such as a path, a
+  description or a diff. Origin Auth's signals already leave out which
+  account a row concerns.
+- **No separate analytics application for now.** `sourceorigin-telemetry`
+  already abstracts the write backend in-process, so services write straight to
+  ClickHouse and keep the three-application topology. ClickHouse read and
+  filtering queries stay behind one clean Rust module/crate served by
+  `apps/auth` today (and `apps/sourceorigin` once the unified admin dashboard
+  moves), never queried directly by SvelteKit. Lifting that crate and
+  ClickHouse out into a standalone `apps/analytics` service for external or
+  browser callers is deferred to [distant plans](later.md#also-far-away).
+
+**Decided** (10 December 2026) for the Origin node's telemetry: because
+`apps/origin-host` imports `origin-server` (which emits standard `tracing`
+spans) and initializes `sourceorigin-telemetry`, its internal spans (push,
+fetch, diff, verify, landing) and logs flow straight into ClickHouse with no
+OpenTelemetry collector. Stock `origin serve` logs structured JSON to stdout.
+
+## piqueld applications
+
+**Decided.** Three applications:
+
+| Application | What it runs |
+| --- | --- |
+| `sourceorigin-auth` | Origin Auth and its database |
+| `sourceorigin-origin` | The Origin nodes, their volumes and the authority key |
+| `sourceorigin` | The platform's API, workers and web UI, and their database |
+
+Deploying auth should never restart a node that holds an authority key, which
+is why the nodes have an application of their own.
+
+The notes, and this plan at first, also had `sourceorigin-observability`. It
+went away: traces, logs and analytics are in a ClickHouse in each
+environment, and the Grafana stack is removed. That merged in December 2026.
+
+**Decided:** ClickHouse runs in `sourceorigin-auth`. Its
+tables are created by Origin Auth's `migrate` job, and the admin dashboard is
+what reads it. The other two applications import it over a private link and
+only insert. They keep running when it is down.
+
+**Decided:** the split waits for milestone 1, when `sourceorigin-origin`
+actually exists to be deployed. The three repository rename pull requests
+merged on 10 December 2026, and the split draft pull request
+([sourceorigin#953](https://github.com/sourceorigin-dev/sourceorigin/pull/953))
+is held until then. Today one application named `sourceorigin` runs
+everything. piquel said on 10 December 2026 that the database holds nothing
+worth keeping and may be dropped when the split happens, so nothing moves:
+`sourceorigin-auth` is deployed fresh, with a new database, and the old
+application is deleted.
+
+## CI by area
+
+**Decided.** Split CI by area of the code, not by language. That is from the
+notes.
+
+Today's CI groups jobs by language and kind (`checks`, `web`, `rust`,
+`rust-lint`, `e2e`, `docker`, `infra`, `docs`), and a `changes` job decides
+from the changed paths which ones a pull request needs.
+
+- The paths each group of jobs reads are now declared in
+  `.github/filters.yml`, which CI and `just check-changed` both read. A CI
+  overhaul around the engineering standard did that in November 2026. Areas
+  are added there; nothing has to be restructured first.
+- Declare checks by area: Origin Auth, the platform, the frontend, the SDKs,
+  the documentation and the deployment files. Almost everything is Origin
+  Auth today, so this waits for the platform's first service. Tracked in
+  sourceorigin#776.
+- That is the shape of Origin's `checks.toml`, where a check declares its
+  inputs, and a result carries over to a new revision when those inputs didn't
+  change. Moving to `origin-ci` is then mechanical.
+- Generate the Rust part of each area's inputs from `cargo metadata`, and list
+  the rest by hand: shared recipes, embedded assets, migrations, Dockerfiles,
+  JavaScript packages and deployment files. `cargo metadata` knows none of
+  those, and a missing input means a result carried over when it shouldn't
+  be. Start with broad inputs and narrow them only with a reason.
+
+Where CI runs is in [CI](origin.md#ci): by hand at first, after review.
+
+## Deployment
+
+**Decided.** Start the piqueld adapters before the first repository moves.
+Keep Git and GitHub working alongside Origin and SourceOrigin.
+
+- **Repository contents** ([PQD-180](https://linear.app/sourceorigin/issue/PQD-180)).
+  Resolve a branch or target to an immutable Git commit or Origin acceptance.
+  Read the manifest and build its services from that same revision when
+  they share a source. Record the revision in the deployment. Origin's
+  snapshot export (origin#64) supplies the build directory.
+- **Repository events** ([PQD-181](https://linear.app/sourceorigin/issue/PQD-181)).
+  GitHub push notifications and Origin landing notifications both tell
+  piqueld to check the configured source again. An agent pushing a draft
+  leaves staging alone. The Origin webhook plugin is origin#24.
+
+piqueld builds directly from an Origin acceptance and records the
+[deploy](origin.md#deploys) as a statement. Keep the git mirror available
+for repairs. Environments stay in piqueld. The `main` target builds staging,
+and production is promoted from staging.
+
+**Proposed first test.** Advance the branch between reading the manifest
+and starting the build. The build must use the recorded commit. Repeat
+with a target and two acceptances when Origin export is available.
+
+## Tests to add
+
+**Decided.**
+
+- Exercise the shared protocol against both `origin serve` and
+  `apps/origin-host`. Interrupt creation between catalog and disk writes,
+  then retry and check there is just one genesis.
+- A nightly run against the tip of Origin's `main`, to catch API changes
+  early.
+- Run the [recovery drill](platform.md#hosting-and-backups) with pushes
+  and landings after the last backup.
+- Rebuild the [browsing and discovery index](platform.md#data-lives-in-origin)
+  from scratch. Interrupt a consumer before notification and verify it
+  catches up from the operation log on restart.
+- Tests that `kill -9` the node during pushes and landings.
+
+## Agent tooling
+
+**Decided** as part of milestone 1. The skills agents use today assume git and
+GitHub: filing a pull request, watching it, and commenting on it. They need
+equivalents for the Origin workflow before the first repository moves.
+
+The engineering standard uses Git to list files and compare the working
+copy with a base. [standard#245](https://github.com/sourceorigin-dev/standard/issues/245)
+separates those operations so Git and Origin can share the rules and job
+selection. SourceOrigin's own documentation checks also use `git ls-files`.
+Exercise the tools through [T3 Code agents](roadmap.md#agent-workflow-rehearsal).
