@@ -382,7 +382,8 @@ must also pass before Origin becomes the source of truth.
 
 ### Milestone 5: open to others
 
-- Resolve the [external contribution proposal](triage.md) before allowing
-  submissions from outside the repository.
+- Support [external contributions](triage.md) with public triage and
+  direct follow-up pushes to admitted changes. Settle the optional
+  protocol and storage design before opening submissions.
 - Organizations, importing from GitHub, quotas, content moderation and
   billing. See [not discussed yet](platform.md#not-discussed-yet).

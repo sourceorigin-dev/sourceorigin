@@ -32,7 +32,7 @@ same time as Origin itself.
 | [What the platform needs from Origin](origin.md) | Identity, authorization, keys, the registry, the git mirror, hidden paths, and what running more than one server needs |
 | [The platform](platform.md) | What SourceOrigin stores, its services, hosting, notifications, integrations and product ideas |
 | [Project pages and releases](projects.md) | Default pages, versioned settings, contributor status and individual releases |
-| [External contributions](triage.md) | Proposed triage before an outside change enters a repository |
+| [External contributions](triage.md) | Public triage and admission before an outside change enters a repository |
 | [The frontend](frontend.md) | Why Topcoat goes, why SvelteKit replaces it, and what the experiment that chose it found |
 | [The repository, CI and deployment](repository.md) | The layout of this repository, the databases, the piqueld applications, CI by area and the tests to add |
 | [Distant plans and ideas](later.md) | What is agreed in outline and far away, such as organizations. It becomes issues and a roadmap once the core product is done |
@@ -76,7 +76,7 @@ Every item carries one of these:
 | Projects | Top-level projects give repositories stable `<project>/<repo>` URLs. Set membership per repository initially | Decided | [platform](platform.md#projects) |
 | Project homepage | Read `project.toml` on the default repository's `meta` target. Fall back to the README and offer setup to maintainers | Decided | [projects](projects.md) |
 | Contributor status | Show ready and blocked changes in SourceOrigin. Keep agent work in T3 Code | Decided | [projects](projects.md#contributor-status) |
-| External contributions | Stage submissions separately until a maintainer admits them for review | Proposed | [triage](triage.md) |
+| External contributions | Public triage by default when opening a public repository to contributions. Admit each change once, then its author can push updates directly | Decided in outline | [triage](triage.md) |
 | Names | One reservation can cover a profile and a project. Renaming a profile leaves project URLs intact | Decided in outline | [platform](platform.md#names) |
 | Project membership | Templates and administrator-driven changes across repositories | Deferred | [later](later.md#shared-project-membership) |
 | Public APIs | Use Origin directly for repository operations. SourceOrigin adds hosting and personal state. Check revision expectations where stale data could change intent | Decided | [platform](platform.md#public-apis) |
@@ -120,7 +120,8 @@ offered and declined for now.
 - How to allocate reserved names and release failed [name claims](platform.md#names).
 - The wire format for [remote discovery](origin.md#remote-addresses) and
   the file format for [portable metadata](origin.md#portable-metadata).
-- How to [admit external submissions](triage.md) and handle follow-up revisions.
+- Where [triage](triage.md#who-owns-triage) runs, how to fetch pending work,
+  how to handle stacks and what temporary storage guarantees.
 - Whether to [coordinate releases](later.md#project-releases) across repositories.
 - Which [encoding details](origin.md#before-keeping-history) need to be
   settled before committing the final test vectors.

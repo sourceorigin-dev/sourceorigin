@@ -1,98 +1,145 @@
 # External contributions
 
-**Proposed for opening repositories to outside contributors.** Let a
-maintainer decide whether a contribution belongs in the repository
-before storing its history there or asking reviewers to spend time on it.
-Keep this out of the first hosted remote.
+**Decided for public hosting.** A maintainer takes a quick look and
+decides whether a change belongs in the repository. Admission happens
+once per change. Review, checks and landing follow in the ordinary
+workflow. The first hosted remote can ship without triage.
 
 ## Contributing
 
 1. Clone the repository, open a change locally and sign in to contribute.
-2. Push as usual. Before uploading, the client learns whether the caller
-   can push directly, submit for triage or only read. Show the destination
-   and retention terms. A client that cannot represent a pending submission
-   must get a clear explanation instead of a misleading push success.
-3. For triage, send the new objects to temporary storage. When the upload
-   completes, return **Submitted for triage** with a stable link, revision
-   and expiry. Keep the local work. The repository has yet to accept a push.
-4. See the status, update the submission or withdraw it. An update replaces
-   the pending version in the same queue entry. A maintainer can ask a
-   question or decline with a reason without creating a repository change.
-   Notify the contributor through their inbox. Keep their local change
-   usable even after a decline or expiry.
-5. Once admitted, follow the link to the ordinary Origin change. Keep the
-   contributor's authorship, change ID, revision IDs and review history.
-   The contributor can fetch it and continue working locally.
+   Use the same remote and `origin push` throughout. No fork is required.
+2. Before the first upload, the standard Origin client learns whether it
+   can push directly, submit for triage or only read. Show the visibility
+   and retention terms. If a client cannot represent a pending submission,
+   explain the refusal before uploading.
+3. For triage, send the new objects to temporary storage. Return a
+   **Submitted for triage** receipt with a stable link, change, submitted
+   revision and expiry. Make clear that the work can be dropped. Keep
+   the local copy. Ordinary repository pushes have a stronger
+   [durability guarantee](origin.md#continuous-backup).
+4. Check the status, update the submission or withdraw it. Pushing a
+   new revision updates the same queue entry. Notify the contributor of
+   the decision. A decline or expiry leaves local work intact.
+5. After admission, push follow-up revisions directly to that change.
+   Keep the same link, change ID, revision IDs and author. A new change
+   from the same person goes through the usual submission rules.
 
 ## Maintaining a repository
 
-Give each repository a **Triage** queue, separate from ordinary changes.
-Show the contributor, intent, target, affected paths, diff size and new
-storage required. Include the revisions and dependencies that would enter
-history, even if the final diff is small. Allow a full read-only preview.
-Keep the queue visible to maintainers and each submission to its author by
-default. Offer a digest or a single inbox count to designated maintainers.
+**Decided.** Repositories can close outside contributions, triage them or
+allow eligible contributors to push directly. When a public repository
+enables outside contributions, default to triage. Maintainers and selected
+contributors can bypass the queue. Direct push access grants no right to
+land.
 
-- **Admit for review** imports the exact submission shown. It grants no
-  approval, landing rights or permanent trust. Normal policy, review and
-  checks apply after import.
-- **Request changes** keeps the discussion and next version in triage.
-- **Decline** gives the contributor a reason and releases the staged
-  objects. Withdrawal and expiry also clean up the upload. Keep only the
-  limited status information needed to explain the outcome.
+Pending submissions are public on public repositories. Let visitors
+find existing work before starting their own fix and let signed-in
+participants reply in support or add context. Respect the repository's
+read rules, including hidden paths. Keep explicitly
+[private changes](origin.md#private-changes) out of the public queue.
 
-Use repository policy for direct push rights. Maintainers and selected
-contributors can bypass triage without receiving the right to land.
-Repositories can also close outside submissions entirely. Keep the same
-operations available to clients through the public APIs.
+Keep **Triage** separate from the ordinary change list. Show the intent,
+contributor and previous contributions, target, affected paths, diff
+size, storage impact and any dependencies. Reuse the normal change page
+for the code, history and full diff. Mark pending work and its expiry
+prominently. Give maintainers two actions.
 
-## Updates after admission
+- **Admit for review** brings the change into the repository. The author
+  can continue pushing to it. Reviewers can now request changes, approve
+  and run checks under the usual rules.
+- **Decline** gives the contributor a reason and releases temporary
+  storage. Let maintainers customize reusable reasons.
 
-**Proposed starting point.** A new revision from an external contributor
-is a pending update on the same change. Let reviewers admit it inline
-after seeing the delta. Keep the previous admitted head intact meanwhile.
-Show that an update is pending before anyone lands the old version.
-An unrelated change still starts in triage.
+**Dropped.** A request-changes step in triage and separate admission of
+each revision. Public replies carry no formal review or approval.
 
-**Open.** Should maintainers be able to allow direct follow-up pushes
-for one author on one change until it closes? That would speed up review,
-but an update could add arbitrary history. Keep direct access explicit,
-revocable and subject to storage limits if introduced.
+Give designated maintainers a single outstanding inbox item per queue.
+Offer daily or weekly summaries and individual notifications for
+discussions someone participates in. Keep status, decisions and
+discussion available through public APIs.
+
+## Fetching pending work
+
+**Proposed.** Allow an explicit fetch of a pending change by its link or
+ID, including by its author on a second machine. Resolve the specific
+submitted version and materialize it in a fresh local workspace on
+request. Show its pending status and source. Neither fetching nor opening
+that workspace admits the change. An ordinary clone or fetch skips the
+queue. A local checkout survives server-side expiry.
+
+## Stacks and limits
+
+**Decided in outline.** Start with a repository setting of 30 days for
+pending work. Show the actual deadline. Limit open changes per contributor
+per repository. Apply rate limits to requests and bytes, including direct
+updates after admission. Bound incomplete uploads and expire them too.
+
+**Proposed.** Accept a related stack in one push. Show one group in the
+queue and count each distinct pending change against the author's limit.
+An update uses its existing slot. An admitted dependency costs no slot.
+Check capacity for the whole submission before upload and tell the author
+if it cannot fit. A retry must not reserve the same slots twice.
+
+For a stack where B depends on A and C depends on B, allow a maintainer
+to admit A, A and B, or all three. Show any pending prerequisites before
+confirming. Leave the rest pending. If A is declined, show B and C as
+blocked until the author changes their bases or withdraws them. Avoid
+resetting the expiry on each push or reply. Allow a maintainer to extend
+it deliberately.
+
+**Open.** The default count, how extensions work, whether to ship stacks
+immediately and how to handle a stack with several authors or branches.
+
+## Who owns triage
+
+**Decided.** A standard Origin client must work with any host offering
+triage. Keep repository authorization in [Origin](origin.md#authorization).
+The server implementation and the exact protocol are open.
+
+**Proposed.** Define submission, pending fetch, status, admission and
+decline as an optional Origin capability. Reuse Origin's transfer and
+validation code. Start with a staging backend in `apps/origin-host`
+behind that interface. Keep the submission logic in the shared Origin
+server library so a self-hosted server can use a local directory instead.
+A server with direct pushes alone needs no queue. SourceOrigin provides
+the public pages, replies, moderation, notifications, reusable reasons
+and hosted limits.
+
+The repository enforces who can publish a new change directly, who can
+admit one and whether the caller is the author updating an existing
+change. Check current permissions and the normal rules for closed changes.
+Admission never needs a per-revision grant or an edit to `policy.toml`.
+Apply the normal admission rules to any new changes in the same push.
 
 ## Storage and admission
 
-Origin's current push can span multiple packs and can write snapshots
-before checking the expected heads. Filtering changes in the UI after
-the push would leave objects in the store. Choose the destination before
-the first pack and keep the whole upload there.
+**Decided in outline.** Origin can split a push across packs and write
+snapshots before checking expected heads. Route a submission before the
+first pack. Keep pending objects outside the repository's store, log,
+indexes and permanent archive. Pending work cannot start CI, deployments
+or agent tasks.
 
-1. Stage only new objects. Resolve dependencies against repository data
-   the contributor can read. Keep staged records out of ordinary reads,
-   clones, activity, search, the permanent archive and repository events.
-   Pending submissions cannot start CI, deployments or agent tasks.
-2. Bound uploads by bytes, object count, outstanding submissions and
-   lifetime per contributor and repository. Expire incomplete uploads too.
-   Prefer an independent temporary copy for completed submissions until
-   the stated deadline or a decision. Use the same cleanup rules for
-   both copies. Only admission adds the work to permanent backups.
-3. Seal each complete version with the target, expected heads and exact
+1. Store only new objects. Resolve dependencies through a read-only view
+   of repository data the caller may access. Use that view plus the staged
+   objects for diffs and explicit fetches. Keep the required base available
+   for the lifetime of the submission. Check access again when serving it.
+2. Record the complete submission version, target, expected heads,
    revisions and dependencies. Include only required objects and permitted
-   statements. Reject unrelated records. For an initial implementation,
-   support one change based on an existing acceptance. Explain unsupported
-   stacks before uploading. Later, preview the entire stack before admitting it.
-4. On admission, recheck permissions, authorship, dependencies and current
-   heads. Compare the selected submission version atomically with the
-   pending version. If either side moved, ask the maintainer to review the
-   new state. Record who admitted it separately from who authored it.
-5. Import through Origin's normal validation and
-   [durability rules](origin.md#continuous-backup). Resume an interrupted
-   import by submission version. Never publish duplicate changes or issue
-   a successful push receipt before the independent copy is durable.
-   Reclaim temporary objects only once the outcome is known.
+   statements. Reject unrelated records.
+3. At admission, check that the pending version and expected heads still
+   match what the maintainer saw. If anything moved, show the update
+   before proceeding. Recheck permissions, authorship and dependencies.
+   Record the admitting maintainer separately from the contributor.
+4. Import through Origin's normal validation and archival path. Resume an
+   interrupted import by submission version. Confirm admission only once
+   the primary and independent archive are durable. Reconcile the outcome
+   before removing temporary objects. Later revisions go straight to
+   the admitted change.
 
-**Open protocol work.** Origin needs a way to negotiate submission before
-upload, report a distinct result and import the selected version without
-impersonating the contributor. SourceOrigin can own the hosted queue,
-notifications and temporary storage budgets. Decide which capabilities
-belong in stock Origin and how long a submission receipt is guaranteed.
-Avoid a second implementation of Origin's transfer and validation rules.
+**Open.** A second temporary copy could recover a completed submission
+after loss of the staging disk. It would include the staged objects and
+the metadata needed to reconstruct the queue, with the same expiry and
+cleanup on withdrawal, decline or successful admission. Decide whether
+the service promises recovery until expiry or offers best-effort storage
+with a clear warning. This choice leaves permanent push guarantees intact.

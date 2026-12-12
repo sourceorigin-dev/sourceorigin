@@ -84,14 +84,15 @@ Keep publication settings out of `policy` and credentials out of `meta`.
 
 **Decided.** Keep **Work** focused on status. Reuse the
 [development inbox](platform.md#notifications) filtered to this project.
-Show what is ready to land, what changed since the last review and which
-check, conflict or decision is blocking progress. Open the relevant change
-or stack at the reviewer's saved position. Keep the history in **Activity**.
+Show changes ready to land, awaiting review, needing revisions or blocked
+by failed checks, conflicts or other changes. Show what changed since
+the last review and link to recently landed work. Open a change or stack
+at the reviewer's saved position. Keep the full history in **Activity**.
 
-Give maintainers a separate [triage queue](triage.md) for proposed
-external contributions. T3 Code handles prompts, agents and workspaces.
-A [webhook integration](later.md#t3-code-automations) could connect
-events to tasks there.
+Show the pending count and link to the separate [triage queue](triage.md).
+T3 Code handles prompts, agents and workspaces. An opt-in
+[webhook integration](later.md#t3-code-automations) connects events to
+tasks there.
 
 ## Individual releases
 

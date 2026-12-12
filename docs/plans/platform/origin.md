@@ -766,7 +766,7 @@ general object storage work.
 
 - **Push.** Preserve the accepted revisions, statements, change heads and
   objects needed to recover them, even if the change never lands.
-  The [triage proposal](triage.md) gives temporary submissions their own
+  [Triage](triage.md) gives temporary submissions their own
   receipt. Admission into the repository carries the full push guarantee.
 - **Landing.** Preserve the signed acceptance, its evidence, the objects
   needed to verify and restore it, and the new target head. Cover every

@@ -160,10 +160,19 @@ preserve release links when the publishing repository leaves a project.
 
 ## T3 Code automations
 
-**Proposed.** A maintainer can connect a failing check or newly detected
-conflict to a webhook task configured in T3 Code. SourceOrigin supplies
+**Decided in outline, deferred.** Connect repository events to opt-in
+webhook tasks configured in T3 Code. SourceOrigin supplies
 the event, repository ID, change, revision and a link to the evidence.
-T3 Code owns the prompt, execution environment and agent permissions.
+T3 Code owns the prompt, model, execution environment and agent permissions.
+
+| Event | Example task in T3 Code |
+| --- | --- |
+| Check fails | Investigate the failure and propose a fix |
+| Conflict appears | Prepare a resolution |
+| Reviewer requests changes | Address the review comments |
+| Dependency lands | Update the dependent stack |
+| Release candidate is ready | Prepare release notes |
+| Deployment fails | Investigate the failed deployment |
 
 Start with opted-in changes from trusted contributors. Pending submissions
 never trigger a task. Group failures for the same revision, deduplicate
@@ -171,9 +180,12 @@ delivery retries and skip resolved failures or superseded revisions.
 Limit automatic attempts per change so an agent's own failing fix cannot
 start an endless loop. A proposed fix goes through normal review.
 
-**Open.** Explore deeper integration with T3 Code later, including opening
-a project task in T3 Code that produces related stacks across repositories.
-Reconsider embedding T3 Code only if the handoff proves insufficient.
+Connect the native Origin and SourceOrigin integrations in the fork to
+**Open in T3 Code** links from repositories and changes. Use events and
+public APIs in both directions. Share review progress and the inbox.
+
+**Open.** A project task in T3 Code could produce related stacks across
+repositories. Reconsider embedding T3 Code after trying the handoff.
 SourceOrigin's [status view](projects.md#contributor-status) stays useful
 with any client.
 
