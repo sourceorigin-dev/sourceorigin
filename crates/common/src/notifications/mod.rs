@@ -163,10 +163,6 @@ impl DomainEvent {
     /// Support's recovery steps are recorded quietly (`DatabaseTransaction::record_quietly`).
     #[must_use]
     #[deny(clippy::wildcard_enum_match_arm)]
-    #[expect(
-        clippy::too_many_lines,
-        reason = "One arm per event kind, so a new kind cannot skip the decision."
-    )]
     pub fn notification(&self, actor: &Actor) -> Option<Notification> {
         let by_support = matches!(actor, Actor::Admin { .. } | Actor::Cli { .. });
         let sessionless = matches!(

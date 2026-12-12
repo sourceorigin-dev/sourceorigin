@@ -9,10 +9,6 @@ use sourceorigin_common::events::{PasskeyEvent, RevocationReason, SessionEvent};
 /// counts from its own time and is required only where an action needs it.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
-#[expect(
-    clippy::too_many_lines,
-    reason = "Keep one session's confirmation lifecycle in a single scenario."
-)]
 async fn ceremonies_require_browser_binding_and_confirmation_belongs_to_one_session() {
     let mut fixture = Fixture::new().await;
     let (started, _) = fixture

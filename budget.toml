@@ -1,14 +1,11 @@
 # The Rust crates' `#[expect]` lints, which the standard's `budget` rule
 # counts: every new exception raises a number here, which the owner reviews.
 [expect]
-auth-service = 27
+auth-service = 13
 sourceorigin-auth = 2
-sourceorigin-common = 8
-sourceorigin-crypto = 9
-sourceorigin-database = 19
-sourceorigin-telemetry = 4
-sourceorigin-ui = 4
-xtask = 4
+sourceorigin-common = 4
+sourceorigin-database = 6
+sourceorigin-ui = 1
 
 [wall-clock]
 auth-service = 2

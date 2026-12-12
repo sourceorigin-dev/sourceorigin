@@ -21,7 +21,6 @@ use sourceorigin_database::StoredEvent;
 impl AdminOperation {
     /// A full command line that runs this operation, after `auth-service`. The
     /// match is exhaustive, so a new operation does not compile without one.
-    #[expect(clippy::too_many_lines, reason = "One arm per operation.")]
     const fn invocation(self) -> &'static [&'static str] {
         match self {
             Self::SearchUsers => &["user", "search", "ali"],

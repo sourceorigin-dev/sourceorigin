@@ -17,10 +17,6 @@ use sourceorigin_common::{
 
 /// Every section but the events serializes under its documented name and shape.
 #[test]
-#[expect(
-    clippy::too_many_lines,
-    reason = "One literal per section of the document."
-)]
 fn serializes_every_section_in_its_documented_shape() {
     let at = Utc
         .with_ymd_and_hms(2026, 10, 22, 9, 30, 0)

@@ -1,12 +1,9 @@
 # How SourceOrigin applies the engineering standard; the README of the
 # `sourceorigin-standard` crate lists its rules and every key here.
 
-# The lines of CI that run Cargo rather than a recipe: the published crates on
-# the oldest supported Rust, and installing piquelctl, which ships no binaries.
-cargo-in-ci = [
-    "cargo check --locked --all-features --package sourceorigin-common --package sourceorigin-crypto --package sourceorigin-auth",
-    "cargo install --locked piquelctl",
-]
+# The line of CI that runs Cargo rather than a recipe: installing piquelctl,
+# which ships no binaries.
+cargo-in-ci = ["cargo install --locked piquelctl"]
 
 # Tokens and protocol documents are built from `sourceorigin-common`'s structs,
 # so auth and the SDKs share one definition.
@@ -47,12 +44,6 @@ scopes = [
 ]
 approvers = ["PiquelChips"]
 
-# Each deviation lists the files its findings were in when SourceOrigin adopted
-# the standard; `cargo xtask standard --fix` drops each file once it complies.
-[deviations]
-
-[deviations.rust-comments]
-reason = "mdBook includes the example's parts by its `// ANCHOR:` comments, which docs/user/apps/protect-an-api.md and sign-in-rust.md need"
-paths = [
-    "crates/auth-sdk/examples/notes.rs",
-]
+[deviations.clippy-config]
+reason = "banning `std::sync::Mutex` and `RwLock` flags 13 files in auth, auth-sdk and telemetry, fixed in a follow-up"
+paths = ["clippy.toml"]

@@ -319,10 +319,6 @@ impl AccountCommand {
 
     /// Runs this command as the operator at this terminal. Reads are recorded as
     /// views of the account, as `user show` is.
-    #[expect(
-        clippy::too_many_lines,
-        reason = "One arm per command, so a new command cannot skip running."
-    )]
     pub(super) async fn run(self, console: &Console) -> Result<(), CliError> {
         let Self { user, setting } = self;
         let id = console.user(&user).await?;

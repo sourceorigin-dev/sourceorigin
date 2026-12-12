@@ -196,10 +196,6 @@ impl Secret {
     /// Rejects invalid encoding and lengths other than 32 bytes.
     pub fn parse(value: &str) -> Result<Self, CryptoError> {
         let bytes = Zeroizing::new(URL_SAFE_NO_PAD.decode(value)?);
-        #[expect(
-            clippy::map_err_ignore,
-            reason = "`TryFromSliceError` carries nothing beyond the length mismatch `SecretLength` names"
-        )]
         let bytes: &[u8; SECRET_BYTES] = bytes
             .as_slice()
             .try_into()
