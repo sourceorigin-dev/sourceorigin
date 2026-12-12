@@ -77,6 +77,8 @@ Every item carries one of these:
 | Project homepage | Read `project.toml` on the default repository's `meta` target. Fall back to the README and offer setup to maintainers | Decided | [projects](projects.md) |
 | Contributor status | Show ready and blocked changes in SourceOrigin. Keep agent work in T3 Code | Decided | [projects](projects.md#contributor-status) |
 | External contributions | Public triage by default when opening a public repository to contributions. Admit each change once, then its author can push updates directly | Decided in outline | [triage](triage.md) |
+| Triage ownership | Origin defines the optional protocol. Hosts manage temporary storage and the queue. Contributors keep a local copy until admission | Decided | [triage](triage.md#who-owns-triage) |
+| Rate limits | SourceOrigin enforces global request and bandwidth limits. Only explicit repository overrides live in `meta` | Decided | [triage](triage.md#hosted-limits) |
 | Names | One reservation can cover a profile and a project. Renaming a profile leaves project URLs intact | Decided in outline | [platform](platform.md#names) |
 | Project membership | Templates and administrator-driven changes across repositories | Deferred | [later](later.md#shared-project-membership) |
 | Public APIs | Use Origin directly for repository operations. SourceOrigin adds hosting and personal state. Check revision expectations where stale data could change intent | Decided | [platform](platform.md#public-apis) |
@@ -120,8 +122,8 @@ offered and declined for now.
 - How to allocate reserved names and release failed [name claims](platform.md#names).
 - The wire format for [remote discovery](origin.md#remote-addresses) and
   the file format for [portable metadata](origin.md#portable-metadata).
-- Where [triage](triage.md#who-owns-triage) runs, how to fetch pending work,
-  how to handle stacks and what temporary storage guarantees.
+- The [triage protocol and storage interface](triage.md#who-owns-triage),
+  expiry extensions and [stacks with several authors](triage.md#stacks-and-limits).
 - Whether to [coordinate releases](later.md#project-releases) across repositories.
 - Which [encoding details](origin.md#before-keeping-history) need to be
   settled before committing the final test vectors.

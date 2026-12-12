@@ -204,7 +204,8 @@ that nothing is missed when this page becomes issues.
 | More than one server: a storage boundary, object storage, events that survive a change of server | Deferred. origin#65 | [origin](origin.md#more-than-one-server) |
 | An automatic CI worker in a sandbox, and other CI systems as statement issuers | Deferred | [origin](origin.md#ci) |
 | Importing a git repository's history | Deferred. origin#82 | [origin](origin.md#the-git-mirror) |
-| Storage and request budgets, and rate limits for callers who aren't signed in | Deferred. origin#83 | [platform](platform.md#projects) |
+| Platform-wide request and bandwidth limits, including lower limits for anonymous callers | Decided, deferred | [triage](triage.md#hosted-limits) |
+| Storage budgets | Deferred. See origin#83 | [roadmap](roadmap.md) |
 | The T3 Code pull request provider and development inbox | Provider in milestone 4, inbox later | [platform](platform.md#t3-code) |
 | Moving Origin Auth's settings, developer console and admin dashboard to SvelteKit, then its remaining pages to maud | Decided, after the product's frontend exists | [frontend](frontend.md#moving-over) |
 | Standalone `apps/analytics` service (`sourceorigin-analytics`) wrapping ClickHouse for external/browser ingest, complex filtering, rollups and user-facing repo insights | Deferred | [repository](repository.md#the-analytics-database) |

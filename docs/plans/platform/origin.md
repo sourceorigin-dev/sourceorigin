@@ -315,6 +315,9 @@ description, homepage and eventually content for a repository landing
 page. Each target can have its own editors and review requirements.
 Repositories work without `meta`.
 
+The host can read [explicit repository overrides](triage.md#hosted-limits)
+from `meta`. SourceOrigin owns its rate limits, defaults and counters.
+
 **Dropped.** Renaming `policy` to `meta` and combining the two would tie
 description edits to the policy chain. The target's name affects genesis
 and each acceptance names the policy acceptance in force.
@@ -766,8 +769,8 @@ general object storage work.
 
 - **Push.** Preserve the accepted revisions, statements, change heads and
   objects needed to recover them, even if the change never lands.
-  [Triage](triage.md) gives temporary submissions their own
-  receipt. Admission into the repository carries the full push guarantee.
+  [Triage](triage.md#storage-and-admission) gives pending submissions a
+  best-effort storage receipt. Admission carries the full push guarantee.
 - **Landing.** Preserve the signed acceptance, its evidence, the objects
   needed to verify and restore it, and the new target head. Cover every
   target, including `policy`. Reuse immutable objects already archived by

@@ -15,8 +15,9 @@ workflow. The first hosted remote can ship without triage.
    explain the refusal before uploading.
 3. For triage, send the new objects to temporary storage. Return a
    **Submitted for triage** receipt with a stable link, change, submitted
-   revision and expiry. Make clear that the work can be dropped. Keep
-   the local copy. Ordinary repository pushes have a stronger
+   revision and expiry. Warn that the submission can disappear before
+   expiry and tell contributors to keep their local copy until admission.
+   Ordinary repository pushes have a stronger
    [durability guarantee](origin.md#continuous-backup).
 4. Check the status, update the submission or withdraw it. Pushing a
    new revision updates the same queue entry. Notify the contributor of
@@ -61,22 +62,36 @@ discussion available through public APIs.
 
 ## Fetching pending work
 
-**Proposed.** Allow an explicit fetch of a pending change by its link or
-ID, including by its author on a second machine. Resolve the specific
+**Decided in outline.** Allow an explicit fetch by submission link or ID,
+including by the author on a second machine. Resolve the specific
 submitted version and materialize it in a fresh local workspace on
 request. Show its pending status and source. Neither fetching nor opening
 that workspace admits the change. An ordinary clone or fetch skips the
 queue. A local checkout survives server-side expiry.
 
+## Hosted limits
+
+**Decided.** SourceOrigin enforces platform-wide request and bandwidth
+limits across repositories. Count submissions, updates in triage and
+direct pushes against the caller's shared budget. Switching repositories
+or gaining direct push rights gives no extra bandwidth. Bound incomplete
+uploads and expire them too.
+
+Separately, start with five pending changes per contributor per repository
+and 30 days of retention. These are initial defaults to refine. Show the
+actual expiry on each submission.
+
+Store only explicit repository overrides in that repository's `meta`
+target. SourceOrigin reads the landed settings and applies its defaults
+when no override exists. Repository settings cannot lift platform limits.
+Keep global limits, usage counters and enforcement in SourceOrigin.
+Origin stores the file like any other versioned content. A standalone
+server can use its own defaults and enforcement.
+
 ## Stacks and limits
 
-**Decided in outline.** Start with a repository setting of 30 days for
-pending work. Show the actual deadline. Limit open changes per contributor
-per repository. Apply rate limits to requests and bytes, including direct
-updates after admission. Bound incomplete uploads and expire them too.
-
-**Proposed.** Accept a related stack in one push. Show one group in the
-queue and count each distinct pending change against the author's limit.
+**Decided in outline.** Accept a related stack in one push. Group it in
+the queue and count each distinct pending change against the author's limit.
 An update uses its existing slot. An admitted dependency costs no slot.
 Check capacity for the whole submission before upload and tell the author
 if it cannot fit. A retry must not reserve the same slots twice.
@@ -88,29 +103,31 @@ blocked until the author changes their bases or withdraws them. Avoid
 resetting the expiry on each push or reply. Allow a maintainer to extend
 it deliberately.
 
-**Open.** The default count, how extensions work, whether to ship stacks
-immediately and how to handle a stack with several authors or branches.
+**Open.** How extensions work, whether to ship stacks immediately and
+how to handle a stack with several authors or branches.
 
 ## Who owns triage
 
-**Decided.** A standard Origin client must work with any host offering
-triage. Keep repository authorization in [Origin](origin.md#authorization).
-The server implementation and the exact protocol are open.
+**Decided.** Triage is an optional Origin protocol capability. A standard
+client can submit, fetch pending work, check status, admit and decline
+on any host offering it. Reuse Origin's transfer, validation and
+[authorization](origin.md#authorization) rules. A server with direct
+pushes alone needs no queue.
 
-**Proposed.** Define submission, pending fetch, status, admission and
-decline as an optional Origin capability. Reuse Origin's transfer and
-validation code. Start with a staging backend in `apps/origin-host`
-behind that interface. Keep the submission logic in the shared Origin
-server library so a self-hosted server can use a local directory instead.
-A server with direct pushes alone needs no queue. SourceOrigin provides
-the public pages, replies, moderation, notifications, reusable reasons
-and hosted limits.
+The host chooses how to store, present and manage submissions. SourceOrigin
+provides temporary storage, queue pages, replies, moderation, notifications,
+reusable reasons and [hosted limits](#hosted-limits).
 
 The repository enforces who can publish a new change directly, who can
 admit one and whether the caller is the author updating an existing
 change. Check current permissions and the normal rules for closed changes.
 Admission never needs a per-revision grant or an edit to `policy.toml`.
 Apply the normal admission rules to any new changes in the same push.
+
+**Proposed implementation.** Keep submission logic in the shared Origin
+server library. Plug in SourceOrigin's staging backend in `apps/origin-host`.
+A self-hosted server could use a local directory. The wire format and
+storage interface remain open.
 
 ## Storage and admission
 
@@ -137,9 +154,11 @@ or agent tasks.
    before removing temporary objects. Later revisions go straight to
    the admitted change.
 
-**Open.** A second temporary copy could recover a completed submission
-after loss of the staging disk. It would include the staged objects and
-the metadata needed to reconstruct the queue, with the same expiry and
-cleanup on withdrawal, decline or successful admission. Decide whether
-the service promises recovery until expiry or offers best-effort storage
-with a clear warning. This choice leaves permanent push guarantees intact.
+**Decided.** Pending storage is best effort initially. The expiry is a
+cleanup deadline. Recovery until that date is not guaranteed. A pending
+receipt must never tell the client it is safe to discard local work.
+
+**Deferred option.** Allow a storage backend to keep an independent
+temporary copy of completed submissions and the metadata needed to
+recover them. Apply the same expiry and cleanup on withdrawal, decline
+or successful admission to both copies.

@@ -340,8 +340,8 @@ repositories, so most projects should hold one to three repositories.
   the limit.
 - Every environment has its own Origin node and key: production, staging and
   each preview start from scratch.
-- A public repository can be cloned without an account. Callers who aren't
-  signed in get their own, lower rate limits. Tracked in origin#83.
+- A public repository can be cloned without an account. SourceOrigin
+  applies lower [rate limits](triage.md#hosted-limits) to anonymous callers.
 - When an account is deleted, the repositories it alone administers are
   deleted with it, after the same waiting period, unless the owner hands them
   to someone else first. The deletion page lists them.
