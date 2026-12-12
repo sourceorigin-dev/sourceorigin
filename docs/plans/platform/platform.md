@@ -7,7 +7,10 @@ See [the plan's overview](README.md) for what each status means.
 
 ## What the platform is
 
-From piquel's [notes](notes.md), SourceOrigin has two parts:
+**Decided.** SourceOrigin helps a person manage work happening in parallel.
+Whether colleagues or agents made the changes, a reviewer should be able
+to tell what happened, what changed since their last visit and which
+decisions need their attention.
 
 - **Hosting.** The hosted node uses the same server library as stock Origin.
   People sign in through Origin Auth to contribute. The biggest priorities
@@ -85,20 +88,20 @@ What Origin's own authorization looks like is still open. See
   says nothing about the next backup. piqueld's `stop` method stops the node,
   copies the volume and starts it again. A few seconds of downtime at night
   costs one person nothing.
-- **Recover every acknowledged landing.** An [independent archive](origin.md#continuous-backup)
-  keeps the signed chains and the objects they need between nightly backups.
-  A clone can start at the tips (origin#224). The git mirror omits signatures
-  and the entire `policy` target. Neither guarantees a complete chain.
+- **Recover every acknowledged push and landing.** An
+  [independent archive](origin.md#continuous-backup) keeps unlanded work
+  as well as signed history between nightly backups. A clone can start at
+  the tips (origin#224). The git mirror omits drafts, signatures and the
+  entire `policy` target.
 - **Prove recovery before moving development.** In an isolated test repository,
-  take a backup, then land several changes, including a policy change. Record
-  the acknowledged heads outside the node and discard its volume. Restore
-  from the backup and archive alone, replay the signed acceptances (origin#85)
-  and run `origin verify`. Check every expected head before enabling writes.
-  Clone, fetch and land again. The new acceptance must extend the recovered
-  chain. Repeat this alongside piqueld's scheduled restore drills (PQD-88).
-- **What may be lost.** Nightly backups leave up to a day of unlanded work
-  and statements outside the archive at risk. Whether pushed drafts should
-  get the same guarantee as landings remains open.
+  take a backup, then push several changes. Land a policy change and a code
+  change. Leave another change unlanded with a review statement. Record
+  the expected heads and object IDs outside the node and discard its volume.
+  Restore from the backup and archive alone, replay the signed acceptances
+  (origin#85) and run `origin verify`. Check every head, the unlanded files
+  and the review before enabling writes. Clone, fetch and land again. The
+  new acceptance must extend the recovered chain. Repeat this alongside
+  piqueld's scheduled restore drills (PQD-88).
 - **The backup holds the authority key,** because piqueld's backups include
   secrets. The backup repository must be encrypted.
 - **Deferred:** a consistent copy without stopping. Origin gains a command
@@ -168,7 +171,8 @@ Blacksmith as candidates.
 ### T3 Code
 
 **Decided.** piquel develops through agents in T3 Code and will run a fork
-until T3 Code supports Origin upstream.
+until T3 Code supports Origin upstream. Every SourceOrigin operation the
+fork uses must also be available to other clients through the public API.
 
 - **Milestone 1.** Reuse `VcsDriver`, `VcsDriverRegistry` and the checkpoint
   interface. Thread creation and rollback still call Git directly. Give them
@@ -177,8 +181,9 @@ until T3 Code supports Origin upstream.
   [agent workflow rehearsal](roadmap.md#agent-workflow-rehearsal).
 - **Milestone 4.** Add a pull request provider so a thread can link to an
   Origin change and show its state, checks and reviews.
-- **Proposed for later.** Bring the development inbox into the fork so a
-  reviewer can return from a changed file to the agent working on it.
+- **Later.** Bring the development inbox into the fork. A reviewer can
+  select code, ask the responsible agent to revise it, review other work
+  and return to the updated diff when the agent responds.
 
 ## Friendly to agents
 
@@ -200,11 +205,14 @@ those seven. Show the other 73 as unchanged, which comments refer to code
 that changed and which checks ran again or carried over. Keep the full
 diff one click away.
 
-Each mark records the revision the reviewer actually saw for that file.
-Compare each file with its own last reviewed revision, even across a stack.
-Include files the reviewer has never seen. Authors and bots can use the
-same workflow. Marks are private state in PostgreSQL. Approval remains a
-review statement in Origin.
+Each mark records the revision and the change to the file the reviewer
+actually saw. Compare both the base and result at that path with the
+reviewed pair. This catches a changed base after a rebase. Include files
+the reviewer has never seen. Authors and bots can use the same workflow.
+
+Marks are private state in PostgreSQL. Approval is an explicit review
+statement in Origin. Origin decides what the approval still covers. See
+[Origin's review and landing plan](https://github.com/sourceorigin-dev/origin/pull/232).
 
 **Dropped:** the marks as `review.seen` statements carried over by promotion.
 The council showed it doesn't work: marking a second file supersedes the

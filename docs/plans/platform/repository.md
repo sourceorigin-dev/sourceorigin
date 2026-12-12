@@ -154,13 +154,27 @@ Where CI runs is in [CI](origin.md#ci): by hand at first, after review.
 
 ## Deployment
 
-**Decided.**
+**Decided.** Start the piqueld adapters before the first repository moves.
+Keep Git and GitHub working alongside Origin and SourceOrigin.
 
-- piqueld builds from an Origin acceptance, without going through the git
-  mirror. A webhook tells it of a landing.
-- Environments stay in piqueld: `main` builds staging, and production is
-  promoted from staging.
-- A deploy is recorded as a statement. See [deploys](origin.md#deploys).
+- **Repository contents** ([PQD-180](https://linear.app/sourceorigin/issue/PQD-180)).
+  Resolve a branch or target to an immutable Git commit or Origin acceptance.
+  Read the manifest and build its services from that same revision when
+  they share a source. Record the revision in the deployment. Origin's
+  snapshot export (origin#64) supplies the build directory.
+- **Repository events** ([PQD-181](https://linear.app/sourceorigin/issue/PQD-181)).
+  GitHub push notifications and Origin landing notifications both tell
+  piqueld to check the configured source again. An agent pushing a draft
+  leaves staging alone. The Origin webhook plugin is origin#24.
+
+piqueld builds directly from an Origin acceptance and records the
+[deploy](origin.md#deploys) as a statement. Keep the git mirror available
+for repairs. Environments stay in piqueld. The `main` target builds staging,
+and production is promoted from staging.
+
+**Proposed first test.** Advance the branch between reading the manifest
+and starting the build. The build must use the recorded commit. Repeat
+with a target and two acceptances when Origin export is available.
 
 ## Tests to add
 
@@ -171,8 +185,8 @@ Where CI runs is in [CI](origin.md#ci): by hand at first, after review.
   then retry and check there is just one genesis.
 - A nightly run against the tip of Origin's `main`, to catch API changes
   early.
-- Run the [recovery drill](platform.md#hosting-and-backups) with landings
-  after the last backup.
+- Run the [recovery drill](platform.md#hosting-and-backups) with pushes
+  and landings after the last backup.
 - Rebuild the [browsing and discovery index](platform.md#data-lives-in-origin)
   from scratch. Interrupt a consumer before notification and verify it
   catches up from the operation log on restart.

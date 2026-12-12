@@ -29,6 +29,24 @@ first permissions work through origin#140. Clones can start at the tips
 (origin#224). That matters for [recovery](platform.md#hosting-and-backups).
 The next experiment is the [agent workflow rehearsal](#agent-workflow-rehearsal).
 
+### Work that can start now
+
+**Proposed.** Keep GitHub authoritative while these efforts run in parallel.
+
+- **SourceOrigin.** Open a known change in a disposable local repository.
+  Show its revisions, statements and why a landing is waiting. Request a
+  landing and update the result from Origin's events. This exercises the
+  API through origin#140. The [Origin review plan](https://github.com/sourceorigin-dev/origin/pull/232)
+  identifies later steps for browsing (origin#145), permission checks
+  (origin#148) and handovers (origin#149). Hosted writes on behalf of the
+  reviewer also need Origin Auth's token exchange (sourceorigin#70).
+- **Development tools.** Start [standard#245](https://github.com/sourceorigin-dev/standard/issues/245)
+  and the [T3 Code workspace adapter](platform.md#t3-code). Use completed
+  tasks to test the workflow without risking the only copy of new work.
+- **piqueld.** Start the [source adapters](repository.md#deployment) with
+  the existing Git and GitHub implementations. The first end-to-end Origin
+  deployment stays in milestone 2.
+
 ## Where things stood on 10 December 2026
 
 ### Origin
@@ -238,7 +256,7 @@ before outside users arrive.
 | Milestone | What ships | Done when |
 | --- | --- | --- |
 | 0. Groundwork | Repository reorganization, CI by area, device sign-in in Origin Auth, the frontend experiment, the Origin format decisions | The milestones below are unblocked |
-| 1. Hosted remote | One hosted node behind Origin Auth, independent recovery of acknowledged landings, the git mirror and Origin workspaces for agents in T3 Code | The Origin repository's source of truth is Origin, and GitHub is a read-only mirror |
+| 1. Hosted remote | One hosted node behind Origin Auth, independent recovery of acknowledged pushes and landings, the git mirror and Origin workspaces for agents in T3 Code | The Origin repository's source of truth is Origin, and GitHub is a read-only mirror |
 | 2. Landing and deploys | The landing queue replacing the merge queue, checks run by hand after review, piqueld building from an Origin acceptance | sourceorigin and piqueld have moved |
 | 3. Web UI | Browsing, history, change and stack views, diffs, review | piquel reviews agent changes in the UI |
 | 4. Notifications and integrations | Rules over events, Discord, Linear, the T3 Code provider | piquel has stopped checking GitHub notifications |
@@ -272,6 +290,8 @@ while piquel merges Origin's stack.
   [CI by area](repository.md#ci-by-area). It waits for the platform's first
   service.
 - Settle the [format and snapshot details](origin.md#before-keeping-history).
+  The decisions are recorded. Origin implements them before keeping
+  permanent history.
   Key rotation stays deferred.
 
 ### Agent workflow rehearsal
@@ -307,7 +327,8 @@ must also pass before Origin becomes the source of truth.
   history stays in git, and the mirror continues it. See
   [the git mirror](origin.md#the-git-mirror).
 - Run the [agent workflow rehearsal](#agent-workflow-rehearsal) and prove
-  recovery of every acknowledged landing after loss of the primary volume.
+  recovery of every acknowledged push and landing after loss of the
+  primary volume.
 - The mirror keeps Nix and Cargo working, and is where a fix goes when the
   node or Origin Auth is broken.
 - Until milestone 2, a repository's policy requires no checks, or piquel

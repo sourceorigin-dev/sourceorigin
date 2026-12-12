@@ -525,20 +525,27 @@ Changing its encoded bytes changes its ID and every reference to it.
 | origin#78 | Clients pin the [first policy acceptance](#a-repositorys-identity), even when cloning only the tips. |
 | origin#56 | A [store version](#operations) lets clients and servers recognize layouts they can open or migrate. |
 
-**Proposed** details for the first implementation:
+**Decided for the first implementation.**
 
-- Apply nested `.gitignore` rules, then `.originignore` at the same depth.
-  Keep tracking files already in the base even when a new pattern matches.
+- Use Git's pattern rules for both `.gitignore` and `.originignore`. Read
+  nested files, giving `.originignore` precedence at the same depth. Keep
+  tracking files already in the base even when a new pattern matches.
 - Append the time to each record body using Origin's existing little-endian
-  `u64` encoding. Pin examples of the bytes, IDs and signatures. Allow five
-  minutes of future clock skew on incoming revisions and statements.
-- Use lowercase hex for subject escapes. Keep the issuer fixed for the
-  repository's lifetime. Keep agent and task details out of principal IDs.
-- A new fork with its own authority gets a fresh genesis. Clones, mirrors
-  of the Origin store and restores keep the original identity.
-- Start the repository layout at version 1. Refuse unversioned prototypes
-  with instructions to recreate the disposable repository. Never rewrite
-  signed history as part of a layout upgrade.
+  `u64` encoding. Commit canonical test vectors for the bytes, IDs and
+  signatures. Allow five minutes of future clock skew on incoming
+  revisions and statements.
+- Clones, replicas and restores keep the original identity. An independent
+  fork with its own authority gets a fresh genesis. It can separately
+  reference the history it came from.
+- Start the repository layout at version 1. Refuse unknown versions and
+  unversioned prototypes. Tell the operator how to recreate a disposable
+  prototype. Migrations between known layouts must resume after a crash.
+  Keep the canonical record encoding independent of the layout. Old signed
+  records must remain readable and verifiable with their original IDs.
+
+**Proposed** for origin#44. Use lowercase hex for subject escapes. Keep
+the issuer fixed for the repository's lifetime. Keep agent and task
+details out of principal IDs.
 
 ## Ignore files
 
@@ -698,18 +705,25 @@ at once. That is piquel's model, used as a speed-up.
 
 ## Continuous backup
 
-**Decided for milestone 1.** Keep an independent archive of every target,
-including `policy`, alongside piqueld's volume snapshots. This can start
-before the general object storage work. See the
+**Decided for hosted repositories.** A local snapshot stays on the machine
+that made it. A successful push or landing means the work is durable on
+the host and at an independent destination. This can start before the
+general object storage work.
+
+- **Push.** Preserve the accepted revisions, statements, change heads and
+  objects needed to recover them, even if the change never lands.
+- **Landing.** Preserve the signed acceptance, its evidence, the objects
+  needed to verify and restore it, and the new target head. Cover every
+  target, including `policy`. Reuse immutable objects already archived by
+  the push.
+
+This costs write latency and availability. If the archive is unavailable,
+the operation must wait or report that success could not be confirmed.
+Reconcile interrupted writes so retrying cannot duplicate a landing or
+lose a change.
+
+On restore, replay through the archived heads. A signature proves who
+signed one acceptance. Compare against the independent copy to establish
+completeness, including unlanded changes. Keep writes disabled if a head
+cannot be checked or a chain has a gap. See the
 [recovery drill](platform.md#hosting-and-backups).
-
-Before reporting a landing as successful, durably store its signed
-acceptance, the objects needed to verify and restore it, and the target's
-new head in the archive. A background copy alone leaves a gap. If the
-archive is unavailable, the landing must wait or report that it could
-not be confirmed. Reconcile interrupted writes before advancing the chain.
-
-On restore, replay through the archived heads. A signature proves who signed
-one acceptance. Only comparison with the independent heads tells the node
-whether it has caught up. Keep writes disabled if a head cannot be checked
-or a chain has a gap.

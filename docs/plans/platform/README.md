@@ -66,7 +66,7 @@ Every item carries one of these:
 | Authorization in Origin | Origin's defaults are too open for a public host. piquel is designing a proper authorization system | Open | [origin](origin.md#authorization) |
 | Hosting | One Origin node with a local volume, built in `apps/origin-host` over Origin's `origin-server` library crate (Apache-2.0). Stock `origin serve` uses the same crate. Every environment has its own node and key | Decided | [origin](origin.md#finding-repositories) |
 | Authority key | One node key for every hosted repository, mounted as a piqueld secret. Rotation and recovery are still to design | Decided in part | [origin](origin.md#authority-keys) |
-| Before keeping history | Ignore rules, record times, principal IDs, repository identity and a store version | Decided in outline | [origin](origin.md#before-keeping-history) |
+| Before keeping history | Ignore rules, record times, principal IDs, repository identity and a store version | Decided | [origin](origin.md#before-keeping-history) |
 | Origin's roadmap | Four milestones in `sourceorigin-dev/origin`, with epics as parent issues: v0.1 the prototype merged, v0.2 hostable, v0.3 daily use, v1.0 the rest | Decided | [roadmap](roadmap.md#origins-milestones) |
 | The open pull requests | Nothing in the stack has to change for hosting. piquel reviews and merges it from the bottom | Decided | [roadmap](roadmap.md#origin) |
 | Finding repositories | `origin-server` exposes an async `RepoCatalog` trait over two-segment `{namespace}/{repo}` routes. `apps/origin-host` backs it with PostgreSQL directly, superseding the HTTP registry (origin#53) and private create listener (origin#84) | Decided | [origin](origin.md#finding-repositories) |
@@ -75,7 +75,7 @@ Every item carries one of these:
 | Repositories | Private when created, public by the owner's choice, three per account unless an administrator changes it. A public one can be cloned without an account | Decided | [platform](platform.md#projects) |
 | Colocated mode | Try the native workspace adapter first | On hold | [origin](origin.md#colocated-mode) |
 | Encrypted remotes | The client has no TLS, which blocks a hosted node. Fixed in v0.2 | Decided | [origin](origin.md#operations) |
-| Backups | Recover every acknowledged landing from a stopped-node backup and an independent archive. Prove it after losing the primary volume | Decided | [platform](platform.md#hosting-and-backups) |
+| Backups | Recover every acknowledged push and landing from a stopped-node backup and an independent archive. Prove it after losing the primary volume | Decided | [platform](platform.md#hosting-and-backups) |
 | Git mirror | A one-way Origin-to-git mirror, built before the web UI, for Nix, Cargo and as the fallback. It continues the existing git history | Decided | [origin](origin.md#the-git-mirror) |
 | CI | No automatic CI at first. Checks are run by hand, after review. A worker in a sandbox comes later | Decided | [origin](origin.md#ci) |
 | Deploys | piqueld builds from Origin, told by a webhook. Deploys are recorded as statements. Environments stay in piqueld | Decided | [origin](origin.md#deploys) |
@@ -90,7 +90,7 @@ Every item carries one of these:
 | Incremental review | Open a stack at the files that need review. Each file has its own private review position in PostgreSQL | Decided | [platform](platform.md#marking-files-as-reviewed) |
 | Development inbox | Show decisions needed across projects separately from work in progress | Decided | [platform](platform.md#notifications) |
 | Integrations | A worker that needs only Origin's API is an Origin plugin. One that needs accounts, tenancy or billing lives here | Decided | [platform](platform.md#integrations) |
-| T3 Code | Native Origin workspaces in the fork for milestone 1, pull request provider for milestone 4 | Decided | [platform](platform.md#t3-code) |
+| T3 Code | Native Origin workspaces in the fork for milestone 1, pull request provider for milestone 4. Other clients can use the same public APIs | Decided | [platform](platform.md#t3-code) |
 | Repository layout | Origin stays its own repository. `apps/auth-service` becomes `apps/auth`, `apps/web` becomes `apps/sourceorigin`, the database crate is renamed, each service gets its own database | Decided | [repository](repository.md) |
 | piqueld applications | Three: `sourceorigin-auth`, `sourceorigin-origin` and `sourceorigin`. Telemetry and analytics are in each environment's ClickHouse | Decided |
 | The analytics database | ClickHouse is never the source of truth, every service (including `apps/origin-host` via `tracing`) records into it the same way, it runs in `sourceorigin-auth`, and its backup is not drilled | Decided | [repository](repository.md#the-analytics-database) |
@@ -99,10 +99,9 @@ Every item carries one of these:
 
 ## What comes next
 
-The focus is on getting Origin ready. Its roadmap is now issues and epics in
-`sourceorigin-dev/origin`: see [Origin's milestones](roadmap.md#origins-milestones).
-piquel reviews and merges the open stack, and the two known defects went to
-the thread that owns the stack.
+While the Origin stack lands, exercise one change against a disposable
+repository, adapt the development tools and separate piqueld's source
+providers. See [work that can start now](roadmap.md#work-that-can-start-now).
 
 Writing SourceOrigin's own milestone 0 as issues in its v0.2 milestone was
 offered and declined for now.
@@ -120,7 +119,5 @@ offered and declined for now.
   See [authority keys](origin.md#authority-keys).
 - How private changes work. See [private changes](origin.md#private-changes).
 - Which Git assumptions remain after the [agent workflow rehearsal](roadmap.md#agent-workflow-rehearsal).
-- Whether [pushed drafts](platform.md#hosting-and-backups) need the same
-  durability as landings.
 - How to record [agent attribution](platform.md#friendly-to-agents).
 - Everything in [not discussed yet](platform.md#not-discussed-yet).
