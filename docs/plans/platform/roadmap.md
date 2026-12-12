@@ -296,10 +296,11 @@ while piquel merges Origin's stack.
 
 ### Agent workflow rehearsal
 
-**Decided.** Exercise the tools piquel actually uses before moving any
-repository. GitHub stays authoritative. Start from a disposable copy of a
-known Origin commit without `.git`. Use tasks already completed upstream
-so the experiment never holds the only copy of real work.
+**Decided.** Keep a small suite of realistic agent tasks alongside the
+T3 Code fork. Replay completed tasks from a known starting revision on
+disposable Origin workspaces without `.git`. Run them again as the fork
+and Origin evolve. GitHub stays authoritative during the rehearsal, so
+the experiment never holds the only copy of real work.
 
 **Proposed** repeatable scenario:
 
