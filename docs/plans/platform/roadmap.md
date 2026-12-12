@@ -33,13 +33,17 @@ The next experiment is the [agent workflow rehearsal](#agent-workflow-rehearsal)
 
 **Proposed.** Keep GitHub authoritative while these efforts run in parallel.
 
-- **SourceOrigin.** Open a known change in a disposable local repository.
-  Show its revisions, statements and why a landing is waiting. Request a
-  landing and update the result from Origin's events. This exercises the
+- **SourceOrigin.** Start with the platform API, database and Origin Auth,
+  then the [project and repository catalog](platform.md#the-first-catalog).
+  Open a known change in a disposable local repository. Use Origin's API
+  directly for revisions, statements, landing requests and waiting reasons.
+  Update the result from Origin's events. This exercises the
   API through origin#140. The [Origin review plan](https://github.com/sourceorigin-dev/origin/pull/232)
   identifies later steps for browsing (origin#145), permission checks
   (origin#148) and handovers (origin#149). Hosted writes on behalf of the
-  reviewer also need Origin Auth's token exchange (sourceorigin#70).
+  reviewer from the platform service also need Origin Auth's token exchange
+  (sourceorigin#70). Add private viewing progress and explicit review
+  decisions, then review and land the change in SvelteKit.
 - **Development tools.** Start [standard#245](https://github.com/sourceorigin-dev/standard/issues/245)
   and the [T3 Code workspace adapter](platform.md#t3-code). Use completed
   tasks to test the workflow without risking the only copy of new work.

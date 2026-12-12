@@ -26,6 +26,9 @@ development needs is stored beside the code, not in a remote database, so
 outside services can query it.
 
 - Reviews, CI results, deploys and releases are statements on Origin records.
+- Portable repository metadata belongs in Origin. Keep hosting settings,
+  such as the repository's address and suspension state, in SourceOrigin.
+  Derive public read access from Origin's policy.
 - SourceOrigin can discard the entire repository browsing and discovery
   index and rebuild it from Origin. Given the same catalog and access rights,
   a rebuild must find the same repositories, changes and history.
@@ -36,6 +39,21 @@ outside services can query it.
   - each person's review progress;
   - the state of deliveries;
   - caches that can be rebuilt.
+
+### The first catalog
+
+**Decided in outline.** Start with two tables. Both have a stable UUID
+and creation and update times.
+
+| Table | What a row holds |
+| --- | --- |
+| Projects | Globally unique slug, display name, optional description, owning Origin Account ID and an optional default repository in this project |
+| Repositories | Project ID, slug unique in that project, first administrator for provisioning, hosting state and the signed genesis acceptance ID once the store exists |
+
+Use the catalog ID for references from integrations, notifications and
+review progress. A rename or transfer changes neither that ID nor the
+[Origin identity](origin.md#a-repositorys-identity). Start with account
+ownership. Add organization ownership when organizations arrive.
 
 ## Permissions
 
@@ -74,6 +92,36 @@ What Origin's own authorization looks like is still open. See
   issuer is the caller, so the platform's own credential can't issue one.
   Origin Auth's token exchange, sourceorigin#70, was moved from its v1.0 to its
   v0.3 for this.
+
+### Public APIs
+
+**Decided.** Every action on the site is available programmatically.
+The website, T3 Code, agents and independent clients use the same public
+contracts. Each service describes its own API in OpenAPI.
+
+| Service | Operations |
+| --- | --- |
+| Origin Auth | Sign in, manage identities and delegate access |
+| Origin | Read files, changes, dependencies, statements and evidence, submit a review, request a landing and follow events |
+| SourceOrigin | Manage projects, repository hosting, private viewing progress, the development inbox and integration settings |
+
+The hosted node serves the stock Origin protocol directly. A change page
+reads the change from Origin and the caller's viewing progress from
+SourceOrigin. The platform API adds no second endpoint for the change.
+Use token exchange when a platform operation needs to act on a repository
+for the caller.
+
+**Proposed addresses.** Serve the platform API at `api.sourceorigin.dev`
+and the stock Origin API at `origin.sourceorigin.dev`. Both can use their
+own `/api/v1` routes. See [remote addresses](origin.md#remote-addresses).
+
+**Decided.** Where a stale view could change the caller's intent, the
+request names the expected revision or version. The service that commits
+the operation checks it atomically. For example, a landing requested for
+revision A must never silently select an agent's later revision B. If the
+head moved, report the expected and current revisions. If the change has
+diverged, return all current heads. Origin must enforce this through queue
+retries too. How to handle a queue-generated rebase remains open.
 
 ## Hosting and backups
 
@@ -123,6 +171,11 @@ that needs a decision first, such as a new review, a change updated since
 review, a blocked stack or a failed deployment. Show work agents are doing,
 pending checks and queued landings separately. Open an updated change at
 [what changed since review](#marking-files-as-reviewed).
+
+Keep the activity history separate. Twenty revisions of one change can
+produce twenty events and one outstanding review. When a failing check
+recovers, clear the item if nothing else needs attention. Notification
+rules decide when to interrupt someone.
 
 **Proposed** division of responsibilities:
 
@@ -214,6 +267,13 @@ Marks are private state in PostgreSQL. Approval is an explicit review
 statement in Origin. Origin decides what the approval still covers. See
 [Origin's review and landing plan](https://github.com/sourceorigin-dev/origin/pull/232).
 
+Pin the revision in the client while the reviewer reads. If an agent
+pushes, offer to show the update or continue the current review. Save
+marks in batches, naming the repository, change, pinned revision and
+paths. Derive each file's base and resulting entries from Origin. A late
+mark for A must never mark B as viewed. Keep one position per account,
+repository, change and path. No persistent review session is needed.
+
 **Dropped:** the marks as `review.seen` statements carried over by promotion.
 The council showed it doesn't work: marking a second file supersedes the
 first, and a direct statement drops the ones carried over. As statements they
@@ -243,7 +303,7 @@ each project to group its repositories: `sourceorigin-dev` is one.
 - **Projects are the top level (`<project>/<repo>`).** Every repository URL is
   strictly two segments: `sourceorigin/sourceorigin`, `sourceorigin/origin`,
   `sourceorigin/infra`. Project pages live at `/<project>`, project settings
-  and members at `/<project>/-/settings`, and repositories at
+  at `/<project>/-/settings`, and repositories at
   `/<project>/<repo>/...`. Fixed two-segment paths avoid both web-route
   collisions and Origin HTTP prefix ambiguity.
 - **The project page leads with the project.** Give the introduction and
@@ -251,23 +311,13 @@ each project to group its repositories: `sourceorigin-dev` is one.
   activity and links to the repositories. The file tree belongs in each
   repository. **Proposed.** Use the first repository's README as the
   introduction by default and let the project choose another file.
-- **One global top-level namespace for projects and personal handles.** Every
-  user handle automatically reserves a matching personal project
-  (`piquel/dotfiles`, `piquel/scratch`), sharing the namespace with named
-  projects (`sourceorigin`, `piqueld`, `dirkengine`).
+- **Name reservations are under discussion.** See [names](#names).
 - **Owners are not in the URL.** Transferring a project from a person to an
   organization (or another owner) breaks zero URLs.
-- **The project owns** its member template, integration settings, notification
-  rules and the default for visibility. **A repository owns** its code and its
-  policy.
-- **Shared membership via template and admin fan-out (no sync bot).** Creating
-  a repository in a project seeds its `policy.toml` from the project's member
-  template. Editing members on the project page submits a `policy` landing to
-  each repository **as that human admin** (via token exchange). There is no
-  god-mode platform bot in `policy.toml`, per-repository `policy` review rules
-  are respected (opening a change where review is required), and hand edits in
-  a repository are never silently overwritten (the UI flags diverged
-  repositories and offers a one-click sync).
+- **The project owns** integration settings, notification rules and the
+  initial visibility default. **A repository owns** its code and policy.
+  Assign people manually in each repository at first.
+  [Shared membership](later.md#shared-project-membership) can wait.
 - **Origin doesn't learn about projects.** It sees a fixed two-segment
   `{namespace}/{repo}` mapped to a stable repository ID.
 
@@ -293,6 +343,28 @@ repositories, so most projects should hold one to three repositories.
 - When an account is deleted, the repositories it alone administers are
   deleted with it, after the same waiting period, unless the owner hands them
   to someone else first. The deletion page lists them.
+
+### Names
+
+**Open.** The earlier plan reserved a matching personal project for every
+handle. We are reconsidering how users, organizations and projects share
+names. A project URL must survive a change of owner or account handle.
+
+**Proposed.** Keep one registry of names and look-alikes in Origin Auth.
+Allow one profile at `/@piquel` and one project at `/piquel` under the same
+reservation. Only the name holder may initially pair them. A reservation
+alone creates no project. A profile rename leaves any project in place.
+An independent project can claim a free name first. It need not create
+an account or organization.
+
+Transferring a project would keep both addresses intact. The new owner
+would gain no rights over the profile. Require explicit consent from the
+profile holder to keep the pairing across owners. Keep the name reserved
+while either address is in use, then apply the usual retention period.
+
+Settle how to allocate reserved names such as `sourceorigin` and how to
+release a claim if project creation fails. Keep the catalog in SourceOrigin.
+Only name claims need one place to decide who won.
 
 ### Organizations
 

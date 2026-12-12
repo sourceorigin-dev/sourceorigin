@@ -18,8 +18,13 @@ apps/origin-host   # the hosted Origin data-plane node, built on `origin-server`
 apps/web           # the SvelteKit frontend app
 crates/database    # shared pool, migrations and fixtures; one module per service
 packages/ui        # the shared component library
+packages/sourceorigin  # TypeScript SDK for the platform API
 ```
 
+- **One platform application.** Projects, repositories, private review
+  progress, the inbox and integrations are modules of `apps/sourceorigin`
+  with background workers. Keep Rust domain types there until another
+  consumer needs a shared crate. A separate Rust platform SDK can wait.
 - **Origin stays its own repository.** It has a different license: Apache-2.0,
   against PolyForm Noncommercial here. Keeping it apart also keeps SourceOrigin
   an honest consumer of Origin's API.

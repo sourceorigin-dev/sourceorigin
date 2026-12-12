@@ -6,6 +6,15 @@ what gets turned into issues and a roadmap.
 
 See [the plan's overview](README.md) for what each status means.
 
+## Shared project membership
+
+**Deferred.** Assign people in each repository's policy at first. Once
+that becomes repetitive, seed new repositories from a project template.
+An edit to shared membership proposes a policy change in each repository
+as the human administrator, using token exchange. Respect each repository's
+review rules. Show which edits landed, which need review and where a
+local edit conflicts. Never silently overwrite a hand edit.
+
 ## Organizations
 
 **Decided** in outline, and not urgent.
@@ -17,26 +26,25 @@ a group that owns things together. What such a group needs is:
 
 - **Ownership that outlives a person.** A company's projects shouldn't hang
   off one employee's account.
-- **One place to remove someone.** Taking a person off the roster removes
-  them from every project.
+- **One place to remove someone.** Track removal from every repository
+  when someone leaves the roster.
 - **Billing.**
 
 Its shape:
 
 - An organization is an owner that isn't a person: a name, the people who
   administer it, a roster of members and billing.
-- Each project picks its members from the roster. Removing someone from the
-  roster removes them from every project's repositories through the same
-  admin-driven `policy` fan-out used for project member edits.
+- Each project picks its members from the roster. Use the same
+  [policy changes](#shared-project-membership) for removal. Access can
+  persist until each repository accepts its change.
 - **No teams at the organization's level at first.** They would be a third
   place where membership is defined, and that is the complexity projects
   avoid.
 - **The roster lives in the platform's database.** It is tenancy, and no
   repository can hold it. That fits the rule for
   [what PostgreSQL may store](platform.md#data-lives-in-origin).
-- **Owners are not in repository URLs.** Because projects are top-level
-  (`<project>/<repo>`) and share one namespace with user handles, moving a
-  project from a person to an organization breaks zero URLs.
+- **Owners are absent from repository URLs.** Moving a project from a
+  person to an organization preserves `<project>/<repo>` addresses.
 
 ## Also far away
 

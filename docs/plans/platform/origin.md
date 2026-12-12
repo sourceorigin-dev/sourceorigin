@@ -277,6 +277,49 @@ cache and two staleness limits (origin#53) plus a private HTTP create listener
 (origin#84). The crate boundary keeps Apache-2.0 self-hosting intact while
 deleting that entire layer of accidental complexity.
 
+### Remote addresses
+
+**Decided.** People use `sourceorigin.dev/<project>/<repo>` for the
+repository. Standard Origin clients should be able to use the hosted
+Origin API without a SourceOrigin SDK. The Origin client already adds
+`/api/v1/repos/`. Its remote parser currently takes only the last segment
+as the repository. The planned two-segment routes need the parser and
+the SDK to agree on the namespace and repository (origin#53).
+
+**Proposed.** Give the node its own hostname and make remote discovery
+an optional Origin client feature that any host can use.
+
+1. For `https://sourceorigin.dev/sourceorigin/origin`, look up a small
+   public document at `https://sourceorigin.dev/-/origin`. It advertises
+   the server base `https://origin.sourceorigin.dev`. The path is an
+   example for discussion.
+2. The SDK constructs requests such as
+   `https://origin.sourceorigin.dev/api/v1/repos/sourceorigin/origin/targets`.
+   Send all repository traffic directly to that host. Save the resolved
+   base alongside the original address and pinned repository identity.
+3. Keep direct remotes such as
+   `https://origin.sourceorigin.dev/sourceorigin/origin` usable without
+   the site. A host without discovery serves its own API as usual.
+
+Discovery needs no credentials. Resolve the destination before signing
+in. Never forward a credential for the site to a different host. A
+changed destination must not silently replace the pinned repository.
+Define bare hostname shorthand separately so local paths remain usable.
+
+### Portable metadata
+
+**Open.** One idea is to rename `policy` to `meta` and keep `policy.toml`
+beside a file such as `repository.toml` for the description, homepage and
+default target. The target's name affects genesis. Each acceptance names
+the policy acceptance in force, so a description edit on a shared target
+would advance the chain used to verify policy.
+
+**Proposed.** Keep `policy` for authority and permissions and add an
+ordinary `meta` target for portable descriptive information when needed.
+Allow the two targets to have different editors and review requirements.
+Clones must be able to find the default target without first checking out
+that target. Decide on the split before freezing the genesis format.
+
 ### Creating a repository
 
 **Decided.** Creation is explicit and can resume after a crash.

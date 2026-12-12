@@ -70,7 +70,9 @@ Every item carries one of these:
 | Origin's roadmap | Four milestones in `sourceorigin-dev/origin`, with epics as parent issues: v0.1 the prototype merged, v0.2 hostable, v0.3 daily use, v1.0 the rest | Decided | [roadmap](roadmap.md#origins-milestones) |
 | The open pull requests | Nothing in the stack has to change for hosting. piquel reviews and merges it from the bottom | Decided | [roadmap](roadmap.md#origin) |
 | Finding repositories | `origin-server` exposes an async `RepoCatalog` trait over two-segment `{namespace}/{repo}` routes. `apps/origin-host` backs it with PostgreSQL directly, superseding the HTTP registry (origin#53) and private create listener (origin#84) | Decided | [origin](origin.md#finding-repositories) |
-| Projects | Projects are top-level (`<project>/<repo>`), sharing one namespace with user handles so owners aren't in URLs. Members use a project template plus admin-driven `policy` fan-out via token exchange (no sync bot) | Decided | [platform](platform.md#projects) |
+| Projects | Top-level projects give repositories stable `<project>/<repo>` URLs. Set membership per repository initially | Decided | [platform](platform.md#projects) |
+| Project membership | Templates and administrator-driven changes across repositories | Deferred | [later](later.md#shared-project-membership) |
+| Public APIs | Use Origin directly for repository operations. SourceOrigin adds hosting and personal state. Check revision expectations where stale data could change intent | Decided | [platform](platform.md#public-apis) |
 | Organizations | An owner that isn't a person: a name, administrators, a roster and billing. No teams at first. Moving a project to an org changes zero URLs | Decided, far away | [later](later.md#organizations) |
 | Repositories | Private when created, public by the owner's choice, three per account unless an administrator changes it. A public one can be cloned without an account | Decided | [platform](platform.md#projects) |
 | Colocated mode | Try the native workspace adapter first | On hold | [origin](origin.md#colocated-mode) |
@@ -108,6 +110,10 @@ offered and declined for now.
 
 ## Open questions
 
+- How [name reservations](platform.md#names) work across accounts,
+  organizations and projects.
+- How [remote discovery](origin.md#remote-addresses) locates the Origin
+  server and where [portable metadata](origin.md#portable-metadata) lives.
 - Which [encoding details](origin.md#before-keeping-history) need to be
   settled before committing the final test vectors.
 - Everything under [still to answer](review.md#still-to-answer) in the council
