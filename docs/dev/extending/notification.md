@@ -30,7 +30,7 @@ emails. So adding one changes no page, route or job.
 
 ## 1. Add the kind
 
-Add a variant to `Notification` in `crates/common/src/notifications/mod.rs`:
+Add a variant to `Notification` in `crates/common/src/notifications.rs`:
 
 ```rust
 /// Support removed the account's profile picture.

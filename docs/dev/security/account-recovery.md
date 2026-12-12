@@ -37,7 +37,7 @@ undo), `AdminService::recover_account`, `recent_recoveries` and `undo_recovery`
 (`apps/auth/src/admin/service/recovery.rs`), the passkey routes
 (`apps/auth/src/passkey`), the pages `/recover` and `/recover/undo`
 (`apps/auth/src/web/auth/recovery`, with their views in
-`crates/ui/src/recovery/mod.rs`), the account recoveries section of
+`crates/ui/src/recovery.rs`), the account recoveries section of
 `crates/database/migrations/0001_initial.sql`, the CLI's
 `user recover` and `user undo-recovery`, and the dashboard's Recover and Undo
 recovery pages (`apps/auth/src/web/admin/users.rs`). Tests named below

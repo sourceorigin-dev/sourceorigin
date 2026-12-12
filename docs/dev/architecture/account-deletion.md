@@ -167,7 +167,7 @@ download rather than saving a truncated file.
 
 ## What auth stores, and for how long
 
-`Table` (`crates/database/src/inventory/mod.rs`) names every table and what it
+`Table` (`crates/database/src/inventory.rs`) names every table and what it
 holds about the person behind an account: nothing, records the export includes
 at a path, such as `clients/*/related_origins`, or personal data it leaves out
 and why, such as digests of secrets or sign-ins in progress. Tests hold the
