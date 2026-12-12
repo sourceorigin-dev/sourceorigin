@@ -7,16 +7,15 @@ See [the plan's overview](README.md) for what each status means.
 
 ## Layout
 
-**Decided** for the renames: piquel asked on 10 December 2026 for the
-reorganization, sourceorigin#775, to start. `packages/ui` and one module per
-service in the database crate are still **proposed**.
+**Decided.** The application and database crate renames have landed on
+`main`. The shared UI package remains **proposed**.
 
 ```text
 apps/auth          # was auth-service
 apps/sourceorigin  # was web: the platform's control-plane API and workers
 apps/origin-host   # the hosted Origin data-plane node, built on `origin-server`
 apps/web           # the SvelteKit frontend app
-crates/database    # shared pool, migrations and fixtures; one module per service
+crates/database    # shared connection code, separate auth and platform modules
 packages/ui        # the shared component library
 packages/sourceorigin  # TypeScript SDK for the platform API
 ```
@@ -41,16 +40,14 @@ packages/sourceorigin  # TypeScript SDK for the platform API
 
 ## Databases
 
-**Decided:** rename the crate `sourceorigin-repository`. That name is
-confusing in a product about repositories.
-
-**Decided,** with piquel tending to agree:
-
-- One database crate, as the notes ask.
-- A role for each service, as the notes ask.
-- A database for each service, which goes further than the notes. Origin
-  Auth's database holds credentials, and it should not share its failures or
-  its leaks with another service.
+**Decided.** Origin Auth and the platform each own a PostgreSQL database,
+role and migration history. Share connection, transaction and error
+handling in `sourceorigin-database`. Keep SQLx private to the crate and
+expose typed operations through separate auth and platform modules.
+`apps/sourceorigin` owns the catalog schema and migrations. Coordinate
+[name reservations](platform.md#creating-a-project) over the private API.
+The [host's access to the catalog](origin.md#catalog-access) is under
+discussion.
 
 ### The analytics database
 
@@ -185,6 +182,12 @@ with a target and two acceptances when Origin export is available.
 
 **Decided.**
 
+- Unit-test domain rules. Exercise the Axum router with real PostgreSQL,
+  including concurrent name claims, retries after a lost confirmation
+  and changes to the default repository's audience. Keep a few end-to-end
+  tests against Origin Auth, including a token for the wrong API audience.
+- Once origin#53 lands, run provisioning against the real Origin library.
+  Race two attempts to finish the same creation.
 - Exercise the shared protocol against both `origin serve` and
   `apps/origin-host`. Interrupt creation between catalog and disk writes,
   then retry and check there is just one genesis.

@@ -26,7 +26,9 @@ Keep the overview useful at every stage.
 
 1. With no repository, show the project name and description. Give
    maintainers setup instructions.
-2. Use the first repository as the initial default. Render its README
+2. Use the first repository that meets the
+   [visibility rule](platform.md#project-visibility) as the initial
+   default. Render its README
    from the default target. If there is no readable README, keep the
    description and repository links.
 3. Look for `project.toml` at the root of the default repository's
@@ -39,8 +41,9 @@ Keep the overview useful at every stage.
 
 Public content must be readable anonymously, including every embedded
 asset. Check current access even for cached pages and historical releases.
-Hide inaccessible repositories, activity and counts. If the source goes
-private, fall back to the catalog overview. Offer a signed-out preview.
+Hide inaccessible repositories, activity and counts. If the default
+loses the required audience, show the catalog overview without its
+content. Offer a signed-out preview.
 
 ## What goes under version control
 

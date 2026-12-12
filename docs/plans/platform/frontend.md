@@ -252,6 +252,7 @@ These hold for the product, whatever the framework:
 
 ## Type safety
 
-**Proposed.** Generate the TypeScript client from the platform's OpenAPI
-document. The repository already generates TypeScript types from Rust with
+**Decided.** Generate TypeScript types from the platform's OpenAPI
+document. Generating the whole client is still **proposed**.
+The repository already generates TypeScript types from Rust with
 `ts-rs`, for the TypeScript SDK.

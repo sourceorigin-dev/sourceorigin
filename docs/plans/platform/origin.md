@@ -2,8 +2,8 @@
 
 SourceOrigin hosts Origin by importing Origin's server library (`origin-server`,
 Apache-2.0) into its own server binary (`apps/origin-host`) and plugging in
-PostgreSQL, Origin Auth and `sourceorigin-telemetry`. Stock `origin serve` uses
-the exact same library crate with local config and generic OpenID Connect. This
+the platform catalog, Origin Auth and `sourceorigin-telemetry`. Stock
+`origin serve` uses that library with local config and generic OpenID Connect. This
 page lists what Origin must gain or change for both to work, and the reasoning
 behind each item.
 
@@ -266,7 +266,7 @@ running stock `origin serve` as a black-box binary behind an HTTP registry:
 - **Stock `origin serve`** stays a thin binary in `sourceorigin-dev/origin`
   wiring `origin-server` to local disk, a static file catalog and generic OIDC.
 - **SourceOrigin's `apps/origin-host`** imports `origin-server` and plugs in
-  `sourceorigin-database` (PostgreSQL) as `RepoCatalog`, `auth-sdk` as
+  the hosted `RepoCatalog`, `auth-sdk` as
   `Authenticator` and `sourceorigin-telemetry` as the `tracing` subscriber.
   PostgreSQL commits catalog changes. Initializing a store on disk is a
   separate operation. Internal spans flow straight into ClickHouse.
@@ -276,6 +276,37 @@ An earlier design was **superseded** on 10 December 2026: running stock
 cache and two staleness limits (origin#53) plus a private HTTP create listener
 (origin#84). The crate boundary keeps Apache-2.0 self-hosting intact while
 deleting that entire layer of accidental complexity.
+
+### Catalog access
+
+**Open.** The original plan gave `apps/origin-host` a restricted role in
+the platform database. That avoids depending on the platform API for
+each repository request, but couples the host to catalog migrations
+and requires database connectivity and credentials in both applications.
+
+**Proposed.** Keep the asynchronous `RepoCatalog` interface and implement
+it in `apps/origin-host` through a private piqueld link to
+`apps/sourceorigin`. The platform alone manages catalog SQL. Start with
+three internal operations.
+
+| Operation | Contract |
+| --- | --- |
+| Resolve a repository | Given project and repository slugs, return the stable catalog ID, hosting state and pinned genesis ID. The host opens the local store and checks the identity. |
+| List pending creations | Return resumable work for this host with the repository ID as the provisioning key and the first administrator. |
+| Complete creation | Match the creating row by repository ID, record the signed genesis ID and activate the repository atomically. Repeating the same completion succeeds. A different identity is a conflict. |
+
+Use the existing private listener with service authentication. Repository
+data flows directly between the client and the host. A piqueld link gives
+network reachability to a service. Restrict its callers to the catalog
+operations they need. Stock Origin needs no knowledge of this API.
+
+For Origin's repository list, page through catalog entries and apply
+Origin's read rules before returning names. Start with a live lookup
+per repository request. Reuse open stores by
+stable ID, while checking the current mapping and state. If the catalog
+is unavailable, return a temporary failure. Measure lookup latency and
+availability during a platform restart before adding any cache. A stale
+entry must never let a suspended repository keep accepting writes.
 
 ### Remote addresses
 
@@ -349,9 +380,8 @@ time a request names it.
 
 **Decided.** Internal calls between `apps/origin-host`, `apps/sourceorigin`,
 SvelteKit SSR and Origin Auth use private listeners, linked through piqueld.
-With `origin-server` imported directly into `apps/origin-host`, the node reads
-its catalog from PostgreSQL and emits telemetry straight to ClickHouse without
-extra HTTP hops.
+The [catalog access](#catalog-access) proposal uses the same links.
+The node emits telemetry directly to ClickHouse.
 
 ## The git mirror
 

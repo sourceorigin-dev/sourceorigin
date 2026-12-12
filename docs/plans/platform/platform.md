@@ -47,13 +47,37 @@ and creation and update times.
 
 | Table | What a row holds |
 | --- | --- |
-| Projects | Globally unique slug, display name, optional description, owning Origin Account ID and an optional default repository in this project |
+| Projects | Globally unique slug, display name, optional description, owning Origin Account ID, visibility, creation state, name reservation ID and an optional default repository in this project |
 | Repositories | Project ID, slug unique in that project, first administrator for provisioning, hosting state and the signed genesis acceptance ID once the store exists |
 
 Use the catalog ID for references from integrations, notifications and
 review progress. A rename or transfer changes neither that ID nor the
 [Origin identity](origin.md#a-repositorys-identity). Start with account
 ownership. Add organization ownership when organizations arrive.
+
+### Project visibility
+
+**Decided.** Public projects are discoverable. Unlisted projects can be
+read by anyone with the URL but stay out of public discovery. Private
+projects are visible only to authorized readers. Filter the repository
+list, counts and activity by each reader's access under Origin policy.
+
+Everyone who can see the project must be able to read its default
+repository. Both public and unlisted projects need an anonymously
+readable default. For a private project compare the actual audiences.
+Two private resources can have different readers. Other repositories
+can be more restricted. A project can exist without a default.
+
+Check this rule when choosing a default, widening project access or
+narrowing access to the default repository. Reject an incompatible
+settings change and offer to change or clear the default first. Never
+open a repository automatically.
+
+**Proposed.** A policy change can land directly through Origin. Treat
+an incompatible default as unset immediately on read, stop serving
+its content, and reconcile the catalog. Show maintainers why the project
+needs a new default. If access cannot be verified, withhold the content
+until it can be checked.
 
 ## Permissions
 
@@ -74,7 +98,8 @@ What Origin's own authorization looks like is still open. See
 - **Data plane (`apps/origin-host`):** a Rust binary built on Origin's
   `origin-server` library crate, deployed in `sourceorigin-origin` beside the
   authority key and repository volume. It serves repositories, files, trees,
-  history and streamed diffs directly, plugging in PostgreSQL (`RepoCatalog`),
+  history and streamed diffs directly, plugging in the
+  [hosted catalog](origin.md#catalog-access) (`RepoCatalog`),
   `auth-sdk` (`Authenticator`) and `sourceorigin-telemetry` (`tracing` spans to
   ClickHouse).
 - **Web UI (`apps/web`):** SvelteKit rendering pages on a server for search
@@ -114,6 +139,17 @@ for the caller.
 **Decided.** Serve the platform API at `api.sourceorigin.dev`
 and the stock Origin API at `origin.sourceorigin.dev`. Both can use their
 own `/api/v1` routes. See [remote addresses](origin.md#remote-addresses).
+
+Register SourceOrigin and Origin as separate API resources with distinct
+audiences and scopes in Origin Auth. Reuse the Rust SDK's `BearerLayer`
+and typed extractors to validate a request once and enforce the scopes
+each operation needs.
+
+The platform API supports lookup by readable name and by stable catalog
+ID. Every catalog resource includes its ID, canonical address and version.
+Use cursor pagination, structured errors with stable codes, idempotent
+creation and expected versions for settings edits. Generate the OpenAPI
+document and TypeScript types from the API contract.
 
 **Decided.** Where a stale view could change the caller's intent, the
 request names the expected revision or version. The service that commits
@@ -360,9 +396,30 @@ gains no rights over the profile. Require explicit consent from the
 profile holder to keep the pairing across owners. Keep the name reserved
 while either address is in use, then apply the usual retention period.
 
-**Open.** How to allocate reserved names such as `sourceorigin` and how to
-release a claim if project creation fails. Keep the catalog in SourceOrigin.
-Only name claims need one place to decide who won.
+**Open.** How to allocate reserved names such as `sourceorigin`.
+
+### Creating a project
+
+**Decided.** Origin Auth owns the name registry. SourceOrigin owns the
+project catalog. Use a private reservation API across the two databases.
+
+1. Assign a stable project ID to the creation request. Retries by the
+   same owner with the same idempotency key reuse it.
+2. Ask Origin Auth to reserve the normalized name for that owner and
+   project ID. Apply the same look-alike and pairing rules as for handles.
+3. Store the project as `pending` in the platform database with the
+   reservation ID. Keep pending projects out of public lookup.
+4. Confirm that specific reservation with Origin Auth.
+5. Mark the matching pending project `active` and return its canonical
+   address.
+
+Reserve, confirm and release are idempotent. Cancel only the matching
+unconfirmed reservation on a definitive failure. An abandoned hold expires.
+If confirmation times out, reconcile it by reservation and project ID.
+Retry confirmation or activate the already confirmed project. A confirmed
+claim survives a platform crash. An expired or reassigned reservation can
+never activate the old project. Releasing a project hold preserves any
+paired profile.
 
 ### Organizations
 
