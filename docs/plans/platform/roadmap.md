@@ -31,11 +31,22 @@ The next experiment is the [agent workflow rehearsal](#agent-workflow-rehearsal)
 
 ### Work that can start now
 
-**Proposed.** Keep GitHub authoritative while these efforts run in parallel.
+**Decided.** Start three implementation efforts in parallel while GitHub
+remains authoritative.
 
-- **SourceOrigin.** Start with the platform API, database and Origin Auth,
-  then the [project and repository catalog](platform.md#the-first-catalog).
-  Open a known change in a disposable local repository. Use Origin's API
+1. Build the [platform API](platform.md#public-apis) and its
+   [database foundation](repository.md#databases).
+2. Extend Origin Auth's [name reservations](platform.md#creating-a-project)
+   to projects and expose the private reservation API.
+3. Implement Origin Auth [token exchange and delegation](https://github.com/sourceorigin-dev/sourceorigin/issues/70)
+   for services acting on a user's behalf.
+
+The [project and repository catalog](platform.md#the-first-catalog)
+depends on the first two. Token exchange can ship independently.
+
+**Proposed follow-up and parallel work.**
+
+- **SourceOrigin.** Open a known change in a disposable local repository. Use Origin's API
   directly for revisions, statements, landing requests and waiting reasons.
   Update the result from Origin's events. This exercises the
   API through origin#140. The [Origin review plan](https://github.com/sourceorigin-dev/origin/pull/232)

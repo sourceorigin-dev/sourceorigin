@@ -279,19 +279,17 @@ deleting that entire layer of accidental complexity.
 
 ### Catalog access
 
-**Open.** The original plan gave `apps/origin-host` a restricted role in
-the platform database. That avoids depending on the platform API for
-each repository request, but couples the host to catalog migrations
-and requires database connectivity and credentials in both applications.
-
-**Proposed.** Keep the asynchronous `RepoCatalog` interface and implement
+**Decided.** Keep the asynchronous `RepoCatalog` interface and implement
 it in `apps/origin-host` through a private piqueld link to
-`apps/sourceorigin`. The platform alone manages catalog SQL. Start with
-three internal operations.
+`apps/sourceorigin`. The platform alone owns the PostgreSQL credentials,
+catalog queries and migrations. This supersedes direct database access
+from the host. The following internal operations support lookup and
+resumable provisioning.
 
 | Operation | Contract |
 | --- | --- |
 | Resolve a repository | Given project and repository slugs, return the stable catalog ID, hosting state and pinned genesis ID. The host opens the local store and checks the identity. |
+| List repositories | Page through catalog entries. Origin applies the caller's read permissions before returning names. |
 | List pending creations | Return resumable work for this host with the repository ID as the provisioning key and the first administrator. |
 | Complete creation | Match the creating row by repository ID, record the signed genesis ID and activate the repository atomically. Repeating the same completion succeeds. A different identity is a conflict. |
 
@@ -300,13 +298,12 @@ data flows directly between the client and the host. A piqueld link gives
 network reachability to a service. Restrict its callers to the catalog
 operations they need. Stock Origin needs no knowledge of this API.
 
-For Origin's repository list, page through catalog entries and apply
-Origin's read rules before returning names. Start with a live lookup
-per repository request. Reuse open stores by
-stable ID, while checking the current mapping and state. If the catalog
-is unavailable, return a temporary failure. Measure lookup latency and
-availability during a platform restart before adding any cache. A stale
-entry must never let a suspended repository keep accepting writes.
+Start with a live lookup per repository request. Reuse open stores by
+stable ID and check the current mapping and hosting state on every
+lookup. If the catalog is unavailable, return a temporary failure.
+Measure lookup latency and availability during a platform restart before
+considering a catalog cache. A stale entry must never let a suspended
+repository keep accepting writes.
 
 ### Remote addresses
 
@@ -380,7 +377,7 @@ time a request names it.
 
 **Decided.** Internal calls between `apps/origin-host`, `apps/sourceorigin`,
 SvelteKit SSR and Origin Auth use private listeners, linked through piqueld.
-The [catalog access](#catalog-access) proposal uses the same links.
+The host uses the same links for [catalog access](#catalog-access).
 The node emits telemetry directly to ClickHouse.
 
 ## The git mirror

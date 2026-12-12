@@ -73,11 +73,12 @@ narrowing access to the default repository. Reject an incompatible
 settings change and offer to change or clear the default first. Never
 open a repository automatically.
 
-**Proposed.** A policy change can land directly through Origin. Treat
-an incompatible default as unset immediately on read, stop serving
-its content, and reconcile the catalog. Show maintainers why the project
-needs a new default. If access cannot be verified, withhold the content
-until it can be checked.
+**Decided.** A policy change can land directly through Origin. If the
+default loses the required audience, immediately stop serving its content,
+including cached pages and assets. Show the catalog overview, clear the
+incompatible default and notify maintainers to select an eligible
+replacement. If access cannot be verified, withhold the content until
+it can be checked.
 
 ## Permissions
 
@@ -115,8 +116,9 @@ What Origin's own authorization looks like is still open. See
   through piqueld. See [between services](origin.md#between-services).
 - **The platform writes to Origin as the user.** A review only counts if its
   issuer is the caller, so the platform's own credential can't issue one.
-  Origin Auth's token exchange, sourceorigin#70, was moved from its v1.0 to its
-  v0.3 for this.
+  Implement [token exchange](https://github.com/sourceorigin-dev/sourceorigin/issues/70)
+  alongside the platform foundation. Direct CLI pushes can still proceed
+  independently.
 
 ### Public APIs
 

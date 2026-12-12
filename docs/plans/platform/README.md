@@ -72,7 +72,7 @@ Every item carries one of these:
 | Before keeping history | Ignore rules, record times, principal IDs, repository identity and a store version | Decided | [origin](origin.md#before-keeping-history) |
 | Origin's roadmap | Four milestones in `sourceorigin-dev/origin`, with epics as parent issues: v0.1 the prototype merged, v0.2 hostable, v0.3 daily use, v1.0 the rest | Decided | [roadmap](roadmap.md#origins-milestones) |
 | The open pull requests | Nothing in the stack has to change for hosting. piquel reviews and merges it from the bottom | Decided | [roadmap](roadmap.md#origin) |
-| Finding repositories | `origin-server` exposes an async `RepoCatalog` for two-segment routes. The hosted implementation is under discussion | Decided in part | [origin](origin.md#catalog-access) |
+| Finding repositories | The hosted `RepoCatalog` makes live lookups through a private piqueld link to the platform API and reuses open stores by ID | Decided | [origin](origin.md#catalog-access) |
 | Projects | Top-level projects give repositories stable `<project>/<repo>` URLs. Set membership per repository initially | Decided | [platform](platform.md#projects) |
 | Project homepage | Read `project.toml` on the default repository's `meta` target. Fall back to the README and offer setup to maintainers | Decided | [projects](projects.md) |
 | Contributor status | Show ready and blocked changes in SourceOrigin. Keep agent work in T3 Code | Decided | [projects](projects.md#contributor-status) |
@@ -80,7 +80,7 @@ Every item carries one of these:
 | Triage ownership | Origin defines the optional protocol. Hosts manage temporary storage and the queue. Contributors keep a local copy until admission | Decided | [triage](triage.md#who-owns-triage) |
 | Rate limits | SourceOrigin enforces global request and bandwidth limits. Only explicit repository overrides live in `meta` | Decided | [triage](triage.md#hosted-limits) |
 | Names | Origin Auth reserves and confirms a name for a stable project ID. SourceOrigin activates the pending project after confirmation | Decided | [platform](platform.md#creating-a-project) |
-| Visibility | Everyone able to see a project must be able to read its default repository | Decided | [platform](platform.md#project-visibility) |
+| Visibility | Everyone able to see a project must be able to read its default repository. If access narrows, show the catalog overview and notify maintainers | Decided | [platform](platform.md#project-visibility) |
 | Project membership | Templates and administrator-driven changes across repositories | Deferred | [later](later.md#shared-project-membership) |
 | Public APIs | Use Origin directly for repository operations. SourceOrigin adds hosting and personal state. Check revision expectations where stale data could change intent | Decided | [platform](platform.md#public-apis) |
 | Organizations | An owner that isn't a person: a name, administrators, a roster and billing. No teams at first. Moving a project to an org changes zero URLs | Decided, far away | [later](later.md#organizations) |
@@ -111,17 +111,16 @@ Every item carries one of these:
 
 ## What comes next
 
-While the Origin stack lands, exercise one change against a disposable
-repository, adapt the development tools and separate piqueld's source
-providers. See [work that can start now](roadmap.md#work-that-can-start-now).
+Build the platform API and database foundation, global name reservations
+and token exchange in parallel. The project and repository catalog
+follows the foundation and reservations. See
+[work that can start now](roadmap.md#work-that-can-start-now).
 
 Writing SourceOrigin's own milestone 0 as issues in its v0.2 milestone was
 offered and declined for now.
 
 ## Open questions
 
-- Whether the host uses a [private catalog API](origin.md#catalog-access)
-  over a piqueld link or a restricted PostgreSQL role.
 - How to allocate reserved names and release failed [name claims](platform.md#names).
 - The wire format for [remote discovery](origin.md#remote-addresses) and
   the file format for [portable metadata](origin.md#portable-metadata).

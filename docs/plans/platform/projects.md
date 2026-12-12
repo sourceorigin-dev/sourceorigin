@@ -42,8 +42,9 @@ Keep the overview useful at every stage.
 Public content must be readable anonymously, including every embedded
 asset. Check current access even for cached pages and historical releases.
 Hide inaccessible repositories, activity and counts. If the default
-loses the required audience, show the catalog overview without its
-content. Offer a signed-out preview.
+loses the required audience, immediately show the catalog overview
+without its content and notify maintainers to choose an eligible default.
+Offer a signed-out preview.
 
 ## What goes under version control
 

@@ -46,8 +46,8 @@ handling in `sourceorigin-database`. Keep SQLx private to the crate and
 expose typed operations through separate auth and platform modules.
 `apps/sourceorigin` owns the catalog schema and migrations. Coordinate
 [name reservations](platform.md#creating-a-project) over the private API.
-The [host's access to the catalog](origin.md#catalog-access) is under
-discussion.
+`apps/origin-host` uses the [private catalog API](origin.md#catalog-access)
+over a piqueld link and needs no platform database credentials.
 
 ### The analytics database
 
