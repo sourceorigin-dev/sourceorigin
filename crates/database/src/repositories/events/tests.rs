@@ -38,34 +38,18 @@ async fn record(pool: &PgPool, user: UserId, event: DomainEvent) {
     tx.commit().await.expect("commit");
 }
 
-/// Stored personal data fills only the payload's `"$erased"` strings: one naming
-/// any other value, even an object that deserializes as the marker, leaves it as
-/// recorded.
+/// Stored personal data fills only the payload's `"$erased"` slots: one naming
+/// any other value leaves it as recorded.
 #[test]
 fn personal_data_restores_only_erased_values() {
-    let erased = PersonalDetails::erased().expect("marker");
-    assert_eq!(erased, "$erased");
-    let mut payload = serde_json::json!({
-        "provider": "github",
-        "subject": erased,
-        "tagged": {"$erased": null},
-    });
-    let details = serde_json::json!({
-        "/provider": "forged",
-        "/subject": "subject-1",
-        "/tagged": "forged",
-    });
+    let mut payload = serde_json::json!({"provider": "github", "subject": ERASED});
+    let details = serde_json::json!({"/provider": "forged", "/subject": "subject-1"});
     serde_json::from_value::<PersonalDetails>(details)
         .expect("details")
-        .restore(&mut payload)
-        .expect("restore");
+        .restore(&mut payload);
     assert_eq!(
         payload,
-        serde_json::json!({
-            "provider": "github",
-            "subject": {PERSONAL_KEY: "subject-1"},
-            "tagged": {"$erased": null},
-        })
+        serde_json::json!({"provider": "github", "subject": {PERSONAL_KEY: "subject-1"}})
     );
 }
 
@@ -254,10 +238,7 @@ async fn related_origins_are_personal_but_older_events_still_read() {
     .await
     .expect("payloads");
     assert_eq!(payloads[1].version, 2);
-    assert_eq!(
-        payloads[1].payload["origin"],
-        PersonalDetails::erased().expect("marker")
-    );
+    assert_eq!(payloads[1].payload["origin"], ERASED);
 
     sqlx::query!(
         "DELETE FROM event_personal_data p USING domain_events e

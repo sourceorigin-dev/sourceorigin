@@ -6,10 +6,7 @@ use super::{
     output::{Cell, Style, Time, report},
 };
 use crate::{AnnouncementDraft, AnnouncementRecipients, Letter, UserRef};
-use clap::{
-    Args, Subcommand,
-    builder::{PathBufValueParser, TypedValueParser},
-};
+use clap::{Args, Subcommand};
 use sourceorigin_common::{
     AnnouncementId,
     admin::{Announcement, AnnouncementDetail},
@@ -89,43 +86,21 @@ pub(super) struct LetterArgs {
     /// The file holding the text, or `-` for standard input: up to 20,000
     /// characters, paragraphs separated by blank lines. The email starts with
     /// "Hello," and ends with "SourceOrigin".
-    #[arg(long, value_parser = PathBufValueParser::new().map(BodySource::parse))]
-    body_file: BodySource,
-}
-
-/// Where a letter's text is read from.
-#[derive(Clone, Debug)]
-enum BodySource {
-    /// Standard input, named `-`.
-    Stdin,
-    /// A file.
-    File(PathBuf),
-}
-
-impl BodySource {
-    /// Reads `-` as standard input and any other path as a file. Clap parses the
-    /// path first, refusing an empty one.
-    fn parse(path: PathBuf) -> Self {
-        if path.as_os_str() == "-" {
-            Self::Stdin
-        } else {
-            Self::File(path)
-        }
-    }
+    #[arg(long)]
+    body_file: PathBuf,
 }
 
 impl LetterArgs {
     /// The letter, with its text read from `--body-file`.
     pub(super) fn letter(self) -> Result<Letter, CliError> {
-        let body = match &self.body_file {
-            BodySource::Stdin => {
-                let mut body = String::new();
-                std::io::stdin()
-                    .read_to_string(&mut body)
-                    .map_err(CliError::BodyFile)?;
-                body
-            }
-            BodySource::File(path) => std::fs::read_to_string(path).map_err(CliError::BodyFile)?,
+        let body = if self.body_file.as_os_str() == "-" {
+            let mut body = String::new();
+            std::io::stdin()
+                .read_to_string(&mut body)
+                .map_err(CliError::BodyFile)?;
+            body
+        } else {
+            std::fs::read_to_string(&self.body_file).map_err(CliError::BodyFile)?
         };
         Ok(Letter::new(&self.subject, &body)?)
     }

@@ -21,6 +21,9 @@ use std::net::IpAddr;
 
 /// Key under which a [`Personal`] value serializes; matches its serde rename.
 const PERSONAL_KEY: &str = "$personal";
+/// What a [`Personal`] value leaves in the stored payload; matches the serde
+/// rename of [`Personal::Erased`].
+const ERASED: &str = "$erased";
 
 /// An event's place in the order events are sealed in, `(txid, sequence)`: the
 /// safe order of `in_safe_order!`, in which no event can later appear before one
@@ -228,8 +231,7 @@ impl TryFrom<EventRow> for StoredEvent {
         let origin = if row.personal {
             serde_json::from_value::<PersonalDetails>(row.details.unwrap_or_default())
                 .map_err(|source| invalid("details", source))?
-                .restore(&mut payload)
-                .map_err(|source| invalid("details", source))?;
+                .restore(&mut payload);
             Personal::Value(RequestOrigin {
                 client_ip: row.client_ip,
                 user_agent_family: row.browser.map(|browser| UserAgentFamily {
@@ -295,43 +297,30 @@ pub enum Verifications {
 struct PersonalDetails(Map<String, Value>);
 
 impl PersonalDetails {
-    /// What a [`Personal::Erased`] serializes to, `"$erased"`: the value
-    /// [`Self::extract`] leaves in a payload and [`Self::restore`] fills.
-    ///
-    /// # Errors
-    /// Fails only if [`Personal`] no longer serializes to JSON.
-    fn erased() -> serde_json::Result<Value> {
-        serde_json::to_value(Personal::<()>::Erased)
-    }
-
     /// Moves every `{"$personal": value}` out of `payload`, leaving `"$erased"`.
-    ///
-    /// # Errors
-    /// Fails as [`Self::erased`] does.
-    fn extract(payload: &mut Value) -> serde_json::Result<Self> {
+    fn extract(payload: &mut Value) -> Self {
         let mut details = Self::default();
-        details.walk(payload, String::new(), &Self::erased()?);
-        Ok(details)
+        details.walk(payload, String::new());
+        details
     }
 
-    /// Extracts the personal values under `value`, found at `pointer`, leaving
-    /// `erased` in their place.
-    fn walk(&mut self, value: &mut Value, pointer: String, erased: &Value) {
+    /// Extracts the personal values under `value`, found at `pointer`.
+    fn walk(&mut self, value: &mut Value, pointer: String) {
         match value {
             Value::Object(object) if object.len() == 1 && object.contains_key(PERSONAL_KEY) => {
                 let personal = object.remove(PERSONAL_KEY).unwrap_or_default();
                 self.0.insert(pointer, personal);
-                value.clone_from(erased);
+                *value = Value::String(ERASED.to_owned());
             }
             Value::Object(object) => {
                 for (key, child) in object {
                     let key = key.replace('~', "~0").replace('/', "~1");
-                    self.walk(child, format!("{pointer}/{key}"), erased);
+                    self.walk(child, format!("{pointer}/{key}"));
                 }
             }
             Value::Array(items) => {
                 for (index, child) in items.iter_mut().enumerate() {
-                    self.walk(child, format!("{pointer}/{index}"), erased);
+                    self.walk(child, format!("{pointer}/{index}"));
                 }
             }
             Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => {}
@@ -341,20 +330,15 @@ impl PersonalDetails {
     /// Puts each stored value back where [`Self::extract`] found it. Only an
     /// `"$erased"` slot is filled, so stored personal data can never replace a
     /// value of the payload, which the audit chain covers.
-    ///
-    /// # Errors
-    /// Fails as [`Self::erased`] does.
-    fn restore(self, payload: &mut Value) -> serde_json::Result<()> {
-        let erased = Self::erased()?;
+    fn restore(self, payload: &mut Value) {
         for (pointer, personal) in self.0 {
             if let Some(slot) = payload
                 .pointer_mut(&pointer)
-                .filter(|slot| **slot == erased)
+                .filter(|slot| slot.as_str() == Some(ERASED))
             {
                 *slot = Value::Object(Map::from_iter([(PERSONAL_KEY.to_owned(), personal)]));
             }
         }
-        Ok(())
     }
 }
 
@@ -373,7 +357,7 @@ impl EventRepository<'_> {
         let TaggedEvent { kind, mut data } =
             serde_json::from_value(serde_json::to_value(event).map_err(serialization)?)
                 .map_err(serialization)?;
-        let details = PersonalDetails::extract(&mut data).map_err(serialization)?;
+        let details = PersonalDetails::extract(&mut data);
         let id = EventId::new();
         run!(
             self,

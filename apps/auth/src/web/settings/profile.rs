@@ -13,8 +13,8 @@ use crate::{
 use serde::{Deserialize, de::value::MapDeserializer};
 use sourceorigin_common::ErrorChain;
 use sourceorigin_ui::{
-    Audience, Messages, Notice, ProfileChange, ProfileDialog, ProfileState, Section, Tab,
-    UploadField, Who,
+    Audience, CROP_SIZE, CROP_X, CROP_Y, Messages, Notice, PICTURE_FIELD, ProfileChange,
+    ProfileDialog, ProfileState, Section, Tab, Who,
 };
 use topcoat::{
     context::Cx,
@@ -22,8 +22,7 @@ use topcoat::{
         Body, StatusCode,
         content::multipart::Multipart,
         error::ContentTooLargeError,
-        header,
-        request::{FromRequest, headers},
+        request::{FromRequest, content_type},
         response::Response,
     },
     view::{Child, view},
@@ -91,21 +90,13 @@ impl Profile {
                     return None;
                 }
             };
-            let read = match field.name().and_then(|name| name.parse().ok()) {
-                Some(UploadField::Action) => field.text().await.map(|text| action = Some(text)),
-                Some(UploadField::Picture) => {
-                    field.bytes().await.map(|bytes| picture = Some(bytes))
-                }
-                Some(UploadField::CropX) => {
-                    field.text().await.map(|text| crop.x = text.parse().ok())
-                }
-                Some(UploadField::CropY) => {
-                    field.text().await.map(|text| crop.y = text.parse().ok())
-                }
-                Some(UploadField::CropSize) => {
-                    field.text().await.map(|text| crop.size = text.parse().ok())
-                }
-                None => Ok(()),
+            let read = match field.name() {
+                Some("action") => field.text().await.map(|text| action = Some(text)),
+                Some(PICTURE_FIELD) => field.bytes().await.map(|bytes| picture = Some(bytes)),
+                Some(CROP_X) => field.text().await.map(|text| crop.x = text.parse().ok()),
+                Some(CROP_Y) => field.text().await.map(|text| crop.y = text.parse().ok()),
+                Some(CROP_SIZE) => field.text().await.map(|text| crop.size = text.parse().ok()),
+                _ => Ok(()),
             };
             match read {
                 Ok(()) => {}
@@ -159,11 +150,7 @@ impl AccountPage for Profile {
     /// it, none of the body is read. The remove form posts text, as every other
     /// form.
     async fn decode(cx: &Cx, body: Body) -> Result<ProfileEdit, ApiError> {
-        if headers(cx)
-            .get(header::CONTENT_TYPE)
-            .and_then(|value| value.to_str().ok())
-            .is_some_and(|value| value.starts_with("multipart/form-data"))
-        {
+        if content_type(cx).is_some_and(|value| value.starts_with("multipart/form-data")) {
             let turn = match DecodeTurn::take() {
                 Ok(turn) => turn,
                 Err(busy) => return Ok(ProfileEdit::Busy(busy)),
