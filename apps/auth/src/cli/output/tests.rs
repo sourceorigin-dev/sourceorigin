@@ -37,7 +37,7 @@ impl Captured {
 
 /// Locks captured bytes.
 fn lock_bytes(bytes: &Mutex<Vec<u8>>) -> MutexGuard<'_, Vec<u8>> {
-    bytes.lock().expect("captured")
+    bytes.lock()
 }
 
 impl Output {

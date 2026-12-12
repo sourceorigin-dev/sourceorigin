@@ -170,7 +170,7 @@ async fn a_full_table_drops_only_its_own_rows() {
     }
     let other = EventId::new();
     Other { event: other }.record();
-    let queued = QUEUED.lock().expect("unpoisoned").clone();
+    let queued = QUEUED.lock().clone();
     assert_eq!(queued["throttled"], QUEUE);
     assert_eq!(queued["other"], 1);
     assert_eq!(DROPPED.load(Ordering::Relaxed), 1);

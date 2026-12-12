@@ -12,6 +12,7 @@ use crate::{
     oidc::PublicDocument, security::SESSION_LIFETIME_DAYS,
 };
 use chrono::{DateTime, TimeDelta, Utc};
+use parking_lot::RwLock;
 use sourceorigin_common::{
     ErrorChain,
     events::{DomainEvent, EventContext, JobName, SigningKeyChange, SigningKeyEvent},
@@ -23,7 +24,7 @@ use sourceorigin_database::{
     SigningKeyType, StoredSigningKey,
 };
 use std::{
-    sync::{Arc, PoisonError, RwLock},
+    sync::Arc,
     time::{Duration, Instant},
 };
 use thiserror::Error;
@@ -137,7 +138,7 @@ impl SigningKeys {
 
     /// The current key set, if it was loaded at most `limit` ago.
     fn loaded_within(&self, limit: Duration) -> Result<Arc<SigningKeySet>, StaleKeys> {
-        let loaded = self.0.read().unwrap_or_else(PoisonError::into_inner);
+        let loaded = self.0.read();
         let age = loaded.at.elapsed();
         if age > limit {
             return Err(StaleKeys { age });
@@ -147,7 +148,7 @@ impl SigningKeys {
 
     /// Replaces the key set for every clone.
     fn replace(&self, keys: SigningKeySet) {
-        *self.0.write().unwrap_or_else(PoisonError::into_inner) = Loaded {
+        *self.0.write() = Loaded {
             keys: Arc::new(keys),
             at: Instant::now(),
         };
@@ -156,7 +157,7 @@ impl SigningKeys {
     /// Makes the key set look loaded `age` ago, as if reloads had failed since.
     #[cfg(test)]
     fn age(&self, age: Duration) {
-        let mut loaded = self.0.write().unwrap_or_else(PoisonError::into_inner);
+        let mut loaded = self.0.write();
         loaded.at = Instant::now().checked_sub(age).expect("an earlier instant");
     }
 }

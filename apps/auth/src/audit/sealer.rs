@@ -7,6 +7,7 @@ use crate::{
     jobs::{ExclusiveJob, JobCounted, Shutdown},
 };
 use chrono::{SubsecRound, TimeDelta, Utc};
+use parking_lot::Mutex;
 use sourceorigin_common::{
     ErrorChain,
     alerts::{Alert, AlertKind},
@@ -15,10 +16,7 @@ use sourceorigin_common::{
 use sourceorigin_crypto::NoteKey;
 use sourceorigin_database::{ChainLink, Checkpoint, ExclusiveConnection, LockKey, SealedEvent};
 use sourceorigin_telemetry::analytics::Signal;
-use std::{
-    sync::{Arc, Mutex, PoisonError},
-    time::Duration,
-};
+use std::{sync::Arc, time::Duration};
 use tokio::time::Instant;
 
 /// Seals events in safe consumer order, on one replica at a time, and signs a
@@ -124,11 +122,7 @@ impl Sealer {
         &self,
         connection: &mut ExclusiveConnection,
     ) -> Result<(), AuditError> {
-        let failed_at = || {
-            self.failed_at
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-        };
+        let failed_at = || self.failed_at.lock();
         let waiting = failed_at().is_some_and(|at| {
             TimeDelta::from_std(at.elapsed()).is_ok_and(|elapsed| elapsed < self.checkpoint_every)
         });

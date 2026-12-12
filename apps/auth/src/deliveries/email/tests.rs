@@ -8,6 +8,7 @@ use crate::{
     security::RequestContext,
     tests::{AUTH_ORIGIN, Browser, Replicas, verified_address},
 };
+use parking_lot::Mutex;
 use sourceorigin_common::{
     AccountStatus, EmailId, Handle, NotificationId, PasskeyId, RecoveryId,
     config::Origin,
@@ -24,7 +25,7 @@ use sourceorigin_database::{
 use std::{
     net::{IpAddr, Ipv6Addr},
     sync::{
-        Arc, Mutex,
+        Arc,
         atomic::{AtomicBool, Ordering},
     },
 };
@@ -42,7 +43,7 @@ struct Outbox {
 impl Mailer for Arc<Outbox> {
     /// Keeps the message, then fails the first send as a broken connection.
     fn send(&self, message: Message) -> impl Future<Output = Result<(), DeliveryError>> + Send {
-        self.sent.lock().expect("outbox").push(message);
+        self.sent.lock().push(message);
         std::future::ready(if self.ambiguous.swap(false, Ordering::SeqCst) {
             Err(DeliveryError::Retryable {
                 failure: Failure::Connection,
@@ -106,7 +107,6 @@ impl Outbox {
     fn headers(&self) -> Vec<(String, String)> {
         self.sent
             .lock()
-            .expect("outbox")
             .iter()
             .map(|message| {
                 let header = |name| message.headers().get_raw(name).expect(name).to_owned();
@@ -118,7 +118,7 @@ impl Outbox {
     /// The token of the verification link in the last message received, read
     /// from its body, which may be quoted-printable.
     fn verification_token(&self) -> String {
-        let sent = self.sent.lock().expect("outbox");
+        let sent = self.sent.lock();
         let formatted = sent.last().expect("a message").formatted();
         let body = String::from_utf8_lossy(&formatted)
             .replace("=\r\n", "")
@@ -779,7 +779,7 @@ async fn announcement_emails_offer_unsubscribing_unless_essential() {
             .await
             .expect("sent");
     }
-    let sent = outbox.sent.lock().expect("outbox");
+    let sent = outbox.sent.lock();
     let [news, essential] = sent.as_slice() else {
         panic!("two messages");
     };
@@ -856,7 +856,7 @@ async fn a_messages_email_is_its_preview() {
         .deliver(DeliveryId::new(), user_id, &message)
         .await
         .expect("sent");
-    let sent = outbox.sent.lock().expect("outbox");
+    let sent = outbox.sent.lock();
     let [email] = sent.as_slice() else {
         panic!("one message");
     };

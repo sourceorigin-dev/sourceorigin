@@ -309,7 +309,7 @@ async fn step_ups_stay_on_the_signed_in_account() {
     let both = [login.cookie.clone(), session.clone()];
     refused(&login.complete(&app, OTHER, &both).await);
     assert_eq!(
-        *endpoint.revoked.lock().expect("revoked"),
+        *endpoint.revoked.lock(),
         ["refresh-1", "refresh-2", "refresh-3"]
     );
 
@@ -318,12 +318,7 @@ async fn step_ups_stay_on_the_signed_in_account() {
     let response = login.complete(&app, USER, &both).await;
     assert_eq!(response.status(), StatusCode::SEE_OTHER);
     assert_eq!(
-        endpoint
-            .revoked
-            .lock()
-            .expect("revoked")
-            .last()
-            .map(String::as_str),
+        endpoint.revoked.lock().last().map(String::as_str),
         Some("refresh-0"),
         "the replaced session's grant"
     );
@@ -366,7 +361,7 @@ async fn hinted_logins_complete_only_for_the_hinted_user() {
         };
         let completed = client.complete(pending, &callback).await;
         assert_eq!(completed.is_ok(), completes, "{sub}");
-        let revoked = endpoint.revoked.lock().expect("revoked").clone();
+        let revoked = endpoint.revoked.lock().clone();
         assert_eq!(revoked, ["refresh-0"], "only the refused grant, {sub}");
         if let Err(error) = completed {
             assert_eq!(

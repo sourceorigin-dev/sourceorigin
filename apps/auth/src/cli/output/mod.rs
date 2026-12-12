@@ -14,6 +14,7 @@ mod tests;
 
 use super::CliError;
 use chrono::{DateTime, Utc};
+use parking_lot::{Mutex, MutexGuard};
 use serde::{Serialize, Serializer, ser::SerializeMap};
 use sourceorigin_common::{
     AccountStatus, UserId,
@@ -26,7 +27,7 @@ use std::{
     error::Error,
     fmt,
     io::{self, BufRead, IsTerminal, Write},
-    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    sync::Arc,
 };
 
 /// A command's result: its JSON for scripts, and how people read it.
@@ -343,7 +344,7 @@ impl Output {
 /// Locks `stream`. A panic while it was held left at worst a partial line, so
 /// printing goes on.
 fn lock(stream: &Mutex<Stream>) -> MutexGuard<'_, Stream> {
-    stream.lock().unwrap_or_else(PoisonError::into_inner)
+    stream.lock()
 }
 
 /// How a piece of text is styled, by what it means.

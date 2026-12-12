@@ -4,12 +4,13 @@
 use super::Store;
 use bytes::Bytes;
 use chrono::Utc;
+use parking_lot::Mutex;
 use serde::Serialize;
 use sourceorigin_common::ErrorChain;
 use std::{
     collections::HashMap,
     sync::{
-        LazyLock, Mutex, OnceLock, PoisonError,
+        LazyLock, OnceLock,
         atomic::{AtomicU64, Ordering},
     },
     time::Duration,
@@ -120,7 +121,7 @@ pub(super) fn record<S: Serialize + ?Sized>(table: &'static str, stamp: Stamp, s
     let Ok(line) = serde_json::to_string(&row) else {
         return;
     };
-    let mut queued = QUEUED.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut queued = QUEUED.lock();
     let count = queued.entry(table).or_default();
     if *count >= QUEUE || queue.send(Message::Row(table, stamp, line)).is_err() {
         DROPPED.fetch_add(1, Ordering::Relaxed);
@@ -226,11 +227,7 @@ impl Writer {
     /// Inserts `rows` into `table`, or drops and counts them. Either way they
     /// leave the queue.
     async fn send(store: &Store, table: &'static str, rows: Vec<String>) {
-        if let Some(queued) = QUEUED
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .get_mut(table)
-        {
+        if let Some(queued) = QUEUED.lock().get_mut(table) {
             *queued = queued.saturating_sub(rows.len());
         }
         let count = u64::try_from(rows.len()).unwrap_or(u64::MAX);

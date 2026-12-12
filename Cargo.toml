@@ -90,6 +90,7 @@ openssl = { version = "0.10", features = ["vendored"] }
 opentelemetry = { version = "0.33", default-features = false, features = ["trace", "logs", "internal-logs"] }
 opentelemetry_sdk = { version = "0.33", default-features = false, features = ["trace", "logs", "internal-logs"] }
 opentelemetry-appender-tracing = "0.33"
+parking_lot = "0.12"
 proc-macro2 = { version = "1.0", default-features = false, features = ["span-locations"] }
 # The public suffix list, compiled in, for the domains WebAuthn related origins count.
 psl = "2.1"

@@ -24,6 +24,7 @@ lettre.workspace = true
 # Never named: webauthn-rs links OpenSSL, and this builds it vendored.
 openssl.workspace = true
 percent-encoding.workspace = true
+parking_lot.workspace = true
 clap.workspace = true
 hyper.workspace = true
 hyper-util.workspace = true

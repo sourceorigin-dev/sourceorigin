@@ -216,10 +216,7 @@ async fn logout_revokes_the_refresh_token() {
     endpoint.revocations_fail.store(false, Ordering::SeqCst);
     let response = logout().await;
     assert_eq!(response.status(), StatusCode::SEE_OTHER);
-    assert_eq!(
-        *endpoint.revoked.lock().expect("revocations"),
-        ["refresh-0"]
-    );
+    assert_eq!(*endpoint.revoked.lock(), ["refresh-0"]);
     assert_eq!(
         set_cookie(&response, SESSION_COOKIE),
         Some(format!("{SESSION_COOKIE}="))
@@ -253,11 +250,7 @@ async fn sign_ins_revoke_the_session_they_replace() {
             .complete(&app, USER, &[login.cookie.clone(), first.clone()])
             .await
     };
-    endpoint
-        .refused
-        .lock()
-        .expect("refused")
-        .push("refresh-0".into());
+    endpoint.refused.lock().push("refresh-0".into());
     let response = replace().await;
     assert_eq!(response.status(), StatusCode::BAD_GATEWAY);
     assert_eq!(
@@ -266,7 +259,7 @@ async fn sign_ins_revoke_the_session_they_replace() {
         "no new session, and the old one stays"
     );
     assert_eq!(
-        *endpoint.revoked.lock().expect("revocations"),
+        *endpoint.revoked.lock(),
         ["refresh-1"],
         "the new grant is revoked"
     );
@@ -274,13 +267,10 @@ async fn sign_ins_revoke_the_session_they_replace() {
     let (status, shown, _) = home(&app, &first).await;
     assert_eq!((status, shown.as_str()), (StatusCode::OK, "access-1"));
 
-    endpoint.refused.lock().expect("refused").clear();
+    endpoint.refused.lock().clear();
     let response = replace().await;
     assert_eq!(response.status(), StatusCode::SEE_OTHER);
-    assert_eq!(
-        *endpoint.revoked.lock().expect("revocations"),
-        ["refresh-1", "refresh-0"]
-    );
+    assert_eq!(*endpoint.revoked.lock(), ["refresh-1", "refresh-0"]);
 }
 
 /// A session whose end comes while its refresh runs is over: the request has no
@@ -398,7 +388,7 @@ async fn revocations_give_up_after_their_deadline() {
     let response = login.complete(&app, USER, &both).await;
     assert_eq!(response.status(), StatusCode::BAD_GATEWAY);
     assert_eq!(set_cookie(&response, SESSION_COOKIE), None);
-    assert!(endpoint.revoked.lock().expect("revocations").is_empty());
+    assert!(endpoint.revoked.lock().is_empty());
     assert_eq!(endpoint.revocations_received.load(Ordering::SeqCst), 3);
 }
 
@@ -472,7 +462,7 @@ async fn refresh_nonces_match_the_sign_in() {
             let signed_in = signed_in.clone();
             move |call| match call {
                 1 => None,
-                _ if kept => Some(signed_in.lock().expect("nonce").clone()),
+                _ if kept => Some(signed_in.lock().clone()),
                 _ => Some("another".to_owned()),
             }
         };
@@ -480,7 +470,7 @@ async fn refresh_nonces_match_the_sign_in() {
         let clock = clock();
         let app = login_app(&endpoint.issuer(&clock));
         let login = Started::at(&app, "%2F", &[]).await;
-        signed_in.lock().expect("nonce").clone_from(&login.nonce);
+        signed_in.lock().clone_from(&login.nonce);
         let response = login
             .complete(&app, USER, std::slice::from_ref(&login.cookie))
             .await;

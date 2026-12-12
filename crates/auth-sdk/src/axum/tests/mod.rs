@@ -25,10 +25,11 @@ use ::axum::{
     routing::{get, post},
 };
 use chrono::Utc;
+use parking_lot::Mutex;
 use serde_json::json;
 use sourceorigin_common::protocol::jwt::TokenType;
 use std::sync::{
-    Arc, Mutex,
+    Arc,
     atomic::{AtomicBool, AtomicUsize, Ordering},
 };
 use tower::ServiceExt;
@@ -198,13 +199,10 @@ impl TokenEndpoint {
                 std::future::pending::<()>().await;
             }
             let token = &form["token"];
-            if failing.load(Ordering::SeqCst) || refusing.lock().expect("refused").contains(token) {
+            if failing.load(Ordering::SeqCst) || refusing.lock().contains(token) {
                 return StatusCode::SERVICE_UNAVAILABLE;
             }
-            recorded
-                .lock()
-                .expect("revocations")
-                .push(form["token"].clone());
+            recorded.lock().push(form["token"].clone());
             StatusCode::OK
         };
         let router = Router::new()

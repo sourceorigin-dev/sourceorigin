@@ -2,11 +2,12 @@
 
 use super::*;
 use crate::deliveries::{BackchannelLogoutSender, OutboundClient, Sender};
+use parking_lot::Mutex;
 use sourceorigin_common::SessionId;
 use sourceorigin_common::clients::{BackchannelLogoutUri, ClientOwner};
 use sourceorigin_common::protocol::claims::{BACKCHANNEL_LOGOUT_EVENT, LogoutTokenClaims};
 use sourceorigin_database::BackchannelLogout;
-use std::{collections::HashMap, sync::Mutex};
+use std::collections::HashMap;
 
 /// A client's back-channel logout endpoint on a local HTTPS port: its URI, a client
 /// that reaches it, and the logout tokens it received.
@@ -21,10 +22,7 @@ async fn logout_receiver() -> (
         post({
             let posted = Arc::clone(&posted);
             async move |axum::Form(form): axum::Form<HashMap<String, String>>| {
-                posted
-                    .lock()
-                    .expect("posted tokens")
-                    .push(form["logout_token"].clone());
+                posted.lock().push(form["logout_token"].clone());
                 StatusCode::OK
             }
         }),
@@ -102,8 +100,7 @@ async fn logout_posts_a_logout_token_to_the_clients_of_the_session() {
     let [(delivery, client)] =
         <[_; 1]>::try_from(sent).expect("one delivery for the one client told");
     assert_eq!(client, told.id);
-    let [token] = <[_; 1]>::try_from(posted.lock().expect("posted tokens").clone())
-        .expect("one token posted");
+    let [token] = <[_; 1]>::try_from(posted.lock().clone()).expect("one token posted");
     let claims: LogoutTokenClaims = flow
         .app
         .keys
