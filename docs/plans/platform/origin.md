@@ -62,8 +62,8 @@ What running more than one server would need is kept under
 
 - Origin validates tokens from a configured issuer and maps the token's stable
   subject to a principal.
-- SourceOrigin hosting is then stock Origin pointed at Origin Auth. Nothing in
-  Origin knows about SourceOrigin.
+- The hosted binary uses Origin Auth through the same authentication
+  interface. Origin itself stays independent of SourceOrigin.
 - Someone hosting Origin themselves can use any identity provider that issues
   access tokens Origin can check by itself.
 - On SourceOrigin, every caller signs in through Origin Auth. Origin's own
@@ -105,11 +105,12 @@ history exists this can't be fixed, so it is settled before then.
 - **One issuer per repository.** `policy.toml` names the identity provider its
   principals come from. The issuer stays out of records, and travels with them
   because the policy does.
-- **A total encoding of the subject.** Other providers' subjects contain `|`,
+- **Encoding the subject.** Other providers' subjects contain `|`,
   `:` or `/`, which a principal name rejects. A subject made only of letters,
   digits, `.` and `-` is used as it is. Any other byte, and `_` itself, is
   written as `_` followed by two hex digits, and so is a leading `.`. The
-  result is at most 255 bytes. A UUID, which is what Origin Auth issues,
+  encoded name must fit in 255 bytes. Reject longer results without
+  truncation. A UUID, which is what Origin Auth issues,
   passes through unchanged, so the record format doesn't change for it.
 - **Workers.** A client that signs in as itself becomes `node:<id>`, where a
   person is `user:<id>`.
@@ -256,15 +257,19 @@ running stock `origin serve` as a black-box binary behind an HTTP registry:
   eliminate variable-segment prefix collisions.
 - **`Authenticator` (async trait):** validates bearer tokens into a `Caller`
   with principal, capabilities and expiry.
-- **`EventSink` / mutation hook:** notifies subscribers of pushes and landings
-  without HTTP self-polling.
+- **`EventSink`** wakes consumers after pushes and landings. Consumers read
+  the operation log from a saved cursor on startup, periodically and
+  after a wakeup.
+  Save the cursor after processing the batch, tolerate replay and reconcile
+  with repository state if the cursor expires. A crash before notification
+  must leave the work discoverable.
 - **Stock `origin serve`** stays a thin binary in `sourceorigin-dev/origin`
   wiring `origin-server` to local disk, a static file catalog and generic OIDC.
 - **SourceOrigin's `apps/origin-host`** imports `origin-server` and plugs in
   `sourceorigin-database` (PostgreSQL) as `RepoCatalog`, `auth-sdk` as
   `Authenticator` and `sourceorigin-telemetry` as the `tracing` subscriber.
-  Creating, renaming and suspending repositories become instant and atomic in
-  PostgreSQL, and internal spans flow straight into ClickHouse.
+  PostgreSQL commits catalog changes. Initializing a store on disk is a
+  separate operation. Internal spans flow straight into ClickHouse.
 
 An earlier design was **superseded** on 10 December 2026: running stock
 `origin serve` as a separate binary polling an HTTP registry with a 30-second
@@ -274,10 +279,19 @@ deleting that entire layer of accidental complexity.
 
 ### Creating a repository
 
-**Decided.** Nothing is created implicitly. SourceOrigin's "create" flow adds
-the repository to PostgreSQL and initializes its store on `apps/origin-host`
-with its ID and first admin. A request for a repository whose store hasn't been
-initialized is refused.
+**Decided.** Creation is explicit and can resume after a crash.
+
+1. Reserve the name, a stable catalog ID and the first admin in PostgreSQL
+   with state `creating`.
+2. Have `apps/origin-host` initialize the store once for that reservation.
+   On retry, resume unfinished work or verify the existing result. Never
+   create a second genesis for the same reservation.
+3. Record the [first policy acceptance ID](#a-repositorys-identity) and mark
+   the row `active` in one transaction. This ID only exists after signing.
+
+Only `active` serves normal traffic. A `read_only` repository still serves
+reads. One that is `creating`, `suspended` or `deleting` serves neither reads
+nor writes. Restarting the host resumes pending creations.
 
 An earlier proposal was **dropped**: creating a listed repository the first
 time a request names it.
@@ -374,11 +388,10 @@ Its limits:
 - Origin keeps two stores and converts on every move. An earlier comparison
   with jj was dropped: jj colocates cheaply because its store is git.
 
-Recent T3 Code changes seem to reduce its dependence on git, and some
-adapting may still be needed. How deeply T3 Code depends on git was not
-measured.
-
-Tracked in origin#59, in Origin's v0.2 because milestone 1 needs it.
+**Update, 12 December 2026.** T3 Code uses Git worktrees for thread creation
+and rollback. The first migration uses a [workspace adapter](platform.md#t3-code)
+in the fork. Reconsider origin#59 only if the
+[rehearsal](roadmap.md#agent-workflow-rehearsal) finds another need for it.
 
 ## CI
 
@@ -390,8 +403,7 @@ Tracked in origin#59, in Origin's v0.2 because milestone 1 needs it.
   been reviewed. Nothing then runs code nobody has read.
 - Accounts are by invitation only for now. Until Origin's
   [authorization system](#authorization) lands, only invited accounts exist,
-  and a repository is as closed as the policy its owner writes (or the initial
-  policy created by origin#84).
+  and a repository is as closed as the policy its owner writes.
 - The macOS run of `origin-platform`'s conformance tests is by hand on a Mac.
   `origin ci run` still issues a statement, so a manual run leaves evidence.
 - **Deferred:** `origin ci worker`. When it comes, it runs in a sandbox with
@@ -497,6 +509,36 @@ by accident would vanish for everyone else.
 
 To design: where the choice is recorded, who may be named, and what becomes
 visible when the change lands. Tracked in origin#87.
+
+## Before keeping history
+
+**Decided.** The first permanent repository needs the five changes below.
+Only adding [times](#times-on-records) changes the binary fields of existing
+records. A store migration can change how a record is found on disk.
+Changing its encoded bytes changes its ID and every reference to it.
+
+| Issue | What to settle before the first snapshot or landing |
+| --- | --- |
+| origin#76 | [Ignore files](#ignore-files) determine which files enter history. |
+| origin#77 | Revisions, statements and signed acceptances carry [times](#times-on-records). |
+| origin#44 | [Principals](#principals) use stable IDs under one issuer per repository. |
+| origin#78 | Clients pin the [first policy acceptance](#a-repositorys-identity), even when cloning only the tips. |
+| origin#56 | A [store version](#operations) lets clients and servers recognize layouts they can open or migrate. |
+
+**Proposed** details for the first implementation:
+
+- Apply nested `.gitignore` rules, then `.originignore` at the same depth.
+  Keep tracking files already in the base even when a new pattern matches.
+- Append the time to each record body using Origin's existing little-endian
+  `u64` encoding. Pin examples of the bytes, IDs and signatures. Allow five
+  minutes of future clock skew on incoming revisions and statements.
+- Use lowercase hex for subject escapes. Keep the issuer fixed for the
+  repository's lifetime. Keep agent and task details out of principal IDs.
+- A new fork with its own authority gets a fresh genesis. Clones, mirrors
+  of the Origin store and restores keep the original identity.
+- Start the repository layout at version 1. Refuse unversioned prototypes
+  with instructions to recreate the disposable repository. Never rewrite
+  signed history as part of a layout upgrade.
 
 ## Ignore files
 
@@ -654,10 +696,20 @@ at once. That is piquel's model, used as a speed-up.
 - This came from memory. Support for conditional writes across providers was
   not checked, and it must be before choosing.
 
-### Continuous backup
+## Continuous backup
 
-**Decided.** Copying each new object and acceptance to a backup as it is
-written works because records are immutable. It is not a piqueld feature.
-piqueld's job is volume snapshots for every application. For Origin,
-continuous backup falls out of the storage boundary: once Origin can write to
-object storage, a second store or bucket versioning is the backup.
+**Decided for milestone 1.** Keep an independent archive of every target,
+including `policy`, alongside piqueld's volume snapshots. This can start
+before the general object storage work. See the
+[recovery drill](platform.md#hosting-and-backups).
+
+Before reporting a landing as successful, durably store its signed
+acceptance, the objects needed to verify and restore it, and the target's
+new head in the archive. A background copy alone leaves a gap. If the
+archive is unavailable, the landing must wait or report that it could
+not be confirmed. Reconcile interrupted writes before advancing the chain.
+
+On restore, replay through the archived heads. A signature proves who signed
+one acceptance. Only comparison with the independent heads tells the node
+whether it has caught up. Keep writes disabled if a head cannot be checked
+or a chain has a gap.

@@ -166,11 +166,16 @@ Where CI runs is in [CI](origin.md#ci): by hand at first, after review.
 
 **Decided.**
 
-- The platform's tests run against a real `origin serve`.
+- Exercise the shared protocol against both `origin serve` and
+  `apps/origin-host`. Interrupt creation between catalog and disk writes,
+  then retry and check there is just one genesis.
 - A nightly run against the tip of Origin's `main`, to catch API changes
   early.
-- A scheduled restore of the latest backup into a scratch node, which then
-  verifies every chain.
+- Run the [recovery drill](platform.md#hosting-and-backups) with landings
+  after the last backup.
+- Rebuild the [browsing and discovery index](platform.md#data-lives-in-origin)
+  from scratch. Interrupt a consumer before notification and verify it
+  catches up from the operation log on restart.
 - Tests that `kill -9` the node during pushes and landings.
 
 ## Agent tooling
@@ -178,3 +183,9 @@ Where CI runs is in [CI](origin.md#ci): by hand at first, after review.
 **Decided** as part of milestone 1. The skills agents use today assume git and
 GitHub: filing a pull request, watching it, and commenting on it. They need
 equivalents for the Origin workflow before the first repository moves.
+
+The engineering standard uses Git to list files and compare the working
+copy with a base. [standard#245](https://github.com/sourceorigin-dev/standard/issues/245)
+separates those operations so Git and Origin can share the rules and job
+selection. SourceOrigin's own documentation checks also use `git ls-files`.
+Exercise the tools through [T3 Code agents](roadmap.md#agent-workflow-rehearsal).

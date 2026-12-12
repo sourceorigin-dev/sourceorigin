@@ -9,10 +9,9 @@ See [the plan's overview](README.md) for what each status means.
 
 From piquel's [notes](notes.md), SourceOrigin has two parts:
 
-- **Hosting.** Stock Origin servers, exposed on an API, that manage nodes and
-  above all storage. The only difference from stock Origin is that sign-in
-  goes through Origin Auth. People need an Origin Account to contribute. The
-  biggest priorities are performance and data safety.
+- **Hosting.** The hosted node uses the same server library as stock Origin.
+  People sign in through Origin Auth to contribute. The biggest priorities
+  are performance and data safety.
 - **Integrations.** The more traditional service: a web UI, a notification
   system, and integrations with outside tools. They listen to Origin's events
   and process them.
@@ -24,11 +23,14 @@ development needs is stored beside the code, not in a remote database, so
 outside services can query it.
 
 - Reviews, CI results, deploys and releases are statements on Origin records.
-- The platform builds no second data model.
+- SourceOrigin can discard the entire repository browsing and discovery
+  index and rebuild it from Origin. Given the same catalog and access rights,
+  a rebuild must find the same repositories, changes and history.
 - PostgreSQL holds only what can't live in a repository:
   - the registry of projects;
   - credentials for integrations;
   - notification rules;
+  - each person's review progress;
   - the state of deliveries;
   - caches that can be rebuilt.
 
@@ -83,25 +85,24 @@ What Origin's own authorization looks like is still open. See
   says nothing about the next backup. piqueld's `stop` method stops the node,
   copies the volume and starts it again. A few seconds of downtime at night
   costs one person nothing.
-- **A restored node takes back what it signed.** A restore puts the node
-  behind acceptances that clients and the mirror already hold. If it signed
-  new ones at the same positions, every chain would fork. So before it takes
-  writes, it accepts back the acceptances that carry its own signature.
-  Tracked in origin#85.
-- **A scheduled drill** restores the latest backup into a scratch node, runs
-  `origin verify`, which checks that every record a record names is present,
-  then clones, fetches and lands. A backup that has never been restored is
-  not known to work. piqueld's restore drills, piqueld#340, were moved to its
-  v0.2 for this.
-- **What may be lost.** With a nightly backup, landed code is safe in clients
-  and in the mirror. Up to a day of changes in progress, reviews and check
-  results that nobody fetched can be lost.
+- **Recover every acknowledged landing.** An [independent archive](origin.md#continuous-backup)
+  keeps the signed chains and the objects they need between nightly backups.
+  A clone can start at the tips (origin#224). The git mirror omits signatures
+  and the entire `policy` target. Neither guarantees a complete chain.
+- **Prove recovery before moving development.** In an isolated test repository,
+  take a backup, then land several changes, including a policy change. Record
+  the acknowledged heads outside the node and discard its volume. Restore
+  from the backup and archive alone, replay the signed acceptances (origin#85)
+  and run `origin verify`. Check every expected head before enabling writes.
+  Clone, fetch and land again. The new acceptance must extend the recovered
+  chain. Repeat this alongside piqueld's scheduled restore drills (PQD-88).
+- **What may be lost.** Nightly backups leave up to a day of unlanded work
+  and statements outside the archive at risk. Whether pushed drafts should
+  get the same guarantee as landings remains open.
 - **The backup holds the authority key,** because piqueld's backups include
   secrets. The backup repository must be encrypted.
 - **Deferred:** a consistent copy without stopping. Origin gains a command
   that reads the heads first and the objects after. Tracked in origin#86.
-- Continuous backup is not piqueld's job. See
-  [continuous backup](origin.md#continuous-backup).
 
 **Decided** for
 [the analytics database](repository.md#the-analytics-database):
@@ -114,7 +115,13 @@ What Origin's own authorization looks like is still open. See
 
 ## Notifications
 
-**Proposed,** not answered:
+**Decided.** A personal development inbox spans all projects. Put work
+that needs a decision first, such as a new review, a change updated since
+review, a blocked stack or a failed deployment. Show work agents are doing,
+pending checks and queued landings separately. Open an updated change at
+[what changed since review](#marking-files-as-reviewed).
+
+**Proposed** division of responsibilities:
 
 - Origin Auth owns how to reach a person: verified email addresses, linked
   accounts, channel preferences and the notification bell.
@@ -160,41 +167,44 @@ Blacksmith as candidates.
 
 ### T3 Code
 
-**Deferred** to milestone 4.
+**Decided.** piquel develops through agents in T3 Code and will run a fork
+until T3 Code supports Origin upstream.
 
-- All of piquel's development goes through T3 Code today. Its maintainers are
-  not accepting feature requests, so piquel will keep a fork.
-- The fork adds Origin only as a pull request provider, beside GitHub and
-  Azure DevOps. The point is to keep the pull request linking and overview
-  workflows.
-- SourceOrigin is not integrated into T3 Code beyond that.
-- The platform must therefore expose what any pull request provider exposes: a
-  URL for a change, its state, its checks and its reviews.
-- T3 Code's stack plays no part in choosing the frontend framework.
+- **Milestone 1.** Reuse `VcsDriver`, `VcsDriverRegistry` and the checkpoint
+  interface. Thread creation and rollback still call Git directly. Give them
+  a shared workspace interface for Git worktrees and Origin workspaces,
+  including cleanup and recreation. Try it in the
+  [agent workflow rehearsal](roadmap.md#agent-workflow-rehearsal).
+- **Milestone 4.** Add a pull request provider so a thread can link to an
+  Origin change and show its state, checks and reviews.
+- **Proposed for later.** Bring the development inbox into the fork so a
+  reviewer can return from a changed file to the agent working on it.
 
 ## Friendly to agents
 
-**Decided** as a goal. piquel wants the main service to be very friendly to
-agents, and getting agent tooling adapted is essential.
+**Decided** as product goals. Let people see which agent wrote a revision,
+who delegated the work and which task the change belongs to. Give agents and
+people the same operations to review, reorder, abandon and land a stack.
+The [development inbox](#notifications) brings back work that needs attention.
 
-Nothing more specific was agreed. The API-first design above is the base for
-it.
+**Open.** How to attribute work while an agent uses its operator's sign-in.
+The identity in the revision alone cannot distinguish the two.
 
 ## Product ideas
 
 ### Marking files as reviewed
 
-From piquel's notes, reviewing should be first class for bots and humans:
+**Decided.** Incremental review is the first review experience to build.
+If an agent changes seven of 80 reviewed files, returning to the stack opens
+those seven. Show the other 73 as unchanged, which comments refer to code
+that changed and which checks ran again or carried over. Keep the full
+diff one click away.
 
-- Marking a file as reviewed marks it for the head revision.
-- After a push, a file that changed since then is shown as changed since the
-  last review, with its diff since the reviewed revision and a button to see
-  the full diff.
-- This makes incremental review far more powerful, above all for the author.
-
-**Decided:** the marks live in the platform's PostgreSQL, as each person's
-private state. They record which revision of a file a person saw, and
-"changed since my review" is the diff between that revision and the head.
+Each mark records the revision the reviewer actually saw for that file.
+Compare each file with its own last reviewed revision, even across a stack.
+Include files the reviewer has never seen. Authors and bots can use the
+same workflow. Marks are private state in PostgreSQL. Approval remains a
+review statement in Origin.
 
 **Dropped:** the marks as `review.seen` statements carried over by promotion.
 The council showed it doesn't work: marking a second file supersedes the
@@ -228,6 +238,11 @@ each project to group its repositories: `sourceorigin-dev` is one.
   and members at `/<project>/-/settings`, and repositories at
   `/<project>/<repo>/...`. Fixed two-segment paths avoid both web-route
   collisions and Origin HTTP prefix ambiguity.
+- **The project page leads with the project.** Give the introduction and
+  documentation pride of place, with releases, announcements, recent
+  activity and links to the repositories. The file tree belongs in each
+  repository. **Proposed.** Use the first repository's README as the
+  introduction by default and let the project choose another file.
 - **One global top-level namespace for projects and personal handles.** Every
   user handle automatically reserves a matching personal project
   (`piquel/dotfiles`, `piquel/scratch`), sharing the namespace with named
@@ -283,8 +298,6 @@ Projects and organizations as a product are in milestone 5.
 
 Not discussed:
 
-- A project's main page renders a file, the first repository's README by
-  default, and this can be changed.
 - A viewer for the diff between any two records.
 
 ## Dropped
@@ -306,7 +319,6 @@ Not discussed:
 These come from piquel's notes and have no decision:
 
 - Content moderation and scanning of hosted repositories.
-- Redundancy of storage, beyond backups.
 - Integrations with registries (Docker Hub, npm, crates.io), to link builds to
   revisions.
 - Notifications over Discord, Slack, SMS or SentDM, and announcements for a

@@ -18,14 +18,18 @@ The web UI is not what gates the move. Things that only speak git do:
 | GitHub Actions | Checks run by hand after review, then an `origin-ci` worker in a sandbox | 2, then later |
 | Deploys: piqueld builds from a git URL on a webhook | piqueld builds from an Origin acceptance, told by a webhook | 2 |
 | Cargo git dependencies and Nix flakes | The one-way git mirror | 1 |
-| Agent tooling: worktrees, pull request skills, T3 Code | Agent skills for Origin, colocated mode, then a T3 Code provider | 1, then 4 |
+| Agent workspaces and pull requests in T3 Code | An Origin workspace adapter and agent skills, then a pull request provider | 1, then 4 |
 | Notifications | The platform's notification system | 4 |
 | Issues | Linear, which piquel is moving all development to. A Linear integration is planned | Not this plan's |
 
-## Where things stand on 10 December 2026
+## Where things stand on 12 December 2026
 
-This section is the current one. The one after it is kept as the starting
-point.
+Origin's `main` now includes clone, push, fetch and remote landing, plus the
+first permissions work through origin#140. Clones can start at the tips
+(origin#224). That matters for [recovery](platform.md#hosting-and-backups).
+The next experiment is the [agent workflow rehearsal](#agent-workflow-rehearsal).
+
+## Where things stood on 10 December 2026
 
 ### Origin
 
@@ -177,9 +181,8 @@ milestones. Each epic is a parent issue, and its issues are sub-issues.
 | | No epic | origin#82 importing a git repository; origin#83 storage and request budgets; origin#86 a consistent copy of a live repository; everything else that was open: origin#22, origin#23, origin#25, origin#26, origin#27, origin#29, origin#30, origin#31, origin#32 and origin#35 |
 
 Origin's v0.1 and v0.2 are what milestone 1 below needs, and its v0.3 is what
-milestones 2 and 3 need. Agent skills and colocated mode moved from v0.3 to
-v0.2 after the council's review, because milestone 1 ships them (colocated mode
-is now on hold pending measuring T3 Code's git dependency). origin#70, a
+milestones 2 and 3 need. Agent skills are in v0.2. The T3 Code fork takes
+priority over colocated mode. origin#70, a
 target that accepts landings only from another target, is closed: see
 [deploys](origin.md#deploys). origin#84, creating a repository over a private
 admin API, is closed as superseded by origin#53: see
@@ -187,18 +190,11 @@ admin API, is closed as superseded by origin#53: see
 
 ## What Origin needs first
 
-**Proposed.** SourceOrigin's milestone 0 needs nothing from Origin and can
-start at once. Everything after it waits on Origin, in this order.
+**Proposed.** Work on the tools can start on disposable repositories while
+Origin's stack lands. The permanent move depends on the following work.
 
-Before any real repository exists, because these are written into records or
-into `policy.toml` and can't be changed afterwards:
-
-1. The stack merged: the ten pull requests, with origin#19 and origin#39.
-2. origin#76 ignore files.
-3. origin#77 times on records.
-4. origin#44 principals as IDs, with one issuer per repository.
-5. origin#78 a repository's identity in its genesis.
-6. origin#56 a repository format version.
+Before keeping permanent history, finish the stack, including origin#19 and
+origin#39, and implement the [five format and snapshot changes](origin.md#before-keeping-history).
 
 origin#79, rotating and recovering authority keys, was on this list and is
 not needed here: a recovery key can be added later by a landing on `policy`.
@@ -209,27 +205,25 @@ To host the first repository, which is milestone 1:
 2. origin#45 OpenID Connect and origin#46 `origin login`, with sourceorigin#68
    on the other side.
 3. origin#54 health endpoints, which piqueld's health check needs.
-4. origin#57 `origin verify` and origin#85 taking back acceptances after a
-   restore, with piqueld's backups.
-5. origin#58 the git mirror and origin#61 the agent skills. origin#59 colocated
-   mode is on hold pending measuring T3 Code's git dependency.
+4. origin#53 extracts `origin-server` with async `RepoCatalog` and
+   `Authenticator` and two-segment routes for `apps/origin-host`.
+5. origin#57 `origin verify` and origin#85 replay after a restore, with
+   piqueld's backups and the [independent archive](origin.md#continuous-backup).
+6. origin#58 the git mirror, origin#61 the agent skills and the
+   [T3 Code workspace adapter](platform.md#t3-code).
 
 origin#51, repositories that start closed, was on this list. It now comes
 with the authorization system, before accounts open to anyone: see
 [authorization](origin.md#authorization).
 
-The first node needs no registry: `origin repo create` on the node is enough
-until the platform has an API.
+The first repository can be provisioned by the operator. Self-service
+creation can wait for the platform API.
 
 To build the platform's service against:
 
-1. Extract `origin-server` as an Apache-2.0 library crate (after the open stack
-   merges) with async `RepoCatalog`, async `Authenticator`, and two-segment
-   `{namespace}/{repo}` routes — replacing origin#53 and origin#84 for
-   SourceOrigin hosting.
-2. origin#47 the display-name lookup (for stock `origin serve` and the CLI).
-3. origin#81 diffs (streamed directly from `apps/origin-host` to the browser).
-4. origin#24 webhooks, origin#63 deploy statements and origin#64 exporting a
+1. origin#47 the display-name lookup (for stock `origin serve` and the CLI).
+2. origin#81 diffs (streamed directly from `apps/origin-host` to the browser).
+3. origin#24 webhooks, origin#63 deploy statements and origin#64 exporting a
    snapshot.
 
 Not on the path: origin#48 readable policy files, origin#50 the authorization
@@ -244,7 +238,7 @@ before outside users arrive.
 | Milestone | What ships | Done when |
 | --- | --- | --- |
 | 0. Groundwork | Repository reorganization, CI by area, device sign-in in Origin Auth, the frontend experiment, the Origin format decisions | The milestones below are unblocked |
-| 1. Hosted remote | One stock Origin node behind Origin Auth, backups with a restore drill, the git mirror, agent skills for the Origin workflow (plus colocated mode or a T3 Code workspace adapter) | The Origin repository's source of truth is Origin, and GitHub is a read-only mirror |
+| 1. Hosted remote | One hosted node behind Origin Auth, independent recovery of acknowledged landings, the git mirror and Origin workspaces for agents in T3 Code | The Origin repository's source of truth is Origin, and GitHub is a read-only mirror |
 | 2. Landing and deploys | The landing queue replacing the merge queue, checks run by hand after review, piqueld building from an Origin acceptance | sourceorigin and piqueld have moved |
 | 3. Web UI | Browsing, history, change and stack views, diffs, review | piquel reviews agent changes in the UI |
 | 4. Notifications and integrations | Rules over events, Discord, Linear, the T3 Code provider | piquel has stopped checking GitHub notifications |
@@ -277,9 +271,32 @@ while piquel merges Origin's stack.
 - **CI by area,** sourceorigin#776. See
   [CI by area](repository.md#ci-by-area). It waits for the platform's first
   service.
-- Settle the Origin decisions that are expensive to change later, because
-  they are written into records: principals, times on records, a repository's
-  identity and key rotation. See [origin](origin.md).
+- Settle the [format and snapshot details](origin.md#before-keeping-history).
+  Key rotation stays deferred.
+
+### Agent workflow rehearsal
+
+**Decided.** Exercise the tools piquel actually uses before moving any
+repository. GitHub stays authoritative. Start from a disposable copy of a
+known Origin commit without `.git`. Use tasks already completed upstream
+so the experiment never holds the only copy of real work.
+
+**Proposed** repeatable scenario:
+
+1. Start two T3 Code agents on separate changes from the same base. Verify
+   each sees only its own edits. Include a new file and ignored build output.
+2. Run the engineering standard and changed checks. Compare the selected
+   files and jobs with the original task. Record every unexpected Git call
+   by the tools, skills and agents.
+3. Checkpoint, edit, roll back and resume one agent. Verify the other
+   workspace is unchanged. Review the diff, ask for a revision and review
+   just the update.
+4. Push to a disposable remote, land, fetch into a fresh workspace and
+   compare the resulting tree with the expected change. Clean up both
+   workspaces. Turn failures into repeatable cases for the responsible API.
+
+This tests the workflow. The separate [recovery drill](platform.md#hosting-and-backups)
+must also pass before Origin becomes the source of truth.
 
 ### Milestone 1: hosted remote
 
@@ -289,9 +306,8 @@ while piquel merges Origin's stack.
 - A repository moves by starting from a snapshot of its git tip. Its earlier
   history stays in git, and the mirror continues it. See
   [the git mirror](origin.md#the-git-mirror).
-- Agent tooling belongs here, not later. piquel's development runs through
-  agents that assume git worktrees and pull requests. See
-  [colocated mode](origin.md#colocated-mode).
+- Run the [agent workflow rehearsal](#agent-workflow-rehearsal) and prove
+  recovery of every acknowledged landing after loss of the primary volume.
 - The mirror keeps Nix and Cargo working, and is where a fix goes when the
   node or Origin Auth is broken.
 - Until milestone 2, a repository's policy requires no checks, or piquel
@@ -304,16 +320,20 @@ while piquel merges Origin's stack.
   change. An automatic worker is deferred. See [CI](origin.md#ci).
 - piqueld learns to build from Origin directly, told of a landing by a
   webhook. It does not go through the mirror.
-- Then sourceorigin and piqueld move.
+- Then move the **source repositories** of SourceOrigin and piqueld to
+  Origin. Both projects develop and land there. Their running services
+  stay on the same infrastructure. Keep a way to build a repair from the
+  git mirror while Origin or Origin Auth is unavailable.
 
 ### Milestone 3: web UI
 
-- Review is the first screen that matters: piquel reviews agent changes there.
+- Start with [incremental review](platform.md#marking-files-as-reviewed)
+  across a stack of agent changes.
 - The framework comes from the experiment. See [the frontend](frontend.md).
 
 ### Milestone 4: notifications and integrations
 
-- See [notifications](platform.md#notifications) and
+- Build the [development inbox](platform.md#notifications) and
   [integrations](platform.md#integrations).
 - The T3 Code provider goes here. See [T3 Code](platform.md#t3-code).
 
