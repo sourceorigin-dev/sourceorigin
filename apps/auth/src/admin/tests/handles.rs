@@ -115,13 +115,12 @@ async fn operators_rename_and_release_handles() {
         .expect("release");
 }
 
-/// An administrator reserves a handle for someone: nobody takes it, or a
-/// look-alike, at signup or in the settings, until an administrator gives it to
-/// an account, which `handle check` then lists; removed from the list, anyone may
-/// take it. Built-in names and look-alikes of reserved ones are not reserved twice.
+/// An administrator can give a reserved handle to one account. `handle check`
+/// lists the account until an administrator removes the reservation.
+/// Built-in names and look-alikes of reserved ones cannot be reserved twice.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
-async fn administrators_reserve_handles_until_they_give_them_out() {
+async fn assigning_a_reserved_handle_keeps_the_reservation() {
     let harness = Harness::new().await;
     let service = harness.service();
     let suffix = &TokenId::new().to_string()[24..];

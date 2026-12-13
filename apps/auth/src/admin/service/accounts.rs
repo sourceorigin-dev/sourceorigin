@@ -411,10 +411,9 @@ impl AdminService {
         Ok(Self::views(self.database.handles().list_reserved().await?))
     }
 
-    /// Reserves `handle` for `reason`, which says who or what it is kept for:
-    /// signup and the settings refuse it and its look-alikes until an administrator
-    /// gives it to an account, or removes it from the list. An account already
-    /// holding it keeps it.
+    /// Reserves `handle` and its look-alikes for `reason`. Signup, settings
+    /// and new projects refuse them until an administrator removes the
+    /// reservation. An override for one profile rename leaves it in place.
     ///
     /// # Errors
     /// Fails when the operator may not make changes, or the handle rules reserve
@@ -436,8 +435,8 @@ impl AdminService {
         Self::finish(tx, operator, &reason, None, vec![reserved]).await
     }
 
-    /// Removes `handle` from the reserved list, for `reason`, so anyone may claim
-    /// it again.
+    /// Removes the administrator's reservation of `handle` for `reason`.
+    /// Existing profiles and projects keep their names.
     ///
     /// # Errors
     /// Fails when the operator may not make changes, or no administrator reserved
