@@ -24,7 +24,7 @@ use sourceorigin_database::{InsertExternalIdentity, InsertRecovery};
 use sourceorigin_ui::{
     Checkbox, ConnectedAppChange, ConnectedAppsState, DataChange, DataState, DeviceChange,
     EmailChange, HistoryChange, HistoryState, InboxChange, InboxState, NotificationState,
-    ProfileChange, ProfileDialog, ProfileState, Query, SignInChange, UploadField,
+    PICTURE_FIELD, ProfileChange, ProfileDialog, ProfileState, Query, SignInChange,
 };
 
 /// The devices page lists every signed-in browser, and signs one or all of the
@@ -1167,7 +1167,7 @@ async fn profile_page_sets_serves_and_removes_the_picture() {
                     replicas,
                     settings::PROFILE,
                     &ProfileChange::Upload,
-                    (UploadField::Picture.as_str(), &file),
+                    (PICTURE_FIELD, &file),
                 )
                 .await
         }
