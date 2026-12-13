@@ -102,6 +102,7 @@ export class BrowserClient {
   private constructor(issuer: Issuer, config: BrowserClientConfig) {
     const { platform: injected, ...registration } = config;
     this.client = issuer.client(registration);
+    this.client.callback();
     this.platform = injected ?? platform();
     this.#key = `@sourceorigin/auth:login:${registration.clientId}`;
   }
