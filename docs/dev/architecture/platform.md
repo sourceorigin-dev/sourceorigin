@@ -19,8 +19,9 @@ request against Origin Auth. The public site runs without these settings.
    sourceorigin-web migrate
    ```
 
-   The owner URL must name the same database and a superuser. The command
-   applies the platform migrations and creates or resets the runtime login.
+   The owner URL must name the same database and a superuser. Check that
+   both URLs reach the same server. The command checks the database names
+   before connecting, applies migrations and creates or resets the runtime login.
    That login can read the hosting defaults. Keep the owner URL and its
    secret file out of the serving process.
 

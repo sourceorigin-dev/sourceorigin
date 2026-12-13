@@ -3281,6 +3281,7 @@ dependencies = [
  "tower",
  "tracing",
  "ts-rs",
+ "url",
  "utoipa",
  "utoipa-axum",
 ]

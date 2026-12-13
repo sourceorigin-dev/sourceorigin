@@ -92,6 +92,14 @@ impl DatabaseConfig {
         })
     }
 
+    /// The configured database name, defaulting to the login name.
+    #[must_use]
+    pub fn database_name(&self) -> &str {
+        self.options
+            .get_database()
+            .unwrap_or_else(|| self.options.get_username())
+    }
+
     /// Sets the password separately from the URL, e.g. from a mounted secret file.
     #[must_use]
     pub fn with_password(mut self, password: &str) -> Self {

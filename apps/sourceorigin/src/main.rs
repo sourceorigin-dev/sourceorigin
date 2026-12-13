@@ -112,7 +112,13 @@ impl Web {
 
     /// The runtime connection and password for serving or provisioning.
     fn runtime() -> Result<(DatabaseConfig, SecretBytes), WebError> {
-        let config = DatabaseConfig::new(&DATABASE_URL.required()?, 10, DATABASE_CONNECT_TIMEOUT)?;
+        let url: url::Url = DATABASE_URL.parse()?;
+        if url.password().is_some() || url.query_pairs().any(|(key, _)| key == "password") {
+            return Err(DATABASE_URL
+                .invalid("must omit the password. Use PLATFORM_DATABASE_PASSWORD instead")
+                .into());
+        }
+        let config = DatabaseConfig::new(url.as_str(), 10, DATABASE_CONNECT_TIMEOUT)?;
         Ok((config, Self::secret(DATABASE_PASSWORD)?))
     }
 
@@ -126,6 +132,11 @@ impl Web {
             1,
             DATABASE_CONNECT_TIMEOUT,
         )?;
+        if owner.database_name() != runtime.database_name() {
+            return Err(OWNER_URL
+                .invalid("must name the same database as PLATFORM_DATABASE_URL")
+                .into());
+        }
         Ok(Database::migrate(owner, &role).await?)
     }
 
