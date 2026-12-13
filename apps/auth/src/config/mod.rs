@@ -190,7 +190,7 @@ impl DashboardConfig {
 
 /// The private listener dedicated to the SourceOrigin catalog.
 pub(crate) struct CatalogConfig {
-    /// Address reachable only on the private service link.
+    /// The catalog listener's bind address.
     pub listener: SocketAddr,
     /// Digest of the service's bearer credential.
     pub digest: sourceorigin_crypto::Digest,

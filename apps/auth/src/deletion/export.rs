@@ -70,7 +70,6 @@ const VIEWS: &str = DomainEvent::Account(AccountEvent::Viewed {}).kind();
 /// origins, every event about the account, notifications and announcements;
 /// version 5 the known devices; in version 6, `handle_changed_at` is `null`
 /// until the handle first changes; version 7 added `left_usage_statistics_at`.
-/// Version 8 adds project name reservations.
 pub(crate) struct AccountExport {
     /// Every section but the events, read when the export starts.
     records: Records,

@@ -49,7 +49,7 @@ impl<'a> Handles<'a> {
         Self::check_reservations(&mut self.database.handles(), handle).await
     }
 
-    /// Checks the same rules inside a project reservation transaction.
+    /// Rejects built-in and operator-reserved names and their look-alikes.
     async fn check_reservations(
         registry: &mut sourceorigin_database::HandleRepository<'_>,
         handle: &Handle,

@@ -72,7 +72,8 @@ impl ProjectNames {
         Ok(())
     }
 
-    /// Replays an earlier success without extending the hold.
+    /// Locks the owner and holds an available name. A retry returns the
+    /// existing reservation without extending its deadline.
     async fn reserve(
         State(db): State<Database>,
         Json(request): Json<ReserveName>,
@@ -119,7 +120,8 @@ impl ProjectNames {
             .ok_or_else(Self::missing)
     }
 
-    /// Makes a live hold permanent. Replaying a confirmation writes no event.
+    /// Locks the owner and reservation. Confirms a live hold or returns
+    /// the existing confirmation without recording another event.
     async fn confirm(
         State(db): State<Database>,
         Json(key): Json<ProjectReservation>,
@@ -139,8 +141,8 @@ impl ProjectNames {
         Ok(Json(name))
     }
 
-    /// Cancels a hold after definitive failure. A lost confirmation can never
-    /// be mistaken for successful cancellation.
+    /// Locks the matching reservation and cancels an unconfirmed hold.
+    /// Returns success for a missing match and a conflict for a confirmed one.
     async fn release(
         State(db): State<Database>,
         Json(key): Json<ProjectReservation>,
@@ -157,8 +159,8 @@ impl ProjectNames {
         Ok(StatusCode::NO_CONTENT)
     }
 
-    /// SourceOrigin collects consent for this specific transfer. Check it
-    /// against the profile on the locked name before changing the project.
+    /// Locks both owners and the reservation. Transfers a confirmed project
+    /// only with the catalog's attestation of any separate profile holder's consent.
     async fn transfer(
         State(db): State<Database>,
         Json(request): Json<TransferName>,

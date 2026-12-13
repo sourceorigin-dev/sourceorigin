@@ -82,9 +82,9 @@ impl HandleRepository<'_> {
         )
     }
 
-    /// Holds an available name for fifteen minutes, pairing it only with
-    /// the same account's exact handle. Lock the owner and check for a retry
-    /// and reserved names first.
+    /// After locking the owner and checking retries and reserved names,
+    /// hold the name for fifteen minutes. Returns `None` if the exact name
+    /// cannot be paired with this project.
     ///
     /// # Errors
     /// Returns a conflict for a competing skeleton or project ID, or a database
@@ -151,7 +151,7 @@ impl HandleRepository<'_> {
         )
     }
 
-    /// Drops only an unconfirmed hold, leaving every profile field intact.
+    /// Locks and removes the matching unconfirmed hold, preserving any profile.
     ///
     /// # Errors
     /// Returns a database error if the query fails.
@@ -171,8 +171,9 @@ impl HandleRepository<'_> {
         Ok(())
     }
 
-    /// Moves only the confirmed project. A profile still held or retained by
-    /// another account requires that account's explicit consent.
+    /// Returns `true` if the confirmed project moved to the new owner.
+    /// Returns `false` for a missing or unconfirmed match or missing consent
+    /// from a separate profile holder.
     ///
     /// # Errors
     /// Returns a database error outside a transaction or on query failure.
