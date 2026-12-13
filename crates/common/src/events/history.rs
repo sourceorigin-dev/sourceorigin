@@ -67,10 +67,6 @@ impl DomainEvent {
     /// without deciding whether its subject sees it.
     #[must_use]
     #[deny(clippy::wildcard_enum_match_arm)]
-    #[expect(
-        clippy::too_many_lines,
-        reason = "One arm per event kind, so a new kind cannot skip the decision."
-    )]
     pub fn history_entry(&self) -> Option<HistoryEntry> {
         Some(match self {
             Self::Account(AccountEvent::Created { method, .. }) => {

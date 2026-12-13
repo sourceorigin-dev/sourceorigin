@@ -249,10 +249,6 @@ impl Rs256VerifyingKey {
     /// # Errors
     /// [`VerifyError::Unusable`] for a key with a [`KeyDefect`], whatever the
     /// signature; [`VerifyError::BadSignature`] when the signature does not verify.
-    #[expect(
-        clippy::map_err_ignore,
-        reason = "The provider's `Unspecified` carries nothing, by design"
-    )]
     pub fn verify(&self, signing_input: &str, signature: &[u8]) -> Result<(), VerifyError> {
         let key = self
             .parsed

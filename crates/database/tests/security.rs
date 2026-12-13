@@ -8,10 +8,6 @@ use sourceorigin_database::{
     Database, DatabaseError, InsertInvitation, InsertSession, InvitationKey, SessionScope,
 };
 /// Invitations are single-use, and passkey confirmations belong to one session and end with it.
-#[expect(
-    clippy::too_many_lines,
-    reason = "Keep the invitation rollback and session lifecycle scenario together."
-)]
 #[tokio::test]
 #[ignore = "requires a disposable TEST_DATABASE_URL"]
 async fn invitation_redemption_and_confirmation_lifecycle() {

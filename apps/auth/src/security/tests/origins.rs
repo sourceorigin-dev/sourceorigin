@@ -5,10 +5,6 @@ use super::*;
 /// Exercises exact-origin, CSRF and public-client boundaries across endpoint families.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
-#[expect(
-    clippy::too_many_lines,
-    reason = "Keep this complete browser-origin trust-boundary scenario together."
-)]
 async fn router_enforces_exact_browser_origins_csrf_and_public_client_cors_boundaries() {
     let fixture = SecurityFixture::new().await;
     let own = "https://auth.sourceorigin.dev";

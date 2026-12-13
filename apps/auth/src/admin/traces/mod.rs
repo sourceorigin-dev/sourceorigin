@@ -74,10 +74,6 @@ impl LogLine {
     ///
     /// # Errors
     /// Fails when `serializer` does.
-    #[expect(
-        clippy::trivially_copy_pass_by_ref,
-        reason = "serde's `serialize_with` passes the field by reference"
-    )]
     fn write_level<S: Serializer>(level: &Level, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.collect_str(level)
     }

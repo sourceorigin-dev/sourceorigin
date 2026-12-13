@@ -490,10 +490,6 @@ impl Vectors {
     }
 
     /// Token cases: one failing check each, in the documented validation order.
-    #[expect(
-        clippy::too_many_lines,
-        reason = "One table of cases reads better than many small builders."
-    )]
     fn tokens(&mut self) {
         let during = self.jwks(&[OLD_KID, NEW_KID]);
         let access = Self::access_claims();
@@ -858,10 +854,6 @@ impl Vectors {
 
     /// Back-channel logout token cases, validated for the client (OIDC Back-Channel
     /// Logout 1.0 §2.6).
-    #[expect(
-        clippy::too_many_lines,
-        reason = "One table of cases reads better than many small builders."
-    )]
     fn logout_tokens(&mut self, jwks: &Value) {
         let logout = Self::logout_claims();
         let logout_case = |token: String| {
@@ -1101,10 +1093,6 @@ impl Vectors {
 
     /// Challenge cases. Format cases go both ways: the challenge formats to exactly
     /// the header and the header parses back. Parse cases only parse.
-    #[expect(
-        clippy::too_many_lines,
-        reason = "One table of cases reads better than many small builders."
-    )]
     fn challenges(&mut self) {
         let metadata = || {
             Some(
@@ -1631,10 +1619,6 @@ impl Vectors {
 
     /// A cookie key written in each encoding the SDKs read, and texts they refuse:
     /// another length, another encoding, or base64 that is not canonical.
-    #[expect(
-        clippy::too_many_lines,
-        reason = "One table of cases reads better than many small builders."
-    )]
     fn cookie_keys(&mut self) {
         use base64::engine::general_purpose::{STANDARD, URL_SAFE};
         let secret: Vec<u8> = [0xfb, 0xef, 0xbe, 0xff, 0xff, 0xff]

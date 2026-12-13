@@ -26,9 +26,12 @@ impl PresentedSecret<'_> {
 
     /// The decoded value, or `rejection()` in place of the decode error.
     fn or_reject<T, E, R>(decoded: Result<T, E>, rejection: impl FnOnce() -> R) -> Result<T, R> {
-        #[expect(
-            clippy::map_err_ignore,
-            reason = "a secret's decode error can name a symbol of the secret"
+        #[cfg_attr(
+            dylint_lib = "standard_lints",
+            expect(
+                map_err_ignore,
+                reason = "a secret's decode error can name a symbol of the secret"
+            )
         )]
         decoded.map_err(|_| rejection())
     }

@@ -145,7 +145,7 @@ jobs:
       - if: *builds
         run: just publish --dry-run
 
-  # Builds the published crates with their `rust-version`; warnings aren't errors.
+  # Builds the published crates with their `rust-version`, then each feature alone.
   msrv:
     name: msrv
     needs: changes
@@ -154,16 +154,10 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      # Overrides rust-toolchain.toml for every later step.
-      - name: Install the oldest supported Rust
-        run: |
-          msrv=$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)
-          rustup toolchain install "$msrv" --profile minimal
-          echo "RUSTUP_TOOLCHAIN=$msrv" >> "$GITHUB_ENV"
       - *install-just
       - *rust-cache
       - if: *builds
-        run: cargo check --locked --all-features --package sourceorigin-common --package sourceorigin-crypto --package sourceorigin-auth
+        run: just msrv
       - if: *builds
         run: just rust features
 
@@ -388,8 +382,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - *install-just
-      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+      # Only xtask builds here; `docs` restores what main saves.
+      - &xtask-cache
+        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
         with:
+          shared-key: xtask
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: just standard
 
@@ -404,6 +401,7 @@ jobs:
       - uses: taiki-e/install-action@3f74d7c16a4242f1c95561e98edc25d36adb4375 # v2
         with:
           tool: just,mdbook@0.5.4,lychee@0.24.2
+      - *xtask-cache
       - run: just docs
 
   ci:

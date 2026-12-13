@@ -16,7 +16,7 @@ use opentelemetry::{
     trace::{SpanContext, TraceContextExt, TraceFlags, TraceState},
 };
 use opentelemetry_sdk::trace::{IdGenerator, RandomIdGenerator};
-use sourceorigin_common::TraceId;
+use sourceorigin_common::{ErrorChain, TraceId};
 use std::{sync::OnceLock, time::Instant};
 use tracing::{Instrument, field::Empty};
 use tracing_opentelemetry::OpenTelemetrySpanExt;
@@ -142,7 +142,7 @@ impl HttpTelemetry {
             TraceState::default(),
         );
         if let Err(error) = span.set_parent(Context::new().with_remote_span_context(parent)) {
-            tracing::debug!(%error, "a quiet request's span stays as it is");
+            tracing::debug!(error = %ErrorChain(&error), "a quiet request's span stays as it is");
         }
     }
 

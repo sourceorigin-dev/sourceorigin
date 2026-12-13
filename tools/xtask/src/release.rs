@@ -1,8 +1,12 @@
 //! `cargo xtask release`: releases the workspace version from the latest
 //! `main`. See docs/dev/releasing.md.
 
-use crate::{Run, Workspace, publish::Publish};
-use anyhow::{Context, Result, bail, ensure};
+use crate::{Workspace, publish::Publish};
+use anyhow::{Context, Result, ensure};
+use sourceorigin_standard::{
+    CommandExt as _,
+    release::{self, Version},
+};
 use std::{fmt::Write as _, fs};
 
 /// A release of the workspace version, from `HEAD`.
@@ -10,7 +14,7 @@ pub(crate) struct Release<'a> {
     /// The workspace released.
     workspace: &'a Workspace,
     /// The workspace version, such as `0.2.0`.
-    version: String,
+    version: Version,
     /// Runs the checks and the publish dry run, and only prints what the other
     /// steps would do.
     dry_run: bool,
@@ -20,11 +24,12 @@ impl<'a> Release<'a> {
     /// A release of `workspace`'s current version, which only prints what it would do when `dry_run`.
     ///
     /// # Errors
-    /// Fails if the published crates do not share one version.
+    /// Fails if no crate is published, the published crates don't share one
+    /// version, or that version isn't `major.minor.patch`.
     pub(crate) fn new(workspace: &'a Workspace, dry_run: bool) -> Result<Self> {
         Ok(Self {
             workspace,
-            version: workspace.version()?.to_owned(),
+            version: workspace.version()?.parse()?,
             dry_run,
         })
     }
@@ -39,10 +44,11 @@ impl<'a> Release<'a> {
         let previous = self.previous()?;
         let previous = previous.as_deref();
         self.semver(previous)?;
-        let tag = self.tag();
+        let tag = self.version.tag();
         let notes = self
             .workspace
-            .root
+            .checkout
+            .root()
             .join(format!("target/release-notes-{tag}.md"));
         if let Some(directory) = notes.parent() {
             fs::create_dir_all(directory)
@@ -57,29 +63,25 @@ impl<'a> Release<'a> {
             allow_dirty: false,
         }
         .run()?;
+        let steps = release::Release::new(self.workspace.checkout, self.dry_run);
         let title = format!("SourceOrigin {}", self.version);
-        let notes = notes.to_string_lossy();
-        self.step("git", &["tag", "--annotate", &tag, "--message", &title])?;
-        self.step("git", &["push", "origin", &tag])?;
-        self.step(
-            "gh",
-            &[
-                "release",
-                "create",
-                &tag,
-                "--verify-tag",
-                "--title",
-                &title,
-                "--notes-file",
-                &notes,
-            ],
+        steps.tag(self.version, &title)?;
+        steps.step(
+            self.workspace
+                .checkout
+                .command("gh")
+                .args([
+                    "release",
+                    "create",
+                    &tag,
+                    "--verify-tag",
+                    "--title",
+                    &title,
+                    "--notes-file",
+                ])
+                .arg(&notes),
         )?;
-        self.close_milestone()
-    }
-
-    /// `v<version>`, the release's tag.
-    fn tag(&self) -> String {
-        format!("v{}", self.version)
+        Ok(steps.close_milestone(self.version)?)
     }
 
     /// Fails unless `HEAD` is the latest `origin/main`, and the version isn't
@@ -92,7 +94,7 @@ impl<'a> Release<'a> {
                 == self.workspace.git(&["rev-parse", "FETCH_HEAD"])?,
             "release from the latest origin/main: run `git switch main && git pull`"
         );
-        let tag = self.tag();
+        let tag = self.version.tag();
         let tagged =
             self.workspace
                 .git(&["ls-remote", "--tags", "origin", &format!("refs/tags/{tag}")])?;
@@ -107,7 +109,7 @@ impl<'a> Release<'a> {
     /// release's own, which a failed earlier run may have left; `None` before
     /// the first release.
     fn previous(&self) -> Result<Option<String>> {
-        let tag = self.tag();
+        let tag = self.version.tag();
         let tags = self.workspace.git(&[
             "tag",
             "--list",
@@ -127,7 +129,7 @@ impl<'a> Release<'a> {
             println!("no earlier release to check the crates' API against");
             return Ok(());
         };
-        let mut cargo = self.workspace.cargo();
+        let mut cargo = self.workspace.checkout.command("cargo");
         cargo.args([
             "semver-checks",
             "--all-features",
@@ -137,7 +139,7 @@ impl<'a> Release<'a> {
         for package in self.workspace.published() {
             cargo.args(["--package", &package.name]);
         }
-        cargo.run()
+        Ok(cargo.run()?)
     }
 
     /// The release notes: what was published, then the pull requests merged
@@ -178,57 +180,6 @@ impl<'a> Release<'a> {
             write!(notes, "\n## {}\n\n{lines}", section.title())?;
         }
         Ok(notes)
-    }
-
-    /// Closes the open milestone of the release's minor version, if any: a patch
-    /// release finds it closed already.
-    fn close_milestone(&self) -> Result<()> {
-        let mut parts = self.version.split('.');
-        let (Some(major), Some(minor)) = (parts.next(), parts.next()) else {
-            bail!("the version {} has no minor version", self.version);
-        };
-        let title = format!("v{major}.{minor}");
-        let number = self
-            .workspace
-            .command("gh")
-            .args([
-                "api",
-                "--paginate",
-                "repos/{owner}/{repo}/milestones",
-                "--jq",
-            ])
-            .arg(format!(".[] | select(.title == \"{title}\") | .number"))
-            .read()?;
-        if number.is_empty() {
-            println!("no open GitHub milestone named {title} to close");
-            return Ok(());
-        }
-        self.step(
-            "gh",
-            &[
-                "api",
-                "--method",
-                "PATCH",
-                "--silent",
-                &format!("repos/{{owner}}/{{repo}}/milestones/{number}"),
-                "--field",
-                "state=closed",
-            ],
-        )
-    }
-
-    /// Runs `program` with `args` from the workspace root, failing unless it
-    /// succeeds, or only prints the command in a dry run. The command is printed
-    /// quoted, so it can be run again by hand.
-    fn step(&self, program: &str, args: &[&str]) -> Result<()> {
-        let mut command = self.workspace.command(program);
-        command.args(args);
-        if self.dry_run {
-            println!("would run: {command:?}");
-            return Ok(());
-        }
-        println!("running: {command:?}");
-        command.run()
     }
 }
 

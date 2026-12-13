@@ -81,10 +81,6 @@ impl MaintenanceRepository<'_> {
     ///
     /// # Errors
     /// Returns [`DatabaseError`] if a delete fails.
-    #[expect(
-        clippy::too_many_lines,
-        reason = "Each purge statement is inline SQL so that it is checked at compile time."
-    )]
     pub async fn purge_expired_auth_state(
         &mut self,
         batch_size: u32,

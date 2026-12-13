@@ -53,10 +53,6 @@ async fn digest_usage_counts_device_authorizations() {
 /// them. Newer ones stay.
 #[tokio::test]
 #[ignore = "requires a disposable TEST_DATABASE_URL"]
-#[expect(
-    clippy::too_many_lines,
-    reason = "One record past and one within each limit."
-)]
 async fn ended_records_go_after_their_retention() {
     let pool = Database::test_pool().await;
     let user = UserRepository::from_pool(&pool)

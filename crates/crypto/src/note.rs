@@ -62,10 +62,6 @@ impl NoteKey {
     /// Builds the key and its verifier from a 32-byte seed.
     fn from_seed(name: &str, seed: &[u8; SEED_BYTES]) -> Result<Self, CryptoError> {
         let key = Ed25519KeyPair::from_seed_unchecked(seed)?;
-        #[expect(
-            clippy::map_err_ignore,
-            reason = "`TryFromSliceError` carries nothing, and an Ed25519 public key always has 32 bytes"
-        )]
         let public = key
             .public_key()
             .as_ref()

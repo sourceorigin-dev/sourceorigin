@@ -78,6 +78,10 @@ lint: rust::lint web::lint
 
 check: rust::check rust::features web::check
 
+# The published crates on the oldest Rust they support, `rust-version`.
+msrv:
+    @cargo xtask standard msrv --all-features
+
 # Unused Rust dependencies, and unused web files, exports and dependencies.
 unused: rust::unused web::unused
 
@@ -111,20 +115,7 @@ coverage *ARGS:
     set -euo pipefail
     if [[ -z "${TEST_DATABASE_URL:-}" ]]; then exec just db scratch just coverage "$@"; fi
     if [[ -z "${TEST_ANALYTICS_URL:-}" ]]; then exec just analytics scratch just coverage "$@"; fi
-    {{ llvm_cov }} --run-ignored all --lcov --output-path target/lcov.info "$@"
-    # lcov names each source file by absolute path; its crate is the
-    # apps/<name> or crates/<name> directory holding it.
-    awk -v root="$PWD/" '
-        function row(name, hit, lines, fn_hit, fns) {
-            return sprintf("%-20s %6.2f%% of %6d lines   %6.2f%% of %5d functions", name, 100 * hit / lines, lines, 100 * fn_hit / fns, fns)
-        }
-        /^SF:/ { split(substr($0, length(root) + 4), path, "/"); crate = path[1] "/" path[2] }
-        /^LF:/ { lf[crate] += substr($0, 4) } /^LH:/ { lh[crate] += substr($0, 4) }
-        /^FNF:/ { ff[crate] += substr($0, 5) } /^FNH:/ { fh[crate] += substr($0, 5) }
-        END {
-            for (c in lf) { print row(c, lh[c], lf[c], fh[c], ff[c]) | "sort"; LH += lh[c]; LF += lf[c]; FH += fh[c]; FF += ff[c] }
-            close("sort"); print row("workspace", LH, LF, FH, FF)
-        }' target/lcov.info
+    cargo xtask coverage --run-ignored all --lcov --output-path target/lcov.info "$@"
 
 # CI's pushes to main run it to cache the build without running a test.
 # Compile every test `coverage` runs, instrumented, and run none of them.

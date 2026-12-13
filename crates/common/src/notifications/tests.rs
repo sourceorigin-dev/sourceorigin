@@ -165,10 +165,6 @@ fn a_notification_s_kind_is_the_one_it_is_stored_under() {
 }
 
 /// Each alerting event, as its actor causes it, with the notification it gives.
-#[expect(
-    clippy::too_many_lines,
-    reason = "One entry per alerting event, so the list reads as the issue's."
-)]
 fn alerts() -> [(DomainEvent, Actor, Notification); 15] {
     use crate::{
         PasskeyId, Provider, RecoveryId, TokenId,
