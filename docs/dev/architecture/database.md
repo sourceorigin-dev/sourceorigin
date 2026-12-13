@@ -374,10 +374,10 @@ migration that drops a listed table, or a new table that needs an exception,
 updates the script in the same change. Narrowing a grant on an existing table is a
 contract step: the previous release keeps running as the same role during a
 deploy, so revoke only once no deployed release needs the privilege.
-Provisioning refuses a role that is the owner or a superuser, a member of
-another role, whose privileges it would keep, or the owner of anything but large
-objects and default privileges, which any role may create, and a role granted a
-server parameter, directly or through `PUBLIC`. It resets the role's settings,
+Provisioning refuses the owner, superusers, members of other roles and roles
+with grants in another database. It also refuses roles that own anything
+except large objects and default privileges, or have a server parameter grant
+directly or through `PUBLIC`. It resets the role's settings,
 such as a `session_replication_role` that would skip every trigger, and its
 privileges on the database, schema and sequences, so only these grants remain.
 It sets the password as a SCRAM-SHA-256 verifier (`ScramVerifier`), so the server

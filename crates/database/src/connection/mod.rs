@@ -357,9 +357,11 @@ impl Database {
     ///
     /// # Errors
     ///
-    /// Returns [`DatabaseError::Operation`] if `role` is the schema owner, a superuser, a member
-    /// of another role or the owner of anything, if it or `PUBLIC` was granted a server
-    /// parameter, if its verifier cannot be derived, or if a statement fails.
+    /// Returns [`DatabaseError::Operation`] if `role` is the schema owner, a superuser
+    /// or a member of another role, or has grants on or in another database.
+    /// It also fails if `role` owns anything other than large objects or default
+    /// privileges, if `role` or `PUBLIC` has a server parameter grant, if the
+    /// verifier cannot be derived or if a statement fails.
     pub async fn provision(&self, role: &RuntimeRole) -> Result<(), DatabaseError> {
         self.provision_with(role, include_str!("auth_grants.sql"))
             .await

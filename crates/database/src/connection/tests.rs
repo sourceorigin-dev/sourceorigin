@@ -488,6 +488,11 @@ async fn provisioning_refuses_roles_that_could_do_more() {
             "must not own anything",
         ),
         (
+            format!("GRANT CONNECT ON DATABASE postgres TO {name}"),
+            format!("REVOKE CONNECT ON DATABASE postgres FROM {name}"),
+            "must not have grants in another database",
+        ),
+        (
             format!("GRANT SET ON PARAMETER session_replication_role TO {name}"),
             format!("REVOKE SET ON PARAMETER session_replication_role FROM {name}"),
             "must not be granted any server parameter",

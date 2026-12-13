@@ -27,6 +27,17 @@ BEGIN
     ) THEN
         RAISE EXCEPTION 'the runtime role %1$s must not be a member of another role';
     END IF;
+    -- Database grants name the database itself. Grants on objects inside it
+    -- name their containing database in dbid.
+    IF EXISTS (
+        SELECT FROM pg_shdepend d JOIN pg_roles r ON r.oid = d.refobjid
+        JOIN pg_database db ON db.oid = CASE WHEN d.classid = 'pg_database'::regclass
+            THEN d.objid ELSE d.dbid END
+        WHERE d.refclassid = 'pg_authid'::regclass AND d.deptype = 'a' AND r.rolname = %1$L
+        AND db.datname <> current_database()
+    ) THEN
+        RAISE EXCEPTION 'the runtime role %1$s must not have grants in another database';
+    END IF;
     IF EXISTS (
         SELECT FROM pg_parameter_acl p CROSS JOIN LATERAL aclexplode(p.paracl) a
         WHERE a.grantee = 0
@@ -55,7 +66,6 @@ GRANT CONNECT ON DATABASE %3$I TO %1$I;
 -- tables functions read. Only the owner, a superuser, needs them.
 REVOKE TEMPORARY ON DATABASE %3$I FROM PUBLIC, %1$I;
 REVOKE ALL ON SCHEMA public FROM %1$I;
-GRANT USAGE ON SCHEMA public TO %1$I;
 -- Start from nothing, so privileges narrowed below never linger.
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM %1$I;
 -- Inserting into an identity column needs no privilege on its sequence.

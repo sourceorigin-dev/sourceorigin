@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "-- Renders the script `Database::provision` runs as the schema owner after\n-- migrations. It creates the runtime role $1, or resets it, with the SCRAM\n-- verifier $2 as its password (see `ScramVerifier`),\n-- then applies the service-specific grants $4. `RuntimeRole`\n-- only accepts plain identifiers, so the name is safe inside the DO block. The\n-- advisory lock $3 serializes overlapping runs, whose catalog updates conflict.\n--\n-- A role that is a member of another role would keep that role's privileges, and\n-- one that owns objects could change them, so an existing role must be neither.\n-- Large objects and default privileges are left out: any role may create them,\n-- and they reach neither the schema nor the history; the defaults apply only to\n-- objects the role creates, and it can create only large objects. A role granted\n-- a server parameter, directly or through PUBLIC, could set one such as\n-- session_replication_role, so it is refused too. Its settings and its\n-- privileges on the database, schema and sequences are reset, so only what is\n-- granted here remains.\nSELECT format($script$\nSELECT pg_advisory_xact_lock(%4$s);\nDO $$\nBEGIN\n    IF EXISTS (SELECT FROM pg_roles WHERE rolname = %1$L AND (rolsuper OR rolname = current_user)) THEN\n        RAISE EXCEPTION 'the runtime role %1$s must not be the schema owner or a superuser';\n    END IF;\n    IF EXISTS (\n        SELECT FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.member\n        WHERE r.rolname = %1$L\n    ) THEN\n        RAISE EXCEPTION 'the runtime role %1$s must not be a member of another role';\n    END IF;\n    -- Database grants name the database itself. Grants on objects inside it\n    -- name their containing database in dbid.\n    IF EXISTS (\n        SELECT FROM pg_shdepend d JOIN pg_roles r ON r.oid = d.refobjid\n        JOIN pg_database db ON db.oid = CASE WHEN d.classid = 'pg_database'::regclass\n            THEN d.objid ELSE d.dbid END\n        WHERE d.refclassid = 'pg_authid'::regclass AND d.deptype = 'a' AND r.rolname = %1$L\n        AND db.datname <> current_database()\n    ) THEN\n        RAISE EXCEPTION 'the runtime role %1$s must not have grants in another database';\n    END IF;\n    IF EXISTS (\n        SELECT FROM pg_parameter_acl p CROSS JOIN LATERAL aclexplode(p.paracl) a\n        WHERE a.grantee = 0\n        OR a.grantee = (SELECT oid FROM pg_roles WHERE rolname = %1$L)\n    ) THEN\n        RAISE EXCEPTION 'the runtime role %1$s must not be granted any server parameter';\n    END IF;\n    IF EXISTS (\n        SELECT FROM pg_shdepend d JOIN pg_roles r ON r.oid = d.refobjid\n        WHERE d.refclassid = 'pg_authid'::regclass AND d.deptype = 'o' AND r.rolname = %1$L\n        AND d.classid NOT IN ('pg_largeobject'::regclass, 'pg_default_acl'::regclass)\n    ) THEN\n        RAISE EXCEPTION 'the runtime role %1$s must not own anything';\n    END IF;\n    IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = %1$L) THEN\n        CREATE ROLE %1$I;\n    END IF;\nEND $$;\nALTER ROLE %1$I WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS\n    PASSWORD %2$L;\nALTER ROLE %1$I RESET ALL;\nALTER ROLE %1$I IN DATABASE %3$I RESET ALL;\nREVOKE ALL ON DATABASE %3$I FROM %1$I;\nGRANT CONNECT ON DATABASE %3$I TO %1$I;\n-- Every role may create temporary tables by default, which could shadow the\n-- tables functions read. Only the owner, a superuser, needs them.\nREVOKE TEMPORARY ON DATABASE %3$I FROM PUBLIC, %1$I;\nREVOKE ALL ON SCHEMA public FROM %1$I;\n-- Start from nothing, so privileges narrowed below never linger.\nREVOKE ALL ON ALL TABLES IN SCHEMA public FROM %1$I;\n-- Inserting into an identity column needs no privilege on its sequence.\nREVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM %1$I;\n$script$, $1::text, $2::text, current_database(), $3::bigint)\n    || format($4::text, $1::text) AS \"script!\"\n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "script!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int8",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "2a14302872f5a26d62b79c1bad9db8ab5c681379fad1c4ee6d01d079e4581b17"
+}

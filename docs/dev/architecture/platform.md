@@ -6,7 +6,8 @@ request against Origin Auth. The public site runs without these settings.
 ## Set up the database
 
 1. Create a dedicated PostgreSQL database for the platform. Give it a
-   separate runtime login name such as `sourceorigin_platform`. Only the
+   separate runtime login name such as `sourceorigin_platform`. Provisioning
+   refuses a login with grants in another database on the server. Only the
    platform service needs its credentials.
 2. Set [the platform variables](../operations/configuration.md#sourceorigin-web)
    for the migration job. For example, on a private network with the owner

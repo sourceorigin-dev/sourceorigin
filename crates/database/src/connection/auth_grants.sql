@@ -1,3 +1,4 @@
+GRANT USAGE ON SCHEMA public TO %1$I;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO %1$I;
 -- Only migrations read it.
 REVOKE ALL ON _sqlx_migrations FROM %1$I;
