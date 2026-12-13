@@ -19,9 +19,11 @@ impl Platform {
             document["paths"][path]["get"]["security"][0]["originAuth"][0],
             "platform:read"
         );
-        let missing = self.get("/api/v1/missing", None).await;
-        assert_eq!(missing.status(), StatusCode::NOT_FOUND);
-        assert_eq!(json(missing).await["code"], "not_found");
+        for path in ["/api", "/api/", "/api/v1/missing"] {
+            let missing = self.get(path, None).await;
+            assert_eq!(missing.status(), StatusCode::NOT_FOUND, "{path}");
+            assert_eq!(json(missing).await["code"], "not_found", "{path}");
+        }
         for path in ["/", "/privacy", "/terms"] {
             assert_eq!(self.get(path, None).await.status(), StatusCode::OK);
         }

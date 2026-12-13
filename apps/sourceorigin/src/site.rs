@@ -70,8 +70,7 @@ impl Site {
         issuer: &Issuer,
         database: Database,
     ) -> Result<Router, ResourceError> {
-        let api = api::router(origin, issuer, database)?;
-        Ok(self.routes(Router::new().nest(api::PREFIX, api)))
+        Ok(self.routes(api::router(origin, issuer, database)?))
     }
 
     /// Adds pages, assets and the health probe. Other paths keep their query

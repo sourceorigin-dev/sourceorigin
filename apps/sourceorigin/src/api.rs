@@ -5,7 +5,7 @@ use axum::{
     extract::State,
     http::StatusCode,
     response::{IntoResponse, Response},
-    routing::get,
+    routing::{any, get},
 };
 use serde::Serialize;
 use sourceorigin_auth::{
@@ -26,7 +26,7 @@ use utoipa::{
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 /// The platform resource's path, independent of the API version.
-pub(crate) const PREFIX: &str = "/api";
+const PREFIX: &str = "/api";
 /// The signed-in account within the platform API.
 const ME: &str = "/v1/me";
 /// Public description of the platform API.
@@ -189,14 +189,18 @@ pub(crate) fn router(
 ) -> Result<Router, ResourceError> {
     let (routes, document) = contract(&origin, issuer.issuer());
     let resource = Resource::new(&origin.join(PREFIX))?;
-    Ok(routes
+    let not_found = || async { ErrorCode::NotFound.response(StatusCode::NOT_FOUND) };
+    let api = routes
         .route_layer(BearerLayer::new(issuer.resource(resource)))
         .route(OPENAPI, get(move || std::future::ready(Json(document))))
         .method_not_allowed_fallback(|| async {
             ErrorCode::MethodNotAllowed.response(StatusCode::METHOD_NOT_ALLOWED)
         })
-        .fallback(|| async { ErrorCode::NotFound.response(StatusCode::NOT_FOUND) })
-        .with_state(Platform { origin, database }))
+        .fallback(not_found)
+        .with_state(Platform { origin, database });
+    Ok(Router::new()
+        .nest(PREFIX, api)
+        .route(&format!("{PREFIX}/"), any(not_found)))
 }
 
 #[cfg(test)]
