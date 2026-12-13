@@ -15,7 +15,10 @@ The examples use `https://api.sourceorigin.dev` as the origin.
    `resource=https://api.sourceorigin.dev/api` and scope `platform:read`.
    Sign in as a person. Tokens for the Origin repository API have a
    different audience.
-2. Send the access token from your backend.
+2. Send the access token from your backend or directly from a native app
+   or a [device signed in with a code](device-sign-in.md). If your browser
+   app runs on a different origin, use your backend. The platform API
+   doesn't allow cross-origin browser requests.
 
    ```console
    curl -H "Authorization: Bearer $ACCESS_TOKEN" https://api.sourceorigin.dev/api/v1/me
