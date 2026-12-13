@@ -237,7 +237,8 @@ export class Client {
 
   /** @internal The callback for a browser login. Throws if the client has none. */
   callback(): string {
-    if (this.config.redirectUri === undefined) throw new TypeError('sign-in requires a redirectUri');
+    if (this.config.redirectUri === undefined)
+      throw new TypeError('sign-in requires a redirectUri');
     return this.config.redirectUri;
   }
 

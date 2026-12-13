@@ -259,10 +259,14 @@ only allows direct requests. The target owner edits `resource_delegations`
 through `ResourceRegistry`. Both scope keys cascade on deletion.
 `DelegationPolicy::permitted` maps only scopes on this token, excluding
 sensitive targets. Exchange rejects an empty result or any requested addition.
+The SQL function `delegated_scopes` gives consent and Connected apps the same
+reach: each scope a granted scope can become in up to three exchanges, following
+only APIs whose bound client is enabled and has the grant type.
 
 The new token keeps the original `GrantRef` and authentication, prepends the
 client to `act` and expires when the subject token or its session expires,
-whichever comes first. Up to three actors
+whichever comes first. Introspection and further exchanges refuse it once any
+client in its `act` chain is disabled. Up to three actors
 can appear. `GrantEvent::Exchanged` records each hop in the user's history.
 See the [protocol reference](../../user/reference/oidc.md#token-exchange).
 

@@ -744,7 +744,11 @@ impl OidcRepository<'_> {
             .await
     }
 
-    /// Adds scopes to an implicit or explicit grant, preserving its generation.
+    /// Creates an implicit or explicit grant for this user, client and audience,
+    /// or adds scopes to the existing grant without changing its generation.
+    ///
+    /// # Errors
+    /// Returns [`DatabaseError`] if the query fails.
     async fn remember_grant(
         &mut self,
         user: UserId,
@@ -843,7 +847,8 @@ impl OidcRepository<'_> {
     /// Lists the enabled clients the user consented to, or whose refresh grant
     /// from a live session still works, by name: the apps that keep access to
     /// the account. A trusted client the user only signed in to holds nothing
-    /// that outlives its access tokens, so it is not listed.
+    /// that outlives its access tokens, so it is not listed; one that used an
+    /// API for the user is listed while it stays trusted.
     ///
     /// # Errors
     ///

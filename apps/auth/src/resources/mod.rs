@@ -221,6 +221,9 @@ pub(crate) enum ResourceRegistryError {
     /// Only a confidential client of the same owner may represent this resource.
     #[error("use a confidential client managed by this API’s owner")]
     InvalidBinding,
+    /// No resource has the delegation's source identifier.
+    #[error("no API is registered at {0}")]
+    UnknownSource(ResourceIdentifier),
     /// Delegation requires a different API.
     #[error("choose a different source API")]
     SameResource,
@@ -374,7 +377,7 @@ impl<'a, 't> ResourceRegistry<'a, 't> {
             .resources()
             .find_by_identifier(mapping.source.as_str())
             .await?
-            .ok_or(ResourceRegistryError::Unknown)?
+            .ok_or_else(|| ResourceRegistryError::UnknownSource(mapping.source.clone()))?
             .id;
         if source == id {
             return Err(ResourceRegistryError::SameResource);
