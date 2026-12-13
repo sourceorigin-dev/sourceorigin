@@ -643,11 +643,7 @@ impl<'t, 'c> Change<'t, 'c> {
     fn refused(error: KeyError) -> Result<(), KeyError> {
         match error {
             KeyError::Stored { .. } | KeyError::Mismatched(_) => Ok(()),
-            error @ (KeyError::Database(_)
-            | KeyError::Crypto(_)
-            | KeyError::Unknown(_)
-            | KeyError::NoActiveKey
-            | KeyError::Refused(_)) => Err(error),
+            error => Err(error),
         }
     }
 

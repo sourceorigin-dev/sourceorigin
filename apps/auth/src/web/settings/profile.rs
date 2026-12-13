@@ -125,9 +125,7 @@ impl Profile {
             ProfileChange::Upload => {
                 ProfileEdit::Upload(turn, picture.map_or_default(Vec::from), crop)
             }
-            change @ (ProfileChange::Remove
-            | ProfileChange::DisplayName { .. }
-            | ProfileChange::Handle { .. }) => change.into(),
+            change => change.into(),
         })
     }
 }

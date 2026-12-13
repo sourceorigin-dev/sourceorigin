@@ -86,7 +86,7 @@ impl Login {
         let name = login.cookies.pending(pending.state());
         let subject = match login.open_session(&headers) {
             SessionCookie::Open(session) if query.step_up => Some(session.subject().to_owned()),
-            SessionCookie::Open(_) | SessionCookie::Absent | SessionCookie::Ended => None,
+            _ => None,
         };
         let mut pending = PendingAuthorization {
             login: pending,
@@ -208,7 +208,7 @@ impl Login {
         };
         let previous = match self.open_session(headers) {
             SessionCookie::Open(previous) => Some(previous),
-            SessionCookie::Absent | SessionCookie::Ended => None,
+            _ => None,
         };
         let replaced = previous.as_ref().map(|previous| previous.subject());
         if pending.step_up

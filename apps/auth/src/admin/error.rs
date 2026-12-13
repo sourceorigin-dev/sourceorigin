@@ -231,12 +231,7 @@ impl From<KeyError> for AdminError {
     fn from(error: KeyError) -> Self {
         match error {
             KeyError::Refused(refused) => *refused,
-            error @ (KeyError::Database(_)
-            | KeyError::Crypto(_)
-            | KeyError::Stored { .. }
-            | KeyError::Mismatched(_)
-            | KeyError::Unknown(_)
-            | KeyError::NoActiveKey) => Self::SigningKey(error),
+            error => Self::SigningKey(error),
         }
     }
 }
@@ -321,14 +316,7 @@ impl AdminError {
     ) -> impl FnOnce(DatabaseError) -> Self {
         move |error| match error {
             DatabaseError::NotFound => Self::DeliveryNotFound { id, states },
-            error @ (DatabaseError::Conflict(_)
-            | DatabaseError::Refused(_)
-            | DatabaseError::Timeout(_)
-            | DatabaseError::Cancelled(_)
-            | DatabaseError::LockUnavailable(_)
-            | DatabaseError::InvalidStoredData { .. }
-            | DatabaseError::Operation(_)
-            | DatabaseError::OutsideTransaction) => error.into(),
+            error => error.into(),
         }
     }
 }
