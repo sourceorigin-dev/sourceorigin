@@ -185,7 +185,7 @@ export class Login {
    * Signs users in with `client`, as `options` say. A public client, which has no
    * secret, throws a `TypeError`: its refresh token rotates, so a copy of the
    * session cookie refreshing more than a few seconds after another would revoke
-   * it. Invalid options throw one too.
+   * it. A client without a `redirectUri` and invalid options throw one too.
    */
   constructor(client: Client, options: LoginOptions) {
     const { scopes = [], afterLogin = '/', afterLogout, mount = '/auth' } = options;
@@ -196,6 +196,7 @@ export class Login {
           "the same refresh token, which only a confidential client's keeps"
       );
     }
+    client.callback();
     Scopes.checked(scopes);
     const home = Login.#returnTo(afterLogin);
     if (home === undefined) throw new TypeError('afterLogin must be a same-origin path');

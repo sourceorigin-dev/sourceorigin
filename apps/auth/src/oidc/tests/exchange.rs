@@ -133,11 +133,18 @@ async fn delegated_tokens_follow_the_user_and_original_grant() {
     ];
     expected.sort();
     assert_eq!(reach().await, expected);
-    first.edit(ResourceEdit::Bind(None)).await;
-    assert_eq!(reach().await, Vec::<(String, String)>::new());
-    first
-        .edit(ResourceEdit::Bind(Some(first.client.client.id.clone())))
-        .await;
+    let grant = |scopes| ResourceEdit::grant(app.client.id.as_str(), scopes).expect("grant");
+    for (cut, restore) in [
+        (
+            ResourceEdit::Bind(None),
+            ResourceEdit::Bind(Some(first.client.client.id.clone())),
+        ),
+        (grant("notes:write"), grant("notes:read notes:write")),
+    ] {
+        first.edit(cut).await;
+        assert_eq!(reach().await, Vec::<(String, String)>::new());
+        first.edit(restore).await;
+    }
     let subject = first.inspect(&app, &original).await;
     assert_eq!(subject["active"], true);
     assert_eq!(

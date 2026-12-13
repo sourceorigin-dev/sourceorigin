@@ -885,7 +885,10 @@ impl OidcRepository<'_> {
                                 SELECT jsonb_build_object(
                                     'identifier', r.identifier,
                                     'display_name', r.display_name,
-                                    'delegations', delegated_scopes(r.id, array_agg(DISTINCT d.name)),
+                                    'delegations', delegated_scopes(
+                                        r.id,
+                                        array_agg(DISTINCT d.name) FILTER (WHERE a.scopes ? d.name)
+                                    ),
                                     'scopes', COALESCE(
                                         jsonb_agg(DISTINCT jsonb_build_object(
                                             'name', d.name, 'description', d.description
@@ -897,6 +900,8 @@ impl OidcRepository<'_> {
                                 JOIN resources r ON r.identifier = own.audience
                                 LEFT JOIN resource_scopes d
                                     ON d.resource_id = r.id AND own.scopes ? d.name
+                                LEFT JOIN client_resource_access a
+                                    ON a.resource_id = r.id AND a.client_id = c.id
                                 WHERE own.client_id = c.id
                                 GROUP BY r.id
                             ) api
