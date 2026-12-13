@@ -46,7 +46,9 @@ const NO_SILENT_SESSION = [
 ];
 
 /** A public client's registration: its ID and callback, exactly as registered. */
-export type BrowserClientConfig = Omit<ClientConfig, 'clientSecret'> & {
+export type BrowserClientConfig = Omit<ClientConfig, 'clientSecret' | 'redirectUri'> & {
+  /** The callback, exactly as registered. */
+  redirectUri: string;
   /** @internal The page's APIs; tests replace them. */
   platform?: Platform;
 };

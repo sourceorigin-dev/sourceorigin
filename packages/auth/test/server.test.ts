@@ -326,12 +326,17 @@ test('a cookie key is never printed', () => {
   assert.equal(JSON.stringify(key), '{}');
 });
 
-test('a public client is refused', async () => {
+test('a public client or one without a callback is refused', async () => {
   const issuer = await Issuer.discover(ISSUER, { fetch: FakeFetch.issuer().fetch });
   const client = issuer.client({ clientId: CLIENT_ID, redirectUri: `${APP}/auth/callback` });
   assert.throws(() => new Login(client, { cookieKey: CookieKey.generate() }), {
     name: 'TypeError',
     message: /confidential client/
+  });
+  const api = issuer.client({ clientId: CLIENT_ID, clientSecret: 'secret' });
+  assert.throws(() => new Login(api, { cookieKey: CookieKey.generate() }), {
+    name: 'TypeError',
+    message: /redirectUri/
   });
 });
 
