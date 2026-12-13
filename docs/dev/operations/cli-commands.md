@@ -1137,7 +1137,7 @@ Commands:
 - [`auth-service handle released`](#auth-service-handle-released): List the handles that `release` can free.
 - [`auth-service handle reserved`](#auth-service-handle-reserved): List the handles administrators reserved, then the built-in reserved names.
 - [`auth-service handle reserve`](#auth-service-handle-reserve): Reserve a handle and its look-alikes until `unreserve`. The override in `rename --allow-reserved` gives one account the handle and keeps the reservation in place for signup, settings and new projects.
-- [`auth-service handle unreserve`](#auth-service-handle-unreserve): Remove a handle from the reserved list, so anyone may claim it again.
+- [`auth-service handle unreserve`](#auth-service-handle-unreserve): Remove an administrator's reservation. Existing profiles and projects keep their names.
 
 ## `auth-service handle check`
 
@@ -1237,7 +1237,7 @@ Options:
 
 ## `auth-service handle unreserve`
 
-Remove a handle from the reserved list, so anyone may claim it again.
+Remove an administrator's reservation. Existing profiles and projects keep their names.
 
 ```text
 auth-service handle unreserve [OPTIONS] --reason <REASON> <HANDLE>

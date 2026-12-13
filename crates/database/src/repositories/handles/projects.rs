@@ -127,7 +127,11 @@ impl HandleRepository<'_> {
         self.executor.require_transaction()?;
         run!(self, fetch_optional, projects!(
             "INSERT INTO handles (handle, claimed_at, project_owner_id, project_id, reservation_id, hold_until)
-             VALUES ($1, NULL, $2, $3, $4, clock_timestamp() + interval '15 minutes')
+             SELECT $1, NULL, $2, $3, $4, clock_timestamp() + interval '15 minutes'
+             WHERE NOT EXISTS (
+                SELECT FROM handles WHERE skeleton = handle_skeleton($1) AND claimed_at IS NOT NULL
+                    AND (handle <> $1 OR user_id IS DISTINCT FROM $2)
+             )
              ON CONFLICT (handle) DO UPDATE SET project_owner_id = $2, project_id = $3,
                 reservation_id = $4, hold_until = EXCLUDED.hold_until
              WHERE handles.user_id = $2 AND (handles.project_id IS NULL OR handles.hold_until <= clock_timestamp())

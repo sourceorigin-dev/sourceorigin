@@ -63,7 +63,7 @@ pub(super) enum HandleCommand {
         #[arg(long)]
         reason: Reason,
     },
-    /// Remove a handle from the reserved list, so anyone may claim it again.
+    /// Remove an administrator's reservation. Existing profiles and projects keep their names.
     Unreserve {
         /// The handle.
         #[arg(value_parser = Handle::parse)]
@@ -128,7 +128,7 @@ impl HandleCommand {
                 service
                     .unreserve_handle(operator, handle.clone(), why.reason)
                     .await?;
-                out.info(format_args!("Unreserved @{handle}: anyone may claim it."))?;
+                out.info(format_args!("Unreserved @{handle}."))?;
             }
         }
         Ok(())

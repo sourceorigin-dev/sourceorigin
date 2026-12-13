@@ -855,14 +855,14 @@ changes! {
     /// Reserving a handle, with who or what it is kept for.
     ReserveHandle {
         title: "Reserve a handle",
-        description: "Nobody can take the handle, or one that looks like it, at signup or in their settings. Give it to the account it is kept for with Change handle and “Allow a reserved handle”. An account that already holds it keeps it.",
+        description: "Block the handle and its look-alikes at signup, in settings and for new projects. Existing profiles and projects keep their names. To give the handle to one account, use Change handle and “Allow a reserved handle”. The reservation stays in place.",
         button: "Reserve",
         reason: Some("Who or what it is kept for"),
     },
     /// Removing a handle from the reserved list.
     UnreserveHandle {
         title: "Remove this reservation",
-        description: "Anyone can claim the handle again, unless an account holds or held it.",
+        description: "Remove the reservation for this handle and its look-alikes. Existing profiles and projects keep their names.",
         button: "Remove",
         reason: Some(REASON),
         danger: true,
