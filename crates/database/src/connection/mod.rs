@@ -348,12 +348,9 @@ impl Database {
         Ok(connection.close().await?)
     }
 
-    /// Creates `role`, or resets its attributes and password, then grants it row access to the
-    /// app tables and nothing else. See `auth_grants.sql`. Run it as the schema owner after
-    /// migrations, so the grants cover every table.
-    ///
-    /// The script sets the password's SCRAM verifier, never the password, on a dedicated
-    /// connection that never logs statements, as one implicit transaction under an advisory lock.
+    /// Run as the schema owner after migrations to create or reset `role` and grant
+    /// row access to auth's tables. One transaction under the provisioning lock sets
+    /// the SCRAM verifier and grants on a connection with statement logging disabled.
     ///
     /// # Errors
     ///
