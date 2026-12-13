@@ -893,7 +893,8 @@ impl OidcRepository<'_> {
                     AND (f.audience = f.client_id OR EXISTS (
                         SELECT FROM oidc_consents g JOIN oidc_clients c ON c.id = g.client_id
                         WHERE g.user_id = f.user_id AND g.client_id = f.client_id
-                            AND g.audience = f.audience AND (NOT g.implicit OR c.trusted)
+                            AND g.audience = f.audience AND g.scopes @> f.scopes
+                            AND (NOT g.implicit OR c.trusted)
                     ))
                 )
                 SELECT

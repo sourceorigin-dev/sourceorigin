@@ -462,26 +462,30 @@ async fn untrusting_an_app_ends_only_its_implicit_grants() {
         let mut oidc = app.app.database.oidc();
         oidc.update_client(&registration).await.expect("trust");
     };
-    let apps = async || {
+    let offline = async || {
         let apps = app.app.database.oidc().list_apps(app.user_id).await;
-        apps.expect("connected apps").len()
+        let apps = apps.expect("connected apps");
+        apps.iter().map(|listed| listed.offline).collect::<Vec<_>>()
+    };
+    let approve = async |scopes: &[&str]| {
+        let scopes: Vec<String> = scopes.iter().map(|&scope| scope.to_owned()).collect();
+        let mut oidc = app.app.database.oidc();
+        oidc.save_consent(app.user_id, &app.client.id, source.uri.as_str(), &scopes)
+            .await
+            .expect("explicit approval");
     };
     let implicit = app.tokens_for(source.uri.as_str(), scopes).await;
-    assert_eq!(apps().await, 1);
+    assert_eq!(offline().await, [true]);
     trust(false).await;
     assert_eq!(source.inspect(&app, &implicit).await["active"], false);
-    assert_eq!(apps().await, 0);
+    assert_eq!(offline().await, Vec::<bool>::new());
 
-    let approved: Vec<String> = scopes.split(' ').map(str::to_owned).collect();
-    app.app
-        .database
-        .oidc()
-        .save_consent(app.user_id, &app.client.id, source.uri.as_str(), &approved)
-        .await
-        .expect("explicit approval");
+    approve(&["openid", "notes:read"]).await;
+    assert_eq!(offline().await, [false]);
+    approve(&["offline_access"]).await;
     trust(true).await;
     let explicit = app.tokens_for(source.uri.as_str(), scopes).await;
     trust(false).await;
     assert_eq!(source.inspect(&app, &explicit).await["active"], true);
-    assert_eq!(apps().await, 1);
+    assert_eq!(offline().await, [true]);
 }
