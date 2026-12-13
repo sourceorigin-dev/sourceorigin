@@ -122,7 +122,8 @@ struct Platform {
     security(("originAuth" = [scopes::ReadAccount::NAME])),
     responses(
         (status = 200, description = "Signed-in account and hosting limit", body = Viewer),
-        (status = 400, description = "Malformed request", body = ApiError),
+        (status = 400, description = "Malformed request", body = ApiError,
+            headers(("WWW-Authenticate" = String, description = "Bearer challenge"))),
         (status = 401, description = "Missing or invalid platform token", body = ApiError,
             headers(("WWW-Authenticate" = String, description = "Bearer challenge"))),
         (status = 403, description = "Missing scope or account", body = ApiError,

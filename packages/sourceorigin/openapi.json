@@ -27,6 +27,14 @@
           },
           "400": {
             "description": "Malformed request",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Bearer challenge"
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
