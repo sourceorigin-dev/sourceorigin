@@ -16,32 +16,32 @@ impl EmbeddedAssets {
     pub(crate) const STYLESHEET: Asset = sourceorigin_ui::STYLESHEET;
     /// The passkey script, which runs the pages' passkey ceremonies.
     pub(crate) const SCRIPT: Asset =
-        Asset::script("passkey", include_bytes!("../../assets/passkey.js"));
+        Asset::script("passkey", include_bytes!("../assets/passkey.js"));
     /// The picture script, which lets the profile's picture form choose its crop.
     pub(crate) const PICTURE_SCRIPT: Asset =
-        Asset::script("picture", include_bytes!("../../assets/picture.js"));
+        Asset::script("picture", include_bytes!("../assets/picture.js"));
     /// The search script, which ranks the top bar's results as the user types and
     /// refreshes a live form's results; auth's pages and the dashboard's both
     /// load it.
     pub(crate) const SEARCH_SCRIPT: Asset =
-        Asset::script("search", include_bytes!("../../assets/search.js"));
+        Asset::script("search", include_bytes!("../assets/search.js"));
     /// The copy script, whose buttons, and the values beside them, copy a value
     /// to the clipboard; auth's pages and the dashboard's both load it.
     pub(crate) const COPY_SCRIPT: Asset =
-        Asset::script("copy", include_bytes!("../../assets/copy.js"));
+        Asset::script("copy", include_bytes!("../assets/copy.js"));
     /// The tips script, with which Escape closes a tip; auth's pages and the
     /// dashboard's both load it.
     pub(crate) const TIPS_SCRIPT: Asset =
-        Asset::script("tips", include_bytes!("../../assets/tips.js"));
+        Asset::script("tips", include_bytes!("../assets/tips.js"));
     /// The client form script, which switches a new client's scopes and refresh
     /// tokens to the defaults of the kind chosen; auth's pages and the
     /// dashboard's both load it.
     pub(crate) const CLIENT_FORM_SCRIPT: Asset =
-        Asset::script("client-form", include_bytes!("../../assets/client-form.js"));
+        Asset::script("client-form", include_bytes!("../assets/client-form.js"));
     /// The vitals script, which reports how fast each of auth's pages loaded,
     /// and the script errors it hit, to [`routes::telemetry::PAGE`](crate::routes::telemetry::PAGE).
     pub(crate) const VITALS_SCRIPT: Asset =
-        Asset::script("vitals", include_bytes!("../../assets/vitals.js"));
+        Asset::script("vitals", include_bytes!("../assets/vitals.js"));
     /// The scripts every page of auth's own loads, the vitals script first, so
     /// it hears the others' errors.
     pub(crate) const SCRIPTS: [Asset; 7] = [
@@ -56,7 +56,7 @@ impl EmbeddedAssets {
     /// The admin dashboard's script, which confirms it with a passkey in a
     /// dialog on its page. Auth's own pages never load it.
     pub(crate) const DASHBOARD_SCRIPT: Asset =
-        Asset::script("dashboard", include_bytes!("../../assets/dashboard.js"));
+        Asset::script("dashboard", include_bytes!("../assets/dashboard.js"));
     /// The scripts every dashboard page loads.
     pub(crate) const DASHBOARD_SCRIPTS: [Asset; 5] = [
         Self::DASHBOARD_SCRIPT,

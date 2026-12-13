@@ -125,7 +125,7 @@ In `apps/auth/src/deliveries/`, add a type that implements `Sender`, with
 
 ## 5. Start its workers
 
-In `Jobs::start` (`apps/auth/src/jobs/mod.rs`), start the channel's
+In `Jobs::start` (`apps/auth/src/jobs.rs`), start the channel's
 workers and its backlog count on every replica:
 
 ```rust

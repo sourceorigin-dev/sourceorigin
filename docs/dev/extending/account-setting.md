@@ -187,7 +187,7 @@ mounted with `.route(settings::…)` in `AdminApplication::routes`
 ## 7. Add it to the data export
 
 The owner downloads everything auth stores about their account, as
-`AccountExport` (`apps/auth/src/deletion/export/mod.rs`). If the setting
+`AccountExport` (`apps/auth/src/deletion/export.rs`). If the setting
 stores something new:
 
 1. Add a field to `Records`, the export's sections, with a doc comment saying

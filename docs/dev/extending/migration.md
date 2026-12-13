@@ -105,7 +105,7 @@ and `notifications` do, or delete the rows in `deletions().purge`. If the rows
 are the account's data, the owner's export includes them: see
 [adding an account setting](account-setting.md#7-add-it-to-the-data-export).
 
-Name a new table in `Table` (`crates/database/src/inventory/mod.rs`), and say in
+Name a new table in `Table` (`crates/database/src/inventory.rs`), and say in
 `Table::holds` what it holds about the person behind an account:
 `Holds::Nothing`, `Holds::Exported("<path>")` at its path in the export, or
 `Holds::Withheld("<reason>")`. The inventory's tests fail until you do, and
