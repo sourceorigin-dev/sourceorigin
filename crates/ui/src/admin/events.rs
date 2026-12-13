@@ -168,6 +168,7 @@ impl EventRow<'_> {
             },
             Ok(Actor::Client { client_id }) => Doer::plain(format!("the app {client_id}")),
             Ok(Actor::System { job }) => Doer::plain(format!("the {} job", Self::job(job))),
+            Ok(Actor::Catalog) => Doer::plain("the SourceOrigin project catalog"),
             Ok(Actor::Anonymous) => Doer::plain("someone not signed in"),
             Err(_) => Doer::plain("nobody recorded"),
         }
@@ -417,6 +418,13 @@ impl EventRow<'_> {
             DomainEvent::Profile(ProfileEvent::PictureRemoved {}) => {
                 Description::new("Profile picture removed")
             }
+            DomainEvent::Handle(HandleEvent::ProjectNameChanged {
+                project_id,
+                name,
+                acquired,
+            }) => Description::new(crate::HistoryRow::project_name_change(acquired))
+                .with("Project", project_id)
+                .personal("Name", &name),
             DomainEvent::Handle(HandleEvent::Released { handle }) => {
                 Description::new("Handle released for anyone to claim")
                     .personal("Handle", &handle)

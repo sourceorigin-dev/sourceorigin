@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM handles WHERE ctid IN (SELECT ctid FROM handles WHERE (claimed_at IS NULL AND hold_until <= now())\n            OR (project_id IS NULL AND user_id IS NULL AND released_at < now() - interval '1 year') LIMIT $1 FOR UPDATE SKIP LOCKED)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8e945eb6d22232bd6ac0435ef02ad71b16bae72569b34a6de8c4d803a14550fc"
+}

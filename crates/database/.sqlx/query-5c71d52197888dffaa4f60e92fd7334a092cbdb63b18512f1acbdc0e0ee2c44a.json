@@ -1,0 +1,43 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO handles (handle, claimed_at, project_owner_id, project_id, reservation_id, hold_until)\n             VALUES ($1, NULL, $2, $3, $4, clock_timestamp() + interval '15 minutes')\n             ON CONFLICT (handle) DO UPDATE SET project_owner_id = $2, project_id = $3,\n                reservation_id = $4, hold_until = EXCLUDED.hold_until\n             WHERE handles.user_id = $2 AND (handles.project_id IS NULL OR handles.hold_until <= clock_timestamp())\n             RETURNING handle AS \"name: Handle\", project_id AS \"project_id!: ProjectId\",\n            reservation_id AS \"reservation_id!: ReservationId\", hold_until AS expires_at ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name: Handle",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "project_id!: ProjectId",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "reservation_id!: ReservationId",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "expires_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "5c71d52197888dffaa4f60e92fd7334a092cbdb63b18512f1acbdc0e0ee2c44a"
+}

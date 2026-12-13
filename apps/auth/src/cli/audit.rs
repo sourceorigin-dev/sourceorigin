@@ -211,6 +211,7 @@ impl ListEvents {
             Ok(Actor::Cli { os_user, host }) => format!("cli {os_user}@{host}"),
             Ok(Actor::Client { client_id }) => format!("client {client_id}"),
             Ok(Actor::System { job }) => format!("job {job:?}"),
+            Ok(Actor::Catalog) => "SourceOrigin project catalog".to_owned(),
             Ok(Actor::Anonymous) => "anonymous".to_owned(),
             Err(_) => event.actor.to_string(),
         }

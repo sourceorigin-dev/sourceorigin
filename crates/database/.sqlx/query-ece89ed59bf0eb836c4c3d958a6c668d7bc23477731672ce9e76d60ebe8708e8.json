@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO handles (handle, user_id) VALUES ($1, $2)\n                ON CONFLICT (handle) DO UPDATE SET user_id = $2, released_at = NULL,\n                    claimed_at = COALESCE(handles.claimed_at, EXCLUDED.claimed_at)\n                WHERE (handles.user_id = $2 AND handles.released_at IS NOT NULL)\n                   OR (handles.claimed_at IS NULL AND handles.project_owner_id = $2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ece89ed59bf0eb836c4c3d958a6c668d7bc23477731672ce9e76d60ebe8708e8"
+}

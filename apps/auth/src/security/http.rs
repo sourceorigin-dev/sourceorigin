@@ -47,7 +47,7 @@ sourceorigin_telemetry::signal! {
     }
 }
 /// Deadline includes origin checks, rate-limit persistence and the handler.
-const REQUEST_TIMEOUT: StdDuration = StdDuration::from_secs(30);
+pub(crate) const REQUEST_TIMEOUT: StdDuration = StdDuration::from_secs(30);
 /// Requests each listener runs at once. More are refused at once instead of
 /// queueing for the database pool's 10 connections until their deadline.
 pub(super) const MAX_IN_FLIGHT: usize = 64;

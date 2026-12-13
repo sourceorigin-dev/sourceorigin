@@ -413,6 +413,10 @@ uuid_id!(
     "Identifier of an outbound delivery, reused by every attempt as its `jti` or `Message-ID`."
 );
 
+/// Name reservations between the SourceOrigin catalog and Origin Auth.
+#[cfg(feature = "server")]
+pub mod project_names;
+
 /// Accounts' identifiers and vocabularies, which only servers share. Declared
 /// after `uuid_id!`, which it uses.
 #[cfg(feature = "server")]

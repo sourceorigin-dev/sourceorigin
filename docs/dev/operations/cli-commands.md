@@ -1133,10 +1133,10 @@ Commands:
 
 - [`auth-service handle check`](#auth-service-handle-check): List accounts whose handle is reserved.
 - [`auth-service handle rename`](#auth-service-handle-rename): Give an account a new handle, without the settings cooldown, and record the change.
-- [`auth-service handle release`](#auth-service-handle-release): Delete a released handle, or a purged account's last one, so anyone may claim it again, e.g. after a trademark dispute. An account's current handle is never released: rename the account first. Asks first.
-- [`auth-service handle released`](#auth-service-handle-released): List released handles and purged accounts' last ones, which `release` frees.
+- [`auth-service handle release`](#auth-service-handle-release): Delete a released handle, or a purged account's last one, so anyone may claim it again, e.g. after a trademark dispute. A current handle or a name in use by a project cannot be released. Asks first.
+- [`auth-service handle released`](#auth-service-handle-released): List the handles that `release` can free.
 - [`auth-service handle reserved`](#auth-service-handle-reserved): List the handles administrators reserved, then the built-in reserved names.
-- [`auth-service handle reserve`](#auth-service-handle-reserve): Reserve a handle: signup and the settings refuse it and its look-alikes until an administrator gives it with `rename --allow-reserved`, or `unreserve`s it.
+- [`auth-service handle reserve`](#auth-service-handle-reserve): Reserve a handle. Signup, settings and projects refuse it and its look-alikes until an administrator gives it with `rename --allow-reserved`, or `unreserve`s it.
 - [`auth-service handle unreserve`](#auth-service-handle-unreserve): Remove a handle from the reserved list, so anyone may claim it again.
 
 ## `auth-service handle check`
@@ -1174,7 +1174,7 @@ Options:
 
 ## `auth-service handle release`
 
-Delete a released handle, or a purged account's last one, so anyone may claim it again, e.g. after a trademark dispute. An account's current handle is never released: rename the account first. Asks first.
+Delete a released handle, or a purged account's last one, so anyone may claim it again, e.g. after a trademark dispute. A current handle or a name in use by a project cannot be released. Asks first.
 
 ```text
 auth-service handle release [OPTIONS] --reason <REASON> <HANDLE>
@@ -1193,7 +1193,7 @@ Options:
 
 ## `auth-service handle released`
 
-List released handles and purged accounts' last ones, which `release` frees.
+List the handles that `release` can free.
 
 ```text
 auth-service handle released [OPTIONS]
@@ -1219,7 +1219,7 @@ Options:
 
 ## `auth-service handle reserve`
 
-Reserve a handle: signup and the settings refuse it and its look-alikes until an administrator gives it with `rename --allow-reserved`, or `unreserve`s it.
+Reserve a handle. Signup, settings and projects refuse it and its look-alikes until an administrator gives it with `rename --allow-reserved`, or `unreserve`s it.
 
 ```text
 auth-service handle reserve [OPTIONS] --reason <REASON> <HANDLE>

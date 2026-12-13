@@ -4,6 +4,8 @@
 
 - `AUTH_PUBLIC_BASE_URL`: The exact origin auth serves, such as `https://auth.sourceorigin.dev`. It is the OpenID Connect issuer and the passkeys' relying party, so it must use a domain name. Required.
 - `AUTH_PUBLIC_LISTENER`: The address auth listens on, behind the HTTPS ingress. Default: `127.0.0.1:8080`.
+- `AUTH_CATALOG_LISTENER`: The private address for the SourceOrigin project catalog, such as `0.0.0.0:8082`. Set it with `AUTH_CATALOG_SECRET`. Omit both to disable it.
+- `AUTH_CATALOG_SECRET`: A secret reference shared only with the SourceOrigin catalog. Use 32 random bytes encoded as unpadded base64url. Required with `AUTH_CATALOG_LISTENER`.
 - `AUTH_WEB_ORIGIN`: sourceorigin.dev's origin. Every page links its privacy policy and terms, and discovery advertises them. Default: `https://sourceorigin.dev`.
 - `AUTH_ADMIN_LISTENER`: The address the admin dashboard listens on, such as `0.0.0.0:8081`. Set it together with `AUTH_ADMIN_ORIGIN`; without them, auth serves no dashboard. Only a private route may reach this listener.
 - `AUTH_ADMIN_ORIGIN`: The admin dashboard's origin, such as `https://admin.sourceorigin.dev`. Set it together with `AUTH_ADMIN_LISTENER`.

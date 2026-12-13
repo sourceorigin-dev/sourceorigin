@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT h.handle AS \"handle: Handle\", h.user_id AS \"user_id: UserId\", h.claimed_at,\n            h.released_at FROM handles h\n                WHERE h.released_at IS NULL\n                ORDER BY h.handle",
+  "query": "SELECT h.handle AS \"handle: Handle\", h.user_id AS \"user_id: UserId\", h.claimed_at AS \"claimed_at!\",\n            h.released_at FROM handles h\n                WHERE h.released_at IS NULL AND h.user_id IS NOT NULL\n                ORDER BY h.handle",
   "describe": {
     "columns": [
       {
@@ -15,7 +15,7 @@
       },
       {
         "ordinal": 2,
-        "name": "claimed_at",
+        "name": "claimed_at!",
         "type_info": "Timestamptz"
       },
       {
@@ -30,9 +30,9 @@
     "nullable": [
       false,
       true,
-      false,
+      true,
       true
     ]
   },
-  "hash": "898942d0035111964e7bdf95259a28fe3fbf926bb4a7a361a4106ad39100e65b"
+  "hash": "5904d3b3bfbababe10d3aaeb1f8afbcf65249e066b6fca88ba137c277be3f122"
 }

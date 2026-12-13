@@ -226,7 +226,13 @@ impl MaintenanceRepository<'_> {
                 FOR UPDATE SKIP LOCKED
             )"
         );
-        purge!("handles" where "user_id IS NULL AND released_at < now() - interval '1 year'");
+        purge!("handles" where "(claimed_at IS NULL AND hold_until <= now())
+            OR (project_id IS NULL AND user_id IS NULL AND released_at < now() - interval '1 year')");
+        purge!(
+            "UPDATE handles SET project_id = NULL, project_owner_id = NULL, reservation_id = NULL, hold_until = NULL
+             WHERE ctid IN (SELECT ctid FROM handles WHERE claimed_at IS NOT NULL AND hold_until <= now()
+                LIMIT $1 FOR UPDATE SKIP LOCKED)"
+        );
         purge!(
             "DELETE FROM deliveries d
             WHERE d.ctid IN (

@@ -60,6 +60,7 @@ fn serializes_every_section_in_its_documented_shape() {
             },
             b"jpeg",
         )),
+        project_names: Vec::new(),
         handles: vec![HandleHeld::from(StoredHandle {
             handle: "ada".parse().expect("handle"),
             user_id: Some(user),
@@ -230,7 +231,7 @@ fn serializes_every_section_in_its_documented_shape() {
         serde_json::to_value(&records).expect("export"),
         json!({
             "format": "sourceorigin.account-export",
-            "version": 7,
+            "version": 8,
             "exported_at": time,
             "profile": {
                 "id": user,
@@ -248,6 +249,7 @@ fn serializes_every_section_in_its_documented_shape() {
                 "content_type": "image/jpeg",
                 "data": "anBlZw==",
             },
+            "project_names": [],
             "handles": [{"handle": "ada", "claimed_at": time, "released_at": null}],
             "administrator": {"granted_at": time},
             "emails": [{"id": email, "address": "ada@example.com", "verified": true, "primary": true}],

@@ -106,6 +106,7 @@ impl AuthConfig {
         Self {
             public_listener: SocketAddr::from(([127, 0, 0, 1], 0)),
             dashboard: None,
+            catalog: None,
             passkey: PasskeyConfig {
                 origin: origin.clone(),
                 invite_required: false,

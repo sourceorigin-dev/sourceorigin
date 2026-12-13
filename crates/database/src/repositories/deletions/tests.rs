@@ -145,6 +145,8 @@ async fn purge_leaves_nothing_that_references_or_identifies_the_account() {
         VALUES ('{client}', 'Purge test', '[]', '{user}');
         INSERT INTO resources (id, identifier, display_name, owner_id)
         VALUES (uuidv7(), 'https://{client}.example/api', 'Purge test', '{user}');
+        UPDATE handles SET project_owner_id = '{user}', project_id = uuidv7(), reservation_id = uuidv7()
+        WHERE user_id = '{user}';
         INSERT INTO profile_pictures (user_id, id, image) VALUES ('{user}', uuidv7(), '\\x00');
         -- Expired, so it does not refuse the administrator rights below.
         INSERT INTO account_recoveries (id, user_id, secret_digest, started_at, expires_at)

@@ -35,8 +35,8 @@ pub(super) enum HandleCommand {
         allow_reserved: bool,
     },
     /// Delete a released handle, or a purged account's last one, so anyone may
-    /// claim it again, e.g. after a trademark dispute. An account's current handle is
-    /// never released: rename the account first. Asks first.
+    /// claim it again, e.g. after a trademark dispute. A current handle or a
+    /// name in use by a project cannot be released. Asks first.
     Release {
         /// The released handle.
         #[arg(value_parser = Handle::parse)]
@@ -48,11 +48,11 @@ pub(super) enum HandleCommand {
         #[command(flatten)]
         confirm: Confirm,
     },
-    /// List released handles and purged accounts' last ones, which `release` frees.
+    /// List the handles that `release` can free.
     Released,
     /// List the handles administrators reserved, then the built-in reserved names.
     Reserved,
-    /// Reserve a handle: signup and the settings refuse it and its look-alikes until
+    /// Reserve a handle. Signup, settings and projects refuse it and its look-alikes until
     /// an administrator gives it with `rename --allow-reserved`, or `unreserve`s it.
     Reserve {
         /// The handle.

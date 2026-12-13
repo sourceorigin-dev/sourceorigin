@@ -1,11 +1,11 @@
-//! Every handle an account holds or held, and the look-alikes they keep from others.
+//! One name and look-alike skeleton for a profile, a project, or both.
 //!
-//! A handle row is current while `released_at` is unset. Renaming releases it
-//! rather than deleting it, so a handle passes to another account only once an
-//! operator deletes it, or cleanup does a year after its account's purge: until
-//! then, only its former owner may claim it again. The
-//! table's keys keep handles and their skeletons unique across current, released
-//! and purged accounts' rows.
+//! A profile has a `claimed_at` date. Renaming sets `released_at` and keeps
+//! that name for the same account. Only names without a live project can
+//! return to the pool on operator release or a year after account purge.
+
+/// Project bindings on the same unique names.
+mod projects;
 
 use super::{HandleRepository, RepositoryExecutor};
 use crate::{DatabaseError, DatabaseTransaction};
@@ -44,7 +44,7 @@ macro_rules! handles {
     ($($query:tt)*) => {
         query_record!(
             StoredHandle,
-            r#"h.handle AS "handle: Handle", h.user_id AS "user_id: UserId", h.claimed_at,
+            r#"h.handle AS "handle: Handle", h.user_id AS "user_id: UserId", h.claimed_at AS "claimed_at!",
             h.released_at"#,
             $($query)*
         )
@@ -87,7 +87,7 @@ impl HandleRepository<'_> {
             handles!(
                 "SELECT",
                 "FROM handles h
-                WHERE h.skeleton = handle_skeleton($1)",
+                WHERE h.skeleton = handle_skeleton($1) AND h.claimed_at IS NOT NULL",
                 handle.as_str(),
             )
         )
@@ -125,7 +125,7 @@ impl HandleRepository<'_> {
             handles!(
                 "SELECT",
                 "FROM handles h
-                WHERE h.released_at IS NULL
+                WHERE h.released_at IS NULL AND h.user_id IS NOT NULL
                 ORDER BY h.handle",
             )
         )
@@ -145,7 +145,7 @@ impl HandleRepository<'_> {
             handles!(
                 "SELECT",
                 "FROM handles h
-                WHERE h.released_at IS NOT NULL OR h.user_id IS NULL
+                WHERE h.released_at IS NOT NULL AND (h.project_id IS NULL OR h.hold_until <= clock_timestamp())
                 ORDER BY h.handle",
             )
         )
@@ -243,7 +243,8 @@ impl HandleRepository<'_> {
             fetch_optional,
             handles!(
                 "DELETE FROM handles h
-                WHERE h.handle = $1 AND (h.released_at IS NOT NULL OR h.user_id IS NULL)
+                WHERE h.handle = $1 AND h.released_at IS NOT NULL
+                    AND (h.project_id IS NULL OR h.hold_until <= clock_timestamp())
                 RETURNING",
                 "",
                 handle.as_str(),
@@ -273,8 +274,10 @@ impl HandleRepository<'_> {
             changed_one,
             sqlx::query!(
                 "INSERT INTO handles (handle, user_id) VALUES ($1, $2)
-                ON CONFLICT (handle) DO UPDATE SET released_at = NULL
-                WHERE handles.user_id = $2 AND handles.released_at IS NOT NULL",
+                ON CONFLICT (handle) DO UPDATE SET user_id = $2, released_at = NULL,
+                    claimed_at = COALESCE(handles.claimed_at, EXCLUDED.claimed_at)
+                WHERE (handles.user_id = $2 AND handles.released_at IS NOT NULL)
+                   OR (handles.claimed_at IS NULL AND handles.project_owner_id = $2)",
                 handle.as_str(),
                 user_id.as_uuid(),
             )

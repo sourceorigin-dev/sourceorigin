@@ -8,6 +8,9 @@ use sourceorigin_common::{
 };
 use sourceorigin_database::{Database, DatabaseError, DatabaseTransaction, StoredUser};
 
+/// The private project catalog API.
+mod projects;
+pub(crate) use projects::ProjectNames;
 /// Refusals and their response mapping.
 mod error;
 pub(crate) use error::HandlesError;
@@ -43,8 +46,16 @@ impl<'a> Handles<'a> {
     /// or a look-alike of either. Signup and the owner's renames call it; an
     /// administrator may skip it.
     pub(crate) async fn ensure_unreserved(&self, handle: &Handle) -> Result<(), HandlesError> {
+        Self::check_reservations(&mut self.database.handles(), handle).await
+    }
+
+    /// Checks the same rules inside a project reservation transaction.
+    async fn check_reservations(
+        registry: &mut sourceorigin_database::HandleRepository<'_>,
+        handle: &Handle,
+    ) -> Result<(), HandlesError> {
         handle.ensure_unreserved()?;
-        match self.database.handles().reservation(handle).await? {
+        match registry.reservation(handle).await? {
             Some(reserved) => Err(HandleError::Reserved(reserved.handle.into()).into()),
             None => Ok(()),
         }
@@ -58,7 +69,11 @@ impl<'a> Handles<'a> {
         handle: &Handle,
         user: Option<UserId>,
     ) -> Result<(), HandlesError> {
-        let Some(holder) = self.database.handles().holder(handle).await? else {
+        let mut handles = self.database.handles();
+        let Some(holder) = handles.holder(handle).await? else {
+            if handles.project_blocks_profile(handle, user).await? {
+                return Err(HandlesError::Taken);
+            }
             return Ok(());
         };
         let own = user.is_some() && holder.user_id == user;

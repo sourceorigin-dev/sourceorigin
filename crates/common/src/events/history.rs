@@ -22,7 +22,7 @@ impl DomainEvent {
     /// left out, since the history shows only a refresh replay's, and every
     /// session's revocation is counted, its expiry included, though the history
     /// hides that one.
-    pub const HISTORY_KINDS: [&'static str; 36] = [
+    pub const HISTORY_KINDS: [&'static str; 37] = [
         "account_created",
         "signed_in",
         "session_revoked",
@@ -46,6 +46,7 @@ impl DomainEvent {
         "dashboard_signed_in",
         "dashboard_signed_out",
         "handle_changed",
+        "project_name_changed",
         "display_name_changed",
         "picture_changed",
         "picture_removed",
@@ -170,6 +171,11 @@ impl DomainEvent {
             }
             Self::Session(SessionEvent::DashboardSignedOut { .. }) => {
                 HistoryEntry::DashboardSignedOut
+            }
+            Self::Handle(HandleEvent::ProjectNameChanged { acquired, .. }) => {
+                HistoryEntry::ProjectNameChanged {
+                    acquired: *acquired,
+                }
             }
             Self::Profile(ProfileEvent::HandleChanged { .. }) => HistoryEntry::HandleChanged,
             Self::Profile(ProfileEvent::DisplayNameChanged { .. }) => {
@@ -385,6 +391,12 @@ pub enum HistoryEntry {
     /// The account's dashboard session ended: it signed out, or lost its rights.
     #[serde(rename = "administrator.dashboard_signed_out")]
     DashboardSignedOut,
+    /// The account acquired or relinquished a project name.
+    #[serde(rename = "account.project_name_changed")]
+    ProjectNameChanged {
+        /// Whether the account acquired the name.
+        acquired: bool,
+    },
     /// The account's handle changed.
     #[serde(rename = "account.handle_changed")]
     HandleChanged,
@@ -483,6 +495,7 @@ impl HistoryEntry {
             | Self::AdministratorRevoked
             | Self::DashboardSignedIn
             | Self::DashboardSignedOut
+            | Self::ProjectNameChanged { .. }
             | Self::HandleChanged
             | Self::DisplayNameChanged
             | Self::PictureChanged
@@ -533,6 +546,7 @@ impl HistoryEntry {
             | Self::AdministratorRevoked
             | Self::DashboardSignedIn
             | Self::DashboardSignedOut
+            | Self::ProjectNameChanged { .. }
             | Self::HandleChanged
             | Self::DisplayNameChanged
             | Self::PictureChanged
@@ -600,7 +614,7 @@ impl From<&Actor> for HistoryActor {
             Actor::Admin { .. } => Self::Admin,
             Actor::Cli { .. } => Self::Operator,
             Actor::Client { .. } => Self::Client,
-            Actor::System { .. } => Self::System,
+            Actor::Catalog | Actor::System { .. } => Self::System,
             Actor::Anonymous => Self::Anonymous,
         }
     }

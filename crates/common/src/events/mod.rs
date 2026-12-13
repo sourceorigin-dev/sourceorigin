@@ -166,6 +166,7 @@ use crate::{
     clients::{ClientField, ClientKind},
     email::NormalizedEmail,
     notifications::NotificationPreference,
+    project_names::ProjectId,
     protocol::jwt::KeyId,
 };
 use chrono::{DateTime, Utc};
@@ -534,6 +535,16 @@ pub enum DomainEvent {
     }),
     /// Handles apart from any profile: released and reserved ones.
     Handle(HandleEvent {
+        /// The account acquired or relinquished a confirmed project name.
+        #[serde(rename = "project_name_changed")]
+        ProjectNameChanged {
+            /// The project using the name.
+            project_id: ProjectId,
+            /// The name in its URL.
+            name: Personal<Handle>,
+            /// Whether the account acquired the name.
+            acquired: bool,
+        },
         /// An administrator or operator deleted a released handle, so anyone may
         /// claim it again. Its former owner, if not purged, is the subject.
         #[serde(rename = "handle_released")]
@@ -1124,9 +1135,10 @@ impl HandleEvent {
     /// [`DomainEvent::session_id`].
     const fn columns(&self) -> Columns<'_> {
         match self {
-            Self::Released { .. } | Self::Reserved { .. } | Self::Unreserved { .. } => {
-                Columns::NONE
-            }
+            Self::ProjectNameChanged { .. }
+            | Self::Released { .. }
+            | Self::Reserved { .. }
+            | Self::Unreserved { .. } => Columns::NONE,
         }
     }
 }

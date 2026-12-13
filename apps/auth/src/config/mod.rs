@@ -50,6 +50,12 @@ sourceorigin_common::variables! {
     pub const PUBLIC_BASE_URL = "AUTH_PUBLIC_BASE_URL";
     /// The address auth listens on, behind the HTTPS ingress.
     const PUBLIC_LISTENER = "AUTH_PUBLIC_LISTENER", default DEFAULT_PUBLIC_LISTENER;
+    /// The private address for the SourceOrigin project catalog, such as
+    /// `0.0.0.0:8082`. Set it with `AUTH_CATALOG_SECRET`. Omit both to disable it.
+    const CATALOG_LISTENER = "AUTH_CATALOG_LISTENER";
+    /// A secret reference shared only with the SourceOrigin catalog. Use
+    /// 32 random bytes encoded as unpadded base64url. Required with `AUTH_CATALOG_LISTENER`.
+    const CATALOG_SECRET = "AUTH_CATALOG_SECRET";
     /// sourceorigin.dev's origin. Every page links its privacy policy and terms, and
     /// discovery advertises them.
     const WEB_ORIGIN = "AUTH_WEB_ORIGIN", default DEFAULT_WEB_ORIGIN;
@@ -182,10 +188,37 @@ impl DashboardConfig {
     }
 }
 
+/// The private listener dedicated to the SourceOrigin catalog.
+pub(crate) struct CatalogConfig {
+    /// Address reachable only on the private service link.
+    pub listener: SocketAddr,
+    /// Digest of the service's bearer credential.
+    pub digest: sourceorigin_crypto::Digest,
+}
+
+impl CatalogConfig {
+    /// Reads the listener and credential together, or disables both.
+    fn from_environment() -> Result<Option<Self>, ConfigError> {
+        if CATALOG_LISTENER.optional()?.is_none() && CATALOG_SECRET.optional()?.is_none() {
+            return Ok(None);
+        }
+        let listener = CATALOG_LISTENER.parse()?;
+        let secret = CATALOG_SECRET.secret()?;
+        let digest = crate::security::PresentedSecret(CATALOG_SECRET.secret_text(&secret)?)
+            .secret(|| {
+                CATALOG_SECRET.refuse("must contain 32 bytes encoded as unpadded base64url")
+            })?
+            .digest();
+        Ok(Some(Self { listener, digest }))
+    }
+}
+
 /// Validated service configuration combining one section per application.
 pub(crate) struct AuthConfig {
     /// Address bound by the HTTP listener behind piqueld.
     pub public_listener: SocketAddr,
+    /// The optional private project catalog API.
+    pub catalog: Option<CatalogConfig>,
     /// The admin dashboard, if auth serves it.
     pub dashboard: Option<DashboardConfig>,
     /// Reads the analytics database back, for the dashboard's Analytics page
@@ -233,6 +266,7 @@ impl AuthConfig {
         Ok(Self {
             public_listener: PUBLIC_LISTENER.parse_or(DEFAULT_PUBLIC_LISTENER)?,
             dashboard: DashboardConfig::from_environment()?,
+            catalog: CatalogConfig::from_environment()?,
             analytics: Store::reader_from_environment()?,
             passkey: PasskeyConfig::from_environment(&origin)?,
             federation: FederationConfig::from_environment(&origin)?,

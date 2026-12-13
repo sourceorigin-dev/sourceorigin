@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE handles SET released_at = now() - interval '2 years' WHERE handle = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "801788797cafe4dda220cb8a4dff8543103e34f938ef16c55973f1ee8e379c5d"
+}

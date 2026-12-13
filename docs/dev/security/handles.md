@@ -9,6 +9,8 @@ Auth doesn't hide which handles have an account:
   account has this handle." (`start_login` in `apps/auth/src/passkey/login.rs`).
 - Signup and renames say why a handle can't be taken, naming the look-alike
   that blocks it (`Handles::claimable` in `apps/auth/src/handles/mod.rs`).
+  A project without a profile only makes a name unavailable. Its spelling
+  and owner stay private.
 
 This was decided in [#255](https://github.com/sourceorigin-dev/sourceorigin/issues/255).
 
