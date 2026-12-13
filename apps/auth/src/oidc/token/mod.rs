@@ -596,7 +596,8 @@ impl OidcApplication {
     /// its rotation, by a second tab or a retry, is answered with that same
     /// replacement. A confidential client keeps its token, so the response carries
     /// none. Neither writes anything but the renewal of a device's session, which
-    /// every refresh makes ([`Self::refreshed_session`]). The new tokens report
+    /// every refresh makes ([`Self::refreshed_session`]), and a trusted client's
+    /// implicit grant for the resource, when it has none yet. The new tokens report
     /// the grant's original authentication, not the session's current one (OIDC
     /// Core §12.2).
     async fn refresh(

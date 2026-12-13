@@ -384,7 +384,8 @@ pub struct GrantedResource {
     pub delegations: Vec<DelegatedScope>,
 }
 
-/// A downstream permission offered for a scope on a connected app's token.
+/// A downstream permission a scope on a connected app's token can reach, through
+/// up to three exchanges.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DelegatedScope {
     /// The scope on the original token.
@@ -400,7 +401,7 @@ impl std::fmt::Display for DelegatedScope {
     fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             out,
-            "With {}, this API can request {} at {}",
+            "With {}, {} at {} can be requested for you",
             self.from_scope, self.to_scope, self.target
         )
     }

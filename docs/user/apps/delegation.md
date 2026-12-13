@@ -90,7 +90,8 @@ Refuse the request if the check fails. The person sees the mapping in
   representing this API. You can also disable **Token exchange** for the app.
 
 Policy changes affect new exchanges. A token already issued can work until
-it expires. Withdrawing the original app's access ends live authorization
+it expires, at most 5 minutes, even when the first API narrows the original
+app's scopes. Withdrawing the original app's access ends live authorization
 even if the user later approves the app again.
 
 ## Troubleshooting

@@ -24,7 +24,9 @@ the site it sends you back to, and lists what the app will receive:
 
 An app that works with another service says so next: **will use** the service's
 name **as you**, with what the app may do there, such as **Read your notes**,
-and the service's address. The service's owner wrote those descriptions.
+and the service's address. The service's owner wrote those descriptions. Below
+them, each line starting **With** names a permission that other services can
+request for you through it.
 
 An app never sees your passkeys, and can't change your account. An app that
 another Origin Account registered is marked **Unverified app, registered by**
@@ -47,9 +49,9 @@ Each app shows what it **Sees**, each service it **Uses** with what it may do
 there, and whether it **Can use your account while you’re away** or **Can use
 your account only while you’re signed in to it**.
 
-A service may be able to call another service for you. The list shows which
-permission allows the call, the other service's address and the permission it
-can receive. [Security history](security-history.md) shows when a service
+A service may be able to call another service for you, which may in turn call
+a third. The list shows which permission allows the calls, each other service's
+address and the permission it can receive there. [Security history](security-history.md) shows when a service
 exchanged a token to act for you. Removing the original app stops new exchanges
 and makes earlier tokens inactive when a service checks with Origin Auth.
 

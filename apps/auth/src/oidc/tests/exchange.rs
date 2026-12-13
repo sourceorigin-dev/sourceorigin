@@ -104,7 +104,9 @@ async fn delegated_tokens_follow_the_user_and_original_grant() {
     let app = Flow::new(false, false).await;
     let first = Api::new(&app).await;
     let second = Api::new(&app).await;
+    let third = Api::new(&app).await;
     first.allow(&second, "notes:read", "notes:read").await;
+    third.allow(&second, "notes:read", "notes:read").await;
     second.allow(&first, "notes:read", "notes:read").await;
     second.allow(&first, "notes:read", "notes:write").await;
     let original = app
@@ -112,6 +114,29 @@ async fn delegated_tokens_follow_the_user_and_original_grant() {
             first.uri.as_str(),
             "openid profile offline_access notes:read",
         )
+        .await;
+    let reach = async || {
+        let apps = app.app.database.oidc().list_apps(app.user_id).await;
+        let mut reach: Vec<_> = apps.expect("connected apps")[0].resources[0]
+            .delegations
+            .iter()
+            .map(|scope| (scope.target.clone(), scope.to_scope.clone()))
+            .collect();
+        reach.sort();
+        reach
+    };
+    let mut expected = vec![
+        (second.uri.as_str().to_owned(), "notes:read".to_owned()),
+        (second.uri.as_str().to_owned(), "notes:write".to_owned()),
+        (first.uri.as_str().to_owned(), "notes:read".to_owned()),
+        (third.uri.as_str().to_owned(), "notes:read".to_owned()),
+    ];
+    expected.sort();
+    assert_eq!(reach().await, expected);
+    first.edit(ResourceEdit::Bind(None)).await;
+    assert_eq!(reach().await, Vec::<(String, String)>::new());
+    first
+        .edit(ResourceEdit::Bind(Some(first.client.client.id.clone())))
         .await;
     let subject = first.inspect(&app, &original).await;
     assert_eq!(subject["active"], true);
@@ -161,6 +186,17 @@ async fn delegated_tokens_follow_the_user_and_original_grant() {
     assert_eq!(three["scope"], "notes:read notes:write");
     let four = app.delegate(&second.client, &three, &first, &[]).await;
     assert_eq!(four["error"], "invalid_request");
+    let onward = app.delegate(&second.client, &one, &third, &[]).await;
+    assert_eq!(third.inspect(&app, &onward).await["active"], true);
+    for enabled in [false, true] {
+        app.app
+            .database
+            .oidc()
+            .set_client_enabled(&first.client.client.id, enabled)
+            .await
+            .expect("toggle the first actor");
+        assert_eq!(third.inspect(&app, &onward).await["active"], enabled);
+    }
 
     crate::account::AccountService::new(app.app.database.clone())
         .remove_app(
