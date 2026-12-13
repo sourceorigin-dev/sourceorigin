@@ -634,8 +634,9 @@ impl OidcRepository<'_> {
         )
     }
 
-    /// The generation of an approved resource grant. A trusted app that skipped
-    /// consent gets an implicit grant on first use.
+    /// The generation of an approved resource grant: the user's explicit approval
+    /// when it covers `scopes`, which outlasts the app's trust. A trusted app
+    /// without one gets an implicit grant on first use.
     ///
     /// # Errors
     /// Returns a database error if the query fails.
@@ -647,10 +648,27 @@ impl OidcRepository<'_> {
         scopes: &[String],
         trusted: bool,
     ) -> Result<Option<TokenId>, DatabaseError> {
-        if trusted {
-            self.remember_grant(user, client, audience, scopes, true)
-                .await?;
+        let explicit = self
+            .covering_grant(user, client, audience, scopes, false)
+            .await?;
+        if explicit.is_some() || !trusted {
+            return Ok(explicit);
         }
+        self.remember_grant(user, client, audience, scopes, true)
+            .await?;
+        self.covering_grant(user, client, audience, scopes, true)
+            .await
+    }
+
+    /// The generation of the implicit or explicit grant that covers `scopes`.
+    async fn covering_grant(
+        &mut self,
+        user: UserId,
+        client: &ClientId,
+        audience: &str,
+        scopes: &[String],
+        implicit: bool,
+    ) -> Result<Option<TokenId>, DatabaseError> {
         run!(
             self,
             fetch_optional,
@@ -661,7 +679,7 @@ impl OidcRepository<'_> {
                 user.as_uuid(),
                 client.as_str(),
                 audience,
-                trusted,
+                implicit,
                 Json(scopes) as _
             )
         )
@@ -848,7 +866,8 @@ impl OidcRepository<'_> {
     /// from a live session still works, by name: the apps that keep access to
     /// the account. A trusted client the user only signed in to holds nothing
     /// that outlives its access tokens, so it is not listed; one that used an
-    /// API for the user is listed while it stays trusted.
+    /// API for the user is listed while it stays trusted. A refresh grant for an
+    /// API is listed only while a grant it can refresh under remains.
     ///
     /// # Errors
     ///
@@ -871,6 +890,11 @@ impl OidcRepository<'_> {
                     AND f.revoked_at IS NULL
                     AND session.revoked_at IS NULL
                     AND session.expires_at > now()
+                    AND (f.audience = f.client_id OR EXISTS (
+                        SELECT FROM oidc_consents g JOIN oidc_clients c ON c.id = g.client_id
+                        WHERE g.user_id = f.user_id AND g.client_id = f.client_id
+                            AND g.audience = f.audience AND (NOT g.implicit OR c.trusted)
+                    ))
                 )
                 SELECT
                     c.id AS "client_id!: ClientId", c.display_name AS "name!", c.trusted AS "trusted!",

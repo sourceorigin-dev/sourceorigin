@@ -140,7 +140,8 @@ pub(in crate::oidc) struct Introspection {
 
 impl OidcApplication {
     /// Checks a signed token live for the API authenticated as `recipient`: its
-    /// client and every client in its actor chain must still be enabled.
+    /// client, which is the latest actor, and every earlier actor must still be
+    /// enabled.
     async fn inspect(
         &self,
         tx: &mut DatabaseTransaction<'_>,
@@ -173,7 +174,8 @@ impl OidcApplication {
         else {
             return Ok(None);
         };
-        for actor in std::iter::successors(claims.act.as_ref(), |actor| actor.act.as_deref()) {
+        let earlier = claims.act.as_ref().and_then(|actor| actor.act.as_deref());
+        for actor in std::iter::successors(earlier, |actor| actor.act.as_deref()) {
             if !tx
                 .oidc()
                 .find_client(&actor.sub)
