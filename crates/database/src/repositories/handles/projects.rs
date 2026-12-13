@@ -111,13 +111,15 @@ impl HandleRepository<'_> {
         )
     }
 
-    /// After locking the owner and checking retries and reserved names,
-    /// hold the name for fifteen minutes. Returns `None` if the exact name
-    /// cannot be paired with this project.
+    /// Holds the name for fifteen minutes. Call after locking the owner and
+    /// checking retries and reserved names. Locks expired holds matching
+    /// the name, a look-alike or the project ID. Returns `None` if another
+    /// project holds the name or a profile blocks it. Only the owner's
+    /// exact current or retained handle can pair with the project.
     ///
     /// # Errors
-    /// Returns a conflict for a competing skeleton or project ID, or a database
-    /// error outside a transaction or on query failure.
+    /// Returns a conflict if a unique constraint rejects a competing claim
+    /// or project ID, or a database error outside a transaction or on query failure.
     pub async fn hold_project(
         &mut self,
         owner: UserId,
