@@ -5,18 +5,18 @@ use sourceorigin_common::protocol::step_up::StepUpRequirement;
 
 /// A clock the SDK scenarios move by hand, to reach access token expiry.
 #[derive(Clone)]
-struct ManualClock(Arc<std::sync::Mutex<chrono::DateTime<Utc>>>);
+struct ManualClock(Arc<parking_lot::Mutex<chrono::DateTime<Utc>>>);
 
 impl ManualClock {
     /// Moves the clock forward.
     fn advance(&self, seconds: i64) {
-        *self.0.lock().expect("clock") += chrono::TimeDelta::seconds(seconds);
+        *self.0.lock() += chrono::TimeDelta::seconds(seconds);
     }
 }
 
 impl sourceorigin_auth::Clock for ManualClock {
     fn now(&self) -> chrono::DateTime<Utc> {
-        *self.0.lock().expect("clock")
+        *self.0.lock()
     }
 }
 
@@ -46,7 +46,7 @@ impl LoginApp {
         let flow = Flow::at(&origin, true, false).await;
         let certificate = TlsListener::serve(tcp, flow.app.clone().routes());
         let http = reqwest::Client::builder().add_root_certificate(certificate);
-        let clock = ManualClock(Arc::new(std::sync::Mutex::new(Utc::now())));
+        let clock = ManualClock(Arc::new(parking_lot::Mutex::new(Utc::now())));
         let issuer = sourceorigin_auth::Issuer::builder()
             .http_client(http)
             .request_deadline(Database::TEST_WAIT)

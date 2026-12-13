@@ -43,7 +43,3 @@ scopes = [
     "web",
 ]
 approvers = ["PiquelChips"]
-
-[deviations.clippy-config]
-reason = "banning `std::sync::Mutex` and `RwLock` flags 13 files in auth, auth-sdk and telemetry, fixed in a follow-up"
-paths = ["clippy.toml"]

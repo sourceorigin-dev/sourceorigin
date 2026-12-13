@@ -77,10 +77,7 @@ async fn backchannel_logout_hands_tokens_to_the_handler() {
         routes.on_backchannel_logout(move |token: crate::LogoutToken| {
             let failing = fail.load(Ordering::SeqCst);
             if !failing {
-                received
-                    .lock()
-                    .expect("received")
-                    .push(token.scope().clone());
+                received.lock().push(token.scope().clone());
             }
             async move { if failing { Err(Down) } else { Ok(()) } }
         })
@@ -92,7 +89,7 @@ async fn backchannel_logout_hands_tokens_to_the_handler() {
         assert_eq!(status(&response), (StatusCode::OK, Some("no-store")));
     }
     assert_eq!(
-        *received.lock().expect("received"),
+        *received.lock(),
         [
             LogoutScope::Session(sid),
             LogoutScope::Session(sid),
@@ -118,7 +115,7 @@ async fn backchannel_logout_hands_tokens_to_the_handler() {
         );
         assert_eq!(text(response).await, r#"{"error":"invalid_request"}"#);
     }
-    assert_eq!(received.lock().expect("received").len(), 3, "never handled");
+    assert_eq!(received.lock().len(), 3, "never handled");
 }
 
 /// The route reads at most 64 KiB, like the TypeScript SDK: a larger form is
@@ -130,7 +127,7 @@ async fn backchannel_logout_refuses_large_requests() {
     let app = login_app_with(&endpoint.issuer(&clock()), |routes| {
         let handled = handled.clone();
         routes.on_backchannel_logout(move |_: crate::LogoutToken| {
-            *handled.lock().expect("handled") += 1;
+            *handled.lock() += 1;
             async { Ok::<_, Down>(()) }
         })
     });
@@ -145,9 +142,9 @@ async fn backchannel_logout_refuses_large_requests() {
         (StatusCode::BAD_REQUEST, Some("no-store"))
     );
     assert_eq!(text(response).await, r#"{"error":"invalid_request"}"#);
-    assert_eq!(*handled.lock().expect("handled"), 0, "never handled");
+    assert_eq!(*handled.lock(), 0, "never handled");
 
     let response = post_logout(&app, format!("logout_token={token}&pad=x")).await;
     assert_eq!(status(&response), (StatusCode::OK, Some("no-store")));
-    assert_eq!(*handled.lock().expect("handled"), 1);
+    assert_eq!(*handled.lock(), 1);
 }

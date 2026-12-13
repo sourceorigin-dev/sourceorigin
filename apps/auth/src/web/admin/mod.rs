@@ -62,6 +62,7 @@ use crate::{
     security::{ApiError, BrowserCookie, RequestContext},
 };
 use chrono::Duration;
+use parking_lot::{Mutex, MutexGuard};
 use serde::Deserialize;
 use sourceorigin_common::{ClientId, ErrorChain, ResourceId, UserId, config::Origin};
 use sourceorigin_crypto::NoteVerifier;
@@ -74,7 +75,7 @@ use sourceorigin_ui::{
 use std::{
     future::Future,
     sync::{
-        Arc, Mutex, MutexGuard, PoisonError,
+        Arc,
         atomic::{AtomicBool, Ordering},
     },
     time::{Duration as StdDuration, Instant},
@@ -860,19 +861,13 @@ impl AdminApplication {
 
     /// Records `status` as the refusal's of the change the request posted.
     async fn refused_with(cx: &Cx, status: StatusCode) {
-        *Self::refused(cx)
-            .await
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner) = Some(status);
+        *Self::refused(cx).await.lock() = Some(status);
     }
 
     /// The status a page at `status` answers with: the refusal's, for a page at
     /// `200` showing the change the request posted refused.
     async fn status(cx: &Cx, status: StatusCode) -> StatusCode {
-        let refused = *Self::refused(cx)
-            .await
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
+        let refused = *Self::refused(cx).await.lock();
         refused
             .filter(|_| status == StatusCode::OK)
             .unwrap_or(status)
@@ -1153,10 +1148,7 @@ impl AdminApplication {
 
     /// The cache of what every page shows.
     fn attention_cache(cx: &Cx) -> MutexGuard<'_, AttentionCache> {
-        Self::of(cx)
-            .attention
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+        Self::of(cx).attention.lock()
     }
 
     /// The generation a read of the overview starts in, which

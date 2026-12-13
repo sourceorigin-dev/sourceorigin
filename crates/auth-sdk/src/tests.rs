@@ -9,6 +9,7 @@ use ::axum::{
 };
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use chrono::TimeDelta;
+use parking_lot::Mutex;
 use serde_json::Value;
 use sourceorigin_common::protocol::{
     challenge::BearerChallenge, claims::AccessTokenClaims, metadata::ServerMetadata,
@@ -19,7 +20,7 @@ use std::{
     net::SocketAddr,
     path::Path,
     sync::{
-        Arc, Mutex,
+        Arc,
         atomic::{AtomicUsize, Ordering},
     },
 };
@@ -39,13 +40,13 @@ impl ManualClock {
 
     /// Moves the clock forward.
     pub(crate) fn advance(&self, seconds: i64) {
-        *self.0.lock().expect("clock lock") += TimeDelta::seconds(seconds);
+        *self.0.lock() += TimeDelta::seconds(seconds);
     }
 }
 
 impl Clock for ManualClock {
     fn now(&self) -> DateTime<Utc> {
-        *self.0.lock().expect("clock lock")
+        *self.0.lock()
     }
 }
 
@@ -656,7 +657,7 @@ impl PushEndpoint {
             "/par",
             post(
                 move |::axum::Form(form): ::axum::Form<Vec<(String, String)>>| {
-                    *kept.lock().expect("form lock") = form;
+                    *kept.lock() = form;
                     let body = body.clone();
                     async move { (status, ::axum::Json(body)) }
                 },
@@ -673,7 +674,6 @@ impl PushEndpoint {
     fn field(&self, name: &str) -> Option<String> {
         self.received
             .lock()
-            .expect("form lock")
             .iter()
             .find(|(field, _)| field == name)
             .map(|(_, value)| value.clone())
@@ -924,7 +924,7 @@ async fn accounts_are_looked_up_in_batches() {
                             id.into_owned()
                         })
                         .collect();
-                kept.lock().expect("asked").push(ids.len());
+                kept.lock().push(ids.len());
                 let accounts: Vec<_> = ids
                     .iter()
                     .map(|id| serde_json::json!({ "id": id, "handle": "ada" }))
@@ -938,7 +938,7 @@ async fn accounts_are_looked_up_in_batches() {
     let issuer = issuer_with(&Case::named("tokens", "access-valid"), metadata);
     let ids: Vec<UserId> = (0..150).map(|_| UserId::new()).collect();
     let found = issuer.accounts(&ids).await.expect("accounts");
-    assert_eq!(*asked.lock().expect("asked"), [100, 50]);
+    assert_eq!(*asked.lock(), [100, 50]);
     let found: Vec<_> = found.iter().map(|account| account.id).collect();
     assert_eq!(found, ids);
 

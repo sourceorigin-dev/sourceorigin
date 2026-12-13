@@ -18,17 +18,12 @@
 //! `docs/user/apps/protect-an-api.md` show.
 
 use axum::{Json, Router, extract::State, http::StatusCode, routing::get};
+use parking_lot::Mutex;
 use sourceorigin_auth::{
     ClientConfig, Credentials, Issuer, LogoutScope, Resource, SessionId,
     axum::{BearerLayer, CookieKey, LoginRoutes, Scoped, SignedIn},
 };
-use std::{
-    collections::HashSet,
-    convert::Infallible,
-    env,
-    error::Error,
-    sync::{Arc, Mutex, PoisonError},
-};
+use std::{collections::HashSet, convert::Infallible, env, error::Error, sync::Arc};
 
 // ANCHOR: scopes
 sourceorigin_auth::scopes! {
@@ -48,7 +43,7 @@ type Notes = Arc<Mutex<Vec<String>>>;
 // ANCHOR: handlers
 /// `GET /api/notes`: needs `notes:read`.
 async fn list(State(notes): State<Notes>, _: Scoped<notes::Read>) -> Json<Vec<String>> {
-    Json(notes.lock().unwrap_or_else(PoisonError::into_inner).clone())
+    Json(notes.lock().clone())
 }
 
 /// `POST /api/notes`: needs `notes:read` and `notes:write`.
@@ -57,10 +52,7 @@ async fn create(
     _: Scoped<(notes::Read, notes::Write)>,
     Json(note): Json<String>,
 ) -> StatusCode {
-    notes
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .push(note);
+    notes.lock().push(note);
     StatusCode::CREATED
 }
 // ANCHOR_END: handlers
@@ -72,7 +64,7 @@ type Ended = Arc<Mutex<HashSet<SessionId>>>;
 
 /// `GET /`: signs the user in first, and refuses a session auth ended.
 async fn home(State(ended): State<Ended>, user: SignedIn) -> Result<String, StatusCode> {
-    let ended = ended.lock().unwrap_or_else(PoisonError::into_inner);
+    let ended = ended.lock();
     if user.sid().is_some_and(|sid| ended.contains(&sid)) {
         return Err(StatusCode::UNAUTHORIZED);
     }
@@ -116,10 +108,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let recorded = ended.clone();
     let auth = auth.on_backchannel_logout(move |logout| {
         if let LogoutScope::Session(sid) = logout.scope() {
-            recorded
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .insert(*sid);
+            recorded.lock().insert(*sid);
         }
         async { Ok::<_, Infallible>(()) }
     });

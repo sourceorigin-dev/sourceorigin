@@ -6,6 +6,7 @@ use crate::{
 };
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use chrono::{DateTime, TimeDelta, Utc};
+use parking_lot::{Mutex, MutexGuard};
 use serde::Deserialize;
 use sourceorigin_common::protocol::{
     constants::{
@@ -17,12 +18,7 @@ use sourceorigin_common::protocol::{
 };
 pub use sourceorigin_crypto::KeyDefect;
 use sourceorigin_crypto::{Compact, Rs256VerifyingKey, VerifyError};
-use std::{
-    convert::Infallible,
-    fmt,
-    str::FromStr,
-    sync::{Arc, Mutex, MutexGuard, PoisonError},
-};
+use std::{convert::Infallible, fmt, str::FromStr, sync::Arc};
 use thiserror::Error;
 use url::Url;
 
@@ -515,10 +511,9 @@ impl KeyCache {
         }
     }
 
-    /// The cached keys. Nothing panics while holding the lock, so poisoning is
-    /// ignored.
+    /// The cached keys.
     fn cached(&self) -> MutexGuard<'_, CachedKeys> {
-        self.0.cached.lock().unwrap_or_else(PoisonError::into_inner)
+        self.0.cached.lock()
     }
 
     /// The key named `kid`, if the cached keys hold it and are fresh.

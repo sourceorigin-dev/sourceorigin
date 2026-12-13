@@ -9,9 +9,10 @@ use axum::{
     http::{HeaderMap, HeaderValue, Method, header},
     response::{IntoResponse, Redirect, Response},
 };
+use parking_lot::Mutex;
 use std::{
     fmt,
-    sync::{Arc, Mutex, PoisonError},
+    sync::Arc,
     task::{Context, Poll},
 };
 use tokio::sync::OnceCell;
@@ -43,15 +44,12 @@ impl RequestSession {
 
     /// Makes the response set `cookie`.
     pub(super) fn set_cookie(&self, cookie: HeaderValue) {
-        *self.cookie.lock().unwrap_or_else(PoisonError::into_inner) = Some(cookie);
+        *self.cookie.lock() = Some(cookie);
     }
 
     /// The `Set-Cookie` the response needs, if any.
     fn take_cookie(&self) -> Option<HeaderValue> {
-        self.cookie
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .take()
+        self.cookie.lock().take()
     }
 }
 
