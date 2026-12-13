@@ -59,7 +59,8 @@ looks like one that stopped at the sign-in page.
 **Tokens issued** charts, per day, the token responses your app received for a
 person: **Sign-ins**, when it exchanged a sign-in's code or a device running it
 redeemed its device code, and **Refreshes**, with a refresh token. The card
-opens with each one's total over the 30 days.
+opens with each one's total over the 30 days. These counts exclude
+[delegated access tokens](delegation.md).
 
 An app that gets tokens for itself, with
 [client credentials](service-tokens.md), also has **For your app itself**

@@ -255,14 +255,16 @@ pub struct KnownDevice {
     pub last_seen_at: DateTime<Utc>,
 }
 
-/// The scopes an account consented to for one application.
+/// The scopes granted to one application for an account.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Consent {
     /// The application's client ID.
     pub client_id: String,
     /// The audience of the tokens it receives.
     pub audience: String,
-    /// The consented scopes.
+    /// Whether the app received access through trust without a consent prompt.
+    pub implicit: bool,
+    /// The granted scopes.
     pub scopes: Vec<String>,
 }
 

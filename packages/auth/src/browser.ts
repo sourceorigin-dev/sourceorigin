@@ -117,7 +117,7 @@ export class BrowserClient {
    */
   async handleCallback(): Promise<Session | null> {
     const here = new URL(this.platform.location.href);
-    const callback = new URL(this.client.config.redirectUri);
+    const callback = new URL(this.client.callback());
     const answered = ['code', 'state', 'error', 'iss'].some((name) => here.searchParams.has(name));
     if (here.origin !== callback.origin || here.pathname !== callback.pathname || !answered) {
       return null;

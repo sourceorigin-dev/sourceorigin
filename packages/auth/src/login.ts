@@ -760,7 +760,7 @@ export class Login {
   #sameOrigin(request: Request): boolean {
     const site = request.headers.get('sec-fetch-site');
     if (site !== null) return site === 'same-origin';
-    const origin = new URL(this.client.config.redirectUri).origin;
+    const origin = new URL(this.client.callback()).origin;
     return origin !== 'null' && request.headers.get('origin') === origin;
   }
 

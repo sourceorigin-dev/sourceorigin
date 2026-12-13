@@ -278,7 +278,8 @@ It verifies the signed `at+jwt`, requires exactly one audience bound to the
 authenticated client and checks the issuing client. For a user token,
 `active_grant` checks the account, session, original client, resource access,
 consent generation and any refresh family. Resource grants for trusted clients
-get implicit consent, which never satisfies a later explicit consent check.
+have a separate implicit grant. It cannot satisfy an explicit consent check.
+Approving a device code leaves the trusted grant and its generation intact.
 Deleting a consent and granting it again gives it a new UUID generation.
 
 `resources.client_id` identifies the API. A row in `client_resource_access`

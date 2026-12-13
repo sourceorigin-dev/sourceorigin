@@ -24,7 +24,9 @@ CREATE INDEX resource_delegations_target_idx ON resource_delegations (to_resourc
 -- never count as a user's explicit approval.
 ALTER TABLE oidc_consents
     ADD COLUMN generation UUID NOT NULL DEFAULT uuidv7(),
-    ADD COLUMN implicit BOOLEAN NOT NULL DEFAULT FALSE;
+    ADD COLUMN implicit BOOLEAN NOT NULL DEFAULT FALSE,
+    DROP CONSTRAINT oidc_consents_pkey,
+    ADD PRIMARY KEY (user_id, client_id, audience, implicit);
 
 -- Consent and Connected apps show the same reachable destinations.
 CREATE FUNCTION delegated_scopes(source_id UUID, granted TEXT[]) RETURNS JSONB

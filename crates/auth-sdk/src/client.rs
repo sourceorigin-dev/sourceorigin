@@ -296,14 +296,15 @@ impl fmt::Debug for Credentials {
 
 /// A registered client.
 #[derive(Clone, Debug)]
-pub struct ClientConfig {
+pub struct ClientConfig<Callback = Url> {
     /// The client's ID.
     pub client_id: ClientId,
     /// How it authenticates.
     pub credentials: Credentials,
     /// Its callback, exactly as registered, or with the port it listens on for
-    /// a public client's HTTP loopback callback.
-    pub redirect_uri: Url,
+    /// a public client's HTTP loopback callback. `()` for an API without a
+    /// callback.
+    pub redirect_uri: Callback,
 }
 
 /// What to ask for in an authorization request. `openid` is always requested.
@@ -576,11 +577,11 @@ impl fmt::Debug for CallbackParams {
 }
 
 /// What the client shares across clones.
-struct ClientInner {
+struct ClientInner<Callback> {
     /// The issuer it signs in with.
     issuer: Issuer,
     /// Its registration.
-    config: ClientConfig,
+    config: ClientConfig<Callback>,
 }
 
 /// Signs users in with one issuer as one client. Cheap to clone.
@@ -616,9 +617,9 @@ struct ClientInner {
 /// # Ok(()) }
 /// ```
 #[derive(Clone)]
-pub struct Client(Arc<ClientInner>);
+pub struct Client<Callback = Url>(Arc<ClientInner<Callback>>);
 
-impl fmt::Debug for Client {
+impl<Callback> fmt::Debug for Client<Callback> {
     /// Names the issuer and client.
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
@@ -629,9 +630,9 @@ impl fmt::Debug for Client {
     }
 }
 
-impl Client {
-    /// The client `config` describes, signing in with `issuer`.
-    pub(crate) fn new(issuer: Issuer, config: ClientConfig) -> Self {
+impl<Callback> Client<Callback> {
+    /// The client `config` describes, registered with `issuer`.
+    pub(crate) fn new(issuer: Issuer, config: ClientConfig<Callback>) -> Self {
         Self(Arc::new(ClientInner { issuer, config }))
     }
 
@@ -643,10 +644,12 @@ impl Client {
 
     /// The client's registration.
     #[must_use]
-    pub fn config(&self) -> &ClientConfig {
+    pub fn config(&self) -> &ClientConfig<Callback> {
         &self.0.config
     }
+}
 
+impl Client {
     /// Starts a login: the authorization URL to redirect the browser to, and the
     /// pending login to keep until the callback.
     ///
@@ -837,7 +840,9 @@ impl Client {
         }
         Ok(tokens)
     }
+}
 
+impl<Callback> Client<Callback> {
     /// Exchanges the user's bearer token received by this API for a token
     /// addressed to `target`. Omit `scopes` to request every permitted mapping.
     ///

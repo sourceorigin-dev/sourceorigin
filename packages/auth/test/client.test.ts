@@ -283,7 +283,7 @@ test('exchange authenticates the API and accepts only delegated access tokens', 
       [TOKEN_URL]: () => Response.json(reply),
       [`${ISSUER}/oauth/introspect`]: () => Response.json({ active: false })
     },
-    { ...PUBLIC, clientSecret: 'secret' }
+    { clientId: PUBLIC.clientId, clientSecret: 'secret' }
   );
   const tokens = await api.exchangeToken('subject', resource, ['reviews:write']);
   assert.equal(tokens.accessToken, 'delegated');
@@ -298,6 +298,6 @@ test('exchange authenticates the API and accepts only delegated access tokens', 
     scope: 'reviews:write'
   });
   assert.equal(await api.isActive('subject'), false);
-  reply.issued_token_type = 'id_token';
+  reply.issued_token_type = 'urn:ietf:params:oauth:token-type:id_token';
   await assert.rejects(api.exchangeToken('subject', resource), { code: 'network' });
 });
