@@ -39,8 +39,8 @@ export type ClientConfig = {
   clientId: string;
   /** A confidential client's secret, sent with HTTP Basic. A public client has none. */
   clientSecret?: string | undefined;
-  /** Its registered callback, exactly as registered. */
-  redirectUri: string;
+  /** Its registered callback. Omit for an API that does not sign users in. */
+  redirectUri?: string;
 };
 
 /** What to ask for in an authorization request. `openid` is always requested. */
@@ -216,11 +216,14 @@ export class Client {
   private constructor(issuer: Issuer, config: ClientConfig) {
     const { clientSecret, ...registration } = config;
     if (!CLIENT_ID.test(registration.clientId)) throw new TypeError('clientId must be a client ID');
-    if (!URL.canParse(registration.redirectUri)) {
+    if (registration.redirectUri !== undefined && !URL.canParse(registration.redirectUri)) {
       throw new TypeError('redirectUri must be a URL');
     }
     this.issuer = issuer;
-    this.config = { ...registration, redirectUri: new URL(registration.redirectUri).href };
+    if (registration.redirectUri !== undefined) {
+      registration.redirectUri = new URL(registration.redirectUri).href;
+    }
+    this.config = registration;
     this.#secret = clientSecret;
   }
 
@@ -230,6 +233,12 @@ export class Client {
    */
   get confidential(): boolean {
     return this.#secret !== undefined;
+  }
+
+  /** @internal The callback for a browser login. Throws if the client has none. */
+  callback(): string {
+    if (this.config.redirectUri === undefined) throw new TypeError('sign-in requires a redirectUri');
+    return this.config.redirectUri;
   }
 
   /** @internal Use {@link Issuer.client}. */
@@ -249,7 +258,7 @@ export class Client {
     const pending: PendingLogin = {
       issuer: this.issuer.issuer,
       clientId: this.config.clientId,
-      redirectUri: this.config.redirectUri,
+      redirectUri: this.callback(),
       state: base64.random(RANDOM_BYTES),
       nonce: base64.random(RANDOM_BYTES),
       verifier: base64.random(RANDOM_BYTES),

@@ -648,22 +648,8 @@ impl OidcRepository<'_> {
         trusted: bool,
     ) -> Result<Option<TokenId>, DatabaseError> {
         if trusted {
-            run!(
-                self,
-                execute,
-                sqlx::query!(
-                    "INSERT INTO oidc_consents (user_id, client_id, audience, scopes, implicit)
-                 VALUES ($1, $2, $3, $4, TRUE)
-                 ON CONFLICT (user_id, client_id, audience) DO UPDATE SET scopes = (
-                    SELECT jsonb_agg(DISTINCT value)
-                    FROM jsonb_array_elements(oidc_consents.scopes || EXCLUDED.scopes)
-                 ) WHERE oidc_consents.implicit AND NOT oidc_consents.scopes @> EXCLUDED.scopes",
-                    user.as_uuid(),
-                    client.as_str(),
-                    audience,
-                    Json(scopes) as _
-                )
-            )?;
+            self.remember_grant(user, client, audience, scopes, true)
+                .await?;
         }
         run!(
             self,
@@ -671,7 +657,7 @@ impl OidcRepository<'_> {
             sqlx::query_scalar!(
                 r#"SELECT generation AS "generation: TokenId" FROM oidc_consents
             WHERE user_id = $1 AND client_id = $2 AND audience = $3
-                AND ($4 OR (NOT implicit AND scopes @> $5))"#,
+                AND implicit = $4 AND scopes @> $5"#,
                 user.as_uuid(),
                 client.as_str(),
                 audience,
@@ -733,10 +719,10 @@ impl OidcRepository<'_> {
             fetch_all,
             sqlx::query_as!(
                 Consent,
-                r#"SELECT client_id, audience, scopes AS "scopes: JsonArray<String>"
+                r#"SELECT client_id, audience, implicit, scopes AS "scopes: JsonArray<String>"
                 FROM oidc_consents
                 WHERE user_id = $1
-                ORDER BY client_id, audience"#,
+                ORDER BY client_id, audience, implicit"#,
                 user.as_uuid(),
             )
         )
@@ -754,24 +740,34 @@ impl OidcRepository<'_> {
         audience: &str,
         scopes: &[String],
     ) -> Result<(), DatabaseError> {
+        self.remember_grant(user, client, audience, scopes, false)
+            .await
+    }
+
+    /// Adds scopes to an implicit or explicit grant, preserving its generation.
+    async fn remember_grant(
+        &mut self,
+        user: UserId,
+        client: &ClientId,
+        audience: &str,
+        scopes: &[String],
+        implicit: bool,
+    ) -> Result<(), DatabaseError> {
         run!(
             self,
             execute,
             sqlx::query!(
-                "INSERT INTO oidc_consents (user_id, client_id, audience, scopes)
-                VALUES ($1, $2, $3, $4)
-                ON CONFLICT (user_id, client_id, audience) DO UPDATE
-                SET implicit = FALSE,
-                    generation = CASE WHEN oidc_consents.implicit THEN EXCLUDED.generation
-                                      ELSE oidc_consents.generation END,
-                    scopes = CASE WHEN oidc_consents.implicit THEN EXCLUDED.scopes ELSE (
-                        SELECT jsonb_agg(DISTINCT value)
-                        FROM jsonb_array_elements(oidc_consents.scopes || EXCLUDED.scopes)
-                    ) END",
+                "INSERT INTO oidc_consents (user_id, client_id, audience, scopes, implicit)
+                VALUES ($1, $2, $3, $4, $5)
+                ON CONFLICT (user_id, client_id, audience, implicit) DO UPDATE SET scopes = (
+                    SELECT jsonb_agg(DISTINCT value)
+                    FROM jsonb_array_elements(oidc_consents.scopes || EXCLUDED.scopes)
+                ) WHERE NOT oidc_consents.scopes @> EXCLUDED.scopes",
                 user.as_uuid(),
                 client.as_str(),
                 audience,
                 Json(scopes) as _,
+                implicit,
             )
         )?;
         Ok(())
@@ -859,9 +855,9 @@ impl OidcRepository<'_> {
             sqlx::query_as!(
                 StoredApp,
                 r#"WITH granted AS (
-                    SELECT client_id, audience, scopes, FALSE AS refresh
-                    FROM oidc_consents
-                    WHERE user_id = $1
+                    SELECT g.client_id, g.audience, g.scopes, FALSE AS refresh
+                    FROM oidc_consents g JOIN oidc_clients c ON c.id = g.client_id
+                    WHERE g.user_id = $1 AND (NOT g.implicit OR c.trusted)
                     UNION ALL
                     SELECT f.client_id, f.audience, f.scopes, TRUE
                     FROM refresh_token_families f

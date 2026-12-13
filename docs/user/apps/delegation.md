@@ -38,11 +38,13 @@ third API. Operators and administrators can
 First [validate the incoming token](protect-an-api.md) for your API and check
 the permissions your operation requires. On your server, use the SDK client
 configured with your API's client ID and secret. Pass the original bearer
-value, without the `Bearer ` prefix.
+value, without the `Bearer ` prefix. A client that only exchanges or inspects
+tokens needs no callback URL.
 
 In Rust, `incoming` is a `BearerToken`.
 
 ```rust,ignore
+let client = issuer.api_client(client_id, client_secret.into());
 let target = sourceorigin_auth::Resource::new("https://origin.sourceorigin.dev/")?;
 let scopes = "statements:review".parse()?;
 let issued = client.exchange_token(&incoming, &target, Some(&scopes)).await?;
@@ -52,6 +54,7 @@ let response = http.post(review_url).bearer_auth(issued.access_token.expose()).s
 In TypeScript, `incoming` is a string.
 
 ```ts
+const client = issuer.client({ clientId, clientSecret });
 const issued = await client.exchangeToken(incoming, 'https://origin.sourceorigin.dev/', [
   'statements:review'
 ]);

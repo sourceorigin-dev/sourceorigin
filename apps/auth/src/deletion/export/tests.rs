@@ -125,6 +125,7 @@ fn serializes_every_section_in_its_documented_shape() {
             last_seen_at: at,
         }],
         consents: vec![Consent {
+            implicit: false,
             client_id: client.to_string(),
             audience: "notes".into(),
             scopes: vec!["openid".into()],
@@ -304,7 +305,7 @@ fn serializes_every_section_in_its_documented_shape() {
                 "first_seen_at": time,
                 "last_seen_at": time,
             }],
-            "consents": [{"client_id": "notes", "audience": "notes", "scopes": ["openid"]}],
+            "consents": [{"implicit": false, "client_id": "notes", "audience": "notes", "scopes": ["openid"]}],
             "grants": [{
                 "id": grant,
                 "client_id": "notes",

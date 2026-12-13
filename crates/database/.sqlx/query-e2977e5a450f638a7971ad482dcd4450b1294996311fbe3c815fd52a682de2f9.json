@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT generation AS \"generation: TokenId\" FROM oidc_consents\n            WHERE user_id = $1 AND client_id = $2 AND audience = $3\n                AND ($4 OR (NOT implicit AND scopes @> $5))",
+  "query": "SELECT generation AS \"generation: TokenId\" FROM oidc_consents\n            WHERE user_id = $1 AND client_id = $2 AND audience = $3\n                AND implicit = $4 AND scopes @> $5",
   "describe": {
     "columns": [
       {
@@ -22,5 +22,5 @@
       false
     ]
   },
-  "hash": "56045ed1526278d319d166599a31a763ae468ed23039a094f1d618a683e078a9"
+  "hash": "e2977e5a450f638a7971ad482dcd4450b1294996311fbe3c815fd52a682de2f9"
 }

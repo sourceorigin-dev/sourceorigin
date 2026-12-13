@@ -209,6 +209,18 @@ async fn exchange_rejects_wrong_clients_scopes_and_ended_sessions() {
     target.allow(&source, "notes:write", "notes:write").await;
     assert_eq!(exchange(actor, &[]).await["error"], "invalid_scope");
     target.allow(&source, "notes:read", "notes:read").await;
+    app.app
+        .database
+        .oidc()
+        .save_consent(
+            app.user_id,
+            &app.client.id,
+            source.uri.as_str(),
+            &["openid".into()],
+        )
+        .await
+        .expect("separate explicit approval");
+    assert_eq!(source.inspect(&app, &original).await["active"], true);
     let connected = async || {
         let apps = app
             .app
@@ -286,8 +298,14 @@ async fn sdk_exchanges_for_another_audience_until_family_revocation() {
         .await;
     let token = BearerToken::new(original["access_token"].as_str().expect("access").into());
     let refresh = RefreshToken::new(original["refresh_token"].as_str().expect("refresh").into());
-    let actor = source.client.sdk_client(&issuer);
-    let recipient = target.client.sdk_client(&issuer);
+    let api_client = |api: &Api| {
+        issuer.api_client(
+            api.client.client.id.clone(),
+            api.client.secret.clone().expect("confidential").into(),
+        )
+    };
+    let actor = api_client(&source);
+    let recipient = api_client(&target);
     let audience = Resource::new(target.uri.as_str()).expect("target");
     let delegated = actor
         .exchange_token(&token, &audience, None)
