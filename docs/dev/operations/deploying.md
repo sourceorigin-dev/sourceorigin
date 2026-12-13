@@ -366,7 +366,8 @@ always exits within 9 seconds:
 The `web` service (`apps/sourceorigin`, built by the `web` target of
 `infra/rust.Dockerfile`) serves sourceorigin.dev's homepage at `/`, the privacy
 policy at `/privacy` and the terms of service at `/terms`. Google's OAuth branding links the policies, and so do
-auth's pages (`AUTH_WEB_ORIGIN`). It keeps no state, so it has no database, and
+auth's pages (`AUTH_WEB_ORIGIN`). This deployment leaves the [platform API](../architecture/platform.md) disabled.
+The site needs no PostgreSQL database and
 its one secret is the analytics writer's password: any number of replicas can
 serve it.
 

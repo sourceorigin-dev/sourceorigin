@@ -79,10 +79,11 @@ a few standard OpenTelemetry variables, such as `OTEL_TRACES_SAMPLER`, and
 ## sourceorigin-web
 
 `sourceorigin-web` serves sourceorigin.dev: the homepage, the privacy policy at `/privacy`
-and the terms of service at `/terms`. It keeps no state, and needs no database.
-Its one secret is the analytics writer's password, for its rows, spans and
-logs. It relies on auth only to sign people in: it links auth's pages, and
-redirects every other path, with its query, to the same one on auth (see
+and the terms of service at `/terms`. The site alone needs no PostgreSQL database.
+Setting `PLATFORM_ORIGIN` enables the [platform API](../architecture/platform.md)
+under `/api` on the same listener. It uses a separate database and discovers
+Origin Auth at `WEB_AUTH_ORIGIN`. The site redirects unmatched paths with their
+queries to Origin Auth (see
 [sourceorigin.dev](deploying.md#sourceorigindev)). Its `/health` answers `204` for piqueld's
 probe, and its telemetry's `service.name` is `sourceorigin-web`.
 

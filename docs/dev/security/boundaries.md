@@ -34,12 +34,13 @@ before you change a listener, a role, a secret or an outbound call. The
  auth-service CLI ──▶ PostgreSQL directly: database access is the root of trust
 ```
 
-`sourceorigin-web` and the documentation also sit behind the public routes, but
-hold no state: sourceorigin.dev links to auth and never shares its database,
-keys or process ([surfaces](../architecture/surfaces.md#sourceorigindev)). The
-documentation holds no secret, and sourceorigin.dev only the analytics writer's
-password, for its `requests` rows, spans and logs, so whoever takes it over can
-insert rows into any analytics table, but read none.
+`sourceorigin-web` and the documentation also sit behind the public routes.
+The documentation holds no secret. The site has the analytics writer's
+password for its requests, spans and logs. A writer can insert rows into
+any analytics table but read none. With the [platform API](../architecture/platform.md)
+enabled, the site also has a dedicated login for the platform database.
+It validates bearer tokens through the Rust SDK and has no access to
+Origin Auth's database or signing keys.
 
 ## The internet and the public listener
 
@@ -120,7 +121,8 @@ Two roles hold different rights
 | `sourceorigin_auth`, the runtime role | `serve` and every other command | Read and write rows. It inserts only the columns auth writes, so an event's time, transaction, position and chain columns keep their defaults on insert and it can't backdate them; sealing sets the chain columns once, in order, which triggers check, and verification checks their hashes. It may not rewrite sealed audit events or checkpoints, move the audit anchor, change the schema, disable triggers or run programs on the server. |
 
 `Database::provision` grants the runtime role its rights on every `migrate`, from
-`crates/database/src/connection/runtime_role.sql`. Triggers in the migrations
+`crates/database/src/connection/runtime_role.sql` and the grants in
+`crates/database/src/connection/auth_grants.sql`. Triggers in the migrations
 hold the rules a way into an account depends on, for every writer
 ([database backstops](account-recovery.md#database-backstops)).
 

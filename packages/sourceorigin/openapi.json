@@ -1,0 +1,170 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "SourceOrigin",
+    "version": "1"
+  },
+  "servers": [
+    {
+      "url": "https://api.sourceorigin.dev"
+    }
+  ],
+  "paths": {
+    "/api/v1/me": {
+      "get": {
+        "summary": "Read your Origin Account ID and repository limit.",
+        "operationId": "me",
+        "responses": {
+          "200": {
+            "description": "Signed-in account and hosting limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Viewer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid platform token",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Bearer challenge"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing scope or account",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Required scopes when missing"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server configuration error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Signing keys or hosting limits unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "originAuth": [
+              "platform:read"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ApiError": {
+        "type": "object",
+        "description": "A machine-readable failure.",
+        "required": [
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/ErrorCode",
+            "description": "Stable code for the caller to handle."
+          }
+        }
+      },
+      "ErrorCode": {
+        "type": "string",
+        "description": "Reasons a platform request can fail.",
+        "enum": [
+          "invalid_request",
+          "unauthorized",
+          "insufficient_scope",
+          "account_required",
+          "not_found",
+          "method_not_allowed",
+          "unavailable",
+          "internal"
+        ]
+      },
+      "Viewer": {
+        "type": "object",
+        "description": "The signed-in account and its hosting limit.",
+        "required": [
+          "id",
+          "url",
+          "repository_limit"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Stable Origin Account ID."
+          },
+          "repository_limit": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Maximum number of repositories the account can own.",
+            "minimum": 0
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Canonical URL of this operation for the current caller."
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "originAuth": {
+        "type": "openIdConnect",
+        "openIdConnectUrl": "https://auth.sourceorigin.dev/.well-known/openid-configuration",
+        "description": "Request an access token for resource `https://api.sourceorigin.dev/api`."
+      }
+    }
+  }
+}

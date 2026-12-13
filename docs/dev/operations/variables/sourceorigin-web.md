@@ -2,8 +2,12 @@
 
 ### Service
 
-- `WEB_AUTH_ORIGIN`: Auth's origin, such as `https://auth.sourceorigin.dev`. sourceorigin.dev links its pages and redirects every other path there. Required.
+- `WEB_AUTH_ORIGIN`: Auth's origin, such as `https://auth.sourceorigin.dev`. sourceorigin.dev links its pages and redirects unmatched site paths there. Required to serve.
 - `WEB_LISTENER`: The address sourceorigin-web listens on, behind piqueld's gateway. Default: `127.0.0.1:8080`.
+- `PLATFORM_ORIGIN`: Public HTTPS origin for the platform API, such as `https://api.sourceorigin.dev`. Its `/api` URL is the OAuth resource. Omit for a site without the platform API.
+- `PLATFORM_DATABASE_URL`: PostgreSQL URL of the platform database with its own runtime user. Use `sslmode=verify-full` for TCP, explicit `sslmode=disable` on a trusted private network or a local Unix socket. Required for the API and migrations.
+- `PLATFORM_DATABASE_PASSWORD`: Runtime password reference (`env://NAME` or `file:///path`). Required for the API and migrations. Leave the password out of `PLATFORM_DATABASE_URL`.
+- `PLATFORM_DATABASE_OWNER_URL`: Secret reference to the platform database owner's PostgreSQL URL. Only `sourceorigin-web migrate` needs it, to apply migrations and provision the runtime role.
 
 ### Analytics
 

@@ -15,7 +15,7 @@ your changes on a preview.
 - [just](https://just.systems) 1.42 or later. Every task runs through it.
 - Node 24 or later and pnpm, for the web tools and the TypeScript SDK. The
   workspace pins pnpm's version.
-- The PostgreSQL 18 server binaries (`initdb`, `pg_ctl`), for the database
+- The PostgreSQL 18 server binaries (`initdb`, `pg_ctl`) and `psql`, for the database
   tests and `just coverage`.
 - Docker, for the scratch ClickHouse that `just db test`, `just analytics test`
   and `just coverage` start, and for `just infra check` and `just auth mailpit`.

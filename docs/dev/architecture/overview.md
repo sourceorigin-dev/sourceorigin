@@ -37,8 +37,9 @@ crosses a crate or a process.
   executable is the operator CLI: migrations, invitations, administrators, keys
   and every admin operation.
 - **`sourceorigin-web`** (`apps/sourceorigin`) is sourceorigin.dev's own server: the homepage and
-  SourceOrigin's policies, and a redirect of every other path to auth. It relies on
-  auth only to sign people in, and never shares its database, keys or process.
+  SourceOrigin's policies, the optional [platform API](platform.md) and a
+  redirect of other paths to Origin Auth. The platform uses its own PostgreSQL
+  database and runtime role.
 - **PostgreSQL** holds all of auth's state. Auth needs no separate cache, RPC
   service, event bus or key-management service, so it runs as several replicas
   ([running several replicas](../operations/replicas.md)).
@@ -64,7 +65,8 @@ Auth renders every page itself, sign-in included, and the account settings at
 | Location | Responsibility |
 | --- | --- |
 | `apps/auth` | The auth authority: browser ceremonies, social sign-in, OIDC, the server-rendered pages, the admin dashboard and the CLI. `assets/vitals.js`, which each of auth's own pages loads first, reports how fast the page loaded and the errors its scripts hit, `assets/passkey.js` runs the WebAuthn ceremonies and the form hooks that start them, `assets/picture.js` lets the picture form choose its crop, `assets/search.js` ranks the top bar's search, `assets/copy.js` copies a value to the clipboard, `assets/client-form.js` sets a new client's scopes and grant types to its kind's defaults, `assets/tips.js` closes a tip on Escape, and `assets/dashboard.js` keeps the admin dashboard's once-only forms from posting twice |
-| `apps/sourceorigin` | `sourceorigin-web`, sourceorigin.dev's own web server, with SourceOrigin's policies in `assets/policies/` |
+| `apps/sourceorigin` | `sourceorigin-web`, the site and platform API, with SourceOrigin's policies in `assets/policies/` |
+| `packages/sourceorigin` | The generated platform OpenAPI document and TypeScript types |
 | `packages/auth` | `@sourceorigin/auth`, the TypeScript SDK, published to npm: its `.` entry point (discovery, token validation, typed scopes, challenges, the JWKS cache and the login client), `./server` (server-side login over `Request` and `Response`) and `./browser` (a public client, with passkey sign-in on the app's page). It has no runtime dependencies, and `src/protocol.ts` is generated from `sourceorigin_common::protocol` |
 | `tests/sdk-vectors` | Generated cases every SDK must pass; see [SDK design](sdk.md#test-vectors) |
 | `tests/browser` | Playwright tests, and the documentation's screenshots |

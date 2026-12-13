@@ -88,7 +88,9 @@ so does the registration form, which agrees to them. OIDC discovery advertises
 them as `op_policy_uri` and `op_tos_uri`, which the SDK reads with the rest of the
 metadata.
 
-Every other path redirects to the same one on auth.sourceorigin.dev, with a temporary
+The optional [platform API](platform.md) handles `/api` paths on the same
+listener when enabled. Every other path redirects to the same one on
+auth.sourceorigin.dev, with a temporary
 `307` keeping the path and query; browsers keep the fragment, so links to
 `sourceorigin.dev/settings/…` open the same page on auth. The security notices among
 them never expire, so the redirect stays until
