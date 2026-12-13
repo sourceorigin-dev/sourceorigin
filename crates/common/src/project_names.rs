@@ -49,6 +49,8 @@ pub struct ProjectName {
     pub reservation_id: ReservationId,
     /// The deadline for confirmation. A confirmed name has no deadline.
     pub expires_at: Option<DateTime<Utc>>,
+    /// Starts at zero and increases with each transfer.
+    pub owner_revision: i64,
 }
 
 /// SourceOrigin's attestation of an authorized project transfer.
@@ -57,6 +59,8 @@ pub struct ProjectName {
 pub struct TransferName {
     /// The confirmed reservation under its current owner.
     pub reservation: ProjectReservation,
+    /// The ownership revision for which the transfer was authorized.
+    pub owner_revision: i64,
     /// The new owner of the project alone.
     pub new_owner_id: UserId,
     /// The profile holder who explicitly agreed to this pairing, if paired.

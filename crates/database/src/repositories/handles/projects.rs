@@ -10,8 +10,9 @@ macro_rules! projects {
     ($($query:tt)*) => {
         query_record!(
             ProjectName,
-            r#"handle AS "name: Handle", project_id AS "project_id!: ProjectId",
-            reservation_id AS "reservation_id!: ReservationId", hold_until AS expires_at"#,
+            r#"handle AS "name!: Handle", project_id AS "project_id!: ProjectId",
+            reservation_id AS "reservation_id!: ReservationId", hold_until AS expires_at,
+            owner_revision AS "owner_revision!""#,
             $($query)*
         )
     };
@@ -59,8 +60,8 @@ impl HandleRepository<'_> {
         )
     }
 
-    /// Finds the current reservation for an owner and project, including a
-    /// confirmation whose reply was lost.
+    /// Locks the owner's project for reading before checking its deadline,
+    /// waiting for any pending confirmation to commit or roll back.
     ///
     /// # Errors
     /// Returns a database error if the query or decoding fails.
@@ -73,9 +74,10 @@ impl HandleRepository<'_> {
             self,
             fetch_optional,
             projects!(
-                "SELECT",
-                "FROM handles WHERE project_owner_id = $1 AND project_id = $2
-             AND (hold_until IS NULL OR hold_until > clock_timestamp())",
+                "WITH locked AS MATERIALIZED (
+                    SELECT * FROM handles WHERE project_owner_id = $1 AND project_id = $2 FOR SHARE
+                ) SELECT",
+                "FROM locked WHERE hold_until IS NULL OR hold_until > clock_timestamp()",
                 owner.as_uuid(),
                 project.as_uuid(),
             )
@@ -171,30 +173,34 @@ impl HandleRepository<'_> {
         Ok(())
     }
 
-    /// Returns `true` if the confirmed project moved to the new owner.
-    /// Returns `false` for a missing or unconfirmed match or missing consent
-    /// from a separate profile holder.
+    /// Transfers a confirmed project and returns its name with the new ownership revision.
+    /// Returns `None` for an unconfirmed project, an unchanged owner or a
+    /// mismatch in the reservation, revision or consent.
     ///
     /// # Errors
     /// Returns a database error outside a transaction or on query failure.
     pub async fn transfer_project(
         &mut self,
         transfer: &TransferName,
-    ) -> Result<bool, DatabaseError> {
+    ) -> Result<Option<ProjectName>, DatabaseError> {
         self.executor.require_transaction()?;
         let key = transfer.reservation;
         run!(
             self,
-            changed_one,
-            sqlx::query!(
-                "UPDATE handles SET project_owner_id = $4
+            fetch_optional,
+            projects!(
+                "UPDATE handles SET project_owner_id = $4, owner_revision = owner_revision + 1
              WHERE project_owner_id = $1 AND project_id = $2 AND reservation_id = $3
-               AND hold_until IS NULL AND (user_id IS NULL OR user_id = $4 OR user_id = $5)",
+               AND hold_until IS NULL AND (user_id IS NULL OR user_id = $4 OR user_id = $5)
+               AND owner_revision = $6 AND project_owner_id <> $4
+             RETURNING",
+                "",
                 key.owner_id.as_uuid(),
                 key.project_id.as_uuid(),
                 key.reservation_id.as_uuid(),
                 transfer.new_owner_id.as_uuid(),
                 transfer.consenting_profile_id.map(UserId::as_uuid),
+                transfer.owner_revision,
             )
         )
     }

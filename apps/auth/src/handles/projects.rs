@@ -172,13 +172,9 @@ impl ProjectNames {
         for owner in owners {
             Self::lock_owner(&mut tx, owner).await?;
         }
-        let mut handles = tx.handles();
-        let name = handles.lock_project(key).await?.ok_or_else(Self::missing)?;
-        if key.owner_id == request.new_owner_id || !handles.transfer_project(&request).await? {
-            return Err(ApiError::conflict(
-                "The transfer requires a confirmed project, a new owner and consent from any separate profile holder.",
-            ));
-        }
+        let name = tx.handles().transfer_project(&request).await?.ok_or_else(|| ApiError::conflict(
+            "The transfer requires the current confirmed reservation and revision, a new owner and consent from any separate profile holder.",
+        ))?;
         Self::record(&mut tx, key.owner_id, &name, false).await?;
         Self::record(&mut tx, request.new_owner_id, &name, true).await?;
         tx.commit().await?;

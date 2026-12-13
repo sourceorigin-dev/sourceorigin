@@ -1,0 +1,51 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE handles SET project_owner_id = $4, owner_revision = owner_revision + 1\n             WHERE project_owner_id = $1 AND project_id = $2 AND reservation_id = $3\n               AND hold_until IS NULL AND (user_id IS NULL OR user_id = $4 OR user_id = $5)\n               AND owner_revision = $6 AND project_owner_id <> $4\n             RETURNING handle AS \"name!: Handle\", project_id AS \"project_id!: ProjectId\",\n            reservation_id AS \"reservation_id!: ReservationId\", hold_until AS expires_at,\n            owner_revision AS \"owner_revision!\" ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name!: Handle",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "project_id!: ProjectId",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "reservation_id!: ReservationId",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "expires_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 4,
+        "name": "owner_revision!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "35d722a259d1fda70ffe6563d900034c290c5bda0079f59e123f37b3ce69486c"
+}

@@ -231,6 +231,15 @@ async fn expired_attempts_do_not_follow_reassigned_names() {
     let alike = Handle::parse(&name.as_str().replace("moon", "m00n")).expect("look-alike");
     let next = ProjectId::new();
     let mut tx = db.begin().await.expect("transaction");
+    let retry = tx
+        .handles()
+        .hold_project(owner, project, &InsertUser::named("retry").handle)
+        .await
+        .expect("reuse expired project ID")
+        .expect("new hold");
+    assert_ne!(retry.reservation_id, key.reservation_id);
+    tx.rollback().await.expect("restore the expired hold");
+    let mut tx = db.begin().await.expect("transaction");
     let replacement = tx
         .handles()
         .hold_project(other, next, &alike)
@@ -293,6 +302,15 @@ async fn cleanup_preserves_each_independent_binding() {
             .expect("cleanup")
     };
     clean().await;
+    let mut tx = db.begin().await.expect("lookup");
+    assert!(
+        tx.handles()
+            .lock_project(first)
+            .await
+            .expect("lookup")
+            .is_none()
+    );
+    tx.commit().await.expect("commit");
     assert_eq!(
         db.users()
             .find_by_id(user.id)

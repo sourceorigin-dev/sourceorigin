@@ -571,10 +571,11 @@ On a conflict the caller rolls back before looking up the reason.
 A project has a unique `project_id` and `reservation_id`. It can claim a free
 name, or pair with its owner's exact current or retained handle. A project
 alone creates no profile. Its owner can later choose that exact handle.
-Only a pending reservation has a `hold_until` deadline. An insert discards an
-expired project-only row on the same skeleton. Cleanup drops expired holds
-in batches, preserving any profile. Confirmation checks the database clock
-after locking the row.
+Only a pending reservation has a `hold_until` deadline. An insert retires
+expired holds on the same skeleton or project ID. Cleanup drops expired
+holds in batches, preserving any profile. Confirmation and status check
+the database clock after locking the row, so status waits for an in-flight
+confirmation even when the deadline has passed.
 
 Account purge clears the account references and starts a year of retention
 on its handles. Neither cleanup nor `handle release` can free a name while
@@ -602,8 +603,8 @@ canonical UUIDv7 strings.
 1. Allocate a stable project ID. POST `owner_id`, `project_id` and `name`
    to `/project-names/reserve`. Origin Auth applies the handle rules,
    including normalization and administrator reservations. A successful
-   response gives the canonical `name`, `project_id`, `reservation_id`
-   and `expires_at`. A hold lasts 15 minutes. Retrying with the same
+   response gives the canonical `name`, `project_id`, `reservation_id`,
+   `owner_revision` and `expires_at`. A hold lasts 15 minutes. Retrying with the same
    owner, project and normalized name returns the same live reservation
    without extending it.
 2. Persist the pending project with those IDs. Keep it out of public lookup.
@@ -618,14 +619,17 @@ canonical UUIDv7 strings.
    It returns 204 when the hold is gone, including on a retry. A confirmed
    match returns 409 and stays bound.
 
-To transfer a confirmed name, POST the three IDs under `reservation` and
-the destination account as `new_owner_id` to `/project-names/transfer`.
+To transfer a confirmed name, POST the three IDs under `reservation`, the
+current `owner_revision` and the destination account as `new_owner_id` to
+`/project-names/transfer`.
 If another account will keep the matching profile or its retained handle,
 collect its explicit consent for this transfer and attest to it in
 `consenting_profile_id`. Origin Auth checks that ID against the locked
-profile. The project keeps its name, project ID and reservation ID. Only
-its owner changes. After an uncertain transfer, check status with the
-destination account before retrying.
+profile. The project keeps its name, project ID and reservation ID. Each
+transfer increments `owner_revision` from its initial value of zero. A
+stale revision returns 409 even if the project came back to the same owner.
+After an uncertain transfer, check status with the destination account
+before retrying. Never reuse consent for a different revision.
 
 A missing or invalid service credential returns 401. Invalid or reserved
 names return 400. A conflicting claim, inactive account or transfer without

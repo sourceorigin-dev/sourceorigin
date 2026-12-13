@@ -254,7 +254,7 @@ async fn transfers_do_not_convey_profile_rights() {
     let other = Browser::new_account(db).await;
     let name = InsertUser::named("held").handle;
     let key = catalog.hold(owner.user_id, &name).await;
-    let confirmed = catalog.success(routes::CONFIRM, &key).await;
+    let mut confirmed = catalog.success(routes::CONFIRM, &key).await;
     let account = AccountService::new(db.clone());
     let new_owner = other.owner(db).await;
     assert!(matches!(
@@ -268,6 +268,7 @@ async fn transfers_do_not_convey_profile_rights() {
         .expect("pair");
     let mut transfer = TransferName {
         reservation: key,
+        owner_revision: confirmed.owner_revision,
         new_owner_id: other.user_id,
         consenting_profile_id: None,
     };
@@ -279,6 +280,7 @@ async fn transfers_do_not_convey_profile_rights() {
         .call(routes::TRANSFER, &transfer, StatusCode::CONFLICT)
         .await;
     transfer.consenting_profile_id = Some(owner.user_id);
+    confirmed.owner_revision += 1;
     assert_eq!(
         catalog.success(routes::TRANSFER, &transfer).await,
         confirmed
@@ -319,6 +321,12 @@ async fn transfers_do_not_convey_profile_rights() {
         ..key
     };
     assert_eq!(catalog.success(routes::STATUS, &moved).await, confirmed);
+    let back = TransferName {
+        reservation: moved,
+        owner_revision: confirmed.owner_revision,
+        new_owner_id: owner.user_id,
+        consenting_profile_id: None,
+    };
     assert_eq!(
         db.handles()
             .projects_of(other.user_id)
@@ -326,6 +334,11 @@ async fn transfers_do_not_convey_profile_rights() {
             .expect("export"),
         [confirmed]
     );
+    let returned = catalog.success(routes::TRANSFER, &back).await;
+    catalog
+        .call(routes::TRANSFER, &transfer, StatusCode::CONFLICT)
+        .await;
+    assert_eq!(catalog.success(routes::STATUS, &key).await, returned);
 }
 
 /// Concurrent profiles and projects cannot both take one skeleton for

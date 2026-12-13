@@ -7,6 +7,7 @@ ALTER TABLE handles
     ALTER COLUMN claimed_at DROP NOT NULL,
     ADD COLUMN project_id UUID UNIQUE,
     ADD COLUMN project_owner_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    ADD COLUMN owner_revision BIGINT NOT NULL DEFAULT 0,
     ADD COLUMN reservation_id UUID UNIQUE,
     ADD COLUMN hold_until TIMESTAMPTZ,
     ADD CONSTRAINT name_has_binding CHECK (
@@ -20,13 +21,16 @@ ALTER TABLE handles
 CREATE INDEX handles_projects_by_owner ON handles (project_owner_id) WHERE project_owner_id IS NOT NULL;
 CREATE INDEX handles_expiring ON handles (hold_until) WHERE hold_until IS NOT NULL;
 
--- A new claim can reuse an abandoned name immediately, before the next cleanup
+-- Reuse an abandoned name or project ID immediately, before the next cleanup
 -- batch. Never delete a profile, including a renamed or purged one.
 CREATE FUNCTION discard_abandoned_name() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
     DELETE FROM handles
-    WHERE skeleton = handle_skeleton(NEW.handle) AND claimed_at IS NULL
+    WHERE (skeleton = handle_skeleton(NEW.handle) OR project_id = NEW.project_id)
+        AND claimed_at IS NULL AND hold_until <= clock_timestamp();
+    UPDATE handles SET project_owner_id = NULL, project_id = NULL, reservation_id = NULL, hold_until = NULL
+    WHERE project_id = NEW.project_id AND claimed_at IS NOT NULL AND handle <> NEW.handle
         AND hold_until <= clock_timestamp();
     RETURN NEW;
 END $$;

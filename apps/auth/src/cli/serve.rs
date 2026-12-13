@@ -58,6 +58,7 @@ impl Command {
         let catalog = match &config.catalog {
             Some(api) => Some((
                 TcpListener::bind(api.listener).await?,
+                api.listener,
                 crate::handles::ProjectNames::routes(database.clone(), api.digest),
             )),
             None => None,
@@ -84,8 +85,8 @@ impl Command {
             }
         };
         let catalog = async {
-            if let Some((listener, router)) = catalog {
-                tracing::info!("private project catalog API listening");
+            if let Some((listener, address, router)) = catalog {
+                tracing::info!(%address, "private project catalog API listening");
                 Self::listen(listener, router, &stop).await;
             }
         };
