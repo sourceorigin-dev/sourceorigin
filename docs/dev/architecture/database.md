@@ -580,9 +580,11 @@ confirmation even when the deadline has passed.
 Account purge clears the account references and starts a year of retention
 on its handles. Neither cleanup nor `handle release` can free a name while
 a project uses it. Purging an owner leaves a confirmed project bound to
-its ID. Transfer it before purging the owner. The catalog owns project
-lifecycle and access. Origin Auth never deletes a confirmed project binding
-through a cancellation request.
+its ID. Transfer it while both accounts are active, before scheduling
+deletion. During the grace period, restore the account first. Once the
+owner is purged, the catalog can no longer match the original owner ID to
+transfer the project. Origin Auth has no operation to cancel a confirmed
+name or reassign a project after its owner's purge.
 
 #### Reserve a project name
 
@@ -632,7 +634,9 @@ After an uncertain transfer, check status with the destination account
 before retrying. Never reuse consent for a different revision.
 
 A missing or invalid service credential returns 401. Invalid or reserved
-names return 400. A conflicting claim, inactive account or transfer without
+names return 400, even when the owner holds a reserved profile handle.
+An override for a profile rename applies only to that rename.
+A conflicting claim, inactive account or transfer without
 the required consent returns 409. Timeouts and server errors leave the
 outcome uncertain.
 

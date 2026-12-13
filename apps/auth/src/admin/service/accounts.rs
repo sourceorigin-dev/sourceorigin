@@ -364,12 +364,10 @@ impl AdminService {
         Self::finish(tx, operator, &reason, Some(user_id), vec![changed]).await
     }
 
-    /// Deletes the released handle `handle`, or a purged account's last one, for
-    /// `reason`, so anyone may claim it again: the only way a handle returns to
-    /// the pool, for cases such as a trademark dispute.
+    /// Frees a former profile handle for reuse and records the operator's reason.
     ///
     /// # Errors
-    /// Fails when no released handle, or purged account's, is `handle`.
+    /// Fails when the handle is absent, current or held by a project.
     pub(crate) async fn release_handle(
         &self,
         operator: &Operator,
@@ -388,8 +386,7 @@ impl AdminService {
         Self::finish(tx, operator, &reason, released.user_id, vec![event]).await
     }
 
-    /// Lists the handles no account holds but that are kept from others, by
-    /// handle: released ones, and purged accounts' last ones. Each may be released.
+    /// Lists former profile handles the operator can free, in handle order.
     ///
     /// # Errors
     /// Fails when the operator may not read, or the query fails.

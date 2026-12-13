@@ -155,9 +155,8 @@ pub(crate) enum AdminError {
     /// The handle cannot be the account's: invalid, reserved or not free.
     #[error(transparent)]
     Handle(#[from] HandlesError),
-    /// No released handle, or purged account's, is this one; an account's current
-    /// handle is never released.
-    #[error("this handle is not released: an account holds it, or none ever did")]
+    /// No released profile handle matches, or a project still holds the name.
+    #[error("only former handles with no project can be released")]
     HandleNotReleased,
     /// The handle rules or an administrator reserve the handle, or a look-alike,
     /// already.
