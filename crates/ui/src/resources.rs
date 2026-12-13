@@ -3,7 +3,7 @@
 //! each admits.
 
 use crate::{
-    form::{Precision, Query, change_form, time},
+    form::{Checkbox, Precision, Query, change_form, time},
     icons::Icon,
     layout::{dialog, dialog_button, info, page_head},
 };
@@ -69,6 +69,35 @@ pub enum ResourceChange {
         /// The client's ID.
         client: String,
     },
+    /// Sets or clears the client that represents this API.
+    Bind {
+        /// The API client, blank to clear it.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        client: String,
+    },
+    /// Changes whether exchange must exclude a scope.
+    Sensitivity {
+        /// The scope to change.
+        name: String,
+        /// Whether it is sensitive.
+        #[serde(default, skip_serializing_if = "Checkbox::is_off")]
+        sensitive: Checkbox,
+    },
+    /// Adds or removes an incoming delegation.
+    Delegate {
+        /// The other API's identifier.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        source: String,
+        /// Required scope on its token.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        from_scope: String,
+        /// The scope delegated here.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        to_scope: String,
+        /// Whether to remove the mapping.
+        #[serde(default, skip_serializing_if = "Checkbox::is_off")]
+        revoke: Checkbox,
+    },
     /// Deletes it for good.
     Delete {},
 }
@@ -99,7 +128,14 @@ impl ResourceChange {
     pub const fn in_dialog(&self) -> bool {
         matches!(
             self,
-            Self::Rename { .. } | Self::DefineScope { .. } | Self::Grant { .. }
+            Self::Bind { .. }
+                | Self::Delegate {
+                    revoke: Checkbox(false),
+                    ..
+                }
+                | Self::Rename { .. }
+                | Self::DefineScope { .. }
+                | Self::Grant { .. }
         )
     }
 }
@@ -252,6 +288,7 @@ pub async fn resource_settings<'a>(
         )
         resource_scopes(page: page, detail: detail, confirmed: confirmed, refused: refused, alert: alert)
         resource_access(page: page, detail: detail, confirmed: confirmed, refused: refused, alert: alert)
+        delegation_settings(page: page, detail: detail, confirmed: confirmed, refused: refused, alert: alert)
         <section class="card" aria-labelledby="danger-heading">
             <header><h2 id="danger-heading">"Danger zone"</h2></header>
             <ul class="list">
@@ -313,7 +350,17 @@ async fn resource_scopes<'a>(
                         <div class="text">
                             <strong><code>(scope.name.as_str())</code></strong>
                             <small>(scope.description.as_str())</small>
+                            if scope.sensitive { <small>"Sensitive · excluded from token exchange"</small> }
                         </div>
+                        let label = if scope.sensitive { "Clear sensitivity" } else { "Mark sensitive" };
+                        change_form(
+                            action: page,
+                            change: ResourceChange::Sensitivity { name: scope.name.clone(), sensitive: Checkbox(!scope.sensitive) },
+                            label: label,
+                            aria_label: format!("{label} for {}", scope.name),
+                            class: "small",
+                            confirm: !confirmed,
+                        )
                         change_form(
                             action: page,
                             change: ResourceChange::RemoveScope { name: scope.name.clone() },
@@ -376,7 +423,7 @@ async fn resource_access<'a>(
         <section class="card" aria-labelledby="access-heading">
             <header>
                 <h2 id="access-heading">"Apps with access " <span class="count">(detail.access.len().to_string())</span></h2>
-                info(text: "Only the apps listed here get tokens for your API. Users still approve each app, unless Origin Auth trusts it.")
+                info(text: "These apps can request tokens directly for your API. Users still approve each app, unless Origin Auth trusts it.")
                 dialog_button(id: GRANT_DIALOG, kind: Icon::Plus, name: "Give an app access", class: "tip-end")
             </header>
             <ul class="list">
@@ -426,6 +473,105 @@ async fn resource_access<'a>(
                     <input name="scopes" autocomplete="off" placeholder="notes:read notes:write" value=(granting.map(|(_, scopes)| scopes)) aria-describedby="scopes-help">
                 </label>
                 <small class="field-help" id="scopes-help">"The scopes of this API the app may request, separated by spaces."</small>
+            )
+        )
+    })
+}
+
+/// The API's own client and each incoming scope mapping.
+#[component]
+async fn delegation_settings<'a>(
+    /// Where the changes post.
+    page: &'a str,
+    /// The API being edited.
+    detail: &'a ResourceDetail,
+    /// Whether a passkey recently confirmed the session.
+    confirmed: bool,
+    /// A refused edit, with the values typed.
+    refused: Option<&'a ResourceChange>,
+    /// Why the change was refused.
+    alert: Option<&'a str>,
+) -> Result<impl View> {
+    let client = detail
+        .resource
+        .client_id
+        .as_ref()
+        .map_or("", |id| id.as_str());
+    let binding = match refused {
+        Some(ResourceChange::Bind { client }) => Some(client.as_str()),
+        _ => None,
+    };
+    let mapping = match refused {
+        Some(ResourceChange::Delegate {
+            source,
+            from_scope,
+            to_scope,
+            revoke: Checkbox(false),
+        }) => Some((source.as_str(), from_scope.as_str(), to_scope.as_str())),
+        _ => None,
+    };
+    let add = ResourceChange::Delegate {
+        source: String::new(),
+        from_scope: String::new(),
+        to_scope: String::new(),
+        revoke: Checkbox(false),
+    };
+    Ok(view! {
+        <section class="card" aria-labelledby="exchange-heading">
+            <header>
+                <h2 id="exchange-heading">"Token exchange"</h2>
+                info(text: "Your API client can inspect incoming tokens and exchange them at other APIs. Each delegation below lets another API act for users here.")
+                dialog_button(id: "bind-api", kind: Icon::Pencil, name: "Set the API client")
+                dialog_button(id: "delegate-api", kind: Icon::Plus, name: "Add a delegation", class: "tip-end")
+            </header>
+            <div class="body">
+                <dl class="facts">
+                    <dt>"API client"</dt><dd>(if client.is_empty() { "None" } else { client })</dd>
+                </dl>
+            </div>
+            <ul class="list">
+                for item in &detail.delegations {
+                    let remove = ResourceChange::Delegate {
+                        source: item.source.to_string(), from_scope: item.from_scope.to_string(),
+                        to_scope: item.to_scope.to_string(), revoke: Checkbox(true),
+                    };
+                    <li>
+                        <div class="text">
+                            <strong>(item.source.as_str())</strong>
+                            <small>(format!("{} allows {}", item.from_scope, item.to_scope))</small>
+                        </div>
+                        change_form(
+                            action: page, change: remove, label: (Icon::Trash, "Revoke delegation"),
+                            aria_label: format!("Revoke delegation from {} {} to {}", item.source, item.from_scope, item.to_scope),
+                            class: "icon-button danger tip-end", confirm: !confirmed,
+                        )
+                    </li>
+                }
+            </ul>
+            if detail.delegations.is_empty() { <p class="empty">"No incoming delegations."</p> }
+        </section>
+        dialog(id: "bind-api", title: "Set the API client", shown: binding.is_some(), back: page, alert: alert,
+            change_form(
+                action: page, change: ResourceChange::Bind { client: String::new() },
+                label: "Save API client", confirm: !confirmed,
+                <label>"API client ID"
+                    <input name="client" maxlength="64" autocomplete="off" value=(binding.unwrap_or(client)) autofocus="">
+                </label>
+                <small class="field-help">"Use one of your apps with a backend. Clear this field to remove the binding."</small>
+            )
+        )
+        dialog(id: "delegate-api", title: "Add a delegation", shown: mapping.is_some(), back: page, alert: alert,
+            change_form(
+                action: page, change: add, label: "Allow delegation", confirm: !confirmed,
+                <label>"Source API identifier"
+                    <input name="source" type="url" required="" maxlength="255" value=(mapping.map(|m| m.0)) autofocus="">
+                </label>
+                <label>"Required source scope"
+                    <input name="from_scope" required="" maxlength="64" value=(mapping.map(|m| m.1))>
+                </label>
+                <label>"Scope to grant here"
+                    <input name="to_scope" required="" maxlength="64" value=(mapping.map(|m| m.2))>
+                </label>
             )
         )
     })

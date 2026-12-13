@@ -90,6 +90,8 @@ sourceorigin_common::str_enum! {
         RefreshTokens = "refresh_tokens",
         /// The scopes each resource defines.
         ResourceScopes = "resource_scopes",
+        /// Incoming scope mappings for a resource.
+        ResourceDelegations = "resource_delegations",
         /// APIs registered as resources.
         Resources = "resources",
         /// Rate limit counters.
@@ -151,6 +153,7 @@ impl Table {
             Self::OidcRedirectUris => Holds::Exported("clients/*/redirect_uris"),
             Self::ClientWebauthnOrigins => Holds::Exported("clients/*/related_origins"),
             Self::Resources => Holds::Exported("resources"),
+            Self::ResourceDelegations => Holds::Exported("resources/*/delegations"),
             Self::ResourceScopes => Holds::Exported("resources/*/scopes"),
             Self::ClientResourceAccess => Holds::Exported("resources/*/access"),
             Self::AccountRecoveries => Holds::Exported("recoveries"),

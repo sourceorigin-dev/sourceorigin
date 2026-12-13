@@ -188,7 +188,8 @@ sign-in**. See [passkey sign-in on your own pages](../../user/apps/passkey-sign-
 - **Grant types** (`--grant-type`, once per grant) are the grants the client
   may use at the token endpoint, which RFC 7591 calls its `grant_types`:
   `authorization_code`, `refresh_token`,
-  `urn:ietf:params:oauth:grant-type:device_code` and `client_credentials`. A client starts an
+  `urn:ietf:params:oauth:grant-type:device_code`, `client_credentials` and
+  `urn:ietf:params:oauth:grant-type:token-exchange` ([delegation](#delegation)). A client starts an
   authorization and redeems its code only with `authorization_code`. With
   `refresh_token`, it receives refresh tokens when it also requests
   `offline_access`. With the device grant, it signs devices without a browser
@@ -261,7 +262,7 @@ the client's access.
 
 - **Removing a scope** takes it from what every client may request. A refresh
   token that holds it is refused at its next use.
-- **Revoking a client's access** revokes its refresh tokens for the API.
+- **Revoking a client's access** ends its refresh tokens and consents for the API.
 
 > **Warning:** deleting a resource can't be undone. No client gets tokens for
 > it any more, every refresh token for it is revoked, and users' consents to it
@@ -276,6 +277,35 @@ It asks for confirmation. On the dashboard, open the resource and select
 
 An account can have 10 resources, each with 32 scopes at most, and can't name
 one after a reserved brand. Purging an account deletes its resources.
+
+## Delegation
+
+Keep SourceOrigin and Origin as separate resources. For example, after
+registering the APIs and defining their scopes, run the following as an
+operator to allow one review operation.
+
+```sh
+auth-service client create platform-api --name "SourceOrigin API" --confidential \
+    --grant-type urn:ietf:params:oauth:grant-type:token-exchange --reason "Submit reviews"
+auth-service resource bind https://api.sourceorigin.dev/ platform-api --reason "Identify SourceOrigin"
+auth-service resource delegate https://api.sourceorigin.dev/ reviews:submit \
+    https://origin.sourceorigin.dev/ statements:review --reason "Submit reviews"
+auth-service resource show https://origin.sourceorigin.dev/
+```
+
+Save the client secret when printed. The source resource and its client must
+have the same owner. Setting a client also allows it to inspect tokens issued
+for that resource. Use `resource bind <identifier> --clear` to remove it.
+Repeat `resource delegate` with `--revoke` to remove a mapping.
+`resource scope sensitivity <identifier> <scope> true` blocks exchange into a
+scope, and `false` lets existing mappings grant it again. Supply `--reason`
+on each change.
+
+In **Resources** on the dashboard, open the source and choose **Set the API
+client**. On the target, use **Change delegation** to add a mapping or select
+**Revoke this delegation** to end it. **Set scope sensitivity** changes the
+**Sensitive** flag. Each form needs a reason. Account owners can
+[manage delegation in the developer console](../../user/apps/delegation.md).
 
 ## Secrets
 

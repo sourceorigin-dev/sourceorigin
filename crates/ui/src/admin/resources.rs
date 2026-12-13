@@ -31,6 +31,12 @@ pub struct ResourcePage<'a> {
     pub define: String,
     /// The page granting a client access.
     pub grant: String,
+    /// Where its API client is set.
+    pub bind: String,
+    /// Where an incoming permission is added or revoked.
+    pub delegate: String,
+    /// Where its sensitive scopes are designated.
+    pub sensitivity: String,
     /// The page deleting it.
     pub delete: String,
     /// Each scope it defines, with the change removing it.
@@ -114,6 +120,7 @@ pub async fn resource_page<'a>(
         <section class="card" aria-labelledby="scopes-heading">
             <header>
                 <h2 id="scopes-heading">"Scopes " <span class="count">(page.scopes.len().to_string())</span></h2>
+                icon_link(href: page.sensitivity.as_str(), kind: Icon::Pencil, name: "Set scope sensitivity")
                 icon_link(href: page.define.as_str(), kind: Icon::Plus, name: "Define a scope", class: "tip-end")
             </header>
             if page.scopes.is_empty() {
@@ -125,6 +132,7 @@ pub async fn resource_page<'a>(
                             <div class="text">
                                 <strong><code>(scope.name.as_str())</code></strong>
                                 <small>(scope.description.as_str())</small>
+                                if scope.sensitive { <small>"Sensitive · excluded from token exchange"</small> }
                             </div>
                             confirm(action: remove, change: Change::RemoveScope, glyph: Icon::Trash, subject: scope.name.as_str())
                         </li>
@@ -132,6 +140,7 @@ pub async fn resource_page<'a>(
                 </ul>
             }
         </section>
+        token_exchange(page: page)
         <section class="card" aria-labelledby="access-heading">
             <header>
                 <h2 id="access-heading">"Clients with access " <span class="count">(page.access.len().to_string())</span></h2>
@@ -161,6 +170,38 @@ pub async fn resource_page<'a>(
                     }
                 </ul>
             }
+        </section>
+    })
+}
+
+/// The API client and the scope mappings that permit other APIs to call this one.
+#[component]
+async fn token_exchange<'a>(
+    /// The resource and its changes.
+    page: &'a ResourcePage<'a>,
+) -> Result<impl View> {
+    Ok(view! {
+        <section class="card" aria-labelledby="exchange-heading">
+            <header>
+                <h2 id="exchange-heading">"Token exchange"</h2>
+                icon_link(href: page.bind.as_str(), kind: Icon::Pencil, name: "Set the API client")
+                icon_link(href: page.delegate.as_str(), kind: Icon::Plus, name: "Change delegation", class: "tip-end")
+            </header>
+            <div class="body">
+                <dl class="facts">
+                    <dt>"API client"</dt>
+                    <dd>(page.detail.resource.client_id.as_ref().map_or("None", |id| id.as_str()))</dd>
+                </dl>
+            </div>
+            <ul class="list">
+                for mapping in &page.detail.delegations {
+                    <li><div class="text">
+                        <strong>(mapping.source.as_str())</strong>
+                        <small>(format!("{} allows {}", mapping.from_scope, mapping.to_scope))</small>
+                    </div></li>
+                }
+            </ul>
+            if page.detail.delegations.is_empty() { <p class="empty">"No incoming delegations."</p> }
         </section>
     })
 }

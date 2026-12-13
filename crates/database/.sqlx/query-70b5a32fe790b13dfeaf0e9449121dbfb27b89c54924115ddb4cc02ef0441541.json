@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT d.from_scope AS \"source: ResourceScope\", d.to_scope AS \"target: ResourceScope\"\n            FROM resource_delegations d\n            JOIN resource_scopes s ON (s.resource_id, s.name) = (d.to_resource_id, d.to_scope)\n            WHERE d.from_resource_id = $1 AND d.to_resource_id = $2 AND NOT s.sensitive\n            FOR SHARE OF d, s",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "source: ResourceScope",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "target: ResourceScope",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "70b5a32fe790b13dfeaf0e9449121dbfb27b89c54924115ddb4cc02ef0441541"
+}

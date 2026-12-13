@@ -53,7 +53,7 @@ pub picture: Option<String>,
 
 Auth builds its tokens and documents from these types, never with `json!`, so
 set the new field where auth fills in the struct. The profile claims are built
-in `apps/auth/src/oidc/token.rs`, and `Scopes::release`, in
+in `apps/auth/src/oidc/token/mod.rs`, and `Scopes::release`, in
 `apps/auth/src/oidc/mod.rs`, keeps each only under the scope that
 releases it, so a new claim needs its scope's arm there. Discovery advertises the
 claims in `SUPPORTED_CLAIMS`, beside it. Auth and the Rust SDK then share one

@@ -39,6 +39,7 @@
 - [Registering an API](user/apps/apis.md)
 - [Calling an API as your app](user/apps/service-tokens.md)
 - [Calling the SourceOrigin platform API](user/apps/platform.md)
+- [Calling another API for a user](user/apps/delegation.md)
 - [Protecting an API](user/apps/protect-an-api.md)
 - [Naming accounts from their IDs](user/apps/account-lookup.md)
 - [Step-up authentication](user/apps/step-up.md)

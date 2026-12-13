@@ -15,8 +15,9 @@ use sourceorigin_common::{
         challenge::AuthScheme,
         claims::{IdTokenClaims, LogoutTokenClaims, UserInfo},
         oauth::{
-            CodeChallengeMethod, ErrorCode, ErrorDescription, ErrorResponse, GrantType, Prompt,
-            PushedAuthorization, ResponseType, Scope, Scopes, TokenResponse,
+            ACCESS_TOKEN_TYPE, CodeChallengeMethod, ErrorCode, ErrorDescription, ErrorResponse,
+            ExchangeTokenType, GrantType, Prompt, PushedAuthorization, ResponseType, Scope, Scopes,
+            TokenResponse,
         },
         sdk::{ErrorCategory, ErrorReason, SdkError},
         step_up::StepUpRequirement,
@@ -44,6 +45,9 @@ use url::Url;
 #[derive(Debug, Error)]
 #[non_exhaustive]
 pub enum OAuthError {
+    /// The issuer does not offer a live token check.
+    #[error("the issuer advertises no introspection endpoint")]
+    NoIntrospection,
     /// The endpoint could not be reached.
     #[error(transparent)]
     Network(#[from] NetworkError),
@@ -87,7 +91,7 @@ impl OAuthError {
     #[must_use]
     pub const fn code(&self) -> SdkError {
         match self {
-            Self::Network(_) | Self::UnexpectedResponse { .. } => {
+            Self::NoIntrospection | Self::Network(_) | Self::UnexpectedResponse { .. } => {
                 SdkError::category(ErrorCategory::Network)
             }
             Self::Rejected { .. } => SdkError::category(ErrorCategory::OAuth),
@@ -832,6 +836,66 @@ impl Client {
                 .map_err(OAuthError::IdToken)?;
         }
         Ok(tokens)
+    }
+
+    /// Exchanges the user's bearer token received by this API for a token
+    /// addressed to `target`. Omit `scopes` to request every permitted mapping.
+    ///
+    /// # Errors
+    /// Returns [`OAuthError`] if the grant fails or the reply is not a delegated access token.
+    pub async fn exchange_token(
+        &self,
+        subject: &BearerToken,
+        target: &Resource,
+        scopes: Option<&Scopes>,
+    ) -> Result<Tokens, OAuthError> {
+        let scope = scopes.map(ToString::to_string);
+        let mut form = vec![
+            ("grant_type", GrantType::TokenExchange.as_str()),
+            ("subject_token", subject.expose()),
+            ("subject_token_type", ACCESS_TOKEN_TYPE),
+            ("resource", target.identifier()),
+        ];
+        if let Some(scope) = scope.as_deref() {
+            form.push(("scope", scope));
+        }
+        let response = self.token_request(&form).await?;
+        if response.issued_token_type != Some(ExchangeTokenType::Access)
+            || response.refresh_token.is_some()
+            || response.id_token.is_some()
+            || response.scope.is_empty()
+            || scopes.is_some_and(|asked| asked != &response.scope)
+        {
+            return Err(OAuthError::UnexpectedResponse {
+                endpoint: "token",
+                status: StatusCode::OK.as_u16(),
+                source: None,
+            });
+        }
+        self.tokens(response, None, None).await
+    }
+
+    /// After validating `token` locally, call this method to ask the issuer
+    /// whether it is still active for this API (RFC 7662).
+    ///
+    /// # Errors
+    /// Returns [`OAuthError`] if the issuer offers no introspection endpoint,
+    /// the request fails, or the reply is invalid.
+    pub async fn is_active(&self, token: &BearerToken) -> Result<bool, OAuthError> {
+        /// The only field present on every introspection response.
+        #[derive(Deserialize)]
+        struct Status {
+            /// Whether this token is active for this API.
+            active: bool,
+        }
+        let url = self
+            .issuer()
+            .metadata()
+            .introspection_endpoint
+            .as_ref()
+            .ok_or(OAuthError::NoIntrospection)?;
+        let reply = self.post(url, &[("token", token.expose())]).await?;
+        Ok(Self::read::<Status>("introspection", &reply, StatusCode::OK)?.active)
     }
 
     /// Revokes a refresh token and its whole family (RFC 7009).

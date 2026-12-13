@@ -19,6 +19,7 @@ advertises `authorization_response_iss_parameter_supported`.
 | Pushed authorization | `/oauth/par` | `pushed_authorization_request_endpoint` |
 | Device authorization | `/oauth/device_authorization` | `device_authorization_endpoint` |
 | Token | `/oauth/token` | `token_endpoint` |
+| Introspection | `/oauth/introspect` | `introspection_endpoint` |
 | Revocation | `/oauth/revoke` | `revocation_endpoint` |
 | Registration | `/oauth/register` | `registration_endpoint` |
 | UserInfo | `/oidc/userinfo` | `userinfo_endpoint` |
@@ -150,8 +151,8 @@ an account without a confirmed primary address has no `email` claim. Browser
 clients should keep tokens in memory and use SSO again after reload.
 
 Each app is registered with the grant types it may use: `authorization_code`,
-`refresh_token`, `urn:ietf:params:oauth:grant-type:device_code` and
-`client_credentials`. An app without `authorization_code` is refused with
+`refresh_token`, `urn:ietf:params:oauth:grant-type:device_code`,
+`client_credentials` and `urn:ietf:params:oauth:grant-type:token-exchange`. An app without `authorization_code` is refused with
 `unauthorized_client` when it starts a sign-in. A token request names its grant
 in `grant_type` and sends that grant's parameters: one that is missing is
 refused with `invalid_request`, and a `grant_type` Origin Auth doesn't know
@@ -237,6 +238,39 @@ has no refresh token and no ID token. `UserInfo` refuses the token.
 | `unauthorized_client` | The client isn't registered for the grant. A public client never is. |
 | `invalid_target` | The client has no access to the `resource`. |
 | `invalid_scope` | A scope isn't one the client was granted for that API. |
+
+## Token exchange
+
+For [delegated calls](../apps/delegation.md), the source API authenticates with
+HTTP Basic and posts form fields to `/oauth/token`
+([RFC 8693](https://www.rfc-editor.org/rfc/rfc8693)).
+
+| Field | Value |
+| --- | --- |
+| `grant_type` | `urn:ietf:params:oauth:grant-type:token-exchange` |
+| `subject_token` | A live Origin Auth user access token for this API |
+| `subject_token_type` | `urn:ietf:params:oauth:token-type:access_token` |
+| `resource` | One other registered API's exact identifier |
+| `scope` | Optional space-separated subset of the target scopes mapped from the token's scopes. Sensitive scopes are excluded. |
+| `requested_token_type` | Optional, same value as `subject_token_type` |
+
+`actor_token`, `actor_token_type` and `audience` are refused. The response includes
+`access_token`, `token_type=Bearer`, `issued_token_type` equal to the access
+token type URN, `expires_in` and `scope`. The new token preserves `sub`, `sid`,
+`auth_time`, `acr`, `amr` and the original grant reference (`grant_client_id`,
+`grant_aud`, `grant_gen` and, when present, `grant_family`). It has a new
+`jti`, the target's `aud` and the exchanging client's `client_id`.
+`act.sub` identifies that client. Earlier actors nest under `act.act` up to
+three actors in all. Profile and email claims do not travel downstream.
+
+## Introspection
+
+A resource's confidential client posts `token` to `/oauth/introspect` with
+HTTP Basic credentials ([RFC 7662](https://www.rfc-editor.org/rfc/rfc7662)).
+An optional `token_type_hint` is ignored. A valid access token for that API
+returns `active: true` and its claims. Other tokens, including those for another
+audience, return only `{"active":false}`. A client without a resource binding
+gets `invalid_client`. Local JWT validation alone cannot see revocation.
 
 ## Authentication claims
 

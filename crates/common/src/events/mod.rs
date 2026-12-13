@@ -428,6 +428,20 @@ pub enum DomainEvent {
             /// The granted scopes.
             scopes: Vec<String>,
         },
+        /// An API exchanged a user's token for access to another API.
+        #[serde(rename = "token_exchanged")]
+        Exchanged {
+            /// The authenticated API client.
+            client_id: ClientId,
+            /// The source audience.
+            source: String,
+            /// The downstream audience.
+            target: String,
+            /// The actors, most recent first.
+            actor: crate::protocol::claims::Actor,
+            /// The scopes issued at the target.
+            scopes: Vec<String>,
+        },
         /// A refresh family was revoked. Rotations are not events: each is a
         /// `tokens_issued` analytics row.
         #[serde(rename = "grant_revoked")]
@@ -642,6 +656,34 @@ pub enum DomainEvent {
         Updated {
             /// The changed resource.
             resource_id: ResourceId,
+        },
+        /// An API's authenticating client changed.
+        #[serde(rename = "resource_binding")]
+        Binding {
+            /// The API.
+            resource_id: ResourceId,
+            /// The new client, if any.
+            client_id: Option<ClientId>,
+        },
+        /// The owner changed whether a scope is excluded from exchange.
+        #[serde(rename = "scope_sensitivity")]
+        Sensitivity {
+            /// The API.
+            resource_id: ResourceId,
+            /// The affected scope.
+            scope: crate::protocol::resource::ResourceScope,
+            /// Whether exchange excludes this scope.
+            sensitive: bool,
+        },
+        /// The owner changed an incoming delegation.
+        #[serde(rename = "resource_delegation")]
+        Delegation {
+            /// The downstream API.
+            resource_id: ResourceId,
+            /// The source and scope pair.
+            mapping: crate::admin::Delegation,
+            /// Whether the mapping was removed.
+            revoked: bool,
         },
         /// A resource was deleted: the refresh grants and consents for it ended.
         #[serde(rename = "resource_deleted")]
@@ -1085,6 +1127,7 @@ impl GrantEvent {
             Self::ConsentGranted { client_id, .. }
             | Self::ConsentRevoked { client_id }
             | Self::Issued { client_id, .. }
+            | Self::Exchanged { client_id, .. }
             | Self::Revoked { client_id, .. }
             | Self::CodeReplayed { client_id }
             | Self::CodeRedemptionFailed { client_id, .. } => Columns::client(client_id),
@@ -1166,7 +1209,18 @@ impl ResourceEvent {
             Self::AccessGranted { client_id, .. } | Self::AccessRevoked { client_id, .. } => {
                 Columns::client(client_id)
             }
-            Self::Registered { .. } | Self::Updated { .. } | Self::Deleted { .. } => Columns::NONE,
+            Self::Binding {
+                client_id: Some(client_id),
+                ..
+            } => Columns::client(client_id),
+            Self::Binding {
+                client_id: None, ..
+            }
+            | Self::Sensitivity { .. }
+            | Self::Delegation { .. }
+            | Self::Registered { .. }
+            | Self::Updated { .. }
+            | Self::Deleted { .. } => Columns::NONE,
         }
     }
 }

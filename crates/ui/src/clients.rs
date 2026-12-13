@@ -251,6 +251,9 @@ switches! {
         device_code => DeviceCode,
         /// `client_credentials`.
         client_credentials => ClientCredentials,
+        /// OAuth token exchange.
+        #[serde(rename = "urn:ietf:params:oauth:grant-type:token-exchange")]
+        token_exchange => TokenExchange,
     }
 }
 
@@ -435,6 +438,10 @@ const fn grant_description(grant: GrantType) -> (&'static str, &'static str) {
         GrantType::DeviceCode => (
             "Device code",
             "Your app shows a code on a device without a browser, such as a command-line tool or a TV, and users approve it on Origin Auth from another device.",
+        ),
+        GrantType::TokenExchange => (
+            "Token exchange",
+            "Your API can call another API for a signed-in user, within the scopes the other API allows. Requires a backend and an API client binding.",
         ),
         GrantType::ClientCredentials => (
             "Client credentials",

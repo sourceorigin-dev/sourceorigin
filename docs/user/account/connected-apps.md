@@ -47,6 +47,12 @@ Each app shows what it **Sees**, each service it **Uses** with what it may do
 there, and whether it **Can use your account while you’re away** or **Can use
 your account only while you’re signed in to it**.
 
+A service may be able to call another service for you. The list shows which
+permission allows the call, the other service's address and the permission it
+can receive. [Security history](security-history.md) shows when a service
+exchanged a token to act for you. Removing the original app stops new exchanges
+and makes earlier tokens inactive when a service checks with Origin Auth.
+
 ## Remove an app's access
 
 1. Select **Remove access** beside the app.

@@ -23,24 +23,34 @@ pub(super) async fn discovered() -> (Flow, sourceorigin_auth::Issuer) {
     (flow, issuer)
 }
 
+impl Flow {
+    /// Configures the SDK with this confidential registration.
+    pub(super) fn sdk_client(
+        &self,
+        issuer: &sourceorigin_auth::Issuer,
+    ) -> sourceorigin_auth::Client {
+        use sourceorigin_auth::{ClientConfig, Credentials};
+        issuer.client(ClientConfig {
+            client_id: self.client.id.clone(),
+            credentials: Credentials::Secret(self.secret.clone().expect("confidential").into()),
+            redirect_uri: self.client.redirect_uris[0]
+                .as_str()
+                .parse()
+                .expect("callback"),
+        })
+    }
+}
+
 /// The Rust SDK signs in, validates, refreshes, revokes and logs out against the real
 /// provider over HTTPS, and rejects a mixed-up callback before any code exchange.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn sdk_login_client_runs_against_the_provider() {
     use sourceorigin_auth::{
-        AuthorizeRequest, CallbackParams, ClientConfig, Credentials, LoginError, OAuthError,
-        Resource, Scopes, Subject,
+        AuthorizeRequest, CallbackParams, LoginError, OAuthError, Resource, Scopes, Subject,
     };
     let (flow, issuer) = discovered().await;
-    let client = issuer.client(ClientConfig {
-        client_id: flow.client.id.clone(),
-        credentials: Credentials::Secret(flow.secret.clone().expect("confidential").into()),
-        redirect_uri: flow.client.redirect_uris[0]
-            .as_str()
-            .parse()
-            .expect("callback"),
-    });
+    let client = flow.sdk_client(&issuer);
     let (url, pending) = client
         .authorize(&AuthorizeRequest {
             scopes: "profile email offline_access".parse().expect("scopes"),

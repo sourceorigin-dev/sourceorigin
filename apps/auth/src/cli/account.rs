@@ -578,7 +578,11 @@ report!([ConnectedApp], self, out, {
             let resources = app.resources.iter().map(|resource| {
                 let scopes = resource.scopes.iter().map(|scope| scope.name.as_str());
                 let scopes: Vec<_> = scopes.collect();
-                format!("{} ({})", resource.identifier, scopes.join(" "))
+                let direct = format!("{} ({})", resource.identifier, scopes.join(" "));
+                std::iter::once(direct)
+                    .chain(resource.delegations.iter().map(ToString::to_string))
+                    .collect::<Vec<_>>()
+                    .join(". ")
             });
             [
                 Cell::new(&app.client_id),

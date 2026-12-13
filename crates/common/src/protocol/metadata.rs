@@ -43,6 +43,9 @@ pub struct ServerMetadata {
     pub token_endpoint: Url,
     /// Where clients revoke refresh tokens (RFC 7009).
     pub revocation_endpoint: Url,
+    /// Where a resource checks its tokens against live grants (RFC 7662).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub introspection_endpoint: Option<Url>,
     /// Where clients read claims with an access token.
     pub userinfo_endpoint: Url,
     /// Where clients push authorization requests (RFC 9126 §5). Absent from issuers

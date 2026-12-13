@@ -4,7 +4,7 @@
 
 /**
  * Claims of an access token (RFC 9068), signed with `typ: at+jwt`. `X` holds
- * application claims; auth issues none, so it uses `()`.
+ * additional claims, including the grant reference on user tokens for an API.
  */
 export type AccessTokenClaims = {
 /**
@@ -388,6 +388,10 @@ token_endpoint: string,
  */
 revocation_endpoint: string,
 /**
+ * Where a resource checks its tokens against live grants (RFC 7662).
+ */
+introspection_endpoint?: string,
+/**
  * Where clients read claims with an access token.
  */
 userinfo_endpoint: string,
@@ -512,6 +516,11 @@ backchannel_logout_session_supported: boolean, };
 export const OPENID_CONFIGURATION_PATH = "/.well-known/openid-configuration";
 
 /**
+ * The input and output token type for delegated access (RFC 8693).
+ */
+export const ACCESS_TOKEN_TYPE = "urn:ietf:params:oauth:token-type:access_token";
+
+/**
  * What a protected operation needs from the user's authentication: an `acr` to
  * meet, a maximum age of `auth_time`, or both. The default needs nothing.
  *
@@ -611,12 +620,19 @@ export const KEY_USES: readonly KeyUse[] = ["sig"];
 
 export type KeyOperation = "sign" | "verify" | "encrypt" | "decrypt" | "wrapKey" | "unwrapKey" | "deriveKey" | "deriveBits" | (string & Record<never, never>);
 
-export type GrantType = "authorization_code" | "refresh_token" | "urn:ietf:params:oauth:grant-type:device_code" | "client_credentials";
+export type GrantType = "authorization_code" | "refresh_token" | "urn:ietf:params:oauth:grant-type:device_code" | "client_credentials" | "urn:ietf:params:oauth:grant-type:token-exchange";
 
 /**
  * Every `GrantType` this version knows.
  */
-export const GRANT_TYPES: readonly GrantType[] = ["authorization_code", "refresh_token", "urn:ietf:params:oauth:grant-type:device_code", "client_credentials"];
+export const GRANT_TYPES: readonly GrantType[] = ["authorization_code", "refresh_token", "urn:ietf:params:oauth:grant-type:device_code", "client_credentials", "urn:ietf:params:oauth:grant-type:token-exchange"];
+
+export type ExchangeTokenType = "urn:ietf:params:oauth:token-type:access_token" | "urn:ietf:params:oauth:token-type:refresh_token" | "urn:ietf:params:oauth:token-type:id_token";
+
+/**
+ * Every `ExchangeTokenType` this version knows.
+ */
+export const EXCHANGE_TOKEN_TYPES: readonly ExchangeTokenType[] = ["urn:ietf:params:oauth:token-type:access_token", "urn:ietf:params:oauth:token-type:refresh_token", "urn:ietf:params:oauth:token-type:id_token"];
 
 export type ResponseType = "code";
 
@@ -691,6 +707,10 @@ export type TokenResponse = {
  * Short-lived signed bearer token for the resource audience.
  */
 access_token: string,
+/**
+ * The issued token type on an exchange (RFC 8693 §2.2).
+ */
+issued_token_type?: ExchangeTokenType,
 /**
  * The access token's HTTP authentication scheme: auth sends `Bearer`, which
  * clients compare without regard to case.
