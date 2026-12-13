@@ -52,8 +52,9 @@ pub(super) enum HandleCommand {
     Released,
     /// List the handles administrators reserved, then the built-in reserved names.
     Reserved,
-    /// Reserve a handle. Signup, settings and projects refuse it and its look-alikes until
-    /// an administrator gives it with `rename --allow-reserved`, or `unreserve`s it.
+    /// Reserve a handle and its look-alikes until `unreserve`. The override in
+    /// `rename --allow-reserved` gives one account the handle and keeps the
+    /// reservation in place for signup, settings and new projects.
     Reserve {
         /// The handle.
         #[arg(value_parser = Handle::parse)]

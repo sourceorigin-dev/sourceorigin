@@ -83,7 +83,7 @@ impl ProjectNames {
         Self::lock_owner(&mut tx, request.owner_id).await?;
         let mut handles = tx.handles();
         if let Some(existing) = handles
-            .project(request.owner_id, request.project_id)
+            .existing_project(request.owner_id, request.project_id)
             .await?
         {
             if existing.name != name {

@@ -25,13 +25,24 @@ CREATE INDEX handles_expiring ON handles (hold_until) WHERE hold_until IS NOT NU
 -- batch. Never delete a profile, including a renamed or purged one.
 CREATE FUNCTION discard_abandoned_name() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+    expired RECORD;
 BEGIN
-    DELETE FROM handles
-    WHERE (skeleton = handle_skeleton(NEW.handle) OR project_id = NEW.project_id)
-        AND claimed_at IS NULL AND hold_until <= clock_timestamp();
-    UPDATE handles SET project_owner_id = NULL, project_id = NULL, reservation_id = NULL, hold_until = NULL
-    WHERE project_id = NEW.project_id AND claimed_at IS NOT NULL AND handle <> NEW.handle
-        AND hold_until <= clock_timestamp();
+    -- Two projects can retry with each other's expired names. Lock both
+    -- rows in the same order whichever of the two names was requested.
+    FOR expired IN
+        SELECT handle, claimed_at, project_id FROM handles
+        WHERE (skeleton = handle_skeleton(NEW.handle) OR project_id = NEW.project_id)
+            AND hold_until <= clock_timestamp()
+        ORDER BY handle FOR UPDATE
+    LOOP
+        IF expired.claimed_at IS NULL THEN
+            DELETE FROM handles WHERE handle = expired.handle;
+        ELSIF expired.project_id = NEW.project_id AND expired.handle <> NEW.handle THEN
+            UPDATE handles SET project_owner_id = NULL, project_id = NULL, reservation_id = NULL, hold_until = NULL
+            WHERE handle = expired.handle;
+        END IF;
+    END LOOP;
     RETURN NEW;
 END $$;
 CREATE TRIGGER handles_discard_abandoned

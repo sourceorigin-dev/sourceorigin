@@ -450,10 +450,11 @@ auth-service handle release old-name --reason "Trademark dispute"
   looks like it (see [handles are public](../security/handles.md)). The owner
   sees the reason, and apps receive the new `preferred_username` once they
   refresh the profile.
-- **Reserve** keeps a handle and its look-alikes from signup, settings and new projects,
-  as the built-in names (`admin`, `support`, …) are, until you give it with
-  `rename --allow-reserved`, or unreserve it. An account already holding it
-  keeps it.
+- **Reserve** keeps a handle and its look-alikes from signup, settings and
+  new projects until you unreserve it. An account already holding it keeps
+  it. `rename --allow-reserved` gives one account the handle and leaves the
+  reservation in place, even for that account's projects. Built-in names
+  such as `admin` and `support` stay reserved.
 - **Release** frees a handle no account holds anymore, for cases like a
   trademark dispute. To free a current handle, rename its account first. A
   deleted account's handles are freed on their own a year after its purge.

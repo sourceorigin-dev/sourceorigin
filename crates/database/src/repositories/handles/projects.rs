@@ -60,6 +60,30 @@ impl HandleRepository<'_> {
         )
     }
 
+    /// Returns the project's live hold or confirmed name, if any, without
+    /// locking any rows. The caller must already hold the owner's lock.
+    ///
+    /// # Errors
+    /// Returns a database error outside a transaction or on query failure.
+    pub async fn existing_project(
+        &mut self,
+        owner: UserId,
+        project: ProjectId,
+    ) -> Result<Option<ProjectName>, DatabaseError> {
+        self.executor.require_transaction()?;
+        run!(
+            self,
+            fetch_optional,
+            projects!(
+                "SELECT",
+                "FROM handles WHERE project_owner_id = $1 AND project_id = $2
+                 AND (hold_until IS NULL OR hold_until > clock_timestamp())",
+                owner.as_uuid(),
+                project.as_uuid(),
+            )
+        )
+    }
+
     /// Locks the owner's project for reading before checking its deadline,
     /// waiting for any pending confirmation to commit or roll back.
     ///
