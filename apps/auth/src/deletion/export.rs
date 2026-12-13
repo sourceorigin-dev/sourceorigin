@@ -64,12 +64,7 @@ const VIEWS: &str = DomainEvent::Account(AccountEvent::Viewed {}).kind();
 
 /// Everything auth stores about an account, read from one snapshot and streamed
 /// as one document: `{"format": "sourceorigin.account-export", "version": 8, …,
-/// "events": […]}`. Version 2 added the profile picture; version 3 moved
-/// dashboard sessions under the sessions they rest on. Version 4 added what
-/// ended and is still stored, each session's apps, the owned apps' related
-/// origins, every event about the account, notifications and announcements;
-/// version 5 the known devices; in version 6, `handle_changed_at` is `null`
-/// until the handle first changes; version 7 added `left_usage_statistics_at`.
+/// "events": […]}`.
 pub(crate) struct AccountExport {
     /// Every section but the events, read when the export starts.
     records: Records,

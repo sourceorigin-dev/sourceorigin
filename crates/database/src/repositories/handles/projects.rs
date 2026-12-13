@@ -84,8 +84,10 @@ impl HandleRepository<'_> {
         )
     }
 
-    /// Locks the owner's project for reading before checking its deadline,
-    /// waiting for any pending confirmation to commit or roll back.
+    /// Takes a shared lock on the project, waiting for any pending confirmation
+    /// or transfer to commit or roll back. Returns the project name if the
+    /// owner matches and the name is confirmed or its hold is still live.
+    /// Otherwise returns `None`.
     ///
     /// # Errors
     /// Returns a database error if the query or decoding fails.
@@ -99,9 +101,10 @@ impl HandleRepository<'_> {
             fetch_optional,
             projects!(
                 "WITH locked AS MATERIALIZED (
-                    SELECT * FROM handles WHERE project_owner_id = $1 AND project_id = $2 FOR SHARE
+                    SELECT * FROM handles WHERE project_id = $2 FOR SHARE
                 ) SELECT",
-                "FROM locked WHERE hold_until IS NULL OR hold_until > clock_timestamp()",
+                "FROM locked WHERE project_owner_id = $1
+                 AND (hold_until IS NULL OR hold_until > clock_timestamp())",
                 owner.as_uuid(),
                 project.as_uuid(),
             )

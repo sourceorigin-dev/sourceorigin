@@ -573,9 +573,10 @@ name, or pair with its owner's exact current or retained handle. A project
 alone creates no profile. Its owner can later choose that exact handle.
 Only a pending reservation has a `hold_until` deadline. An insert retires
 expired holds on the same skeleton or project ID. Cleanup drops expired
-holds in batches, preserving any profile. Confirmation and status check
-the database clock after locking the row, so status waits for an in-flight
-confirmation even when the deadline has passed.
+holds in batches, preserving any profile. Confirmation checks the database
+clock after locking the row. Status locks by project ID before checking
+the owner and deadline. It waits for a pending transfer or confirmation
+to commit or roll back, even when the deadline has passed.
 
 Account purge clears the account references and starts a year of retention
 on its handles. Neither cleanup nor `handle release` can free a name while
@@ -630,8 +631,11 @@ collect its explicit consent for this transfer and attest to it in
 profile. The project keeps its name, project ID and reservation ID. Each
 transfer increments `owner_revision` from its initial value of zero. A
 stale revision returns 409 even if the project came back to the same owner.
-After an uncertain transfer, check status with the destination account
-before retrying. Never reuse consent for a different revision.
+After an uncertain transfer, check status with the destination account.
+The same reservation at the next revision confirms the transfer. If it
+is missing, check the source account and retry only if it still holds
+the original revision. If a retry conflicts, check status again. Never
+reuse consent for a different revision.
 
 A missing or invalid service credential returns 401. Invalid or reserved
 names return 400, even when the owner holds a reserved profile handle.
