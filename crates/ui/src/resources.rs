@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use sourceorigin_common::admin::{Resource, ResourceDetail};
 use topcoat::{
     Result,
-    view::{View, component, view},
+    view::{Child, View, component, view},
 };
 
 /// The change the resources page posts, named by its `action` field: registering
@@ -258,6 +258,15 @@ pub async fn resource_settings<'a>(
         _ => None,
     };
     Ok(view! {
+        let scopes = Child::new(view! {
+            resource_scopes(page: page, detail: detail, confirmed: confirmed, refused: refused, alert: alert)
+        });
+        let access = Child::new(view! {
+            resource_access(page: page, detail: detail, confirmed: confirmed, refused: refused, alert: alert)
+        });
+        let delegations = Child::new(view! {
+            delegation_settings(page: page, detail: detail, confirmed: confirmed, refused: refused, alert: alert)
+        });
         page_head(
             title: resource.display_name.as_str(),
             tip: Some("An API that access tokens are issued for."),
@@ -286,9 +295,9 @@ pub async fn resource_settings<'a>(
                 </label>
             )
         )
-        resource_scopes(page: page, detail: detail, confirmed: confirmed, refused: refused, alert: alert)
-        resource_access(page: page, detail: detail, confirmed: confirmed, refused: refused, alert: alert)
-        delegation_settings(page: page, detail: detail, confirmed: confirmed, refused: refused, alert: alert)
+        (scopes)
+        (access)
+        (delegations)
         <section class="card" aria-labelledby="danger-heading">
             <header><h2 id="danger-heading">"Danger zone"</h2></header>
             <ul class="list">
