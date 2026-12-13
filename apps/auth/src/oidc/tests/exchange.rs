@@ -447,3 +447,41 @@ async fn exchange_requires_a_current_user_access_token() {
         "invalid_grant"
     );
 }
+
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn untrusting_an_app_ends_only_its_implicit_grants() {
+    let app = Flow::new(false, true).await;
+    let source = Api::new(&app).await;
+    let scopes = "openid offline_access notes:read";
+    let trust = async |trusted| {
+        let registration = ClientRegistration {
+            trusted,
+            ..app.client.clone()
+        };
+        let mut oidc = app.app.database.oidc();
+        oidc.update_client(&registration).await.expect("trust");
+    };
+    let apps = async || {
+        let apps = app.app.database.oidc().list_apps(app.user_id).await;
+        apps.expect("connected apps").len()
+    };
+    let implicit = app.tokens_for(source.uri.as_str(), scopes).await;
+    assert_eq!(apps().await, 1);
+    trust(false).await;
+    assert_eq!(source.inspect(&app, &implicit).await["active"], false);
+    assert_eq!(apps().await, 0);
+
+    let approved: Vec<String> = scopes.split(' ').map(str::to_owned).collect();
+    app.app
+        .database
+        .oidc()
+        .save_consent(app.user_id, &app.client.id, source.uri.as_str(), &approved)
+        .await
+        .expect("explicit approval");
+    trust(true).await;
+    let explicit = app.tokens_for(source.uri.as_str(), scopes).await;
+    trust(false).await;
+    assert_eq!(source.inspect(&app, &explicit).await["active"], true);
+    assert_eq!(apps().await, 1);
+}
