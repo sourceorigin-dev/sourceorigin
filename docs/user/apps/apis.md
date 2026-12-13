@@ -49,7 +49,8 @@ Defining a scope that exists replaces its description.
 
 ## Give an app access
 
-Only the apps you list get tokens for your API, whoever registered them.
+List the apps that can request tokens directly for your API. You can separately
+[let another API act for a user](delegation.md) under **Token exchange**.
 
 1. Beside **Apps with access**, select the plus, **Give an app access**, and
    fill in **Client ID** with the app's client ID.

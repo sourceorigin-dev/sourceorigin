@@ -314,7 +314,7 @@ impl Scopes {
 }
 
 /// Claims listed in the metadata, in their published order.
-const SUPPORTED_CLAIMS: [Claim; 11] = [
+const SUPPORTED_CLAIMS: [Claim; 12] = [
     Claim::Subject,
     Claim::Name,
     Claim::Username,
@@ -326,6 +326,7 @@ const SUPPORTED_CLAIMS: [Claim; 11] = [
     Claim::Methods,
     Claim::AuthenticationClass,
     Claim::Session,
+    Claim::Actor,
 ];
 
 /// A public JSON document, such as the metadata, serialized once at startup, or
@@ -425,6 +426,7 @@ impl OidcApplication {
             authorization_endpoint: origin.url(routes::oidc::AUTHORIZE),
             token_endpoint: origin.url(routes::oidc::TOKEN),
             revocation_endpoint: origin.url(routes::oidc::REVOKE),
+            introspection_endpoint: Some(origin.url(routes::oidc::INTROSPECT)),
             userinfo_endpoint: origin.url(routes::oidc::USERINFO),
             pushed_authorization_request_endpoint: Some(origin.url(routes::oidc::PAR)),
             device_authorization_endpoint: Some(origin.url(routes::oidc::DEVICE_AUTHORIZATION)),
@@ -473,6 +475,7 @@ impl OidcApplication {
                 post(Self::authorize_device),
             )
             .route(routes::oidc::TOKEN, post(Self::token))
+            .route(routes::oidc::INTROSPECT, post(Self::introspect))
             .route(routes::oidc::REVOKE, post(Self::revoke))
             .route(
                 routes::oidc::USERINFO,

@@ -14,7 +14,7 @@ use sourceorigin_common::{
 impl Flow {
     /// A scenario whose confidential client, untrusted, may use the client
     /// credentials grant beside the code and refresh grants.
-    async fn service() -> Self {
+    pub(super) async fn service() -> Self {
         let mut flow = Self::new(true, false).await;
         flow.client.grant_types = GrantTypes::new(GrantType::ALL).expect("every grant");
         replace(&flow.app.database, &flow.client)

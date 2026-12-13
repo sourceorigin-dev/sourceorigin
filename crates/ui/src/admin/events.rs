@@ -315,6 +315,23 @@ impl EventRow<'_> {
             DomainEvent::Grant(GrantEvent::ConsentRevoked { client_id }) => {
                 Description::new(format!("Access withdrawn from {client_id}"))
             }
+            DomainEvent::Grant(GrantEvent::Exchanged {
+                client_id,
+                source,
+                target,
+                actor,
+                scopes,
+            }) => {
+                let chain = std::iter::successors(Some(&actor), |a| a.act.as_deref())
+                    .map(|a| a.sub.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                Description::new(format!("{client_id} exchanged a token"))
+                    .with("From", source)
+                    .with("To", target)
+                    .with("Actors", chain)
+                    .with("Scopes", scopes.join(" "))
+            }
             DomainEvent::Grant(GrantEvent::Issued {
                 client_id,
                 family_id,
@@ -477,6 +494,33 @@ impl EventRow<'_> {
                     .with("Resource", resource_id)
                     .at_a_glance()
             }
+            DomainEvent::Resource(ResourceEvent::Binding {
+                resource_id,
+                client_id,
+            }) => Description::new("API client changed")
+                .with("Resource", resource_id)
+                .maybe("Client", client_id),
+            DomainEvent::Resource(ResourceEvent::Sensitivity {
+                resource_id,
+                scope,
+                sensitive,
+            }) => Description::new("Scope sensitivity changed")
+                .with("Resource", resource_id)
+                .with("Scope", scope)
+                .with("Sensitive", sensitive),
+            DomainEvent::Resource(ResourceEvent::Delegation {
+                resource_id,
+                mapping,
+                revoked,
+            }) => Description::new(if revoked {
+                "Delegation revoked"
+            } else {
+                "Delegation allowed"
+            })
+            .with("Resource", resource_id)
+            .with("Source", &mapping.source)
+            .with("From", &mapping.from_scope)
+            .with("To", &mapping.to_scope),
             DomainEvent::Resource(ResourceEvent::Updated { resource_id }) => {
                 Description::new("Resource changed")
                     .with("Resource", resource_id)

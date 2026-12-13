@@ -167,6 +167,7 @@ fn serializes_every_section_in_its_documented_shape() {
         resources: vec![ResourceDetail {
             resource: Resource {
                 id: resource,
+                client_id: Some(client.clone()),
                 identifier: "https://notes.example/api".into(),
                 display_name: "Notes API".into(),
                 owner_id: Some(user),
@@ -176,7 +177,9 @@ fn serializes_every_section_in_its_documented_shape() {
             scopes: vec![ScopeDefinition {
                 name: "notes:read".into(),
                 description: "Read your notes".into(),
+                sensitive: false,
             }],
+            delegations: vec![],
             access: vec![ResourceAccess {
                 client_id: client.clone(),
                 client_name: "Notes".into(),
@@ -337,12 +340,14 @@ fn serializes_every_section_in_its_documented_shape() {
             }],
             "resources": [{
                 "id": resource,
+                "client_id": "notes",
+                "delegations": [],
                 "identifier": "https://notes.example/api",
                 "display_name": "Notes API",
                 "owner_id": user,
                 "created_at": time,
                 "updated_at": time,
-                "scopes": [{ "name": "notes:read", "description": "Read your notes" }],
+                "scopes": [{ "name": "notes:read", "description": "Read your notes", "sensitive": false }],
                 "access": [{
                     "client_id": "notes",
                     "client_name": "Notes",

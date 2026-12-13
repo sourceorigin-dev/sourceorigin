@@ -287,6 +287,7 @@ impl Issuer {
                 "pushed_authorization_request_endpoint",
                 &metadata.pushed_authorization_request_endpoint,
             ),
+            ("introspection_endpoint", &metadata.introspection_endpoint),
             (
                 "device_authorization_endpoint",
                 &metadata.device_authorization_endpoint,

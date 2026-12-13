@@ -16,7 +16,9 @@ import type { Reply } from './http.ts';
 import type { Issuer } from './issuer.ts';
 import * as json from './json.ts';
 import {
+  ACCESS_TOKEN_TYPE,
   ACR,
+  EXCHANGE_TOKEN_TYPES,
   type ErrorResponse,
   type IdTokenClaims,
   type Prompt,
@@ -132,6 +134,7 @@ const errorResponse: json.Decoder<ErrorResponse> = json.object({
 
 const tokenResponse: json.Decoder<TokenResponse> = json.object({
   access_token: json.string,
+  issued_token_type: json.optional(json.oneOf(EXCHANGE_TOKEN_TYPES)),
   token_type: json.string,
   expires_in: json.integer(0, 0xffff_ffff),
   scope,
@@ -348,6 +351,45 @@ export class Client {
     return tokens;
   }
 
+  /** Exchanges a user's bearer token received by this API for delegated access to another API. */
+  async exchangeToken(
+    subjectToken: string,
+    resource: string,
+    scopes?: readonly string[]
+  ): Promise<Tokens> {
+    const requested = scopes === undefined ? undefined : Scopes.checked(scopes).toString();
+    const reply = await this.#post(this.issuer.metadata.token_endpoint, {
+      grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange',
+      subject_token: subjectToken,
+      subject_token_type: ACCESS_TOKEN_TYPE,
+      resource,
+      ...(requested === undefined ? {} : { scope: requested })
+    });
+    const response = Client.#read('token', reply, tokenResponse);
+    if (
+      response.issued_token_type !== ACCESS_TOKEN_TYPE ||
+      response.id_token !== undefined ||
+      response.refresh_token !== undefined ||
+      !response.scope ||
+      (requested !== undefined && requested !== Scopes.fromWire(response.scope).toString())
+    ) {
+      throw new AuthError(
+        { code: 'network' },
+        'the exchange did not return the requested access token'
+      );
+    }
+    return this.#issued(response, undefined, undefined);
+  }
+
+  /** Checks live authorization after local token validation (RFC 7662). */
+  async isActive(token: string): Promise<boolean> {
+    const endpoint = this.issuer.metadata.introspection_endpoint;
+    if (endpoint === undefined)
+      throw new AuthError({ code: 'network' }, 'the issuer advertises no introspection endpoint');
+    const reply = await this.#post(endpoint, { token });
+    return Client.#read('introspection', reply, json.object({ active: json.boolean })).active;
+  }
+
   /** Revokes a refresh token and its whole family (RFC 7009). */
   async revoke(refreshToken: string): Promise<void> {
     const reply = await this.#post(this.issuer.metadata.revocation_endpoint, {
@@ -473,7 +515,15 @@ export class Client {
     nonce: string | undefined,
     maxAge: number | undefined
   ): Promise<Tokens> {
-    const response = Client.#read('token', reply, tokenResponse);
+    return this.#issued(Client.#read('token', reply, tokenResponse), nonce, maxAge);
+  }
+
+  /** Validates the returned tokens and calculates the expiry. */
+  async #issued(
+    response: TokenResponse,
+    nonce: string | undefined,
+    maxAge: number | undefined
+  ): Promise<Tokens> {
     if (asciiLowercase(response.token_type) !== 'bearer') {
       throw new AuthError(
         { code: 'network' },

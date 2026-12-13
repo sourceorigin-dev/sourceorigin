@@ -344,6 +344,7 @@ impl Fixture {
             .await
             .expect("related origin");
         let account = browser.owner(&self.database).await;
+        let (_, source) = crate::tests::api(&self.database, &client, "notes:read").await;
         let api = format!("https://{user_id}.example/api");
         let api = NewResource::typed(&api, "Notes API").expect("resource");
         let api = (self.account.create_resource(&account, &api).await).expect("registered");
@@ -351,6 +352,7 @@ impl Fixture {
         for edit in [
             ResourceEdit::put_scope("notes:read", "Read your notes"),
             ResourceEdit::grant(owned.as_str(), "notes:read"),
+            ResourceEdit::delegate(source.as_str(), "notes:read", "notes:read", false),
         ] {
             let edit = edit.expect("edit");
             (self.account.edit_resource(&api, edit).await).expect("edited");

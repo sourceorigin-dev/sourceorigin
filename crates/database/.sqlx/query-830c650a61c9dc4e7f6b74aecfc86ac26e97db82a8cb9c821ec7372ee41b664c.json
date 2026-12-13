@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT r.id AS \"id: ResourceId\", r.identifier, r.display_name,\n            r.owner_id AS \"owner_id: UserId\", r.created_at, r.updated_at FROM resources r\n                WHERE $1::uuid IS NULL OR r.owner_id = $1\n                ORDER BY r.identifier",
+  "query": "SELECT r.id AS \"id: ResourceId\", r.identifier, r.display_name, r.client_id AS \"client_id: ClientId\",\n            r.owner_id AS \"owner_id: UserId\", r.created_at, r.updated_at FROM resources r\n                WHERE $1::uuid IS NULL OR r.owner_id = $1\n                ORDER BY r.identifier",
   "describe": {
     "columns": [
       {
@@ -20,16 +20,21 @@
       },
       {
         "ordinal": 3,
+        "name": "client_id: ClientId",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
         "name": "owner_id: UserId",
         "type_info": "Uuid"
       },
       {
-        "ordinal": 4,
+        "ordinal": 5,
         "name": "created_at",
         "type_info": "Timestamptz"
       },
       {
-        "ordinal": 5,
+        "ordinal": 6,
         "name": "updated_at",
         "type_info": "Timestamptz"
       }
@@ -44,9 +49,10 @@
       false,
       false,
       true,
+      true,
       false,
       false
     ]
   },
-  "hash": "532aa3a5440c73221f0431824d0cf154e7f7bd393c68ca2c7d184bd27723a77b"
+  "hash": "830c650a61c9dc4e7f6b74aecfc86ac26e97db82a8cb9c821ec7372ee41b664c"
 }

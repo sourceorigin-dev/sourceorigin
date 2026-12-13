@@ -126,6 +126,8 @@ pub(crate) mod oidc {
     pub(crate) const TOKEN: &str = "/oauth/token";
     /// Revokes refresh tokens.
     pub(crate) const REVOKE: &str = "/oauth/revoke";
+    /// Access token introspection for registered APIs.
+    pub(crate) const INTROSPECT: &str = "/oauth/introspect";
     /// Returns claims for a bearer access token.
     pub(crate) const USERINFO: &str = "/oidc/userinfo";
     /// RP-initiated logout, confirmed on [`page::LOGOUT`](super::page::LOGOUT).

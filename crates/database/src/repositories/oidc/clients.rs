@@ -430,6 +430,10 @@ impl OidcRepository<'_> {
                 consents AS (
                     DELETE FROM oidc_consents c USING client WHERE c.client_id = client.id
                 ),
+                bindings AS (
+                    UPDATE resources SET client_id = NULL FROM client
+                    WHERE resources.client_id = client.id
+                ),
                 access AS (
                     DELETE FROM client_resource_access a USING client
                     WHERE a.client_id = client.id

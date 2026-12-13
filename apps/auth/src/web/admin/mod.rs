@@ -460,6 +460,9 @@ impl AdminApplication {
             | Op::RemoveResourceScope
             | Op::GrantResourceAccess
             | Op::RevokeResourceAccess
+            | Op::BindResource
+            | Op::DelegateResource
+            | Op::ScopeSensitivity
             | Op::DeleteResource
             | Op::ResendInvitation
             | Op::RevokeInvitation
@@ -542,6 +545,9 @@ impl AdminApplication {
             Op::RemoveResourceScope => &resources::remove_scope,
             Op::GrantResourceAccess => &resources::grant,
             Op::RevokeResourceAccess => &resources::revoke,
+            Op::BindResource => &resources::bind,
+            Op::DelegateResource => &resources::delegate,
+            Op::ScopeSensitivity => &resources::sensitivity,
             Op::DeleteResource => &resources::delete,
             Op::ListEvents => &lists::events,
             Op::VerifyAuditChain => &audit::verify,
@@ -712,6 +718,9 @@ impl AdminApplication {
             Op::RemoveResourceScope => Change::RemoveScope,
             Op::GrantResourceAccess => Change::GrantAccess,
             Op::RevokeResourceAccess => Change::RevokeAccess,
+            Op::BindResource => Change::BindResource,
+            Op::DelegateResource => Change::DelegateResource,
+            Op::ScopeSensitivity => Change::ScopeSensitivity,
             Op::DeleteResource => Change::DeleteResource,
             Op::GrantAdministrator => Change::GrantAdministrator,
             Op::RevokeAdministrator => Change::RevokeAdministrator,

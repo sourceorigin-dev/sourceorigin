@@ -298,6 +298,7 @@ impl DomainEvent {
             | Self::Grant(
                 GrantEvent::ConsentRevoked { .. }
                 | GrantEvent::Issued { .. }
+                | GrantEvent::Exchanged { .. }
                 | GrantEvent::Revoked { .. }
                 | GrantEvent::CodeReplayed { .. }
                 | GrantEvent::CodeRedemptionFailed { .. },
@@ -321,6 +322,9 @@ impl DomainEvent {
                 ResourceEvent::Registered { .. }
                 | ResourceEvent::Updated { .. }
                 | ResourceEvent::Deleted { .. }
+                | ResourceEvent::Binding { .. }
+                | ResourceEvent::Sensitivity { .. }
+                | ResourceEvent::Delegation { .. }
                 | ResourceEvent::AccessGranted { .. }
                 | ResourceEvent::AccessRevoked { .. },
             )

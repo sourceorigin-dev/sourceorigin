@@ -193,7 +193,7 @@ pub struct ProfileClaims {
 }
 
 /// Claims of an access token (RFC 9068), signed with `typ: at+jwt`. `X` holds
-/// application claims; auth issues none, so it uses `()`.
+/// additional claims, including the grant reference on user tokens for an API.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(optional_fields, concrete(X = ())))]
 pub struct AccessTokenClaims<X = ()> {

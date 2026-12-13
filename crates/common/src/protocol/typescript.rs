@@ -22,10 +22,11 @@ use super::{
     jwt::{Algorithm, Claim, Jwk, JwkSet, KeyId, KeyOperation, KeyType, KeyUse, TokenType},
     metadata,
     metadata::ServerMetadata,
+    oauth,
     oauth::{
         ClientAuthMethod, CodeChallengeMethod, DeviceAuthorization, ErrorCode, ErrorDescription,
-        ErrorResponse, GrantType, Prompt, PushedAuthorization, ResponseMode, ResponseType, Scope,
-        Scopes, SubjectType, TokenResponse,
+        ErrorResponse, ExchangeTokenType, GrantType, Prompt, PushedAuthorization, ResponseMode,
+        ResponseType, Scope, Scopes, SubjectType, TokenResponse,
     },
     sdk::{ErrorCategory, ErrorReason, SdkError},
     step_up::StepUpRequirement,
@@ -126,6 +127,7 @@ closed!(
     KeyType as KEY_TYPES,
     KeyUse as KEY_USES,
     GrantType as GRANT_TYPES,
+    ExchangeTokenType as EXCHANGE_TOKEN_TYPES,
     ResponseType as RESPONSE_TYPES,
     ResponseMode as RESPONSE_MODES,
     ClientAuthMethod as CLIENT_AUTH_METHODS,
@@ -354,6 +356,7 @@ fn generate() -> String {
         .constants(claims::typescript())
         .add::<ServerMetadata>()
         .constants(metadata::typescript())
+        .constants(oauth::typescript())
         .add::<StepUpRequirement>()
         .closed::<TokenType>()
         .closed::<Claim>()
@@ -364,6 +367,7 @@ fn generate() -> String {
         .closed::<KeyUse>()
         .add::<KeyOperation>()
         .closed::<GrantType>()
+        .closed::<ExchangeTokenType>()
         .closed::<ResponseType>()
         .closed::<ResponseMode>()
         .closed::<ClientAuthMethod>()

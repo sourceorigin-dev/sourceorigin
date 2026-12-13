@@ -267,3 +267,37 @@ test('accounts are looked up under the issuer, 100 at a time', async () => {
   await assert.rejects(issuer.accounts(['unanswered']), { code: 'network' });
   await assert.rejects(issuer.accounts(['malformed']), { code: 'network' });
 });
+
+test('exchange authenticates the API and accepts only delegated access tokens', async () => {
+  const resource = 'https://origin.sourceorigin.dev/';
+  const type = 'urn:ietf:params:oauth:token-type:access_token';
+  const reply = {
+    access_token: 'delegated',
+    issued_token_type: type,
+    token_type: 'Bearer',
+    expires_in: 60,
+    scope: 'reviews:write'
+  };
+  const { client: api, fetch } = await client(
+    {
+      [TOKEN_URL]: () => Response.json(reply),
+      [`${ISSUER}/oauth/introspect`]: () => Response.json({ active: false })
+    },
+    { ...PUBLIC, clientSecret: 'secret' }
+  );
+  const tokens = await api.exchangeToken('subject', resource, ['reviews:write']);
+  assert.equal(tokens.accessToken, 'delegated');
+  const request = sent(fetch, TOKEN_URL);
+  assert.ok(request.headers.get('authorization')?.startsWith('Basic '));
+  assert.deepEqual(request.form, {
+    client_id: PUBLIC.clientId,
+    grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange',
+    subject_token: 'subject',
+    subject_token_type: type,
+    resource,
+    scope: 'reviews:write'
+  });
+  assert.equal(await api.isActive('subject'), false);
+  reply.issued_token_type = 'id_token';
+  await assert.rejects(api.exchangeToken('subject', resource), { code: 'network' });
+});

@@ -114,9 +114,11 @@ impl Endpoint {
     /// routes, and the account route family.
     pub(super) fn classify(path: &str) -> Self {
         match path {
-            oidc::TOKEN | oidc::REVOKE | oidc::PAR | oidc::DEVICE_AUTHORIZATION => {
-                Self::OAuthBackChannel
-            }
+            oidc::TOKEN
+            | oidc::INTROSPECT
+            | oidc::REVOKE
+            | oidc::PAR
+            | oidc::DEVICE_AUTHORIZATION => Self::OAuthBackChannel,
             oidc::USERINFO => Self::UserInfo,
             oidc::DISCOVERY | oidc::OAUTH_METADATA | oidc::JWKS | passkey::RELATED_ORIGINS => {
                 Self::Discovery

@@ -489,7 +489,7 @@ Options:
 - `--post-logout-uri <POST_LOGOUT_URIS>`: A page the browser may return to after logout; repeat for several.
 - `--scope <SCOPES>`: A scope of Origin Auth's own the client may request, such as `openid`; repeat for several. Defaults to `openid`, `profile` and `email`, and `offline_access` for a confidential client. An API's scopes are granted with `resource grant`.
 - `--confidential`: The client runs on a server and authenticates with a secret.
-- `--grant-type <GRANT_TYPES>`: A grant the client may use at the token endpoint; repeat for several: `authorization_code`, `refresh_token`, which lets it receive refresh tokens when it requests `offline_access`, `urn:ietf:params:oauth:grant-type:device_code`, which signs devices without a browser in, and `client_credentials`, which gives a confidential client tokens for itself, with no user, for the resources it was granted. Defaults to `authorization_code`, and `refresh_token` for a confidential client.
+- `--grant-type <GRANT_TYPES>`: A grant the client may use at the token endpoint; repeat for several: `authorization_code`, `refresh_token`, which lets it receive refresh tokens when it requests `offline_access`, `urn:ietf:params:oauth:grant-type:device_code`, which signs devices without a browser in, and `client_credentials`, which gives a confidential client tokens for itself, with no user, for the resources it was granted. `urn:ietf:params:oauth:grant-type:token-exchange` lets a confidential API client exchange user tokens under another resource's delegation policy. Defaults to `authorization_code`, and `refresh_token` for a confidential client.
 - `--trusted`: The client skips the consent screen. Only for first-party clients.
 - `--require-par`: The client must push its authorization requests (RFC 9126), so none of their parameters travel through the browser.
 - `--backchannel-logout-uri <BACKCHANNEL_LOGOUT_URI>`: Where auth posts a logout token when a session the client holds tokens from ends (OIDC Back-Channel Logout); HTTPS with a public address.
@@ -516,7 +516,7 @@ Options:
 - `--post-logout-uri <POST_LOGOUT_URIS>`: A page the browser may return to after logout; repeat for several.
 - `--scope <SCOPES>`: A scope of Origin Auth's own the client may request, such as `openid`; repeat for several. Defaults to `openid`, `profile` and `email`, and `offline_access` for a confidential client. An API's scopes are granted with `resource grant`.
 - `--confidential`: The client runs on a server and authenticates with a secret.
-- `--grant-type <GRANT_TYPES>`: A grant the client may use at the token endpoint; repeat for several: `authorization_code`, `refresh_token`, which lets it receive refresh tokens when it requests `offline_access`, `urn:ietf:params:oauth:grant-type:device_code`, which signs devices without a browser in, and `client_credentials`, which gives a confidential client tokens for itself, with no user, for the resources it was granted. Defaults to `authorization_code`, and `refresh_token` for a confidential client.
+- `--grant-type <GRANT_TYPES>`: A grant the client may use at the token endpoint; repeat for several: `authorization_code`, `refresh_token`, which lets it receive refresh tokens when it requests `offline_access`, `urn:ietf:params:oauth:grant-type:device_code`, which signs devices without a browser in, and `client_credentials`, which gives a confidential client tokens for itself, with no user, for the resources it was granted. `urn:ietf:params:oauth:grant-type:token-exchange` lets a confidential API client exchange user tokens under another resource's delegation policy. Defaults to `authorization_code`, and `refresh_token` for a confidential client.
 - `--trusted`: The client skips the consent screen. Only for first-party clients.
 - `--require-par`: The client must push its authorization requests (RFC 9126), so none of their parameters travel through the browser.
 - `--backchannel-logout-uri <BACKCHANNEL_LOGOUT_URI>`: Where auth posts a logout token when a session the client holds tokens from ends (OIDC Back-Channel Logout); HTTPS with a public address.
@@ -792,6 +792,8 @@ Commands:
 - [`auth-service resource delete`](#auth-service-resource-delete): Delete a resource: no client gets tokens for it any more, and every refresh token and consent for it ends.
 - [`auth-service resource scope`](#auth-service-resource-scope): Define or remove the scopes of a resource.
 - [`auth-service resource grant`](#auth-service-resource-grant): Let a client ask for a resource's tokens, with these scopes of it, which replace any it could request before.
+- [`auth-service resource bind`](#auth-service-resource-bind): Set the confidential client that represents this API, or clear it.
+- [`auth-service resource delegate`](#auth-service-resource-delegate): Allow a source API to act for users at a target API, or revoke that mapping.
 - [`auth-service resource revoke`](#auth-service-resource-revoke): End a client's access to a resource, with its refresh tokens for it.
 
 ## `auth-service resource create`
@@ -897,6 +899,7 @@ Options:
 Commands:
 
 - [`auth-service resource scope add`](#auth-service-resource-scope-add): Define a scope of a resource, or describe it anew.
+- [`auth-service resource scope sensitivity`](#auth-service-resource-scope-sensitivity): Exclude a sensitive scope from token exchange, or allow mappings to it again.
 - [`auth-service resource scope remove`](#auth-service-resource-scope-remove): Remove a scope from a resource, and from what every client may request of it. A refresh token that holds it is refused at its next use.
 
 ## `auth-service resource scope add`
@@ -915,6 +918,26 @@ Arguments:
 Options:
 
 - `--description <DESCRIPTION>`: What it lets a client do, as the consent screen says it to the user, e.g. "Read your notes". Required.
+- `--reason <REASON>`: Why, recorded with the change: 1 to 500 characters. Required.
+- `--operator <NAME>`: Who runs the command, as its events record them, such as your handle. Defaults to `AUTH_OPERATOR`, then `$USER`; administrative commands need one.
+- `--json`: Print the result as JSON for scripts, and every message, prompt and failure as one JSON object per line on standard error, among the service's log lines: read only the lines that start with `{`. A result has the shape of the view the admin dashboard shows, where it has one.
+
+## `auth-service resource scope sensitivity`
+
+Exclude a sensitive scope from token exchange, or allow mappings to it again.
+
+```text
+auth-service resource scope sensitivity [OPTIONS] --reason <REASON> <IDENTIFIER> <SCOPE> <SENSITIVE>
+```
+
+Arguments:
+
+- `<IDENTIFIER>`: The resource's identifier.
+- `<SCOPE>`: The scope, as defined.
+- `<SENSITIVE>`: Whether exchange must exclude this scope. Values: `true`, `false`.
+
+Options:
+
 - `--reason <REASON>`: Why, recorded with the change: 1 to 500 characters. Required.
 - `--operator <NAME>`: Who runs the command, as its events record them, such as your handle. Defaults to `AUTH_OPERATOR`, then `$USER`; administrative commands need one.
 - `--json`: Print the result as JSON for scripts, and every message, prompt and failure as one JSON object per line on standard error, among the service's log lines: read only the lines that start with `{`. A result has the shape of the view the admin dashboard shows, where it has one.
@@ -954,6 +977,48 @@ Arguments:
 Options:
 
 - `--scope <SCOPES>`: A scope of the resource the client may request; repeat for several. With none, its tokens for the resource carry only Origin Auth's own scopes.
+- `--reason <REASON>`: Why, recorded with the change: 1 to 500 characters. Required.
+- `--operator <NAME>`: Who runs the command, as its events record them, such as your handle. Defaults to `AUTH_OPERATOR`, then `$USER`; administrative commands need one.
+- `--json`: Print the result as JSON for scripts, and every message, prompt and failure as one JSON object per line on standard error, among the service's log lines: read only the lines that start with `{`. A result has the shape of the view the admin dashboard shows, where it has one.
+
+## `auth-service resource bind`
+
+Set the confidential client that represents this API, or clear it.
+
+```text
+auth-service resource bind [OPTIONS] --reason <REASON> <IDENTIFIER> [CLIENT]
+```
+
+Arguments:
+
+- `<IDENTIFIER>`: The API's identifier.
+- `[CLIENT]`: A confidential client managed by the same owner.
+
+Options:
+
+- `--clear`: Remove the binding so this API can no longer exchange or introspect tokens.
+- `--reason <REASON>`: Why, recorded with the change: 1 to 500 characters. Required.
+- `--operator <NAME>`: Who runs the command, as its events record them, such as your handle. Defaults to `AUTH_OPERATOR`, then `$USER`; administrative commands need one.
+- `--json`: Print the result as JSON for scripts, and every message, prompt and failure as one JSON object per line on standard error, among the service's log lines: read only the lines that start with `{`. A result has the shape of the view the admin dashboard shows, where it has one.
+
+## `auth-service resource delegate`
+
+Allow a source API to act for users at a target API, or revoke that mapping.
+
+```text
+auth-service resource delegate [OPTIONS] --reason <REASON> <FROM> <FROM_SCOPE> <TO> <TO_SCOPE>
+```
+
+Arguments:
+
+- `<FROM>`: The API receiving the original token.
+- `<FROM_SCOPE>`: The required scope on that token.
+- `<TO>`: The API accepting delegated access.
+- `<TO_SCOPE>`: The scope delegated there.
+
+Options:
+
+- `--revoke`: Remove this permission.
 - `--reason <REASON>`: Why, recorded with the change: 1 to 500 characters. Required.
 - `--operator <NAME>`: Who runs the command, as its events record them, such as your handle. Defaults to `AUTH_OPERATOR`, then `$USER`; administrative commands need one.
 - `--json`: Print the result as JSON for scripts, and every message, prompt and failure as one JSON object per line on standard error, among the service's log lines: read only the lines that start with `{`. A result has the shape of the view the admin dashboard shows, where it has one.

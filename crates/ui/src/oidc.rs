@@ -301,6 +301,9 @@ async fn access<'a>(
                     for scope in &resource.scopes {
                         <li>icon(kind: Icon::Check)<span class="text">(scope.description.as_str())</span></li>
                     }
+                    for permission in &resource.delegations {
+                        <li>icon(kind: Icon::Check)<span class="text">(permission.to_string())</span></li>
+                    }
                     if resource.scopes.is_empty() {
                         <li>icon(kind: Icon::Check)<span class="text">"Connect to it with your account"</span></li>
                     }

@@ -136,6 +136,9 @@ async fn app_row<'a>(
                 <small>(format!("Sees: {}", sees.join(", ")))</small>
                 for resource in row.resources {
                     <small>(resource_label(resource))</small>
+                    for permission in &resource.delegations {
+                        <small>(permission.to_string())</small>
+                    }
                 }
                 <small>(away)</small>
             </div>

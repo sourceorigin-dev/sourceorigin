@@ -16,6 +16,7 @@ use crate::{
     protocol::{
         jwt::KeyId,
         oauth::{ClientAuthMethod, GrantType},
+        resource::{ResourceIdentifier, ResourceScope},
     },
 };
 use chrono::{DateTime, Utc};
@@ -340,6 +341,8 @@ pub enum InvitationSent {
 pub struct Resource {
     /// Its ID, which never changes or comes back.
     pub id: ResourceId,
+    /// The confidential client that authenticates as this API.
+    pub client_id: Option<ClientId>,
     /// Its identifier, an absolute https URI: the `aud` of its tokens.
     pub identifier: String,
     /// The name consent screens show.
@@ -359,6 +362,9 @@ pub struct ScopeDefinition {
     pub name: String,
     /// What it lets a client do, in the user's words.
     pub description: String,
+    /// Whether this scope must never be issued by exchange.
+    #[serde(default)]
+    pub sensitive: bool,
 }
 
 /// What an account let a client do with a resource: the resource, and the scopes
@@ -371,6 +377,31 @@ pub struct GrantedResource {
     pub display_name: String,
     /// The scopes of it the client asked for, by name.
     pub scopes: Vec<ScopeDefinition>,
+    /// Permissions other APIs offer for these scopes, as shown in Connected apps.
+    #[serde(default)]
+    pub delegations: Vec<DelegatedScope>,
+}
+
+/// A downstream permission offered for a scope on a connected app's token.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DelegatedScope {
+    /// The scope on the original token.
+    pub from_scope: String,
+    /// The downstream API.
+    pub target: String,
+    /// The downstream scope.
+    pub to_scope: String,
+}
+
+impl std::fmt::Display for DelegatedScope {
+    /// Describes the scope mapping on consent and connected apps.
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            out,
+            "With {}, this API can request {} at {}",
+            self.from_scope, self.to_scope, self.target
+        )
+    }
 }
 
 /// A client's access to a resource: the scopes of the resource it may request.
@@ -386,6 +417,17 @@ pub struct ResourceAccess {
     pub granted_at: DateTime<Utc>,
 }
 
+/// One incoming permission the target API's owner has granted.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Delegation {
+    /// The API receiving the original token.
+    pub source: ResourceIdentifier,
+    /// The scope its token must carry.
+    pub from_scope: ResourceScope,
+    /// The scope it may get at this API.
+    pub to_scope: ResourceScope,
+}
+
 /// A resource with its scopes and the clients it admits.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ResourceDetail {
@@ -396,6 +438,8 @@ pub struct ResourceDetail {
     pub scopes: Vec<ScopeDefinition>,
     /// The clients that may ask for its tokens, by client ID.
     pub access: Vec<ResourceAccess>,
+    /// Permissions this API gives other APIs to act for a user.
+    pub delegations: Vec<Delegation>,
 }
 
 /// A resource a client may ask for tokens for, with the scopes it may request.

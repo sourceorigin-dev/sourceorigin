@@ -187,6 +187,11 @@ should land back on the app, signed in.
 
 ## Going further
 
+- For a server acting for a user at another API, validate the incoming audience,
+  then use `Client::exchange_token` or `client.exchangeToken` with that API's
+  identifier and the smallest mapped scope set. Keep the two audiences separate.
+  See https://docs.sourceorigin.dev/user/apps/delegation.html
+
 - An action that needs a fresh passkey: https://docs.sourceorigin.dev/user/apps/step-up.html
 - Ending the app's sessions when the user signs out of their Origin Account:
   https://docs.sourceorigin.dev/user/apps/back-channel-logout.html
