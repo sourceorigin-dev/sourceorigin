@@ -53,6 +53,10 @@ under the SIL Open Font License). Auth also embeds its pages' scripts
 (`apps/auth/assets/`), and sourceorigin-web the policies
 (`apps/sourceorigin/assets/policies/`). Rebuild after changing them.
 
+The T3 Code action in `t3.json` runs `just settle-worktree` when a thread
+settles. It cleans Cargo output in the linked worktree's local `target`
+directory. The next build recreates it. The main checkout is skipped.
+
 ## Run your changes
 
 Develop through an HTTPS preview on piqueld:

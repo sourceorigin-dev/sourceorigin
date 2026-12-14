@@ -127,8 +127,8 @@ SourceOrigin's own rules. `docs/dev/testing.md` says which tests to write.
 
 ## Validation
 
-`just validate` (or `just` alone) formats the code and runs the lints, type
-checks, unit tests, Rust docs and audits. Run it before handing work back, plus
+In disposable reviews, prefix Cargo and just commands with `CARGO_INCREMENTAL=0`.
+Run `just validate` before handing work back, plus
 `just docs` when a change touches Markdown, `just db test` when it touches SQL
 or the database, and the browser suite when it changes a page, a script or a
 sign-in flow. While iterating, run only what you changed, such as

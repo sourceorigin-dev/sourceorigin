@@ -51,6 +51,12 @@
       "name": "Build Docs",
       "command": "just docs",
       "icon": "build"
+    },
+    {
+      "name": "Clean Worktree Build",
+      "command": "just settle-worktree",
+      "icon": "configure",
+      "runOnSettle": true
     }
   ]
 }
