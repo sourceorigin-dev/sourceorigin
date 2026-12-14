@@ -61,10 +61,10 @@ ALTER ROLE %1$I WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOB
 ALTER ROLE %1$I RESET ALL;
 ALTER ROLE %1$I IN DATABASE %3$I RESET ALL;
 REVOKE ALL ON DATABASE %3$I FROM %1$I;
+-- Other services on this server must not inherit access through PUBLIC.
+-- Temporary tables could shadow the tables functions read.
+REVOKE CONNECT, TEMPORARY ON DATABASE %3$I FROM PUBLIC;
 GRANT CONNECT ON DATABASE %3$I TO %1$I;
--- Every role may create temporary tables by default, which could shadow the
--- tables functions read. Only the owner, a superuser, needs them.
-REVOKE TEMPORARY ON DATABASE %3$I FROM PUBLIC, %1$I;
 REVOKE ALL ON SCHEMA public FROM %1$I;
 -- Start from nothing, so privileges narrowed below never linger.
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM %1$I;

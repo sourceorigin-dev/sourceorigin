@@ -352,8 +352,7 @@ including `serve`, connects as a restricted runtime role, `sourceorigin_auth`. W
 (`AUTH_DATABASE_OWNER_URL`), it then calls `Database::provision`, which creates
 the runtime role or resets its attributes and password, and grants it:
 
-- `CONNECT` on the database and `USAGE` on the schema, but not `TEMPORARY`,
-  which provisioning also revokes from `PUBLIC`;
+- `CONNECT` on the database and `USAGE` on the schema;
 - `SELECT, INSERT, UPDATE, DELETE` on every table, except:
   - `domain_events`: `SELECT`, `INSERT` on the columns auth writes, and `UPDATE`
     on `chain_position`, `chain_hash` and `chain_format` only, so an event's
@@ -368,6 +367,10 @@ the runtime role or resets its attributes and password, and grants it:
     event of another transaction, and an update that does anything but remove
     values from `details`, as a purge does with its clients' related origins;
   - `_sqlx_migrations`: nothing.
+
+Provisioning revokes `CONNECT` and `TEMPORARY` from `PUBLIC` on the service's
+database. Grant `CONNECT` explicitly to any separate maintenance login that
+needs it. Existing connections stay open.
 
 Grants are reset on every run, so they cover tables that new migrations add. A
 migration that drops a listed table, or a new table that needs an exception,

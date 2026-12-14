@@ -8,7 +8,9 @@ request against Origin Auth. The public site runs without these settings.
 1. Create a dedicated PostgreSQL database for the platform. Give it a
    separate runtime login name such as `sourceorigin_platform`. Provisioning
    refuses a login with grants in another database on the server. Only the
-   platform service needs its credentials.
+   platform service needs its credentials. If both services share a server,
+   run each service's `migrate` command with its owner credentials. Each
+   removes the default `PUBLIC` connection grant on its own database.
 2. Set [the platform variables](../operations/configuration.md#sourceorigin-web)
    for the migration job. For example, on a private network with the owner
    URL and runtime password mounted as files, run the following there.

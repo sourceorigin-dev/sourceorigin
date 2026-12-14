@@ -446,6 +446,7 @@ async fn provisioning_resets_what_it_does_not_grant() {
         r#"SELECT
             (SELECT count(*) FROM pg_db_role_setting s JOIN pg_roles r ON r.oid = s.setrole
             WHERE r.rolname = $1) AS "settings!",
+            has_database_privilege('public', current_database(), 'CONNECT') AS "public_connect!",
             (has_database_privilege($1, current_database(), 'CREATE')
             OR has_schema_privilege($1, 'public', 'CREATE')) AS "create!""#,
         &name,
@@ -453,6 +454,10 @@ async fn provisioning_resets_what_it_does_not_grant() {
     .fetch_one(&owner.pool)
     .await
     .expect("what remains");
+    assert!(
+        !remains.public_connect,
+        "other services cannot connect by default"
+    );
     assert_eq!((remains.settings, remains.create), (0, false));
     under_provisioning_lock(&owner, &format!("DROP OWNED BY {name}; DROP ROLE {name}")).await;
 }
