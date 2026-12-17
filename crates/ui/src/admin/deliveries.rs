@@ -39,6 +39,7 @@ impl DeliveryRow<'_> {
             DeliveryKind::Announcement => Icon::Megaphone,
             DeliveryKind::Invitation => Icon::Invitation,
             DeliveryKind::BackchannelLogout => Icon::SignOut,
+            DeliveryKind::Scim => Icon::Users,
             DeliveryKind::Other => Icon::Send,
         }
     }
@@ -224,7 +225,8 @@ async fn recipient<'a>(
                 | DeliveryKind::RecoveryLink
                 | DeliveryKind::Notification
                 | DeliveryKind::Announcement
-                | DeliveryKind::BackchannelLogout,
+                | DeliveryKind::BackchannelLogout
+                | DeliveryKind::Scim,
             ) => "a deleted account",
         }
     })

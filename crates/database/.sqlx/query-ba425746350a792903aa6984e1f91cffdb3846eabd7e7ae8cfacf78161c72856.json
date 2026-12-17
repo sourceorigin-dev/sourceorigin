@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT t.client_id AS \"client_id: ClientId\", account.user_id AS \"user_id!: UserId\",\n                    t.base_url\n                FROM scim_targets t\n                JOIN oidc_clients c ON c.id = t.client_id AND c.deleted_at IS NULL\n                CROSS JOIN LATERAL (\n                    SELECT user_id FROM oidc_consents WHERE client_id = t.client_id\n                    UNION\n                    SELECT user_id FROM scim_resources WHERE client_id = t.client_id\n                ) account\n                WHERE t.client_id = $1 AND t.enabled\n                ORDER BY account.user_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "client_id: ClientId",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "user_id!: UserId",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "base_url",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      false
+    ]
+  },
+  "hash": "ba425746350a792903aa6984e1f91cffdb3846eabd7e7ae8cfacf78161c72856"
+}

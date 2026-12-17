@@ -647,6 +647,11 @@ async fn the_list_says_what_each_channel_sends_and_to_whom() {
     let announcement = queue::<Announcement>(&mut tx, user, AnnouncementId::new()).await;
     let invitation = queue::<Invitation>(&mut tx, TokenId::new(), ()).await;
     let logout = queue::<BackchannelLogout>(&mut tx, logged_out, ()).await;
+    let pushed = ScimRecipient {
+        client_id: client.clone(),
+        sub: user,
+    };
+    let scim = queue::<Scim>(&mut tx, pushed, ()).await;
     let newer = queue_newer(&mut tx).await;
 
     let listed = tx.deliveries().list(None, None, u32::MAX).await;
@@ -697,6 +702,12 @@ async fn the_list_says_what_each_channel_sends_and_to_whom() {
         (
             logout,
             (DeliveryKind::BackchannelLogout, None),
+            &owner,
+            (Some(client.clone()), Some("Listed app")),
+        ),
+        (
+            scim,
+            (DeliveryKind::Scim, None),
             &owner,
             (Some(client.clone()), Some("Listed app")),
         ),

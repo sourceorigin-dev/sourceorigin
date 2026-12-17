@@ -69,6 +69,21 @@ operations! {
         DeleteClient,
         /// Give a confidential client a new secret.
         RotateClientSecret,
+        /// Show a client's SCIM target: where its accounts are pushed, and how
+        /// that went last.
+        ViewScimTarget,
+        /// Set where a client's accounts are pushed over SCIM, with the token its
+        /// app takes. Only the CLI runs it: only the terminal takes a secret, as
+        /// with `ApplyClient`.
+        SetScimTarget,
+        /// Enable a disabled or paused SCIM target.
+        EnableScimTarget,
+        /// Disable a SCIM target.
+        DisableScimTarget,
+        /// Remove a SCIM target, with what auth knew of the accounts it pushed.
+        RemoveScimTarget,
+        /// Push every account of a SCIM target again, repairing any drift.
+        SyncScimTarget,
         /// List the APIs registered as resources.
         ListResources,
         /// Show one resource, with its scopes and the clients it admits.

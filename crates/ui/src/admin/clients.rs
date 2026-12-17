@@ -20,7 +20,7 @@ use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use sourceorigin_common::{
     UserId,
-    admin::{Client, ClientResource},
+    admin::{Client, ClientResource, ScimDeprovision, ScimTarget},
     clients::{ClientKind, ClientStatus},
 };
 use topcoat::{
@@ -244,6 +244,29 @@ pub struct ClientPage<'a> {
     pub approve: Result<String, &'a str>,
     /// The changes the dashboard makes to it, unless it is deleted.
     pub changes: Option<ClientChanges>,
+    /// Where its accounts are pushed over SCIM.
+    pub scim: ScimSection<'a>,
+}
+
+/// A client's SCIM target on its page, and the changes the dashboard makes to it.
+#[derive(Clone, Debug)]
+pub struct ScimSection<'a> {
+    /// The target, if the client has one.
+    pub target: Option<&'a ScimTarget>,
+    /// The changes the dashboard makes to it, while the client and the target
+    /// exist.
+    pub changes: Option<ScimChanges>,
+}
+
+/// The changes the dashboard makes to a client's SCIM target.
+#[derive(Clone, Debug)]
+pub struct ScimChanges {
+    /// Syncing it, while it is enabled.
+    pub sync: Action,
+    /// Disabling or enabling it, by whether it is enabled.
+    pub status: Action,
+    /// Removing it.
+    pub remove: Action,
 }
 
 /// The OIDC clients, each linking its page, with the page registering a client
@@ -392,6 +415,74 @@ pub async fn client_page<'a>(
                     }
                 </ul>
             }
+        </section>
+        scim_card(section: &page.scim)
+    })
+}
+
+/// Where a client's accounts are pushed over SCIM: the target `section` shows,
+/// how its last request went, and the changes the dashboard makes to it. A
+/// client without one says how an operator sets it, as only the CLI takes its
+/// token.
+#[component]
+async fn scim_card<'a>(
+    /// The target and its changes.
+    section: &'a ScimSection<'a>,
+) -> Result<impl View> {
+    Ok(view! {
+        <section class="card" aria-labelledby="scim-heading">
+            <header>
+                <h2 id="scim-heading">"SCIM provisioning"</h2>
+                if let Some(target) = section.target {
+                    if target.enabled {
+                        <span class="badge">"Enabled"</span>
+                    } else {
+                        <span class="badge neutral">"Disabled"</span>
+                    }
+                }
+            </header>
+            <div class="body">
+                if let Some(target) = section.target {
+                    if let Some(error) = &target.last_error {
+                        <p class=(if target.enabled { "notice warning" } else { "notice error" })>
+                            "The last request failed: " (error.as_str())
+                            if !target.enabled { ". Fix the token with the CLI's scim set, or enable provisioning, then sync." }
+                        </p>
+                    }
+                    <dl class="facts">
+                        <dt>"Endpoint"</dt><dd><code>(target.base_url.as_str()) "/Users"</code></dd>
+                        <dt>"When access ends"</dt>
+                        <dd>(match target.deprovision {
+                            ScimDeprovision::Deactivate => "The app's user is deactivated",
+                            ScimDeprovision::Delete => "The app's user is deleted",
+                        })</dd>
+                        <dt>"Provisioned accounts"</dt><dd>(target.provisioned.to_string())</dd>
+                        <dt>"Last success"</dt>
+                        <dd>
+                            if let Some(at) = target.last_success_at { moment(at: at) } else { "Never" }
+                        </dd>
+                        <dt>"Set"</dt><dd>moment(at: target.created_at)</dd>
+                        <dt>"Changed"</dt><dd>moment(at: target.updated_at)</dd>
+                    </dl>
+                    if let Some(changes) = &section.changes {
+                        <div class="row actions">
+                            if target.enabled {
+                                confirm(action: &changes.sync, change: Change::SyncScim)
+                                confirm(action: &changes.status, change: Change::DisableScim)
+                            } else {
+                                refused_action(label: "Sync", reason: "Enable provisioning first.")
+                                confirm(action: &changes.status, change: Change::EnableScim)
+                            }
+                            confirm(action: &changes.remove, change: Change::RemoveScim)
+                        </div>
+                    }
+                } else {
+                    <p class="help">
+                        "Origin Auth can create, update and deactivate the app's users over SCIM 2.0 for every account that consents to it. An operator sets the app's endpoint and token with "
+                        <code>"auth-service scim set"</code> "."
+                    </p>
+                }
+            </div>
         </section>
     })
 }

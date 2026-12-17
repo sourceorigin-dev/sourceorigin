@@ -43,6 +43,9 @@ pub(super) enum CliError {
     /// The text given with `--body-file` could not be read.
     #[error("could not read the text given with --body-file")]
     BodyFile(#[source] std::io::Error),
+    /// The token given with `--token-file` could not be read.
+    #[error("could not read the token given with --token-file")]
+    TokenFile(#[source] std::io::Error),
     /// The file given with `--key` could not be read.
     #[error("could not read the verifier keys given with --key")]
     AuditKeyFile(#[source] std::io::Error),

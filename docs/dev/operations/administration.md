@@ -590,7 +590,8 @@ Each alert says what to look at. Auth raises these:
   - `client origin add` needs `AUTH_PUBLIC_BASE_URL`, to tell auth's own domain
     apart.
   - `keys rotate`, `keys revoke` and `keys rewrap` need
-    `AUTH_KEY_ENCRYPTION_KEY`, to seal and open the signing keys.
+    `AUTH_KEY_ENCRYPTION_KEY`, to seal and open the signing keys, and `scim
+    set` needs it to seal the SCIM token.
   - `keys digest-usage` needs `AUTH_TOKEN_DIGEST_KEY`, to name the keys it
     counts.
   - `keys audit` needs `AUTH_PUBLIC_BASE_URL` and `AUTH_AUDIT_KEY_PROVIDER`.
@@ -605,7 +606,7 @@ Each alert says what to look at. Auth raises these:
   `admin revoke`, `client disable`, `client suspend`,
   `client delete`, `client rotate-secret --grace 0`, `resource delete`,
   `keys revoke`, `keys rotate
-  --now`, `keys rewrap`, `handle release`, `audit prune`, `announcement send`, and `account …
+  --now`, `keys rewrap`, `scim remove`, `handle release`, `audit prune`, `announcement send`, and `account …
   message`, `passkeys revoke`,
   `identities unlink` and `sessions revoke-all`. Without a terminal, they
   refuse unless given `--yes`.

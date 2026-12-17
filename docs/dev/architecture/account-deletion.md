@@ -103,7 +103,10 @@ been restored meanwhile.
    them: cleanup deletes them a year later, when anyone may claim them, unless
    an operator releases one sooner (`handle release`);
 4. records `AccountEvent::Purged`, once the account is gone, so the purge's own
-   request data is not stored.
+   request data is not stored. Its fan-out queues a [SCIM](delivery-queue.md#scim)
+   delivery for each app holding a user of the account, which deletes it there.
+   The account's `scim_resources` rows, which hold what each app was sent, stay
+   until it is deleted, or until the target is removed.
 
 The purge erases event personal data last, on purpose: a request that stored
 some while the account existed holds a lock the account's deletion waits for, so
@@ -206,7 +209,9 @@ purges delete until they are replaced; piqueld manages them.
 
 ## Limits
 
-Apps are not told to erase their own records of a purged account: that comes
-with [#66](https://github.com/sourceorigin-dev/sourceorigin/issues/66) and
-[#97](https://github.com/sourceorigin-dev/sourceorigin/issues/97). They hear of the
-deletion only through back-channel logout, when its sessions end.
+Apps without a [SCIM target](delivery-queue.md#scim) are not told to erase
+their own records of a purged account: that comes with
+[#66](https://github.com/sourceorigin-dev/sourceorigin/issues/66). They hear of
+the deletion only through back-channel logout, when its sessions end. A SCIM
+delete the app refuses for good leaves the account's `scim_resources` row until
+an operator syncs or removes the target.

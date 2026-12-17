@@ -148,13 +148,15 @@ the first change: the next one adds `key-encryption-key-3`, and so on.
 3. Once that deployment has finished, seal every stored key again under the new
    key:
    - **At the terminal**, run `auth-service keys rewrap --reason "…"`. It asks
-     you to confirm, then lists the keys it rewrapped.
+     you to confirm, then lists the keys it rewrapped. It seals the SCIM
+     targets' tokens again too.
    - **On the dashboard**, select **Rewrap** on the **Signing keys** page, give
      a reason, and confirm.
 
    Each key it rewraps records a `rewrapped` change. If a key opens under
    neither key, it changes nothing and names that key: revoke it, then rewrap
-   again.
+   again. A SCIM token that opens under neither is named by its client: set
+   the target again with `auth-service scim set`, then rewrap again.
 4. Rewrap again, just before you remove the old key, in case a replica sealed a
    key under it since. Then remove `AUTH_KEY_ENCRYPTION_KEY_ACCEPTED`, and the
    old key's mount and declaration, and deploy. Once the deployment succeeded,

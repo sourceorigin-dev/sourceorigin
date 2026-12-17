@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT t.client_id AS \"client_id: ClientId\", $1::uuid AS \"user_id!: UserId\",\n                    t.base_url\n                FROM scim_targets t\n                JOIN oidc_clients c ON c.id = t.client_id AND c.deleted_at IS NULL\n                WHERE t.enabled\n                AND ($2::text IS NULL OR t.client_id = $2)\n                AND (\n                    EXISTS (\n                        SELECT FROM oidc_consents o WHERE o.client_id = t.client_id AND o.user_id = $1\n                    )\n                    OR EXISTS (\n                        SELECT FROM scim_resources r\n                        WHERE r.client_id = t.client_id AND r.user_id = $1\n                    )\n                )\n                ORDER BY t.client_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "client_id: ClientId",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "user_id!: UserId",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "base_url",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      false
+    ]
+  },
+  "hash": "27ded5a0e7ebb03415ebcd649bbf7c5ac0ad87ea811c7ab5c7b7eebe43a8e1ca"
+}

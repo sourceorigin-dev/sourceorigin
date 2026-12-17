@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE scim_targets t\n                SET enabled = $2, updated_at = now(),\n                    last_error = CASE WHEN $2 THEN NULL ELSE t.last_error END,\n                    last_error_at = CASE WHEN $2 THEN NULL ELSE t.last_error_at END\n                FROM (SELECT client_id, enabled FROM scim_targets WHERE client_id = $1 FOR UPDATE)\n                    previous\n                WHERE t.client_id = previous.client_id\n                RETURNING previous.enabled <> $2 AS \"changed!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "changed!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "f8a776338e906d08677b1d82151d8b734d3f560585a39a6e88f2f7c27d625f70"
+}

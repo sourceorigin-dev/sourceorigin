@@ -161,7 +161,7 @@ use crate::{
     AlertId, AnnouncementId, AuthenticationMethod, ClientId, DeliveryId, EmailId, EventId, Handle,
     NotificationId, PasskeyId, Personal, PictureId, Provider, RecoveryId, ResourceId, SessionId,
     TokenId,
-    admin::{AuditVerification, ChainBreak, ChainProblem, VerificationKeys},
+    admin::{AuditVerification, ChainBreak, ChainProblem, ScimDeprovision, VerificationKeys},
     alerts::{Alert, AlertStatus},
     clients::{ClientField, ClientKind},
     email::NormalizedEmail,
@@ -617,6 +617,48 @@ pub enum DomainEvent {
             client_id: ClientId,
             /// When its earlier secrets stop working; now, for an immediate revocation.
             previous_expire_at: DateTime<Utc>,
+        },
+        /// A client's SCIM target was set: where auth pushes the accounts holding
+        /// a consent for it, with a new token. It is enabled.
+        #[serde(rename = "scim_target_set")]
+        ScimTargetSet {
+            /// The client.
+            client_id: ClientId,
+            /// What becomes of an account the app may no longer have.
+            deprovision: ScimDeprovision,
+        },
+        /// A disabled or paused SCIM target was enabled again.
+        #[serde(rename = "scim_target_enabled")]
+        ScimTargetEnabled {
+            /// The client.
+            client_id: ClientId,
+        },
+        /// A SCIM target was disabled: auth stops pushing accounts to it.
+        #[serde(rename = "scim_target_disabled")]
+        ScimTargetDisabled {
+            /// The client.
+            client_id: ClientId,
+        },
+        /// The app refused a SCIM target's token, so auth paused it until it is
+        /// enabled again.
+        #[serde(rename = "scim_target_paused")]
+        ScimTargetPaused {
+            /// The client.
+            client_id: ClientId,
+        },
+        /// A SCIM target was removed, with what auth knew of the accounts it
+        /// pushed. The app keeps its users.
+        #[serde(rename = "scim_target_removed")]
+        ScimTargetRemoved {
+            /// The client.
+            client_id: ClientId,
+        },
+        /// Every account holding a consent for the client, or pushed to it, was
+        /// queued to be pushed again, repairing any drift.
+        #[serde(rename = "scim_sync_requested")]
+        ScimSyncRequested {
+            /// The client.
+            client_id: ClientId,
         },
     }),
     /// APIs registered as resources, and clients' access to them.
@@ -1143,7 +1185,13 @@ impl ClientEvent {
             | Self::Suspended { client_id, .. }
             | Self::SuspensionLifted { client_id, .. }
             | Self::Deleted { client_id, .. }
-            | Self::SecretRotated { client_id, .. } => Columns::client(client_id),
+            | Self::SecretRotated { client_id, .. }
+            | Self::ScimTargetSet { client_id, .. }
+            | Self::ScimTargetEnabled { client_id }
+            | Self::ScimTargetDisabled { client_id }
+            | Self::ScimTargetPaused { client_id }
+            | Self::ScimTargetRemoved { client_id }
+            | Self::ScimSyncRequested { client_id } => Columns::client(client_id),
         }
     }
 }
