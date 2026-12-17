@@ -35,6 +35,7 @@
 - [Browser apps](user/apps/browser-apps.md)
 - [Native and command-line apps](user/apps/native-apps.md)
 - [Signing in on a device without a browser](user/apps/device-sign-in.md)
+- [Letting an app register itself](user/apps/dynamic-registration.md)
 - [Registering an API](user/apps/apis.md)
 - [Calling an API as your app](user/apps/service-tokens.md)
 - [Calling the SourceOrigin platform API](user/apps/platform.md)

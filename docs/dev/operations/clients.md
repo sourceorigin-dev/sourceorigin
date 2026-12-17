@@ -15,7 +15,8 @@ attributed to you. Manage them:
 
 Accounts register clients for their own apps in the developer console, at
 `/developers` on auth: see [registering an app](../../user/apps/register-an-app.md)
-and [clients accounts register](#clients-accounts-register).
+and [clients accounts register](#clients-accounts-register). Apps may also
+register themselves: see [clients that register themselves](#clients-that-register-themselves).
 
 ## Register a client
 
@@ -295,3 +296,34 @@ They never appear in other accounts' consoles, while `client list` and the
 dashboard show every client. Owners can disable, enable and delete their
 clients, and rotate their secrets. Deleting a client, from either side, disables
 it, revokes its refresh tokens and removes its secrets and consents.
+
+## Clients that register themselves
+
+With `AUTH_OPEN_REGISTRATION=true`, any app may register itself at
+`/oauth/register`, without a token: see
+[letting an app register itself](../../user/apps/dynamic-registration.md). It is
+off by default, and in staging and production. Turn it on only for a client
+that supports nothing but dynamic registration.
+
+A client registered this way follows the rules of
+[clients accounts register](#clients-accounts-register), and has no owner.
+`client show` and the dashboard show its **Registration policy** as `open`:
+
+- it stays public, untrusted, with the authorization code grant alone;
+- it requests only `openid`, `profile` and `email`, so it never gets refresh
+  tokens.
+
+These limits hold for every change, your own included. Lift them to change
+anything else. At the terminal:
+
+```sh
+auth-service client update c_k3v9q2m7x8r4t1w6y5z0 --registration-policy standard     --reason "Notes CLI is ours"
+```
+
+On the dashboard, open the client's **Settings**, select
+**Lift open registration limits**, give a reason, and select **Save changes**.
+
+The client manages its own registration with its registration access token,
+which starts with `sorat_`. Auth stores only its SHA-256 digest, and replaces it
+on every read and update. You manage such a client as any other: disabling,
+suspending or deleting it works whatever its token.

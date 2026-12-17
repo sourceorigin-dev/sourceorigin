@@ -420,6 +420,7 @@ async fn changing_keys_keeps_codes_and_refresh_tokens() {
                 Some(TokenDigestKey::derive(&[7; 32])),
             )),
             policies: PolicyLinks::on(&crate::tests::WEB_ORIGIN.parse().expect("web origin")),
+            open_registration: false,
         },
         SigningKeys::new(SigningKeySet::single(
             Rs256Key::generate("rotated").expect("new signing key"),

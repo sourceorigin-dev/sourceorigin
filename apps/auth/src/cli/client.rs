@@ -11,7 +11,7 @@ use sourceorigin_common::{
     admin::{ApprovedOrigin, Client, ClientDetail},
     clients::{
         AllowedScopes, BackchannelLogoutUri, ClientKind, ClientRegistration, DisplayName,
-        RedirectUri, RelatedOrigin,
+        RedirectUri, RegistrationPolicy, RelatedOrigin,
     },
     config::{Origin, SecretReference},
     protocol::oauth::{GrantType, Scope},
@@ -330,6 +330,7 @@ report!(ClientDetail, self, out, {
         ("Scopes", list(&client.allowed_scopes)),
         ("Grant types", Cell::new(Joined(&client.grant_types, ", "))),
         ("Trusted", client.trusted.into()),
+        ("Registration policy", Cell::new(client.registration_policy)),
         (
             "Requires PAR",
             client.require_pushed_authorization_requests.into(),
@@ -503,6 +504,7 @@ impl CreateClient {
             trusted: self.trusted,
             require_pushed_authorization_requests: self.require_par,
             backchannel_logout_uri: self.backchannel_logout_uri,
+            registration_policy: RegistrationPolicy::Standard,
         })
     }
 }
@@ -557,6 +559,10 @@ pub(super) struct UpdateClient {
     /// Stop posting logout tokens to the client.
     #[arg(long)]
     no_backchannel_logout_uri: bool,
+    /// `standard` lifts the limits of a client that registered itself without a
+    /// token, so any setting may change; `open` sets them.
+    #[arg(long)]
+    registration_policy: Option<RegistrationPolicy>,
     /// Why.
     #[command(flatten)]
     why: Why,
@@ -611,6 +617,9 @@ impl UpdateClient {
                     .map(str::parse)
                     .transpose()?,
             },
+            registration_policy: self
+                .registration_policy
+                .unwrap_or(client.registration_policy),
             id: client.id.clone(),
         })
     }

@@ -12,7 +12,7 @@ use crate::{
 use axum::{
     Form, Json,
     extract::{RawForm, State, rejection::RawFormRejection},
-    http::{HeaderMap, HeaderName, HeaderValue, StatusCode, header},
+    http::{HeaderMap, HeaderName, StatusCode, header},
 };
 use chrono::{DateTime, Duration, Utc};
 use serde::{Deserialize, de::DeserializeOwned};
@@ -24,7 +24,7 @@ use sourceorigin_common::{
         RevocationReason,
     },
     protocol::{
-        challenge::{BearerChallenge, BearerCredentials, BearerError},
+        challenge::{BearerChallenge, BearerError},
         claims::{
             AccessTokenClaims, Audience, AuthenticationClaims, IdTokenClaims, ProfileClaims,
             UserInfo,
@@ -822,26 +822,7 @@ impl OidcApplication {
     /// with `invalid_token`, and one without the `openid` scope with
     /// `insufficient_scope` (RFC 6750 §3.1).
     fn userinfo_response(&self, headers: &HeaderMap) -> Result<Json<UserInfo>, OAuthError> {
-        let bearer = || format!("send an access token as {} credentials", AuthScheme::Bearer);
-        let values = headers.get_all(header::AUTHORIZATION);
-        let token = match BearerCredentials::read(values.iter().map(HeaderValue::as_bytes)) {
-            BearerCredentials::Token(token) => token,
-            BearerCredentials::Missing => {
-                return Err(OAuthCode::InvalidToken
-                    .reject(bearer())
-                    .challenged(Challenge::Bearer(BearerChallenge::default())));
-            }
-            BearerCredentials::Malformed => {
-                return Err(OAuthCode::InvalidRequest
-                    .reject(format!(
-                        "the Authorization header is malformed: {}",
-                        bearer()
-                    ))
-                    .challenged(Challenge::Bearer(BearerChallenge::error(
-                        BearerError::InvalidRequest,
-                    ))));
-            }
-        };
+        let token = Self::bearer(headers, "an access token")?;
         let claims: AccessTokenClaims = self
             .keys
             .current()?

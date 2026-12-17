@@ -213,6 +213,10 @@ pub enum ClientOwner {
     Administrator,
     /// The account that registered it, which alone may change it as its owner.
     Account(UserId),
+    /// The client itself, at the registration endpoint (RFC 7591), which manages
+    /// it with its registration access token (RFC 7592) beside operators and
+    /// administrators. No account manages it.
+    Registration,
 }
 
 crate::str_enum! {
@@ -224,6 +228,8 @@ crate::str_enum! {
         Dashboard = "dashboard",
         /// By its owner, signed in to auth.
         Account = "account",
+        /// By the client itself, at the registration endpoint.
+        Registration = "registration",
     }
 }
 
@@ -289,7 +295,7 @@ impl ClientOwner {
     #[must_use]
     pub const fn user_id(self) -> Option<UserId> {
         match self {
-            Self::Operator | Self::Administrator => None,
+            Self::Operator | Self::Administrator | Self::Registration => None,
             Self::Account(user_id) => Some(user_id),
         }
     }
@@ -301,6 +307,7 @@ impl ClientOwner {
             Self::Operator => CreatedVia::Cli,
             Self::Administrator => CreatedVia::Dashboard,
             Self::Account(_) => CreatedVia::Account,
+            Self::Registration => CreatedVia::Registration,
         }
     }
 }
@@ -327,6 +334,8 @@ crate::open_str_enum! {
         RequirePushedAuthorizationRequests = "require_pushed_authorization_requests",
         /// [`ClientRegistration::backchannel_logout_uri`].
         BackchannelLogoutUri = "backchannel_logout_uri",
+        /// [`ClientRegistration::registration_policy`].
+        RegistrationPolicy = "registration_policy",
     }
 }
 
@@ -343,6 +352,7 @@ impl ClientField {
             | Self::Trusted
             | Self::RequirePushedAuthorizationRequests
             | Self::BackchannelLogoutUri
+            | Self::RegistrationPolicy
             | Self::Other(_) => false,
         }
     }
@@ -837,6 +847,93 @@ pub enum InvalidRedirectUris {
     },
 }
 
+crate::str_enum! {
+    /// The limits a client is registered under, stored with it. Every write of its
+    /// registration keeps to them ([`Self::check`]), whoever makes it. Only an
+    /// operator or administrator lifts them, by setting [`Self::Standard`].
+    pub enum RegistrationPolicy {
+        /// No limits beyond those of whoever registers or changes it.
+        Standard = "standard",
+        /// It registered itself without a token, in open mode: a public client,
+        /// never trusted, with the authorization code grant alone and only the
+        /// scopes in [`RegistrationPolicy::OPEN_SCOPES`].
+        Open = "open",
+    }
+}
+
+impl Default for RegistrationPolicy {
+    /// [`Self::Standard`], the policy of every client that did not register
+    /// itself openly.
+    fn default() -> Self {
+        Self::Standard
+    }
+}
+
+impl RegistrationPolicy {
+    /// The scopes an openly registered client may request: no `offline_access`,
+    /// so it never holds refresh tokens.
+    pub const OPEN_SCOPES: [Scope; 3] = [Scope::OpenId, Scope::Profile, Scope::Email];
+
+    /// Checks that `registration` keeps to this policy.
+    ///
+    /// # Errors
+    /// Names the first limit of [`Self::Open`] that `registration` breaks.
+    pub fn check(self, registration: &ClientRegistration) -> Result<(), OpenRegistrationLimit> {
+        match self {
+            Self::Standard => Ok(()),
+            Self::Open => {
+                if registration.kind != ClientKind::Public {
+                    return Err(OpenRegistrationLimit::Confidential);
+                }
+                if registration.trusted {
+                    return Err(OpenRegistrationLimit::Trusted);
+                }
+                if let Some(grant) = (registration.grant_types.iter())
+                    .find(|grant| **grant != GrantType::AuthorizationCode)
+                {
+                    return Err(OpenRegistrationLimit::Grant(*grant));
+                }
+                if let Some(scope) = (registration.allowed_scopes.iter())
+                    .find(|scope| !Self::OPEN_SCOPES.contains(scope))
+                {
+                    return Err(OpenRegistrationLimit::Scope(*scope));
+                }
+                Ok(())
+            }
+        }
+    }
+}
+
+/// What a client registered under [`RegistrationPolicy::Open`] may not have.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Error)]
+pub enum OpenRegistrationLimit {
+    /// A confidential kind.
+    #[error("an openly registered client must be public, with token_endpoint_auth_method none")]
+    Confidential,
+    /// Trust, which skips the consent screen.
+    #[error("an openly registered client cannot be trusted")]
+    Trusted,
+    /// A grant besides the authorization code.
+    #[error("an openly registered client may use only the authorization_code grant, not {0}")]
+    Grant(GrantType),
+    /// A scope besides `openid`, `profile` and `email`.
+    #[error("an openly registered client may request only openid, profile and email, not {0}")]
+    Scope(Scope),
+}
+
+impl OpenRegistrationLimit {
+    /// The setting that breaks the limit.
+    #[must_use]
+    pub const fn field(self) -> ClientField {
+        match self {
+            Self::Confidential => ClientField::RegistrationPolicy,
+            Self::Trusted => ClientField::Trusted,
+            Self::Grant(_) => ClientField::GrantTypes,
+            Self::Scope(_) => ClientField::AllowedScopes,
+        }
+    }
+}
+
 /// Everything an operator decides about a client. Every field is valid by
 /// construction, so storing one needs no further checks.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -866,6 +963,9 @@ pub struct ClientRegistration {
     /// Where auth posts a logout token when a session the client holds tokens from
     /// ends (OIDC Back-Channel Logout 1.0).
     pub backchannel_logout_uri: Option<BackchannelLogoutUri>,
+    /// The limits it is registered under, which only an operator or administrator
+    /// lifts.
+    pub registration_policy: RegistrationPolicy,
 }
 
 /// Focused tests for each field's rules.

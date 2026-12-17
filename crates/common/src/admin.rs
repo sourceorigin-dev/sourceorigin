@@ -12,7 +12,7 @@ use crate::{
     AccountStatus, AnnouncementId, AuthenticationMethod, ClientId, ClientSecretId, DeliveryId,
     EventId, Handle, PasskeyId, PictureId, RecoveryId, ResourceId, SessionId, TokenId, TraceId,
     UserId,
-    clients::{ClientKind, ClientStatus, RelatedOrigin},
+    clients::{ClientKind, ClientStatus, RegistrationPolicy, RelatedOrigin},
     protocol::{
         jwt::KeyId,
         oauth::{ClientAuthMethod, GrantType},
@@ -438,6 +438,10 @@ pub struct Client {
     /// Where logout tokens are posted when a session it holds tokens from ends.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub backchannel_logout_uri: Option<String>,
+    /// The limits it is registered under. Absent from auth releases that predate
+    /// dynamic registration, whose clients are all standard.
+    #[serde(default)]
+    pub registration_policy: RegistrationPolicy,
     /// The account that manages it; absent for clients operators manage.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub owner_id: Option<UserId>,

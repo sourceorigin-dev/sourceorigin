@@ -291,6 +291,7 @@ impl Issuer {
                 "device_authorization_endpoint",
                 &metadata.device_authorization_endpoint,
             ),
+            ("registration_endpoint", &metadata.registration_endpoint),
         ]
         .into_iter()
         .filter_map(|(name, url)| Some((name, url.as_ref()?)));

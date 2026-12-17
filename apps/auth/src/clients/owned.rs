@@ -20,6 +20,7 @@ use sourceorigin_common::{
     admin::{ClientResource, SecretLifetime},
     clients::{
         AllowedScopes, ClientField, ClientKind, ClientOwner, ClientRegistration, RedirectUri,
+        RegistrationPolicy,
     },
     protocol::oauth::{GrantType, Scope},
 };
@@ -160,15 +161,16 @@ pub(crate) struct InvalidSetting {
 
 impl ClientSettings {
     /// Validates every setting, naming the first one that is invalid, and builds
-    /// the registration of an untrusted client `id` of `kind`. Each URI is a
-    /// [`RedirectUri`], as the `client` command parses it, and the name must not
-    /// contain a reserved brand, which only operators' clients use.
-    fn registration(
+    /// the registration of an untrusted client `id` of `kind`, under `policy`. Each
+    /// URI is a [`RedirectUri`], as the `client` command parses it, and the name
+    /// must not contain a reserved brand, which only operators' clients use.
+    pub(crate) fn registration(
         self,
         id: ClientId,
         kind: ClientKind,
+        policy: RegistrationPolicy,
     ) -> Result<ClientRegistration, InvalidSetting> {
-        let registration = self.validated(id, kind, false)?;
+        let registration = self.validated(id, kind, false, policy)?;
         registration
             .display_name
             .ensure_unreserved()
@@ -177,12 +179,13 @@ impl ClientSettings {
     }
 
     /// Validates every setting, and builds the registration of client `id` of
-    /// `kind`, `trusted` or not.
+    /// `kind`, `trusted` or not, under `policy`.
     fn validated(
         self,
         id: ClientId,
         kind: ClientKind,
         trusted: bool,
+        policy: RegistrationPolicy,
     ) -> Result<ClientRegistration, InvalidSetting> {
         let grant_types = kind
             .grant_types(self.grant_types)
@@ -217,6 +220,7 @@ impl ClientSettings {
                 .map(str::parse)
                 .transpose()
                 .map_err(InvalidSetting::with(ClientField::BackchannelLogoutUri))?,
+            registration_policy: policy,
         })
     }
 
@@ -230,13 +234,14 @@ impl ClientSettings {
 
 impl OperatorSettings {
     /// Validates every setting, naming the first one that is invalid, and builds
-    /// the registration of client `id` of `kind`.
+    /// the registration of client `id` of `kind`, under `policy`.
     pub(crate) fn registration(
         self,
         id: ClientId,
         kind: ClientKind,
+        policy: RegistrationPolicy,
     ) -> Result<ClientRegistration, InvalidSetting> {
-        self.settings.validated(id, kind, self.trusted)
+        self.settings.validated(id, kind, self.trusted, policy)
     }
 }
 
@@ -287,7 +292,11 @@ impl ClientPatch {
                 .backchannel_logout_uri
                 .unwrap_or_else(|| current.backchannel_logout_uri.clone()),
         }
-        .registration(current.id.clone(), current.kind)
+        .registration(
+            current.id.clone(),
+            current.kind,
+            current.registration_policy,
+        )
     }
 }
 
@@ -439,7 +448,11 @@ impl AccountService {
         let random = Secret::generate().map_err(ClientRegistryError::from)?;
         let registration = new
             .settings
-            .registration(ClientId::generated(random.as_bytes()), new.kind)
+            .registration(
+                ClientId::generated(random.as_bytes()),
+                new.kind,
+                RegistrationPolicy::Standard,
+            )
             .map_err(OwnedClientError::from)?;
         self.change_clients(owner, async |clients| {
             let owned_by = ClientOwner::Account(owner.user());
@@ -580,6 +593,7 @@ impl From<ClientRegistryError> for ApiError {
                 "This client was suspended by an administrator. Contact them to restore it.",
             ),
             error @ (ClientRegistryError::Untrusted(_)
+            | ClientRegistryError::Policy { .. }
             | ClientRegistryError::NotRedirectOrigin { .. }
             | ClientRegistryError::PublicSuffix(_)) => Self::bad_request(error.to_string()),
             error @ (ClientRegistryError::TooManyDomains(_)

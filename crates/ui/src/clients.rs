@@ -347,6 +347,7 @@ impl FieldError<'_> {
             | ClientField::BackchannelLogoutUri => true,
             ClientField::Trusted
             | ClientField::RequirePushedAuthorizationRequests
+            | ClientField::RegistrationPolicy
             | ClientField::Other(_) => false,
         }
     }

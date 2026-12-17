@@ -31,7 +31,7 @@ use sourceorigin_common::{
     UserId,
     clients::{
         AllowedScopes, ClientField, ClientKind, ClientOwner, ClientRegistration, GrantTypes,
-        PostLogoutUris, RedirectUris,
+        PostLogoutUris, RedirectUris, RegistrationPolicy,
     },
     config::Origin,
     events::{Actor, RevocationReason},
@@ -123,6 +123,7 @@ impl AuthConfig {
                     None,
                 )),
                 policies: PolicyLinks::on(&WEB_ORIGIN.parse().expect("web origin")),
+                open_registration: false,
             },
             key_encryption_keys: key_encryption_keys(),
             audit: AuditConfig::new(
@@ -701,6 +702,7 @@ pub(crate) fn registration(kind: ClientKind, origin: &str) -> ClientRegistration
         trusted: false,
         require_pushed_authorization_requests: false,
         backchannel_logout_uri: None,
+        registration_policy: RegistrationPolicy::Standard,
     }
 }
 

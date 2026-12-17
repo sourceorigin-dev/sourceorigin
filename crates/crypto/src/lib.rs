@@ -26,7 +26,7 @@ mod jws;
 /// Ed25519 signed notes, for audit checkpoints.
 #[cfg(feature = "server")]
 mod note;
-/// Client secrets, as auth checks them.
+/// Client secrets and registration access tokens, as auth checks them.
 #[cfg(feature = "server")]
 mod oauth;
 /// PKCE S256 challenges, and auth's check of a verifier.
@@ -43,7 +43,7 @@ pub use jws::{Compact, KeyDefect, Malformed, Rs256VerifyingKey, Split, VerifyErr
 #[cfg(feature = "server")]
 pub use note::{NoteKey, NoteVerifier, NoteVerifiers};
 #[cfg(feature = "server")]
-pub use oauth::ClientSecret;
+pub use oauth::{ClientSecret, RegistrationAccessToken};
 pub use pkce::Pkce;
 #[cfg(feature = "server")]
 pub use scram::ScramVerifier;

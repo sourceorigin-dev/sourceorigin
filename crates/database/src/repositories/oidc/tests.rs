@@ -8,7 +8,7 @@ use sourceorigin_common::{
     AuthenticationMethod, ClientId, Personal, SessionId, TokenId, UserId,
     clients::{
         AllowedScopes, ClientKind, ClientOwner, ClientRegistration, CreatedVia, GrantTypes,
-        PostLogoutUris, RedirectUris, RelatedOrigin,
+        PostLogoutUris, RedirectUris, RegistrationPolicy, RelatedOrigin,
     },
     events::{
         Actor, DomainEvent, EventContext, InlineSignIn, RecordedOrigin, RelatedOriginEvent,
@@ -37,6 +37,7 @@ fn registration(kind: ClientKind, origin: &str) -> ClientRegistration {
         trusted: false,
         require_pushed_authorization_requests: false,
         backchannel_logout_uri: None,
+        registration_policy: RegistrationPolicy::Standard,
     }
 }
 
@@ -265,7 +266,8 @@ async fn purging_an_owner_needs_its_live_clients_deleted() {
 }
 
 /// A client records who registered it: an operator at the terminal, an
-/// administrator on the dashboard, or the account that manages it.
+/// administrator on the dashboard, the account that manages it, or the client
+/// itself at the registration endpoint.
 #[tokio::test]
 #[ignore = "requires a disposable TEST_DATABASE_URL"]
 async fn clients_record_who_registered_them() {
@@ -276,6 +278,7 @@ async fn clients_record_who_registered_them() {
         (ClientOwner::Operator, CreatedVia::Cli),
         (ClientOwner::Administrator, CreatedVia::Dashboard),
         (ClientOwner::Account(owner), CreatedVia::Account),
+        (ClientOwner::Registration, CreatedVia::Registration),
     ] {
         let client = registration(ClientKind::Public, &origin());
         oidc.create_client(&client, owner).await.expect("create");

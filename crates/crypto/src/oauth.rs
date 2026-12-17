@@ -1,30 +1,76 @@
-//! What auth checks of OAuth clients' secrets.
+//! What auth checks of OAuth clients' secrets and registration access tokens.
 
 use super::{CryptoError, Digest, Secret};
 use secrecy::{ExposeSecret, SecretString, zeroize::Zeroizing};
 
 /// Starts every generated client secret, so secret scanners can recognize leaked ones.
 pub(crate) const CLIENT_SECRET_PREFIX: &str = "socs_";
+/// Starts every registration access token, so secret scanners can recognize leaked ones.
+pub(crate) const REGISTRATION_TOKEN_PREFIX: &str = "sorat_";
 
-/// A confidential OIDC client's secret: `socs_` followed by 256 random bits in
-/// unpadded base64url. It is shown once; only its digest is stored.
+/// Defines a secret type: its prefix followed by 256 random bits in unpadded
+/// base64url, shown once, of which only the SHA-256 digest is stored.
 ///
 /// SHA-256 suffices for the digest, rather than a slow password hash: a 256-bit
 /// random value cannot be guessed, so slowing each guess down adds nothing but
-/// latency to every token request. The secret is zeroized when dropped.
-pub struct ClientSecret(SecretString);
+/// latency to every request. The secret is zeroized when dropped.
+macro_rules! prefixed_secret {
+    ($(#[$meta:meta])* $name:ident, $prefix:expr) => {
+        $(#[$meta])*
+        pub struct $name(SecretString);
+
+        impl $name {
+            /// Generates a secret using operating system randomness.
+            ///
+            /// # Errors
+            /// Preserves failures from the random source.
+            pub fn generate() -> Result<Self, CryptoError> {
+                let encoded = Zeroizing::new(Secret::generate()?.encoded());
+                let mut secret = String::with_capacity($prefix.len() + encoded.len());
+                secret.push_str($prefix);
+                secret.push_str(&encoded);
+                Ok(Self(secret.into()))
+            }
+
+            /// The secret, to show once.
+            #[must_use]
+            pub fn expose(&self) -> &str {
+                self.0.expose_secret()
+            }
+
+            /// The digest stored for this secret.
+            #[must_use]
+            pub fn digest(&self) -> Digest {
+                Self::digest_presented(self.expose())
+            }
+
+            /// The digest of a secret a client presents, to compare with stored digests.
+            #[must_use]
+            pub fn digest_presented(secret: &str) -> Digest {
+                Digest::sha256(secret.as_bytes())
+            }
+        }
+
+        redacted_debug!($name);
+    };
+}
+
+prefixed_secret!(
+    /// A confidential OIDC client's secret: `socs_` followed by 256 random bits in
+    /// unpadded base64url. Secrets that predate the prefix are hashed the same way,
+    /// so they keep working.
+    ClientSecret,
+    CLIENT_SECRET_PREFIX
+);
+
+prefixed_secret!(
+    /// The token a client that registered itself manages its registration with
+    /// (RFC 7592 §1.1): `sorat_` followed by 256 random bits in unpadded base64url.
+    RegistrationAccessToken,
+    REGISTRATION_TOKEN_PREFIX
+);
+
 impl ClientSecret {
-    /// Generates a secret using operating system randomness.
-    ///
-    /// # Errors
-    /// Preserves failures from the random source.
-    pub fn generate() -> Result<Self, CryptoError> {
-        let encoded = Zeroizing::new(Secret::generate()?.encoded());
-        let mut secret = String::with_capacity(CLIENT_SECRET_PREFIX.len() + encoded.len());
-        secret.push_str(CLIENT_SECRET_PREFIX);
-        secret.push_str(&encoded);
-        Ok(Self(secret.into()))
-    }
     /// A secret generated elsewhere, such as by the deployment of the client that
     /// uses it: 256 random bits in unpadded base64url, with or without the prefix.
     ///
@@ -34,21 +80,4 @@ impl ClientSecret {
         Secret::parse(value.strip_prefix(CLIENT_SECRET_PREFIX).unwrap_or(value))?;
         Ok(Self(value.into()))
     }
-    /// The secret, to show the operator once.
-    #[must_use]
-    pub fn expose(&self) -> &str {
-        self.0.expose_secret()
-    }
-    /// The digest stored for this secret.
-    #[must_use]
-    pub fn digest(&self) -> Digest {
-        Self::digest_presented(self.expose())
-    }
-    /// The digest of a secret a client presents, to compare with stored digests.
-    /// Secrets that predate the prefix are hashed the same way, so they keep working.
-    #[must_use]
-    pub fn digest_presented(secret: &str) -> Digest {
-        Digest::sha256(secret.as_bytes())
-    }
 }
-redacted_debug!(ClientSecret);

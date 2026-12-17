@@ -365,7 +365,11 @@ async fn sdk_login_routes_sign_in_with_the_consoles_defaults() {
         }),
         trusted: false,
     }
-    .registration(app.flow.client.id.clone(), NewAppChange::DEFAULT_KIND)
+    .registration(
+        app.flow.client.id.clone(),
+        NewAppChange::DEFAULT_KIND,
+        sourceorigin_common::clients::RegistrationPolicy::Standard,
+    )
     .expect("the console's defaults are valid");
     crate::tests::replace(&app.flow.app.database, &app.flow.client)
         .await
