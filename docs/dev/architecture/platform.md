@@ -17,8 +17,11 @@ Serving the site and API requires no PostgreSQL credentials.
    ```
 
    Use [the resource commands](../operations/cli-commands.md#auth-service-resource)
-   to list resources and revoke access. Register Origin separately with
-   its own identifier and scopes.
+   to list resources and revoke access.
+
+   An administrator can also [use the admin dashboard](../operations/clients.md#apis)
+   to register the platform, define `platform:read` and grant your client access.
+   Register Origin separately with its own identifier and scopes.
 2. Run `sourceorigin-web` with `PLATFORM_ORIGIN=https://api.sourceorigin.dev`
    and the existing `WEB_AUTH_ORIGIN`. The service discovers the issuer
    before listening. Route the API origin to that listener.
