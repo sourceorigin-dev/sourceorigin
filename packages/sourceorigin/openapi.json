@@ -12,11 +12,11 @@
   "paths": {
     "/api/v1/me": {
       "get": {
-        "summary": "Read your Origin Account ID and repository limit.",
+        "summary": "Read your Origin Account ID.",
         "operationId": "me",
         "responses": {
           "200": {
-            "description": "Signed-in account and hosting limit",
+            "description": "Signed-in Origin Account",
             "content": {
               "application/json": {
                 "schema": {
@@ -90,7 +90,7 @@
             }
           },
           "503": {
-            "description": "Signing keys or hosting limits unavailable",
+            "description": "Signing keys unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -141,23 +141,16 @@
       },
       "Viewer": {
         "type": "object",
-        "description": "The signed-in account and its hosting limit.",
+        "description": "The signed-in Origin Account.",
         "required": [
           "id",
-          "url",
-          "repository_limit"
+          "url"
         ],
         "properties": {
           "id": {
             "type": "string",
             "format": "uuid",
             "description": "Stable Origin Account ID."
-          },
-          "repository_limit": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Maximum number of repositories the account can own.",
-            "minimum": 0
           },
           "url": {
             "type": "string",

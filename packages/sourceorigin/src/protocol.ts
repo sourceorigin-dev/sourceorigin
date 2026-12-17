@@ -8,11 +8,7 @@ id: string,
 /**
  * Canonical URL of this operation for the current caller.
  */
-url: string,
-/**
- * Maximum number of repositories the account can own.
- */
-repository_limit: number, };
+url: string, };
 
 export type ErrorCode = "invalid_request" | "unauthorized" | "insufficient_scope" | "account_required" | "not_found" | "method_not_allowed" | "unavailable" | "internal";
 

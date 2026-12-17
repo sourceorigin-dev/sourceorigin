@@ -38,8 +38,8 @@ crosses a crate or a process.
   and every admin operation.
 - **`sourceorigin-web`** (`apps/sourceorigin`) is sourceorigin.dev's own server: the homepage and
   SourceOrigin's policies, the optional [platform API](platform.md) and a
-  redirect of other paths to Origin Auth. The platform uses its own PostgreSQL
-  database and runtime role.
+  redirect of other paths to Origin Auth. `sourceorigin-web migrate` prepares a
+  separate PostgreSQL schema and runtime role in the platform's own database.
 - **PostgreSQL** holds all of auth's state. Auth needs no separate cache, RPC
   service, event bus or key-management service, so it runs as several replicas
   ([running several replicas](../operations/replicas.md)).

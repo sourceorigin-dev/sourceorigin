@@ -17,7 +17,6 @@ use sourceorigin_common::{
     config::Origin,
     protocol::headers::{self, ReferrerPolicy},
 };
-use sourceorigin_database::platform::Database;
 use sourceorigin_telemetry::HttpTelemetry;
 use sourceorigin_ui::{Asset, FONTS, Policies, STYLESHEET};
 use std::time::Duration;
@@ -64,13 +63,8 @@ impl Site {
     ///
     /// # Errors
     /// Returns an error if the API address cannot identify an OAuth resource.
-    pub fn with_platform(
-        self,
-        origin: Origin,
-        issuer: &Issuer,
-        database: Database,
-    ) -> Result<Router, ResourceError> {
-        Ok(self.routes(api::router(origin, issuer, database)?))
+    pub fn with_platform(self, origin: Origin, issuer: &Issuer) -> Result<Router, ResourceError> {
+        Ok(self.routes(api::router(origin, issuer)?))
     }
 
     /// Adds pages, assets and the health probe. Other paths keep their query

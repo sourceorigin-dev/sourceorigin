@@ -37,10 +37,10 @@ before you change a listener, a role, a secret or an outbound call. The
 `sourceorigin-web` and the documentation also sit behind the public routes.
 The documentation holds no secret. The site has the analytics writer's
 password for its requests, spans and logs. A writer can insert rows into
-any analytics table but read none. With the [platform API](../architecture/platform.md)
-enabled, the site also has a dedicated login for the platform database.
-It validates bearer tokens through the Rust SDK and has no access to
-Origin Auth's database or signing keys.
+any analytics table but read none. The [platform API](../architecture/platform.md)
+validates bearer tokens through the Rust SDK and has no access to Origin
+Auth's database or signing keys. Only `sourceorigin-web migrate` needs
+PostgreSQL credentials.
 
 ## The internet and the public listener
 

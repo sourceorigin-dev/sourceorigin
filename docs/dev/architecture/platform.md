@@ -1,9 +1,35 @@
 # SourceOrigin platform API
 
 Enable the platform on an installation of `sourceorigin-web` and check a
-request against Origin Auth. The public site runs without these settings.
+request against Origin Auth. The account ID comes from the access token.
+Serving the site and API requires no PostgreSQL credentials.
+
+## Register the resource
+
+1. On the Origin Auth operator's machine, register the platform and grant
+   your client access. Replace `my-client` and the example origin.
+
+   ```console
+   api=https://api.sourceorigin.dev/api
+   auth-service resource create "$api" --name SourceOrigin --reason "Enable the platform"
+   auth-service resource scope add "$api" platform:read --description "Read your account ID" --reason "Enable account lookup"
+   auth-service resource grant my-client "$api" --scope platform:read --reason "Allow account lookup"
+   ```
+
+   Use [the resource commands](../operations/cli-commands.md#auth-service-resource)
+   to list resources and revoke access. Register Origin separately with
+   its own identifier and scopes.
+2. Run `sourceorigin-web` with `PLATFORM_ORIGIN=https://api.sourceorigin.dev`
+   and the existing `WEB_AUTH_ORIGIN`. The service discovers the issuer
+   before listening. Route the API origin to that listener.
+3. [Check your account](../../user/apps/platform.md#check-your-account).
+   Requests under `/api` receive JSON errors for unknown paths. Unmatched
+   site paths still redirect to Origin Auth.
 
 ## Set up the database
+
+Run this separately to prepare the empty `platform` schema and its runtime
+login. You can skip this step for `GET /api/v1/me`.
 
 1. Create a dedicated PostgreSQL database for the platform. Give it a
    separate runtime login name such as `sourceorigin_platform`. Provisioning
@@ -25,31 +51,8 @@ request against Origin Auth. The public site runs without these settings.
    The owner URL must name the same database and a superuser. Check that
    both URLs reach the same server. The command checks the database names
    before connecting, applies migrations and creates or resets the runtime login.
-   That login can read the hosting defaults. Keep the owner URL and its
-   secret file out of the serving process.
-
-## Register the resource
-
-1. On the Origin Auth operator's machine, register the platform and grant
-   your client access. Replace `my-client` and the example origin.
-
-   ```console
-   api=https://api.sourceorigin.dev/api
-   auth-service resource create "$api" --name SourceOrigin --reason "Enable the platform"
-   auth-service resource scope add "$api" platform:read --description "Read your account ID and repository limit" --reason "Enable account lookup"
-   auth-service resource grant my-client "$api" --scope platform:read --reason "Allow account lookup"
-   ```
-
-   Use [the resource commands](../operations/cli-commands.md#auth-service-resource)
-   to list resources and revoke access. Register Origin separately with
-   its own identifier and scopes.
-2. Run `sourceorigin-web` with `PLATFORM_ORIGIN=https://api.sourceorigin.dev`,
-   the runtime URL and password reference and the existing `WEB_AUTH_ORIGIN`.
-   The service reads the hosting defaults and discovers the issuer before
-   listening. Route the API origin to that listener.
-3. [Check your account](../../user/apps/platform.md#check-your-account).
-   Requests under `/api` receive JSON errors for unknown paths. Unmatched
-   site paths still redirect to Origin Auth.
+   The login has `USAGE` on the schema. Keep database credentials out of
+   the serving process.
 
 ## Add an operation
 
@@ -64,4 +67,4 @@ request against Origin Auth. The public site runs without these settings.
    in `src/connection/platform_grants.sql`.
 4. Run `just db prepare` after SQL changes and `just docs reference` to
    regenerate the client contracts. Run `just db test` to exercise the
-   router through Origin Auth with a separate platform database.
+   router through Origin Auth and check platform database permissions separately.

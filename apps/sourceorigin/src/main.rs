@@ -30,10 +30,10 @@ sourceorigin_common::variables! {
     const PLATFORM_ORIGIN = "PLATFORM_ORIGIN";
     /// PostgreSQL URL of the platform database with its own runtime user.
     /// Use `sslmode=verify-full` for TCP, explicit `sslmode=disable` on a trusted
-    /// private network or a local Unix socket. Required for the API and migrations.
+    /// private network or a local Unix socket. Required for `migrate`.
     const DATABASE_URL = "PLATFORM_DATABASE_URL";
     /// Runtime password reference (`env://NAME` or `file:///path`). Required for
-    /// the API and migrations. Leave the password out of `PLATFORM_DATABASE_URL`.
+    /// `migrate`. Leave the password out of `PLATFORM_DATABASE_URL`.
     const DATABASE_PASSWORD = "PLATFORM_DATABASE_PASSWORD";
     /// Secret reference to the platform database owner's PostgreSQL URL.
     /// Only `sourceorigin-web migrate` needs it, to apply migrations and provision the runtime role.
@@ -110,22 +110,17 @@ impl Web {
             .map_err(|error| variable.error("must refer to a readable secret", error))
     }
 
-    /// The runtime connection and password for serving or provisioning.
-    fn runtime() -> Result<(DatabaseConfig, SecretBytes), WebError> {
+    /// Runs owner migrations and provisions the runtime role under their respective locks.
+    /// Fails on configuration, connection, migration or provisioning errors.
+    async fn migrate() -> Result<(), WebError> {
         let url: url::Url = DATABASE_URL.parse()?;
         if url.password().is_some() || url.query_pairs().any(|(key, _)| key == "password") {
             return Err(DATABASE_URL
                 .invalid("must omit the password. Use PLATFORM_DATABASE_PASSWORD instead")
                 .into());
         }
-        let config = DatabaseConfig::new(url.as_str(), 10, DATABASE_CONNECT_TIMEOUT)?;
-        Ok((config, Self::secret(DATABASE_PASSWORD)?))
-    }
-
-    /// Applies migrations and provisions the runtime role as the database owner.
-    /// Fails on configuration, migration or provisioning errors.
-    async fn migrate() -> Result<(), WebError> {
-        let (runtime, password) = Self::runtime()?;
+        let runtime = DatabaseConfig::new(url.as_str(), 1, DATABASE_CONNECT_TIMEOUT)?;
+        let password = Self::secret(DATABASE_PASSWORD)?;
         let role = RuntimeRole::new(&runtime, password.text()?)?;
         let owner = DatabaseConfig::new(
             Self::secret(OWNER_URL)?.text()?,
@@ -137,19 +132,17 @@ impl Web {
                 .invalid("must name the same database as PLATFORM_DATABASE_URL")
                 .into());
         }
-        Ok(Database::migrate(owner, &role).await?)
+        Ok(Database::connect(owner).await?.migrate(&role).await?)
     }
 
-    /// Connects to the configured platform services only when the API is enabled.
+    /// Reads the listener address and builds the router, discovering Origin Auth for the API.
+    /// Fails on configuration, discovery or resource errors.
     async fn from_environment() -> Result<Self, WebError> {
         let auth: Origin = AUTH_ORIGIN.parse()?;
         let site = Site::new(auth.clone());
         let router = if let Some(origin) = PLATFORM_ORIGIN.parse_optional()? {
-            let (runtime, password) = Self::runtime()?;
-            let database = Database::connect(runtime.with_password(password.text()?)).await?;
-            database.repository_limit().await?;
             let issuer = Issuer::discover(&auth.serialized()).await?;
-            site.with_platform(origin, &issuer, database)?
+            site.with_platform(origin, &issuer)?
         } else {
             site.router()
         };

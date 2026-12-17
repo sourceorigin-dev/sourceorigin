@@ -24,25 +24,11 @@ impl Database {
     ///
     /// # Errors
     /// Returns a connection, migration or role provisioning failure.
-    pub async fn migrate(owner: DatabaseConfig, role: &RuntimeRole) -> Result<(), DatabaseError> {
-        let database = crate::Database::connect(owner)
-            .await
-            .map_err(DatabaseError::operation)?;
-        database.migrate(&MIGRATOR).await?;
-        database
+    pub async fn migrate(&self, role: &RuntimeRole) -> Result<(), DatabaseError> {
+        self.0.migrate(&MIGRATOR).await?;
+        self.0
             .provision_with(role, include_str!("connection/platform_grants.sql"))
             .await
-    }
-
-    /// The default number of repositories an account may own.
-    ///
-    /// # Errors
-    /// Returns the query failure, including a missing defaults row.
-    pub async fn repository_limit(&self) -> Result<u32, DatabaseError> {
-        let limit = sqlx::query_scalar!("SELECT repository_limit FROM platform.defaults")
-            .fetch_one(&self.0.pool)
-            .await?;
-        u32::try_from(limit).map_err(DatabaseError::operation)
     }
 
     /// Creates a fresh database and runtime role on the disposable test cluster.
@@ -60,9 +46,16 @@ impl Database {
         runtime.options = runtime.options.username(&name);
         let password = "test platform password";
         let role = RuntimeRole::new(&runtime, password).map_err(DatabaseError::operation)?;
-        Self::migrate(owner, &role).await?;
+        Self::connect(owner)
+            .await
+            .map_err(DatabaseError::operation)?
+            .migrate(&role)
+            .await?;
         Self::connect(runtime.with_password(password))
             .await
             .map_err(DatabaseError::operation)
     }
 }
+
+#[cfg(test)]
+mod tests;

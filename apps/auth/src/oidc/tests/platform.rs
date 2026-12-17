@@ -5,7 +5,6 @@ use crate::{
     resources::ResourceEdit,
     tests::{api, change_resources},
 };
-use sourceorigin_database::platform;
 use sourceorigin_web::Site;
 
 /// Requests to the site, including the API on the same router.
@@ -49,7 +48,6 @@ impl Platform {
 }
 
 /// A real access token must hold the platform scope for the right resource.
-/// The platform reads its own database through the provisioned runtime login.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn platform_accepts_only_its_own_scoped_account_tokens() {
@@ -60,7 +58,7 @@ async fn platform_accepts_only_its_own_scoped_account_tokens() {
     for resource_id in [id, other] {
         change_resources(database, async |resources| {
             let scope =
-                ResourceEdit::put_scope("platform:read", "Read your limits").expect("scope");
+                ResourceEdit::put_scope("platform:read", "Read your account ID").expect("scope");
             resources.edit(resource_id, scope).await?;
             let grant =
                 ResourceEdit::grant(flow.client.id.as_str(), "platform:read").expect("grant");
@@ -75,14 +73,8 @@ async fn platform_accepts_only_its_own_scoped_account_tokens() {
         .expect("resource origin");
     let site = Site::new(issuer.issuer().parse().expect("issuer"));
     let platform = Platform(
-        site.with_platform(
-            public.parse().expect("origin"),
-            &issuer,
-            platform::Database::isolated()
-                .await
-                .expect("platform database"),
-        )
-        .expect("router"),
+        site.with_platform(public.parse().expect("origin"), &issuer)
+            .expect("router"),
     );
 
     let path = "/api/v1/me";
@@ -98,7 +90,7 @@ async fn platform_accepts_only_its_own_scoped_account_tokens() {
     assert_eq!(
         json(response).await,
         json!({
-            "id": flow.user_id, "url": format!("{public}{path}"), "repository_limit": 3
+            "id": flow.user_id, "url": format!("{public}{path}")
         })
     );
 

@@ -1,7 +1,6 @@
 # Calling the SourceOrigin platform API
 
-Use the platform API to check which Origin Account you signed in with
-and how many repositories it can own.
+Use the platform API to check which Origin Account you signed in with.
 
 ## Before you start
 
@@ -31,14 +30,13 @@ The response has status `200` and looks like this.
 ```json
 {
   "id": "0199a000-0000-7000-8000-000000000001",
-  "url": "https://api.sourceorigin.dev/api/v1/me",
-  "repository_limit": 3
+  "url": "https://api.sourceorigin.dev/api/v1/me"
 }
 ```
 
 The stable ID matches the signed-in account's `sub`. Use the
 [account lookup](account-lookup.md) to show a handle. The URL always
-refers to whoever calls it. The limit includes repositories you already own.
+refers to whoever calls it.
 
 Get the OpenAPI document at `/api/v1/openapi.json` without signing in.
 The [TypeScript response types](https://github.com/sourceorigin-dev/sourceorigin/blob/main/packages/sourceorigin/src/protocol.ts)

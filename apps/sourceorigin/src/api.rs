@@ -12,10 +12,7 @@ use sourceorigin_auth::{
     DeclaredScope, Issuer, Resource, ResourceError, Subject, UserId,
     axum::{AuthRejection, BearerLayer, Scoped},
 };
-use sourceorigin_common::{
-    ErrorChain, config::Origin, protocol::metadata::OPENID_CONFIGURATION_PATH,
-};
-use sourceorigin_database::platform::Database;
+use sourceorigin_common::{config::Origin, protocol::metadata::OPENID_CONFIGURATION_PATH};
 use utoipa::{
     ToSchema,
     openapi::{
@@ -39,7 +36,7 @@ sourceorigin_auth::scopes! {
     }
 }
 
-/// The signed-in account and its hosting limit.
+/// The signed-in Origin Account.
 #[derive(Serialize, ToSchema)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 struct Viewer {
@@ -50,8 +47,6 @@ struct Viewer {
     /// Canonical URL of this operation for the current caller.
     #[schema(format = Uri)]
     url: String,
-    /// Maximum number of repositories the account can own.
-    repository_limit: u32,
 }
 
 /// A machine-readable failure.
@@ -107,21 +102,12 @@ impl ApiError {
     }
 }
 
-/// State used by platform handlers.
-#[derive(Clone)]
-struct Platform {
-    /// Public API origin, independent of request headers.
-    origin: Origin,
-    /// The platform runtime connection.
-    database: Database,
-}
-
-/// Read your Origin Account ID and repository limit.
+/// Read your Origin Account ID.
 #[utoipa::path(
     get, path = ME,
     security(("originAuth" = [scopes::ReadAccount::NAME])),
     responses(
-        (status = 200, description = "Signed-in account and hosting limit", body = Viewer),
+        (status = 200, description = "Signed-in Origin Account", body = Viewer),
         (status = 400, description = "Malformed request", body = ApiError,
             headers(("WWW-Authenticate" = String, description = "Bearer challenge"))),
         (status = 401, description = "Missing or invalid platform token", body = ApiError,
@@ -129,12 +115,12 @@ struct Platform {
         (status = 403, description = "Missing scope or account", body = ApiError,
             headers(("WWW-Authenticate" = String, description = "Required scopes when missing"))),
         (status = 500, description = "Server configuration error", body = ApiError),
-        (status = 503, description = "Signing keys or hosting limits unavailable", body = ApiError)
+        (status = 503, description = "Signing keys unavailable", body = ApiError)
     )
 )]
 async fn me(
     caller: Result<Scoped<scopes::ReadAccount>, AuthRejection>,
-    State(platform): State<Platform>,
+    State(origin): State<Origin>,
 ) -> Response {
     let Scoped(token) = match caller {
         Ok(caller) => caller,
@@ -143,22 +129,15 @@ async fn me(
     let Subject::User(id) = token.subject() else {
         return ErrorCode::AccountRequired.response(StatusCode::FORBIDDEN);
     };
-    match platform.database.repository_limit().await {
-        Ok(repository_limit) => Json(Viewer {
-            id: *id,
-            url: platform.origin.join(&format!("{PREFIX}{ME}")),
-            repository_limit,
-        })
-        .into_response(),
-        Err(error) => {
-            tracing::error!(error = %ErrorChain(&error), "could not read platform limits");
-            ErrorCode::Unavailable.response(StatusCode::SERVICE_UNAVAILABLE)
-        }
-    }
+    Json(Viewer {
+        id: *id,
+        url: origin.join(&format!("{PREFIX}{ME}")),
+    })
+    .into_response()
 }
 
 /// Returns the platform routes and their `OpenAPI` document for `origin` and `issuer`.
-fn contract(origin: &Origin, issuer: &str) -> (Router<Platform>, OpenApi) {
+fn contract(origin: &Origin, issuer: &str) -> (Router<Origin>, OpenApi) {
     let (routes, operations) = OpenApiRouter::default()
         .routes(routes!(me))
         .split_for_parts();
@@ -183,11 +162,7 @@ fn contract(origin: &Origin, issuer: &str) -> (Router<Platform>, OpenApi) {
 
 /// Returns the protected routes and their public `OpenAPI` document.
 /// Fails if `origin` cannot identify the platform resource.
-pub(crate) fn router(
-    origin: Origin,
-    issuer: &Issuer,
-    database: Database,
-) -> Result<Router, ResourceError> {
+pub(crate) fn router(origin: Origin, issuer: &Issuer) -> Result<Router, ResourceError> {
     let (routes, document) = contract(&origin, issuer.issuer());
     let resource = Resource::new(&origin.join(PREFIX))?;
     let not_found = || async { ErrorCode::NotFound.response(StatusCode::NOT_FOUND) };
@@ -198,7 +173,7 @@ pub(crate) fn router(
             ErrorCode::MethodNotAllowed.response(StatusCode::METHOD_NOT_ALLOWED)
         })
         .fallback(not_found)
-        .with_state(Platform { origin, database });
+        .with_state(origin);
     Ok(Router::new()
         .nest(PREFIX, api)
         .route(&format!("{PREFIX}/"), any(not_found)))
