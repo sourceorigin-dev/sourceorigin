@@ -2,7 +2,7 @@
 //! the same primary key and skeleton. Only a hold has a deadline.
 use super::{DatabaseError, Handle, HandleRepository, RepositoryExecutor, UserId};
 use sourceorigin_common::project_names::{
-    ProjectId, ProjectName, ProjectReservation, ReservationId, TransferName,
+    ConfirmedProject, ProjectId, ProjectName, ProjectReservation, ReservationId,
 };
 
 /// Project bindings returned from the registry.
@@ -11,8 +11,7 @@ macro_rules! projects {
         query_record!(
             ProjectName,
             r#"handle AS "name!: Handle", project_id AS "project_id!: ProjectId",
-            reservation_id AS "reservation_id!: ReservationId", hold_until AS expires_at,
-            owner_revision AS "owner_revision!""#,
+            reservation_id AS "reservation_id!: ReservationId", hold_until AS expires_at"#,
             $($query)*
         )
     };
@@ -43,25 +42,28 @@ impl HandleRepository<'_> {
         )
     }
 
-    /// Lists the account's live reservations, including confirmed names.
+    /// Lists the account's confirmed project names in alphabetical order.
     ///
     /// # Errors
     /// Returns a database error if a query or decoding fails.
-    pub async fn projects_of(&mut self, owner: UserId) -> Result<Vec<ProjectName>, DatabaseError> {
+    pub async fn projects_of(
+        &mut self,
+        owner: UserId,
+    ) -> Result<Vec<ConfirmedProject>, DatabaseError> {
         run!(
             self,
             fetch_all,
-            projects!(
-                "SELECT",
-                "FROM handles WHERE project_owner_id = $1
-             AND (hold_until IS NULL OR hold_until > clock_timestamp()) ORDER BY handle",
+            sqlx::query_as!(
+                ConfirmedProject,
+                r#"SELECT handle AS "name!: Handle", project_id AS "project_id!: ProjectId"
+                   FROM handles WHERE project_owner_id = $1 AND hold_until IS NULL ORDER BY handle"#,
                 owner.as_uuid(),
             )
         )
     }
 
-    /// Returns the project's live hold or confirmed name, if any, without
-    /// locking any rows. The caller must already hold the owner's lock.
+    /// Returns the project's live hold or confirmed name under a shared lock.
+    /// The caller must already hold the owner's lock.
     ///
     /// # Errors
     /// Returns a database error outside a transaction or on query failure.
@@ -77,34 +79,7 @@ impl HandleRepository<'_> {
             projects!(
                 "SELECT",
                 "FROM handles WHERE project_owner_id = $1 AND project_id = $2
-                 AND (hold_until IS NULL OR hold_until > clock_timestamp())",
-                owner.as_uuid(),
-                project.as_uuid(),
-            )
-        )
-    }
-
-    /// Takes a shared lock on the project, waiting for any pending confirmation
-    /// or transfer to commit or roll back. Returns the project name if the
-    /// owner matches and the name is confirmed or its hold is still live.
-    /// Otherwise returns `None`.
-    ///
-    /// # Errors
-    /// Returns a database error if the query or decoding fails.
-    pub async fn project(
-        &mut self,
-        owner: UserId,
-        project: ProjectId,
-    ) -> Result<Option<ProjectName>, DatabaseError> {
-        run!(
-            self,
-            fetch_optional,
-            projects!(
-                "WITH locked AS MATERIALIZED (
-                    SELECT * FROM handles WHERE project_id = $2 FOR SHARE
-                ) SELECT",
-                "FROM locked WHERE project_owner_id = $1
-                 AND (hold_until IS NULL OR hold_until > clock_timestamp())",
+                 AND (hold_until IS NULL OR hold_until > clock_timestamp()) FOR SHARE",
                 owner.as_uuid(),
                 project.as_uuid(),
             )
@@ -112,8 +87,8 @@ impl HandleRepository<'_> {
     }
 
     /// Holds the name for three minutes. Call after locking the owner and
-    /// checking retries and reserved names. Locks expired holds matching
-    /// the name, a look-alike or the project ID. Returns `None` if another
+    /// checking retries and reserved names. Reclaims an expired hold
+    /// on the name or a look-alike. Returns `None` if another
     /// project holds the name or a profile blocks it. Only the owner's
     /// exact current or retained handle can pair with the project.
     ///
@@ -204,37 +179,5 @@ impl HandleRepository<'_> {
             key.owner_id.as_uuid(), key.project_id.as_uuid(), key.reservation_id.as_uuid(),
         ))?;
         Ok(())
-    }
-
-    /// Transfers a confirmed project and returns its name with the new ownership revision.
-    /// Returns `None` for an unconfirmed project, an unchanged owner or a
-    /// mismatch in the reservation, revision or consent.
-    ///
-    /// # Errors
-    /// Returns a database error outside a transaction or on query failure.
-    pub async fn transfer_project(
-        &mut self,
-        transfer: &TransferName,
-    ) -> Result<Option<ProjectName>, DatabaseError> {
-        self.executor.require_transaction()?;
-        let key = transfer.reservation;
-        run!(
-            self,
-            fetch_optional,
-            projects!(
-                "UPDATE handles SET project_owner_id = $4, owner_revision = owner_revision + 1
-             WHERE project_owner_id = $1 AND project_id = $2 AND reservation_id = $3
-               AND hold_until IS NULL AND (user_id IS NULL OR user_id = $4 OR user_id = $5)
-               AND owner_revision = $6 AND project_owner_id <> $4
-             RETURNING",
-                "",
-                key.owner_id.as_uuid(),
-                key.project_id.as_uuid(),
-                key.reservation_id.as_uuid(),
-                transfer.new_owner_id.as_uuid(),
-                transfer.consenting_profile_id.map(UserId::as_uuid),
-                transfer.owner_revision,
-            )
-        )
     }
 }

@@ -39,6 +39,7 @@ fn serializes_every_section_in_its_documented_shape() {
         platform: Platform::Linux,
     };
     let ip: std::net::IpAddr = [192, 0, 2, 1].into();
+    let project_id = sourceorigin_common::project_names::ProjectId::new();
     let records = Records {
         format: FORMAT,
         version: VERSION,
@@ -60,7 +61,10 @@ fn serializes_every_section_in_its_documented_shape() {
             },
             b"jpeg",
         )),
-        project_names: Vec::new(),
+        project_names: vec![sourceorigin_common::project_names::ConfirmedProject {
+            name: "ada".parse().expect("project name"),
+            project_id,
+        }],
         handles: vec![HandleHeld::from(StoredHandle {
             handle: "ada".parse().expect("handle"),
             user_id: Some(user),
@@ -249,7 +253,7 @@ fn serializes_every_section_in_its_documented_shape() {
                 "content_type": "image/jpeg",
                 "data": "anBlZw==",
             },
-            "project_names": [],
+            "project_names": [{"name": "ada", "project_id": project_id}],
             "handles": [{"handle": "ada", "claimed_at": time, "released_at": null}],
             "administrator": {"granted_at": time},
             "emails": [{"id": email, "address": "ada@example.com", "verified": true, "primary": true}],

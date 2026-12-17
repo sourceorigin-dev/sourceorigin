@@ -15,12 +15,8 @@ pub(crate) mod project_names {
     pub(crate) const RESERVE: &str = "/project-names/reserve";
     /// Permanently bind a name.
     pub(crate) const CONFIRM: &str = "/project-names/confirm";
-    /// Recover an uncertain outcome.
-    pub(crate) const STATUS: &str = "/project-names/status";
     /// Cancel an unconfirmed hold.
     pub(crate) const RELEASE: &str = "/project-names/release";
-    /// Change the owner of the project binding.
-    pub(crate) const TRANSFER: &str = "/project-names/transfer";
 }
 
 /// Passkey ceremonies and passkey management.

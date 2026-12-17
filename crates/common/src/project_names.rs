@@ -14,7 +14,7 @@ uuid_id!(
     "One attempt to reserve a project name in Origin Auth."
 );
 
-/// A creation request. Retry with the same project ID and name.
+/// Requests a project name. Retry with the same project ID and name.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ReserveName {
@@ -26,7 +26,7 @@ pub struct ReserveName {
     pub name: String,
 }
 
-/// The exact hold to confirm, inspect or release.
+/// The exact hold to confirm or release.
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ProjectReservation {
@@ -49,20 +49,13 @@ pub struct ProjectName {
     pub reservation_id: ReservationId,
     /// The deadline for confirmation. A confirmed name has no deadline.
     pub expires_at: Option<DateTime<Utc>>,
-    /// Starts at zero and increases with each transfer.
-    pub owner_revision: i64,
 }
 
-/// SourceOrigin's attestation of an authorized project transfer.
-#[derive(Debug, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct TransferName {
-    /// The confirmed reservation under its current owner.
-    pub reservation: ProjectReservation,
-    /// The ownership revision for which the transfer was authorized.
-    pub owner_revision: i64,
-    /// The new owner of the project alone.
-    pub new_owner_id: UserId,
-    /// The profile holder who explicitly agreed to this pairing, if paired.
-    pub consenting_profile_id: Option<UserId>,
+/// A confirmed project in the account owner's data export.
+#[derive(Debug, PartialEq, Eq, Serialize)]
+pub struct ConfirmedProject {
+    /// The public name in the project URL.
+    pub name: Handle,
+    /// The project using that name.
+    pub project_id: ProjectId,
 }

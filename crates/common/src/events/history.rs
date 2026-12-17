@@ -9,8 +9,8 @@ use super::{
     SigningKeyEvent,
 };
 use crate::{
-    AuthenticationMethod, EmailId, EventId, PasskeyId, Personal, Provider, clients::RelatedOrigin,
-    email::NormalizedEmail, notifications::NotificationPreference,
+    AuthenticationMethod, EmailId, EventId, Handle, PasskeyId, Personal, Provider,
+    clients::RelatedOrigin, email::NormalizedEmail, notifications::NotificationPreference,
 };
 use chrono::{DateTime, Utc};
 use serde::Serialize;
@@ -46,7 +46,7 @@ impl DomainEvent {
         "dashboard_signed_in",
         "dashboard_signed_out",
         "handle_changed",
-        "project_name_changed",
+        "project_name_confirmed",
         "display_name_changed",
         "picture_changed",
         "picture_removed",
@@ -172,9 +172,12 @@ impl DomainEvent {
             Self::Session(SessionEvent::DashboardSignedOut { .. }) => {
                 HistoryEntry::DashboardSignedOut
             }
-            Self::Handle(HandleEvent::ProjectNameChanged { acquired, .. }) => {
-                HistoryEntry::ProjectNameChanged {
-                    acquired: *acquired,
+            Self::Handle(HandleEvent::ProjectNameConfirmed { name, .. }) => {
+                HistoryEntry::ProjectNameConfirmed {
+                    name: match name {
+                        Personal::Value(handle) => Some(handle.clone()),
+                        Personal::Erased => None,
+                    },
                 }
             }
             Self::Profile(ProfileEvent::HandleChanged { .. }) => HistoryEntry::HandleChanged,
@@ -391,11 +394,11 @@ pub enum HistoryEntry {
     /// The account's dashboard session ended: it signed out, or lost its rights.
     #[serde(rename = "administrator.dashboard_signed_out")]
     DashboardSignedOut,
-    /// The account acquired or relinquished a project name.
-    #[serde(rename = "account.project_name_changed")]
-    ProjectNameChanged {
-        /// Whether the account acquired the name.
-        acquired: bool,
+    /// The project catalog confirmed a name for the account.
+    #[serde(rename = "account.project_name_confirmed")]
+    ProjectNameConfirmed {
+        /// The project name, unless erased.
+        name: Option<Handle>,
     },
     /// The account's handle changed.
     #[serde(rename = "account.handle_changed")]
@@ -495,7 +498,7 @@ impl HistoryEntry {
             | Self::AdministratorRevoked
             | Self::DashboardSignedIn
             | Self::DashboardSignedOut
-            | Self::ProjectNameChanged { .. }
+            | Self::ProjectNameConfirmed { .. }
             | Self::HandleChanged
             | Self::DisplayNameChanged
             | Self::PictureChanged
@@ -546,7 +549,7 @@ impl HistoryEntry {
             | Self::AdministratorRevoked
             | Self::DashboardSignedIn
             | Self::DashboardSignedOut
-            | Self::ProjectNameChanged { .. }
+            | Self::ProjectNameConfirmed { .. }
             | Self::HandleChanged
             | Self::DisplayNameChanged
             | Self::PictureChanged

@@ -221,21 +221,14 @@ async fn expired_attempts_do_not_follow_reassigned_names() {
     .expect("expire");
     assert!(!tx.handles().confirm_project(key).await.expect("too late"));
     tx.commit().await.expect("commit");
-    assert!(
-        db.handles()
-            .project(owner, project)
-            .await
-            .expect("status")
-            .is_none()
-    );
     let alike = Handle::parse(&name.as_str().replace("moon", "m00n")).expect("look-alike");
     let next = ProjectId::new();
     let mut tx = db.begin().await.expect("transaction");
     let retry = tx
         .handles()
-        .hold_project(owner, project, &InsertUser::named("retry").handle)
+        .hold_project(owner, project, &name)
         .await
-        .expect("reuse expired project ID")
+        .expect("retry expired hold")
         .expect("new hold");
     assert_ne!(retry.reservation_id, key.reservation_id);
     tx.rollback().await.expect("restore the expired hold");
@@ -254,11 +247,16 @@ async fn expired_attempts_do_not_follow_reassigned_names() {
         .release_project(key)
         .await
         .expect("stale release");
-    tx.commit().await.expect("commit");
+    let current = ProjectReservation {
+        owner_id: other,
+        project_id: next,
+        reservation_id: replacement.reservation_id,
+    };
     assert_eq!(
-        db.handles().project(other, next).await.expect("lookup"),
+        tx.handles().lock_project(current).await.expect("lookup"),
         Some(replacement)
     );
+    tx.commit().await.expect("commit");
 }
 
 /// Expiry releases only the project slot on a paired name. A confirmed

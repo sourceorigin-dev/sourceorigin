@@ -11,9 +11,8 @@ once, and is deleted for good 30 days later. Until then, you can restore it.
   Once the account is deleted for good, nobody can get it back.
 - The apps you registered in the developer console are deleted with your
   account.
-- Transfer any projects before scheduling deletion. If you already scheduled
-  deletion, restore your account first. Once the account is gone, its project
-  names stay reserved and you can no longer transfer them.
+- Confirmed project names stay reserved after account deletion. Account
+  settings cannot transfer a project or release its name.
 
 ## Delete it
 

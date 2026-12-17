@@ -237,10 +237,9 @@ fn one_event_per_kind() -> Vec<events::DomainEvent> {
             old: Personal::Value("A B".into()),
             new: Personal::Value("A. B.".into()),
         }),
-        DomainEvent::Handle(HandleEvent::ProjectNameChanged {
+        DomainEvent::Handle(HandleEvent::ProjectNameConfirmed {
             project_id: project_names::ProjectId::new(),
             name: Personal::Value(Handle::parse("a-b").expect("handle")),
-            acquired: true,
         }),
         DomainEvent::Handle(HandleEvent::Released {
             handle: Personal::Value(Handle::parse("a-b").expect("handle")),

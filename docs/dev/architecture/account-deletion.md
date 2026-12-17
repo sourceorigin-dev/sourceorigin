@@ -138,7 +138,7 @@ every event about the account out of auth. Like every response, it is never
 cached. Version 8 holds:
 
 - the profile, with when the account left usage statistics, if it did, the
-  picture, handles, live project name reservations, administrator rights,
+  picture, handles, confirmed project names and IDs, administrator rights,
   email addresses, consents and refresh
   grants;
 - passkeys, linked identities and sessions, ended ones included until cleanup

@@ -571,21 +571,16 @@ On a conflict the caller rolls back before looking up the reason.
 A project has a unique `project_id` and `reservation_id`. It can claim a free
 name, or pair with its owner's exact current or retained handle. A project
 alone creates no profile. Its owner can later choose that exact handle.
-Only a pending reservation has a `hold_until` deadline. An insert retires
-expired holds on the same skeleton or project ID. Cleanup drops expired
-holds in batches, preserving any profile. Confirmation checks the database
-clock after locking the row. Status locks by project ID before checking
-the owner and deadline. It waits for a pending transfer or confirmation
-to commit or roll back, even when the deadline has passed.
+Only an unconfirmed hold has a deadline. An insert can reclaim an expired
+project-only name or look-alike immediately. On a paired name, a new hold
+can replace the expired hold without affecting the profile. Cleanup also
+removes expired holds in batches. Confirmation checks the database clock
+after locking the row.
 
 Account purge clears the account references and starts a year of retention
-on its handles. Neither cleanup nor `handle release` can free a name while
-a project uses it. Purging an owner leaves a confirmed project bound to
-its ID. Transfer it while both accounts are active, before scheduling
-deletion. During the grace period, restore the account first. Once the
-owner is purged, the catalog can no longer match the original owner ID to
-transfer the project. Origin Auth has no operation to cancel a confirmed
-name or reassign a project after its owner's purge.
+on its handles. A confirmed project keeps its name and project ID even
+after its owner is purged. Neither cleanup nor `handle release` can free
+that name. This API has no operation to transfer or delete a project.
 
 #### Reserve a project name
 
@@ -603,49 +598,36 @@ Send JSON by POST with `Authorization: Bearer <secret>`. The request and
 response types live in `sourceorigin_common::project_names`. All IDs are
 canonical UUIDv7 strings.
 
-1. Allocate a stable project ID. POST `owner_id`, `project_id` and `name`
-   to `/project-names/reserve`. Origin Auth applies the handle rules,
-   including normalization and administrator reservations. A successful
-   response gives the canonical `name`, `project_id`, `reservation_id`,
-   `owner_revision` and `expires_at`. A hold lasts three minutes. Retrying
-   with the same owner, project and normalized name returns the same live
-   reservation without extending it.
-2. Persist the pending project with those IDs. Keep it out of public lookup.
+1. Allocate a project ID for this creation request. POST `owner_id`,
+   `project_id` and `name` to `/project-names/reserve`. Origin Auth applies
+   the handle rules and returns the normalized `name`, `project_id`,
+   `reservation_id` and `expires_at`. A hold lasts three minutes. Retry
+   with the same project ID and name to recover a lost reply. Retries
+   keep the original deadline. Choosing a different name starts a new
+   request with a new project ID.
+2. Save the pending project and all three IDs in the catalog. Keep it
+   out of public lookup.
 3. POST `owner_id`, `project_id` and `reservation_id` to
    `/project-names/confirm`. Activate only the matching pending project
-   after a response with `expires_at` set to `null`.
-4. If the reply is lost or the catalog restarts before activation, recover
-   the pending project using its saved IDs. POST those three IDs to
-   `/project-names/status` or retry confirmation. If `expires_at` is `null`,
-   activate the matching pending project even if the original deadline
-   has passed. A live deadline means confirmation is still needed. A 404
-   means the attempt is missing, expired or mismatched. Never activate
-   that attempt. A new reservation requires a new match.
-5. On definitive failure, POST the same three IDs to `/project-names/release`.
-   It returns 204 when the hold is gone, including on a retry. A confirmed
-   match returns 409 and stays bound.
+   after a successful reply with `expires_at` set to `null`.
 
-To transfer a confirmed name, POST the three IDs under `reservation`, the
-current `owner_revision` and the destination account as `new_owner_id` to
-`/project-names/transfer`.
-If another account will keep the matching profile or its retained handle,
-collect its explicit consent for this transfer and attest to it in
-`consenting_profile_id`. Origin Auth checks that ID against the locked
-profile. The project keeps its name, project ID and reservation ID. Each
-transfer increments `owner_revision` from its initial value of zero. A
-stale revision returns 409 even if the project came back to the same owner.
-After an uncertain transfer, check status with the destination account.
-The same reservation at the next revision confirms the transfer. If it
-is missing, check the source account and retry only if it still holds
-the original revision. If a retry conflicts, check status again. Never
-reuse consent for a different revision.
+After a timeout or restart, repeat step 3 for each saved pending project.
+An earlier confirmation returns the same result even after the original
+deadline or if the account has since been disabled or scheduled for deletion.
+A 404 means the attempt is missing, expired or mismatched. Never activate
+that attempt. A fresh reservation has its own ID.
+
+To abandon an attempt, POST the same three IDs to `/project-names/release`.
+It returns 204 when the hold is gone, including on a retry. A confirmed
+match returns 409 and stays bound.
 
 A missing or invalid service credential returns 401. Invalid or reserved
 names return 400, even when the owner holds a reserved profile handle.
 An override for a profile rename applies only to that rename.
-A conflicting claim, inactive account or transfer without
-the required consent returns 409. Timeouts and server errors leave the
-outcome uncertain.
+A conflicting claim or a new claim by an inactive account returns 409.
+Timeouts and server errors leave the outcome uncertain. The listener
+admits four concurrent requests per replica and returns 503 with
+`Retry-After` when busy.
 
 ### Audit chain
 

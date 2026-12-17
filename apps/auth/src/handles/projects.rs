@@ -13,13 +13,19 @@ use axum::{
     routing::post,
 };
 use sourceorigin_common::{
-    Handle, Personal, UserId,
+    AccountStatus, Handle, Personal, UserId,
     events::{Actor, DomainEvent, EventContext, HandleEvent},
-    project_names::{ProjectName, ProjectReservation, ReserveName, TransferName},
+    project_names::{ProjectName, ProjectReservation, ReserveName},
+    protocol::challenge::AuthScheme,
 };
 use sourceorigin_crypto::Digest;
 use sourceorigin_database::{Database, DatabaseError, DatabaseTransaction};
 use sourceorigin_telemetry::HttpTelemetry;
+use std::time::Duration;
+use tokio::sync::Semaphore;
+
+/// Limits concurrent authenticated catalog requests per replica.
+static CATALOG_REQUESTS: Semaphore = Semaphore::const_new(4);
 
 /// Project name operations on the private listener.
 pub(crate) struct ProjectNames;
@@ -30,9 +36,7 @@ impl ProjectNames {
         let api = Router::new()
             .route(routes::RESERVE, post(Self::reserve))
             .route(routes::CONFIRM, post(Self::confirm))
-            .route(routes::STATUS, post(Self::status))
             .route(routes::RELEASE, post(Self::release))
-            .route(routes::TRANSFER, post(Self::transfer))
             .with_state(database)
             .layer(DefaultBodyLimit::max(crate::MAX_REQUEST_BODY_BYTES))
             .layer(middleware::from_fn_with_state(digest, Self::authenticate));
@@ -50,7 +54,7 @@ impl ProjectNames {
         let token = values
             .next()
             .and_then(|value| value.to_str().ok())
-            .and_then(|value| value.strip_prefix("Bearer "))
+            .and_then(|value| AuthScheme::Bearer.credentials(value))
             .ok_or_else(refuse)?;
         let presented = PresentedSecret(token).secret(refuse)?;
         if values.next().is_some()
@@ -58,18 +62,32 @@ impl ProjectNames {
         {
             return Err(refuse());
         }
+        let _permit = CATALOG_REQUESTS.try_acquire().map_err(|_| {
+            ApiError::busy(
+                "The project catalog is busy. Try again shortly.",
+                Duration::from_secs(1),
+            )
+        })?;
         tokio::time::timeout(REQUEST_TIMEOUT, next.run(request))
             .await
             .map_err(ApiError::unavailable)
     }
 
-    /// Serializes the owner's requests with profile changes and account deletion.
-    async fn lock_owner(tx: &mut DatabaseTransaction<'_>, owner: UserId) -> Result<(), ApiError> {
-        tx.users()
-            .find_active_by_id_for_update(owner)
+    /// Locks the owner and checks whether the account can make a new claim.
+    async fn owner_active(
+        tx: &mut DatabaseTransaction<'_>,
+        owner: UserId,
+    ) -> Result<bool, ApiError> {
+        Ok(tx
+            .users()
+            .find_by_id_for_update(owner)
             .await?
-            .ok_or_else(|| ApiError::conflict("An active Origin Account is required."))?;
-        Ok(())
+            .is_some_and(|user| user.status == AccountStatus::Active))
+    }
+
+    /// Returns a conflict for a claim that requires an active account.
+    fn inactive() -> ApiError {
+        ApiError::conflict("An active Origin Account is required.")
     }
 
     /// Locks the owner and holds an available name. A retry returns the
@@ -80,7 +98,9 @@ impl ProjectNames {
     ) -> Result<Json<ProjectName>, ApiError> {
         let name = Handle::parse(&request.name)?;
         let mut tx = db.begin().await?;
-        Self::lock_owner(&mut tx, request.owner_id).await?;
+        if !Self::owner_active(&mut tx, request.owner_id).await? {
+            return Err(Self::inactive());
+        }
         let mut handles = tx.handles();
         if let Some(existing) = handles
             .existing_project(request.owner_id, request.project_id)
@@ -107,19 +127,6 @@ impl ProjectNames {
         ApiError::not_found("No matching live reservation.")
     }
 
-    /// Returns only this attempt, even if the project later tried again.
-    async fn status(
-        State(db): State<Database>,
-        Json(key): Json<ProjectReservation>,
-    ) -> Result<Json<ProjectName>, ApiError> {
-        db.handles()
-            .project(key.owner_id, key.project_id)
-            .await?
-            .filter(|row| row.reservation_id == key.reservation_id)
-            .map(Json)
-            .ok_or_else(Self::missing)
-    }
-
     /// Locks the owner and reservation. Confirms a live hold or returns
     /// the existing confirmation without recording another event.
     async fn confirm(
@@ -127,15 +134,18 @@ impl ProjectNames {
         Json(key): Json<ProjectReservation>,
     ) -> Result<Json<ProjectName>, ApiError> {
         let mut tx = db.begin().await?;
-        Self::lock_owner(&mut tx, key.owner_id).await?;
+        let active = Self::owner_active(&mut tx, key.owner_id).await?;
         let mut handles = tx.handles();
         let mut name = handles.lock_project(key).await?.ok_or_else(Self::missing)?;
         if name.expires_at.is_some() {
+            if !active {
+                return Err(Self::inactive());
+            }
             if !handles.confirm_project(key).await? {
                 return Err(Self::missing());
             }
             name.expires_at = None;
-            Self::record(&mut tx, key.owner_id, &name, true).await?;
+            Self::record(&mut tx, key.owner_id, &name).await?;
         }
         tx.commit().await?;
         Ok(Json(name))
@@ -159,44 +169,20 @@ impl ProjectNames {
         Ok(StatusCode::NO_CONTENT)
     }
 
-    /// Locks both owners and the reservation. Transfers a confirmed project
-    /// only with the catalog's attestation of any separate profile holder's consent.
-    async fn transfer(
-        State(db): State<Database>,
-        Json(request): Json<TransferName>,
-    ) -> Result<Json<ProjectName>, ApiError> {
-        let mut tx = db.begin().await?;
-        let key = request.reservation;
-        let mut owners = [key.owner_id, request.new_owner_id];
-        owners.sort_unstable_by_key(|owner| owner.as_uuid());
-        for owner in owners {
-            Self::lock_owner(&mut tx, owner).await?;
-        }
-        let name = tx.handles().transfer_project(&request).await?.ok_or_else(|| ApiError::conflict(
-            "The transfer requires the current confirmed reservation and revision, a new owner and consent from any separate profile holder.",
-        ))?;
-        Self::record(&mut tx, key.owner_id, &name, false).await?;
-        Self::record(&mut tx, request.new_owner_id, &name, true).await?;
-        tx.commit().await?;
-        Ok(Json(name))
-    }
-
-    /// Records a change to an account's confirmed project names.
+    /// Records a confirmed project name in its owner's history.
     async fn record(
         tx: &mut DatabaseTransaction<'_>,
         owner: UserId,
         name: &ProjectName,
-        acquired: bool,
     ) -> Result<(), DatabaseError> {
         let context = EventContext {
             actor: Actor::Catalog,
             origin: sourceorigin_common::events::RequestOrigin::default(),
             reason: None,
         };
-        let event = DomainEvent::Handle(HandleEvent::ProjectNameChanged {
+        let event = DomainEvent::Handle(HandleEvent::ProjectNameConfirmed {
             name: Personal::Value(name.name.clone()),
             project_id: name.project_id,
-            acquired,
         });
         tx.record(&context, Some(owner), event).await?;
         Ok(())

@@ -30,7 +30,7 @@ downloaded".
   when you left them,
 - your profile picture,
 - every handle the account holds or held, with their dates,
-- your confirmed project names and pending name reservations,
+- your confirmed project names and their project IDs,
 - your email addresses, confirmed or not,
 - your passkeys: their names, when they were added, last used and removed, and
   whether they sync between devices,

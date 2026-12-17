@@ -39,7 +39,7 @@ impl Catalog {
             .header(header::CONTENT_TYPE, "application/json")
             .header(
                 header::AUTHORIZATION,
-                format!("Bearer {}", bearer.encoded()),
+                format!("bearer  {}", bearer.encoded()),
             )
             .body(Body::from(serde_json::to_vec(body).expect("JSON")))
             .expect("request");
@@ -134,14 +134,13 @@ async fn retries_recover_only_the_exact_attempt() {
             ..key
         },
     ] {
-        for route in [routes::CONFIRM, routes::STATUS] {
-            catalog.call(route, &stale, StatusCode::NOT_FOUND).await;
-        }
+        catalog
+            .call(routes::CONFIRM, &stale, StatusCode::NOT_FOUND)
+            .await;
         catalog
             .call(routes::RELEASE, &stale, StatusCode::NO_CONTENT)
             .await;
     }
-    assert_eq!(catalog.success(routes::STATUS, &key).await, a);
     let confirm = async || catalog.success(routes::CONFIRM, &key).await;
     let (first, retry) = tokio::join!(confirm(), confirm());
     assert_eq!(first, retry);
@@ -150,11 +149,26 @@ async fn retries_recover_only_the_exact_attempt() {
     catalog
         .call(routes::RELEASE, &key, StatusCode::CONFLICT)
         .await;
-    assert_eq!(catalog.success(routes::STATUS, &key).await, first);
     assert_eq!(reserve().await, first);
     request.name = InsertUser::named("different").handle.to_string();
     catalog
         .call(routes::RESERVE, &request, StatusCode::CONFLICT)
+        .await;
+    let pending = catalog
+        .hold(owner_id, &InsertUser::named("pending").handle)
+        .await;
+    catalog
+        .db
+        .users()
+        .set_status(owner_id, AccountStatus::Disabled)
+        .await
+        .expect("disable");
+    assert_eq!(confirm().await, first);
+    catalog
+        .call(routes::CONFIRM, &pending, StatusCode::CONFLICT)
+        .await;
+    catalog
+        .call(routes::RELEASE, &pending, StatusCode::NO_CONTENT)
         .await;
     let events = catalog
         .db
@@ -165,10 +179,9 @@ async fn retries_recover_only_the_exact_attempt() {
     assert_eq!(events.len(), 1);
     assert!(matches!(
         events[0].event.known(),
-        Some(DomainEvent::Handle(HandleEvent::ProjectNameChanged {
-            acquired: true,
-            ..
-        }))
+        Some(DomainEvent::Handle(
+            HandleEvent::ProjectNameConfirmed { .. }
+        ))
     ));
 }
 
@@ -243,22 +256,22 @@ async fn profiles_pair_only_with_their_own_exact_project_name() {
     catalog.success(routes::CONFIRM, &next).await;
 }
 
-/// A project-first pairing goes through an ordinary settings rename. Transfer
-/// requires consent and changes neither address. Renaming leaves the URL intact.
+/// Only the project's owner may take the matching profile. Renaming the
+/// profile leaves the confirmed project address in place.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
-async fn transfers_do_not_convey_profile_rights() {
+async fn profile_renames_preserve_the_project_address() {
     let catalog = Catalog::new().await;
     let db = &catalog.db;
     let owner = Browser::new_account(db).await;
     let other = Browser::new_account(db).await;
     let name = InsertUser::named("held").handle;
     let key = catalog.hold(owner.user_id, &name).await;
-    let mut confirmed = catalog.success(routes::CONFIRM, &key).await;
+    let confirmed = catalog.success(routes::CONFIRM, &key).await;
     let account = AccountService::new(db.clone());
-    let new_owner = other.owner(db).await;
+    let other_account = other.owner(db).await;
     assert!(matches!(
-        account.rename_handle(&new_owner, name.as_str()).await,
+        account.rename_handle(&other_account, name.as_str()).await,
         Err(AccountError::Handle(HandlesError::Taken))
     ));
     let original = owner.owner(db).await;
@@ -266,34 +279,6 @@ async fn transfers_do_not_convey_profile_rights() {
         .rename_handle(&original, name.as_str())
         .await
         .expect("pair");
-    let mut transfer = TransferName {
-        reservation: key,
-        owner_revision: confirmed.owner_revision,
-        new_owner_id: other.user_id,
-        consenting_profile_id: None,
-    };
-    catalog
-        .call(routes::TRANSFER, &transfer, StatusCode::CONFLICT)
-        .await;
-    transfer.consenting_profile_id = Some(other.user_id);
-    catalog
-        .call(routes::TRANSFER, &transfer, StatusCode::CONFLICT)
-        .await;
-    transfer.consenting_profile_id = Some(owner.user_id);
-    confirmed.owner_revision += 1;
-    assert_eq!(
-        catalog.success(routes::TRANSFER, &transfer).await,
-        confirmed
-    );
-    assert_eq!(
-        db.users()
-            .find_by_id(owner.user_id)
-            .await
-            .expect("lookup")
-            .expect("profile")
-            .handle,
-        name
-    );
     db.users()
         .age_handle_change(owner.user_id, 31)
         .await
@@ -310,35 +295,20 @@ async fn transfers_do_not_convey_profile_rights() {
             .is_none()
     );
     assert!(matches!(
-        account.rename_handle(&new_owner, name.as_str()).await,
+        account.rename_handle(&other_account, name.as_str()).await,
         Err(AccountError::Handle(HandlesError::Retired))
     ));
-    catalog
-        .call(routes::STATUS, &key, StatusCode::NOT_FOUND)
-        .await;
-    let moved = ProjectReservation {
-        owner_id: other.user_id,
-        ..key
-    };
-    assert_eq!(catalog.success(routes::STATUS, &moved).await, confirmed);
-    let back = TransferName {
-        reservation: moved,
-        owner_revision: confirmed.owner_revision,
-        new_owner_id: owner.user_id,
-        consenting_profile_id: None,
-    };
+    assert_eq!(catalog.success(routes::CONFIRM, &key).await, confirmed);
     assert_eq!(
         db.handles()
-            .projects_of(other.user_id)
+            .projects_of(owner.user_id)
             .await
             .expect("export"),
-        [confirmed]
+        [sourceorigin_common::project_names::ConfirmedProject {
+            name,
+            project_id: key.project_id
+        }]
     );
-    let returned = catalog.success(routes::TRANSFER, &back).await;
-    catalog
-        .call(routes::TRANSFER, &transfer, StatusCode::CONFLICT)
-        .await;
-    assert_eq!(catalog.success(routes::STATUS, &key).await, returned);
 }
 
 /// Concurrent profiles and projects cannot both take one skeleton for
@@ -389,12 +359,12 @@ async fn release_and_confirmation_are_mutually_exclusive() {
     match (release.status(), confirm.status()) {
         (StatusCode::NO_CONTENT, StatusCode::NOT_FOUND) => {
             catalog
-                .call(routes::STATUS, &key, StatusCode::NOT_FOUND)
+                .call(routes::CONFIRM, &key, StatusCode::NOT_FOUND)
                 .await;
             catalog.db.users().insert(&signup).await.expect("freed");
         }
         (StatusCode::CONFLICT, StatusCode::OK) => {
-            let confirmed = catalog.success(routes::STATUS, &key).await;
+            let confirmed = catalog.success(routes::CONFIRM, &key).await;
             assert_eq!(confirmed.expires_at, None);
             assert!(matches!(
                 catalog.db.users().insert(&signup).await,

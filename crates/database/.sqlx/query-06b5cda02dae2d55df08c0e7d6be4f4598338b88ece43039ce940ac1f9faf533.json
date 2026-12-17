@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT handle AS \"name!: Handle\", project_id AS \"project_id!: ProjectId\",\n            reservation_id AS \"reservation_id!: ReservationId\", hold_until AS expires_at,\n            owner_revision AS \"owner_revision!\" FROM handles WHERE project_owner_id = $1 AND project_id = $2 AND reservation_id = $3\n             FOR UPDATE",
+  "query": "SELECT handle AS \"name!: Handle\", project_id AS \"project_id!: ProjectId\",\n            reservation_id AS \"reservation_id!: ReservationId\", hold_until AS expires_at FROM handles WHERE project_owner_id = $1 AND project_id = $2\n                 AND (hold_until IS NULL OR hold_until > clock_timestamp()) FOR SHARE",
   "describe": {
     "columns": [
       {
@@ -22,16 +22,10 @@
         "ordinal": 3,
         "name": "expires_at",
         "type_info": "Timestamptz"
-      },
-      {
-        "ordinal": 4,
-        "name": "owner_revision!",
-        "type_info": "Int8"
       }
     ],
     "parameters": {
       "Left": [
-        "Uuid",
         "Uuid",
         "Uuid"
       ]
@@ -40,9 +34,8 @@
       false,
       true,
       true,
-      true,
-      false
+      true
     ]
   },
-  "hash": "ff45133a489429a35f9ccc93cce96ce10ae48d39be622f95cdeffcef9a08ad61"
+  "hash": "06b5cda02dae2d55df08c0e7d6be4f4598338b88ece43039ce940ac1f9faf533"
 }

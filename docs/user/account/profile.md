@@ -30,8 +30,7 @@ itself, such as `auth`, `www` or `sourceorigin`, are reserved.
 
 A project also keeps its name and look-alikes from other people. You can
 take the exact name of your own project if no other account has held it.
-Changing your handle leaves the project address alone. Transferring a
-project never gives its new owner your handle.
+Changing your handle leaves the project address alone.
 
 ### Change your handle
 

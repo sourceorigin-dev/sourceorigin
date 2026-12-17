@@ -312,7 +312,7 @@ impl DomainEvent {
                 | InvitationEvent::Revoked { .. },
             )
             | Self::Handle(
-                HandleEvent::ProjectNameChanged { .. }
+                HandleEvent::ProjectNameConfirmed { .. }
                 | HandleEvent::Released { .. }
                 | HandleEvent::Reserved { .. }
                 | HandleEvent::Unreserved { .. },

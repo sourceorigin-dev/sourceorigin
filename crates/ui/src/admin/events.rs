@@ -418,13 +418,11 @@ impl EventRow<'_> {
             DomainEvent::Profile(ProfileEvent::PictureRemoved {}) => {
                 Description::new("Profile picture removed")
             }
-            DomainEvent::Handle(HandleEvent::ProjectNameChanged {
-                project_id,
-                name,
-                acquired,
-            }) => Description::new(crate::HistoryRow::project_name_change(acquired))
-                .with("Project", project_id)
-                .personal("Name", &name),
+            DomainEvent::Handle(HandleEvent::ProjectNameConfirmed { project_id, name }) => {
+                Description::new("Project name confirmed")
+                    .with("Project", project_id)
+                    .personal("Name", &name)
+            }
             DomainEvent::Handle(HandleEvent::Released { handle }) => {
                 Description::new("Handle released for anyone to claim")
                     .personal("Handle", &handle)

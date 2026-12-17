@@ -91,8 +91,8 @@ struct Records {
     picture: Option<Picture>,
     /// The handles the account holds or held, the current one first.
     handles: Vec<HandleHeld>,
-    /// Live holds and confirmed project names, by name.
-    project_names: Vec<sourceorigin_common::project_names::ProjectName>,
+    /// Confirmed projects, by name.
+    project_names: Vec<sourceorigin_common::project_names::ConfirmedProject>,
     /// The account's administrator rights, if it has them.
     administrator: Option<Administrator>,
     /// Email addresses, verified or not, primary first.
