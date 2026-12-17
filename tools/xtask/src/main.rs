@@ -1,11 +1,13 @@
 //! Development tasks for the SourceOrigin workspace, run with `cargo xtask`:
 //! publishing the SDKs and releasing a version (see docs/dev/releasing.md),
 //! checking the repository against the engineering standard and SourceOrigin's
-//! own conventions, measuring the Rust tests' coverage, and running CI's checks
-//! for what changed.
+//! own conventions, measuring the Rust tests' coverage, running CI's checks
+//! for what changed, and checking a move of `sourceorigin.dev` mail
+//! (see docs/dev/operations/mail-migration.md).
 
 mod ci;
 mod conventions;
+mod mail;
 mod publish;
 mod release;
 
@@ -75,6 +77,14 @@ enum Task {
         #[arg(default_value = sourceorigin_standard::check_changed::DEFAULT_BASE)]
         base: String,
     },
+    /// Check a move of `sourceorigin.dev` mail, offline: check its address
+    /// inventory, write manifests of its Maildir snapshots, and compare one
+    /// snapshot with another.
+    Mail {
+        /// The command to run.
+        #[command(subcommand)]
+        task: mail::Mail,
+    },
 }
 
 fn main() -> Result<ExitCode> {
@@ -105,6 +115,7 @@ fn main() -> Result<ExitCode> {
         Task::CheckChanged { base } => ci::CI
             .run(workspace.checkout.root(), &base)
             .context("check what changed since the merge base"),
+        Task::Mail { task } => task.run(),
     }
 }
 
