@@ -16,6 +16,8 @@ mod exclusive;
 mod fixtures;
 /// What every table holds about the people behind accounts.
 mod inventory;
+/// SourceOrigin’s hosting database, separate from Origin Auth.
+pub mod platform;
 /// Typed repository families with private SQL execution.
 mod repositories;
 /// Committed events and pool connections, reported to telemetry.

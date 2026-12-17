@@ -92,6 +92,14 @@ impl DatabaseConfig {
         })
     }
 
+    /// The configured database name, defaulting to the login name.
+    #[must_use]
+    pub fn database_name(&self) -> &str {
+        self.options
+            .get_database()
+            .unwrap_or_else(|| self.options.get_username())
+    }
+
     /// Sets the password separately from the URL, e.g. from a mounted secret file.
     #[must_use]
     pub fn with_password(mut self, password: &str) -> Self {
@@ -325,29 +333,44 @@ impl Database {
     /// if another run holds the lock for 30 minutes, and [`DatabaseError::Operation`] if a
     /// migration fails or the applied history differs from the embedded migrations.
     pub async fn run_migrations(&self) -> Result<(), DatabaseError> {
+        self.migrate(&MIGRATOR).await
+    }
+
+    /// Applies `migrations` on a dedicated connection under the migration lock.
+    pub(crate) async fn migrate(&self, migrations: &Migrator) -> Result<(), DatabaseError> {
         let mut connection = self
             .lock_dedicated(LockKey::Migrations, MIGRATION_STATEMENT_TIMEOUT)
             .await?;
-        MIGRATOR
+        migrations
             .run(&mut connection)
             .await
             .map_err(DatabaseError::operation)?;
         Ok(connection.close().await?)
     }
 
-    /// Creates `role`, or resets its attributes and password, then grants it row access to the
-    /// app tables and nothing else; see `runtime_role.sql`. Run it as the schema owner after
-    /// migrations, so the grants cover every table.
-    ///
-    /// The script sets the password's SCRAM verifier, never the password, on a dedicated
-    /// connection that never logs statements, as one implicit transaction under an advisory lock.
+    /// Run as the schema owner after migrations to create or reset `role` and grant
+    /// row access to auth's tables. One transaction under the provisioning lock sets
+    /// the SCRAM verifier and grants on a connection with statement logging disabled.
     ///
     /// # Errors
     ///
-    /// Returns [`DatabaseError::Operation`] if `role` is the schema owner, a superuser, a member
-    /// of another role or the owner of anything, if it or `PUBLIC` was granted a server
-    /// parameter, if its verifier cannot be derived, or if a statement fails.
+    /// Returns [`DatabaseError::Operation`] if `role` is the schema owner, a superuser
+    /// or a member of another role, or has grants on or in another database.
+    /// It also fails if `role` owns anything other than large objects or default
+    /// privileges, if `role` or `PUBLIC` has a server parameter grant, if the
+    /// verifier cannot be derived or if a statement fails.
     pub async fn provision(&self, role: &RuntimeRole) -> Result<(), DatabaseError> {
+        self.provision_with(role, include_str!("auth_grants.sql"))
+            .await
+    }
+
+    /// Creates or resets `role` and applies `grants` in one transaction under
+    /// the provisioning lock. Fails if the login or grants cannot be applied.
+    pub(crate) async fn provision_with(
+        &self,
+        role: &RuntimeRole,
+        grants: &'static str,
+    ) -> Result<(), DatabaseError> {
         let verifier =
             ScramVerifier::new(role.password.expose_secret()).map_err(DatabaseError::operation)?;
         let options = self.pool.connect_options().as_ref().clone();
@@ -358,7 +381,8 @@ impl Database {
             "src/connection/runtime_role.sql",
             role.name,
             verifier.to_string(),
-            LockKey::Provisioning.id()
+            LockKey::Provisioning.id(),
+            grants
         )
         .fetch_one(&mut connection)
         .await?;
@@ -380,6 +404,18 @@ impl Database {
     /// Returns [`DatabaseError`] if connecting, creating the database or migrating
     /// fails.
     pub async fn isolated(config: DatabaseConfig) -> Result<Self, DatabaseError> {
+        let config = Self::create_isolated(config).await?;
+        let database = Self::connect(config)
+            .await
+            .map_err(DatabaseError::operation)?;
+        database.run_migrations().await?;
+        Ok(database)
+    }
+
+    /// Creates an empty database on a test server and returns its connection settings.
+    pub(crate) async fn create_isolated(
+        config: DatabaseConfig,
+    ) -> Result<DatabaseConfig, DatabaseError> {
         let name = format!("test_{}", uuid::Uuid::now_v7().simple());
         let setup = Self::connect(DatabaseConfig {
             options: config
@@ -395,15 +431,10 @@ impl Database {
             .execute(&setup.pool)
             .await?;
         setup.pool.close().await;
-        let config = DatabaseConfig {
+        Ok(DatabaseConfig {
             options: config.options.database(&name),
             ..config
-        };
-        let database = Self::connect(config)
-            .await
-            .map_err(DatabaseError::operation)?;
-        database.run_migrations().await?;
-        Ok(database)
+        })
     }
 }
 

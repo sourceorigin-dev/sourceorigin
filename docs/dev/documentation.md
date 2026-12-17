@@ -27,6 +27,8 @@ Some pages are generated from the code, so they can't fall behind it. Change
 their source, then run `just docs reference`; `just test` fails while they are
 stale:
 
+- `packages/sourceorigin/openapi.json` and `packages/sourceorigin/src/protocol.ts`
+  come from the routes and response types in `apps/sourceorigin/src/api.rs`.
 - `docs/dev/operations/cli-commands.md` comes from the `auth-service` command
   line's clap definitions in `apps/auth/src/cli`: their doc comments are
   also what `--help` prints.

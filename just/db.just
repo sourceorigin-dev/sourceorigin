@@ -42,7 +42,16 @@ prepare_targets := '--all-targets --all-features'
 
 [positional-arguments]
 _prepare *ARGS:
-    @cd crates/database && cargo sqlx prepare "$@" -- {{ prepare_targets }}
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cd crates/database
+    # SQLx checks a crate against one URL. Load only the platform schema beside
+    # auth for this check, without writing to auth's migration history.
+    files=()
+    for migration in platform-migrations/*.sql; do files+=(-f "$migration"); done
+    psql "$DATABASE_URL" -X -q -1 -v ON_ERROR_STOP=1 "${files[@]}"
+    trap 'psql "$DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -c "DROP SCHEMA platform CASCADE"' EXIT
+    cargo sqlx prepare "$@" -- {{ prepare_targets }}
 
 # CI's pushes to main run it to cache the build `prepare-check` compiles.
 # Compile what `prepare` checks, from the committed query cache, with no database.

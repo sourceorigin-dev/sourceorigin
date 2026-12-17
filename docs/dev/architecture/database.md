@@ -1,5 +1,13 @@
 # PostgreSQL boundary
 
+Origin Auth and the [SourceOrigin platform](platform.md) have separate
+PostgreSQL databases, runtime roles and migration histories. The platform
+uses `sourceorigin_database::platform::Database`. It shares connection
+settings, errors, migration locking and login provisioning with auth.
+SQLx checks one URL per crate. Only during query preparation, the recipe
+uses `psql` to load the platform schema beside the disposable auth schema,
+then removes it. Auth's migration ledger stays unchanged.
+
 This page explains how auth uses PostgreSQL: the database crate's boundary, its
 queries, locks and invariants, migrations and roles, and how domain events are
 stored. Read it before writing a query or a migration.
@@ -56,10 +64,11 @@ or JSON outside the record's type, becomes `DatabaseError::InvalidStoredData`
 with the column index SQLx reports and the decoding error as its source. Uniqueness conflicts, writes a check refused
 (`DatabaseError::Refused`) and deadline failures retain their sources too.
 
-Only `Database::provision` runs unchecked SQL outside the tests: DDL takes no
-bind parameters, so a checked query renders its script
-(`src/connection/runtime_role.sql`) with `format`, which quotes the values, and
-`raw_sql` runs it. The test helpers behind the `test-util` feature run DDL the
+Only runtime role provisioning runs unchecked SQL outside the tests.
+DDL takes no bind parameters, so a checked query renders the common script
+(`src/connection/runtime_role.sql`) and the service's grants with `format`,
+which quotes the values. Then `raw_sql` runs the script.
+The test helpers behind the `test-util` feature run DDL the
 same way, to create a database (`Database::isolated`) or to turn the audit tables'
 guards off and on (`AuditRepository::tamper`), with names they generate or
 write as literals. Test fixtures may use unchecked `sqlx::query`.
@@ -343,8 +352,7 @@ including `serve`, connects as a restricted runtime role, `sourceorigin_auth`. W
 (`AUTH_DATABASE_OWNER_URL`), it then calls `Database::provision`, which creates
 the runtime role or resets its attributes and password, and grants it:
 
-- `CONNECT` on the database and `USAGE` on the schema, but not `TEMPORARY`,
-  which provisioning also revokes from `PUBLIC`;
+- `CONNECT` on the database and `USAGE` on the schema;
 - `SELECT, INSERT, UPDATE, DELETE` on every table, except:
   - `domain_events`: `SELECT`, `INSERT` on the columns auth writes, and `UPDATE`
     on `chain_position`, `chain_hash` and `chain_format` only, so an event's
@@ -360,15 +368,19 @@ the runtime role or resets its attributes and password, and grants it:
     values from `details`, as a purge does with its clients' related origins;
   - `_sqlx_migrations`: nothing.
 
+Provisioning revokes `CONNECT` and `TEMPORARY` from `PUBLIC` on the service's
+database. Grant `CONNECT` explicitly to any separate maintenance login that
+needs it. Existing connections stay open.
+
 Grants are reset on every run, so they cover tables that new migrations add. A
 migration that drops a listed table, or a new table that needs an exception,
 updates the script in the same change. Narrowing a grant on an existing table is a
 contract step: the previous release keeps running as the same role during a
 deploy, so revoke only once no deployed release needs the privilege.
-Provisioning refuses a role that is the owner or a superuser, a member of
-another role, whose privileges it would keep, or the owner of anything but large
-objects and default privileges, which any role may create, and a role granted a
-server parameter, directly or through `PUBLIC`. It resets the role's settings,
+Provisioning refuses the owner, superusers, members of other roles and roles
+with grants in another database. It also refuses roles that own anything
+except large objects and default privileges, or have a server parameter grant
+directly or through `PUBLIC`. It resets the role's settings,
 such as a `session_replication_role` that would skip every trigger, and its
 privileges on the database, schema and sequences, so only these grants remain.
 It sets the password as a SCRAM-SHA-256 verifier (`ScramVerifier`), so the server

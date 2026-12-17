@@ -58,8 +58,9 @@ what it does, its format, and whether it is required. A blank comment line start
 a new paragraph. `default` names the `&str` constant the code falls back to,
 which the reference shows; leave it out when there is none.
 
-Name it `AUTH_…` for auth-service, `WEB_…` for sourceorigin-web, and
-`ANALYTICS_…` for analytics: recording, auth's reading, and its migrations.
+Use `AUTH_…` for auth-service. In sourceorigin-web use `WEB_…` for the
+site and `PLATFORM_…` for the optional platform API and its migrations.
+Use `ANALYTICS_…` for recording, auth's reading and analytics migrations.
 Analytics has a block for each, with its own list: `VARIABLES` for every
 service that records, `READER_VARIABLES` for auth's reading, and
 `OWNER_VARIABLES` for `migrate`. sourceorigin-web's reference lists only

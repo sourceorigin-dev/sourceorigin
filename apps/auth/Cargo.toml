@@ -47,6 +47,7 @@ webauthn-rs.workspace = true
 webauthn-rs-proto.workspace = true
 
 [dev-dependencies]
+sourceorigin-web.workspace = true
 sourceorigin-auth = { workspace = true, features = ["axum"] }
 rcgen.workspace = true
 tokio-rustls.workspace = true

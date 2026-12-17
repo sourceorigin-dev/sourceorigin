@@ -1,7 +1,9 @@
-//! The router: sourceorigin.dev's pages, the shared stylesheet and typefaces, and a
-//! redirect of every other path to auth.
+//! The public site, optional platform API and redirects to Origin Auth.
 
-use crate::pages::{HomeLinks, Page, page_body};
+use crate::{
+    api,
+    pages::{HomeLinks, Page, page_body},
+};
 use axum::{
     Router,
     http::{HeaderName, HeaderValue, StatusCode, Uri, header, uri::PathAndQuery},
@@ -9,6 +11,7 @@ use axum::{
     response::{IntoResponse, Redirect, Response},
     routing::get,
 };
+use sourceorigin_auth::{Issuer, ResourceError};
 use sourceorigin_common::{
     ErrorChain,
     config::Origin,
@@ -37,29 +40,38 @@ const ASSETS: [Asset; 4] = [STYLESHEET, FONTS[0], FONTS[1], FONTS[2]];
 /// release.
 const PAGE_MAX_AGE: Duration = Duration::from_mins(5);
 
-/// sourceorigin.dev, which relies on auth at `auth` only to sign people in.
+/// The public site and its links to Origin Auth.
 #[derive(Clone)]
-pub(crate) struct Site {
-    /// Auth's origin, which the homepage links and every other path redirects to.
+pub struct Site {
+    /// Origin Auth's origin for homepage links and redirects.
     auth: Origin,
 }
 
 impl Site {
     /// The site of the auth service at `auth`.
-    pub(crate) fn new(auth: Origin) -> Self {
+    #[must_use]
+    pub fn new(auth: Origin) -> Self {
         Self { auth }
     }
 
-    /// Every route: the pages, the stylesheet with its typefaces and the health
-    /// probe, then a temporary redirect of every other path, with its query, to
-    /// the same one on auth, so links sent before the settings moved, such as
-    /// security notices', still open their page; browsers keep the fragment.
-    /// Temporary, so browsers cache nothing should sourceorigin.dev serve that path
-    /// later. Every answer carries the security headers, inside the request
-    /// telemetry.
-    pub(crate) fn router(self) -> Router {
+    /// Serves the public site, redirecting other paths to Origin Auth.
+    pub fn router(self) -> Router {
+        self.routes(Router::new())
+    }
+
+    /// Serves the site and the platform API at `origin` with tokens from `issuer`.
+    ///
+    /// # Errors
+    /// Returns an error if the API address cannot identify an OAuth resource.
+    pub fn with_platform(self, origin: Origin, issuer: &Issuer) -> Result<Router, ResourceError> {
+        Ok(self.routes(api::router(origin, issuer)?))
+    }
+
+    /// Adds pages, assets and the health probe. Other paths keep their query
+    /// and method across the temporary redirect to Origin Auth.
+    fn routes(self, router: Router) -> Router {
         let auth = self.auth.serialized();
-        let router = Page::ALL.into_iter().fold(Router::new(), |router, page| {
+        let router = Page::ALL.into_iter().fold(router, |router, page| {
             let site = self.clone();
             router.route(
                 page.path(),

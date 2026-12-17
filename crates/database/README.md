@@ -1,9 +1,13 @@
 # sourceorigin-database
 
-Typed PostgreSQL persistence for Origin Auth. SQLx pools and SQL
+Typed PostgreSQL persistence for Origin Auth and the
+[SourceOrigin platform](../../docs/dev/architecture/platform.md). SQLx pools and SQL
 remain private; callers use repositories or a `DatabaseTransaction`.
 
-The schema lives in numbered, immutable files under `migrations/`. Each repository
+The platform uses `platform::Database`, `platform-migrations/` and
+`sourceorigin-web migrate` with its own database and runtime role.
+
+Origin Auth’s schema lives in numbered, immutable files under `migrations/`. Each repository
 module in `src/repositories/` owns its methods and record types; `mod.rs` holds
 only shared plumbing. See [database architecture](../../docs/dev/architecture/database.md)
 for the layout and invariants. Run migrations through the single service binary:

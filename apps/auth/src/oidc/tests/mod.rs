@@ -33,6 +33,7 @@ mod client_credentials;
 mod device;
 mod errors;
 mod logout;
+mod platform;
 mod policy;
 mod protocol;
 mod pushed;

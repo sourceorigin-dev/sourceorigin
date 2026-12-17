@@ -11,7 +11,7 @@ check:
 serve *args:
     @mdbook serve {{ args }}
 
-# The configuration variables and the auth-service commands, from the code that
+# The platform API, configuration variables and auth-service commands, from the code that
 # defines them. `just test` fails while they are stale.
 # Rewrite the generated reference pages.
 reference:

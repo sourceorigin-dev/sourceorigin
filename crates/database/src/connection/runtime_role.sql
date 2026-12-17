@@ -1,7 +1,7 @@
 -- Renders the script `Database::provision` runs as the schema owner after
 -- migrations. It creates the runtime role $1, or resets it, with the SCRAM
 -- verifier $2 as its password (see `ScramVerifier`),
--- and grants it row access to the app tables and nothing else. `RuntimeRole`
+-- then applies the service-specific grants $4. `RuntimeRole`
 -- only accepts plain identifiers, so the name is safe inside the DO block. The
 -- advisory lock $3 serializes overlapping runs, whose catalog updates conflict.
 --
@@ -27,6 +27,17 @@ BEGIN
     ) THEN
         RAISE EXCEPTION 'the runtime role %1$s must not be a member of another role';
     END IF;
+    -- Database grants name the database itself. Grants on objects inside it
+    -- name their containing database in dbid.
+    IF EXISTS (
+        SELECT FROM pg_shdepend d JOIN pg_roles r ON r.oid = d.refobjid
+        JOIN pg_database db ON db.oid = CASE WHEN d.classid = 'pg_database'::regclass
+            THEN d.objid ELSE d.dbid END
+        WHERE d.refclassid = 'pg_authid'::regclass AND d.deptype = 'a' AND r.rolname = %1$L
+        AND db.datname <> current_database()
+    ) THEN
+        RAISE EXCEPTION 'the runtime role %1$s must not have grants in another database';
+    END IF;
     IF EXISTS (
         SELECT FROM pg_parameter_acl p CROSS JOIN LATERAL aclexplode(p.paracl) a
         WHERE a.grantee = 0
@@ -50,41 +61,14 @@ ALTER ROLE %1$I WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOB
 ALTER ROLE %1$I RESET ALL;
 ALTER ROLE %1$I IN DATABASE %3$I RESET ALL;
 REVOKE ALL ON DATABASE %3$I FROM %1$I;
+-- Other services on this server must not inherit access through PUBLIC.
+-- Temporary tables could shadow the tables functions read.
+REVOKE CONNECT, TEMPORARY ON DATABASE %3$I FROM PUBLIC;
 GRANT CONNECT ON DATABASE %3$I TO %1$I;
--- Every role may create temporary tables by default, which could shadow the
--- tables functions read. Only the owner, a superuser, needs them.
-REVOKE TEMPORARY ON DATABASE %3$I FROM PUBLIC, %1$I;
 REVOKE ALL ON SCHEMA public FROM %1$I;
-GRANT USAGE ON SCHEMA public TO %1$I;
 -- Start from nothing, so privileges narrowed below never linger.
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM %1$I;
 -- Inserting into an identity column needs no privilege on its sequence.
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM %1$I;
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO %1$I;
--- Only migrations read it.
-REVOKE ALL ON _sqlx_migrations FROM %1$I;
--- History is append-only. An event is inserted with only the columns auth
--- writes, so its transaction, time, sequence and chain columns keep their
--- defaults; a migration adding a column auth writes adds it here. Sealing sets an
--- event's chain position, hash and format, which triggers allow only while they
--- are unset, and only right after the position before. Checkpoints are only added,
--- and a trigger refuses one that is not of a sealed event's hash, or is dated in
--- the future; auth checks their signatures. Only the schema owner prunes, so
--- moves the anchor.
-REVOKE INSERT, UPDATE, DELETE ON domain_events FROM %1$I;
-GRANT INSERT (
-    id, kind, version, payload, actor, subject_user_id, client_id, session_id, trace_id
-) ON domain_events TO %1$I;
-GRANT UPDATE (chain_position, chain_hash, chain_format) ON domain_events TO %1$I;
-REVOKE UPDATE, DELETE ON audit_checkpoints FROM %1$I;
-REVOKE INSERT, UPDATE, DELETE ON audit_anchor FROM %1$I;
--- Personal data is erased but never rewritten: it is inserted only with an
--- event of the same transaction, which a trigger checks, and with its retention
--- clock starting now. A purge removes values from `details`, and a trigger
--- refuses any other change; retention and purges delete rows.
-REVOKE INSERT, UPDATE ON event_personal_data FROM %1$I;
-GRANT INSERT (
-    event_id, client_ip, user_agent_family, platform, details, reason
-) ON event_personal_data TO %1$I;
-GRANT UPDATE (details) ON event_personal_data TO %1$I;
-$script$, $1::text, $2::text, current_database(), $3::bigint) AS "script!"
+$script$, $1::text, $2::text, current_database(), $3::bigint)
+    || format($4::text, $1::text) AS "script!"

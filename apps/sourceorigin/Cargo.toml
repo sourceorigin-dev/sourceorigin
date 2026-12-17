@@ -1,6 +1,6 @@
 [package]
 name = "sourceorigin-web"
-description = "sourceorigin.dev's web server: SourceOrigin's homepage and policies"
+description = "SourceOrigin's platform API, homepage and policies"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,17 +9,26 @@ repository.workspace = true
 publish = false
 
 [dependencies]
+sourceorigin-auth = { workspace = true, features = ["axum"] }
 sourceorigin-common = { workspace = true, features = ["config", "server"] }
+sourceorigin-database.workspace = true
 sourceorigin-telemetry.workspace = true
 sourceorigin-ui.workspace = true
 
 axum.workspace = true
+clap.workspace = true
+serde.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "signal", "net"] }
 topcoat = { workspace = true, features = ["view"] }
 tracing.workspace = true
+url.workspace = true
+utoipa = { workspace = true, features = ["uuid", "url"] }
+utoipa-axum.workspace = true
 
 [dev-dependencies]
+serde_json.workspace = true
+ts-rs.workspace = true
 tower.workspace = true
 
 [lints]

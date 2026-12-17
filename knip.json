@@ -3,6 +3,7 @@
   "workspaces": {
     ".": {
       "entry": [
+        "packages/sourceorigin/src/protocol.ts",
         "apps/auth/assets/passkey.js",
         "apps/auth/assets/picture.js",
         "apps/auth/assets/dashboard.js",

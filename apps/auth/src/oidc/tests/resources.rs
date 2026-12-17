@@ -36,13 +36,13 @@ impl Flow {
             ("client_id", self.client.id.as_str()),
         ];
         form.extend_from_slice(fields);
-        self.request(Method::POST, "/oauth/token", &form, None)
+        self.request(Method::POST, "/oauth/token", &form, self.basic.as_deref())
             .await
     }
 
     /// The tokens of a code issued for `resource` with `scope`, approving consent
     /// when it is asked.
-    async fn tokens_for(&self, resource: &str, scope: &str) -> Value {
+    pub(super) async fn tokens_for(&self, resource: &str, scope: &str) -> Value {
         let response = self.authorize_for(resource, scope).await;
         let code = parameter(&self.consent(response).await, "code");
         let fields = [

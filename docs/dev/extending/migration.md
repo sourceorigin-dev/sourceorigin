@@ -93,7 +93,7 @@ Auth serves as `sourceorigin_auth`, a role with row privileges only. `migrate`,
 connected as the schema owner, grants it `SELECT, INSERT, UPDATE, DELETE` on every table after the migrations,
 so a new table needs nothing. A table that needs less, such as append-only
 history, gets its exception in
-`crates/database/src/connection/runtime_role.sql`, in the same change, and so
+`crates/database/src/connection/auth_grants.sql`, in the same change, and so
 does a migration that drops a table listed there. Narrowing a grant on an
 existing table is a contract step.
 
