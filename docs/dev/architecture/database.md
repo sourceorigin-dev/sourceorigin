@@ -625,8 +625,9 @@ A missing or invalid service credential returns 401. Invalid or reserved
 names return 400, even when the owner holds a reserved profile handle.
 An override for a profile rename applies only to that rename.
 A conflicting claim or a new claim by an inactive account returns 409.
-If confirmation returns 409, the hold is still unconfirmed. Release it
-or retry before the deadline if the account becomes active again.
+If confirmation returns 409, the hold is still unconfirmed. You can
+release it immediately. If the account becomes active again before the
+deadline, you can retry confirmation instead.
 Timeouts and server errors leave the outcome uncertain. The listener
 admits four concurrent requests per replica and returns 503 with
 `Retry-After` when busy.
