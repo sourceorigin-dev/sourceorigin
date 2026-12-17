@@ -111,7 +111,7 @@ impl HandleRepository<'_> {
         )
     }
 
-    /// Holds the name for fifteen minutes. Call after locking the owner and
+    /// Holds the name for three minutes. Call after locking the owner and
     /// checking retries and reserved names. Locks expired holds matching
     /// the name, a look-alike or the project ID. Returns `None` if another
     /// project holds the name or a profile blocks it. Only the owner's
@@ -129,7 +129,7 @@ impl HandleRepository<'_> {
         self.executor.require_transaction()?;
         run!(self, fetch_optional, projects!(
             "INSERT INTO handles (handle, claimed_at, project_owner_id, project_id, reservation_id, hold_until)
-             SELECT $1, NULL, $2, $3, $4, clock_timestamp() + interval '15 minutes'
+             SELECT $1, NULL, $2, $3, $4, clock_timestamp() + interval '3 minutes'
              WHERE NOT EXISTS (
                 SELECT FROM handles WHERE skeleton = handle_skeleton($1) AND claimed_at IS NOT NULL
                     AND (handle <> $1 OR user_id IS DISTINCT FROM $2)

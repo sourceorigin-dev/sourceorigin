@@ -607,17 +607,20 @@ canonical UUIDv7 strings.
    to `/project-names/reserve`. Origin Auth applies the handle rules,
    including normalization and administrator reservations. A successful
    response gives the canonical `name`, `project_id`, `reservation_id`,
-   `owner_revision` and `expires_at`. A hold lasts 15 minutes. Retrying with the same
-   owner, project and normalized name returns the same live reservation
-   without extending it.
+   `owner_revision` and `expires_at`. A hold lasts three minutes. Retrying
+   with the same owner, project and normalized name returns the same live
+   reservation without extending it.
 2. Persist the pending project with those IDs. Keep it out of public lookup.
 3. POST `owner_id`, `project_id` and `reservation_id` to
    `/project-names/confirm`. Activate only the matching pending project
    after a response with `expires_at` set to `null`.
-4. If the reply is lost, POST those same three IDs to `/project-names/status`
-   or retry confirmation. A live deadline means confirmation is still
-   needed. A 404 means the attempt is missing, expired or mismatched.
-   Never activate that attempt. A new reservation requires a new match.
+4. If the reply is lost or the catalog restarts before activation, recover
+   the pending project using its saved IDs. POST those three IDs to
+   `/project-names/status` or retry confirmation. If `expires_at` is `null`,
+   activate the matching pending project even if the original deadline
+   has passed. A live deadline means confirmation is still needed. A 404
+   means the attempt is missing, expired or mismatched. Never activate
+   that attempt. A new reservation requires a new match.
 5. On definitive failure, POST the same three IDs to `/project-names/release`.
    It returns 204 when the hold is gone, including on a retry. A confirmed
    match returns 409 and stays bound.

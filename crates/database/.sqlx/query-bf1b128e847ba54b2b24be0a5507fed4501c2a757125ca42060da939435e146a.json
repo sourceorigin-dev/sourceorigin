@@ -1,0 +1,49 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO handles (handle, claimed_at, project_owner_id, project_id, reservation_id, hold_until)\n             SELECT $1, NULL, $2, $3, $4, clock_timestamp() + interval '3 minutes'\n             WHERE NOT EXISTS (\n                SELECT FROM handles WHERE skeleton = handle_skeleton($1) AND claimed_at IS NOT NULL\n                    AND (handle <> $1 OR user_id IS DISTINCT FROM $2)\n             )\n             ON CONFLICT (handle) DO UPDATE SET project_owner_id = $2, project_id = $3,\n                reservation_id = $4, hold_until = EXCLUDED.hold_until\n             WHERE handles.user_id = $2 AND (handles.project_id IS NULL OR handles.hold_until <= clock_timestamp())\n             RETURNING handle AS \"name!: Handle\", project_id AS \"project_id!: ProjectId\",\n            reservation_id AS \"reservation_id!: ReservationId\", hold_until AS expires_at,\n            owner_revision AS \"owner_revision!\" ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name!: Handle",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "project_id!: ProjectId",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "reservation_id!: ReservationId",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "expires_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 4,
+        "name": "owner_revision!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "bf1b128e847ba54b2b24be0a5507fed4501c2a757125ca42060da939435e146a"
+}
