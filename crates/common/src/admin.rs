@@ -440,7 +440,7 @@ pub struct Delegation {
     pub to_scope: ResourceScope,
 }
 
-/// An incoming permission, with the name its source API's owner gave it.
+/// An incoming permission, with its source API's name.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct IncomingDelegation {
     /// The source API's name.
@@ -451,7 +451,7 @@ pub struct IncomingDelegation {
 }
 
 impl IncomingDelegation {
-    /// The source's identifier and the scopes the permission maps, under its name.
+    /// The permission as one line: `<source identifier> · <from_scope> allows <to_scope>`.
     #[must_use]
     pub fn summary(&self) -> String {
         let Delegation {
@@ -473,14 +473,14 @@ pub struct ResourceDetail {
     pub scopes: Vec<ScopeDefinition>,
     /// The clients that may ask for its tokens, by client ID.
     pub access: Vec<ResourceAccess>,
-    /// The name of its API client, the app `resource.client_id` names.
+    /// The name of its API client, or `None` when it has none.
     pub client_name: Option<String>,
     /// Permissions this API gives other APIs to act for a user.
     pub delegations: Vec<IncomingDelegation>,
 }
 
 impl ResourceDetail {
-    /// Its API client by name and ID, or `None`.
+    /// Its API client as `<name> (<id>)`, or the text "None" when it has none.
     #[must_use]
     pub fn api_client(&self) -> String {
         match (&self.resource.client_id, &self.client_name) {
