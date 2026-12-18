@@ -13,8 +13,9 @@ with the token it gets back (RFC 7592).
 - An app that registers itself without a token is public: it has no client
   secret, and signs in with PKCE.
 - Know your app's redirect URI. It follows the
-  [same rules](app-settings.md) as one typed in the console: HTTPS, or HTTP on
-  a loopback IP such as `http://127.0.0.1:8080/callback`.
+  [same rules](app-settings.md) as one typed in the console: HTTPS, or, for a
+  [native app](native-apps.md), HTTP on a loopback IP such as
+  `http://127.0.0.1/callback`, on any port, or its own URL scheme.
 
 The registration endpoint is `/oauth/register`. Discovery advertises it as
 `registration_endpoint`.
