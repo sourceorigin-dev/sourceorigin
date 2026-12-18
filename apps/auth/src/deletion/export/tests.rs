@@ -239,7 +239,7 @@ fn serializes_every_section_in_its_documented_shape() {
         serde_json::to_value(&records).expect("export"),
         json!({
             "format": "sourceorigin.account-export",
-            "version": 8,
+            "version": 9,
             "exported_at": time,
             "profile": {
                 "id": user,
