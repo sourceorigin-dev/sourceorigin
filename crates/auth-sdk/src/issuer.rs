@@ -1,7 +1,8 @@
 //! Discovery and the issuer handle every validator and client shares.
 
 use crate::{
-    Client, ClientConfig, Clock, KeyCache, Resource, ResourceValidator, SystemClock,
+    Client, ClientConfig, ClientId, Clock, Credentials, KeyCache, Resource, ResourceValidator,
+    SystemClock,
     http::{Authorization, Http, NetworkError},
 };
 use chrono::{DateTime, Utc};
@@ -287,6 +288,7 @@ impl Issuer {
                 "pushed_authorization_request_endpoint",
                 &metadata.pushed_authorization_request_endpoint,
             ),
+            ("introspection_endpoint", &metadata.introspection_endpoint),
             (
                 "device_authorization_endpoint",
                 &metadata.device_authorization_endpoint,
@@ -332,6 +334,20 @@ impl Issuer {
     #[must_use]
     pub fn client(&self, config: ClientConfig) -> Client {
         Client::new(self.clone(), config)
+    }
+
+    /// A confidential client for an API that exchanges or introspects tokens
+    /// without signing users in.
+    #[must_use]
+    pub fn api_client(&self, client_id: ClientId, secret: secrecy::SecretString) -> Client<()> {
+        Client::new(
+            self.clone(),
+            ClientConfig {
+                client_id,
+                credentials: Credentials::Secret(secret),
+                redirect_uri: (),
+            },
+        )
     }
 
     /// Client for auth's endpoints.

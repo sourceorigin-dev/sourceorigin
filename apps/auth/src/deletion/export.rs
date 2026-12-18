@@ -40,7 +40,7 @@ use tracing::Instrument;
 /// The `format` of every export.
 const FORMAT: &str = "sourceorigin.account-export";
 /// The export's version; a change to its shape gets a new one.
-const VERSION: u32 = 8;
+const VERSION: u32 = 9;
 /// Where the serialized credential holds whether the passkey may be synced.
 const BACKUP_ELIGIBLE_POINTER: &str = "/cred/backup_eligible";
 /// Where the serialized credential holds whether the passkey is synced.
@@ -63,7 +63,7 @@ static STREAMING: Semaphore = Semaphore::const_new(STREAMS);
 const VIEWS: &str = DomainEvent::Account(AccountEvent::Viewed {}).kind();
 
 /// Everything auth stores about an account, read from one snapshot and streamed
-/// as one document: `{"format": "sourceorigin.account-export", "version": 8, …,
+/// as one document: `{"format": "sourceorigin.account-export", "version": 9, …,
 /// "events": […]}`.
 pub(crate) struct AccountExport {
     /// Every section but the events, read when the export starts.

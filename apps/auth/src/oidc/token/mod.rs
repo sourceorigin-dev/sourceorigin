@@ -1,5 +1,9 @@
 //! Token exchange, refresh, revocation and `UserInfo`.
 
+/// Live validation and delegated access.
+mod exchange;
+use exchange::GrantRef;
+
 use super::{
     ACCESS_TOKEN_SECONDS, AuthScheme, Challenge, GrantType, OAuthCode, OAuthError, OidcApplication,
     OpaqueToken, Reject, Scope, Scopes, TokenPrefix, TokenType,
@@ -217,7 +221,11 @@ impl AccessGrant<'_> {
 
     /// The claims of a token for `subject` that say nothing of a user: no
     /// session, no authentication and no profile.
-    fn claims(&self, app: &OidcApplication, subject: String) -> AccessTokenClaims {
+    fn claims(
+        &self,
+        app: &OidcApplication,
+        subject: String,
+    ) -> AccessTokenClaims<Option<GrantRef>> {
         AccessTokenClaims {
             iss: app.issuer.clone(),
             sub: subject,
@@ -232,7 +240,7 @@ impl AccessGrant<'_> {
             act: None,
             cnf: None,
             profile: ProfileClaims::default(),
-            extra: (),
+            extra: None,
         }
     }
 
@@ -240,6 +248,7 @@ impl AccessGrant<'_> {
     fn response(&self, access_token: String) -> TokenResponse {
         TokenResponse {
             access_token,
+            issued_token_type: None,
             token_type: AuthScheme::Bearer.as_str().to_owned(),
             expires_in: ACCESS_TOKEN_SECONDS,
             scope: self.scopes.wire().clone(),
@@ -264,6 +273,8 @@ struct TokenGrant<'a> {
     session: SessionId,
     /// How that session had authenticated when the grant was approved.
     authentication: &'a SessionAuthentication,
+    /// The original grant of a token addressed to a resource.
+    reference: Option<GrantRef>,
 }
 
 impl TokenGrant<'_> {
@@ -281,6 +292,7 @@ impl TokenGrant<'_> {
             nonce,
             session,
             authentication,
+            reference,
         } = self;
         let grant = AccessGrant {
             client,
@@ -310,6 +322,7 @@ impl TokenGrant<'_> {
             &AccessTokenClaims {
                 authentication: authentication.clone(),
                 profile: profile.clone(),
+                extra: reference.clone(),
                 ..grant.claims(app, user.id.to_string())
             },
         )?;
@@ -382,6 +395,10 @@ impl OidcApplication {
             }
             GrantType::DeviceCode => {
                 app.redeem_device(Self::parameters(&body)?, &client.id, request)
+                    .await
+            }
+            GrantType::TokenExchange => {
+                app.exchange_token(Self::parameters(&body)?, &client.id, &context)
                     .await
             }
             GrantType::ClientCredentials => {
@@ -521,16 +538,29 @@ impl OidcApplication {
         nonce: Option<&str>,
         context: &EventContext,
     ) -> Result<TokenResponse, OAuthError> {
-        if !policy
-            .consented(tx.oidc(), user.id, &family.audience, &family.scopes)
-            .await?
+        let client = policy.client();
+        if family.audience == client.id.as_str()
+            && !policy
+                .consented(tx.oidc(), user.id, &family.audience, &family.scopes)
+                .await?
         {
             return Err(OAuthCode::InvalidGrant.reject(CONSENT_WITHDRAWN));
         }
-        let client = policy.client();
         let email = tx.oidc().primary_email(user.id).await?;
         let scopes = Scopes::from_stored(&family.scopes)?;
+        let refreshes = client.grant_types.contains(&GrantType::RefreshToken)
+            && scopes.contains(Scope::OfflineAccess);
+        let reference = GrantRef::read(
+            &mut tx,
+            client,
+            user.id,
+            &family.audience,
+            &family.scopes,
+            refreshes.then_some(family.id),
+        )
+        .await?;
         let tokens = TokenGrant {
+            reference,
             client: &client.id,
             audience: &family.audience,
             scopes: &scopes,
@@ -540,7 +570,7 @@ impl OidcApplication {
         }
         .issue(self, user, email.as_deref())?;
         let (family_id, refresh_token) = self
-            .create_refresh(&mut tx, client, &scopes, family)
+            .create_refresh(&mut tx, refreshes, family)
             .await?
             .unzip();
         tx.record(
@@ -566,7 +596,8 @@ impl OidcApplication {
     /// its rotation, by a second tab or a retry, is answered with that same
     /// replacement. A confidential client keeps its token, so the response carries
     /// none. Neither writes anything but the renewal of a device's session, which
-    /// every refresh makes ([`Self::refreshed_session`]). The new tokens report
+    /// every refresh makes ([`Self::refreshed_session`]), and a trusted client's
+    /// implicit grant for the resource, when it has none yet. The new tokens report
     /// the grant's original authentication, not the session's current one (OIDC
     /// Core §12.2).
     async fn refresh(
@@ -617,6 +648,15 @@ impl OidcApplication {
         let email = tx.oidc().primary_email(user.id).await?;
         let tokens = TokenGrant {
             client: &client.id,
+            reference: GrantRef::read(
+                &mut tx,
+                client,
+                user.id,
+                &redeemed.audience,
+                &redeemed.scopes,
+                Some(redeemed.family_id),
+            )
+            .await?,
             audience: &redeemed.audience,
             scopes: &scopes,
             nonce: None,
@@ -674,13 +714,10 @@ impl OidcApplication {
     async fn create_refresh(
         &self,
         tx: &mut DatabaseTransaction<'_>,
-        client: &StoredOidcClient,
-        scopes: &Scopes,
+        refreshes: bool,
         family: InsertRefreshFamily,
     ) -> Result<Option<(TokenId, String)>, OAuthError> {
-        if !(client.grant_types.contains(&GrantType::RefreshToken)
-            && scopes.contains(Scope::OfflineAccess))
-        {
+        if !refreshes {
             return Ok(None);
         }
         let session = tx

@@ -168,6 +168,34 @@ fn one_event_per_kind() -> Vec<events::DomainEvent> {
         DomainEvent::Resource(ResourceEvent::Updated {
             resource_id: ResourceId::new(),
         }),
+        DomainEvent::Resource(ResourceEvent::Binding {
+            resource_id: ResourceId::new(),
+            client_id: Some(client_id.clone()),
+        }),
+        DomainEvent::Resource(ResourceEvent::Sensitivity {
+            resource_id: ResourceId::new(),
+            scope: "files:read".parse().expect("scope"),
+            sensitive: true,
+        }),
+        DomainEvent::Resource(ResourceEvent::Delegation {
+            resource_id: ResourceId::new(),
+            mapping: admin::Delegation {
+                source: "https://notes.example/api".parse().expect("identifier"),
+                from_scope: "notes:read".parse().expect("source"),
+                to_scope: "files:read".parse().expect("target"),
+            },
+            revoked: false,
+        }),
+        DomainEvent::Grant(GrantEvent::Exchanged {
+            client_id: client_id.clone(),
+            source: "https://notes.example/api".into(),
+            target: "https://files.example/api".into(),
+            actor: protocol::claims::Actor {
+                sub: client_id.to_string(),
+                act: None,
+            },
+            scopes: vec!["files:read".into()],
+        }),
         DomainEvent::Resource(ResourceEvent::Deleted {
             resource_id: ResourceId::new(),
         }),

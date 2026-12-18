@@ -180,6 +180,19 @@ test("the dashboard's pages", async ({ browser }) => {
     await openDashboard(admin, path);
     await expectAccessible(admin, path);
   }
+  await openDashboard(admin, '/resources/new');
+  const api = `https://axe-admin-${Date.now().toString(36)}.test/api`;
+  await admin.getByLabel('Identifier', { exact: true }).fill(api);
+  await admin.getByLabel('Name', { exact: true }).fill('Accessibility API');
+  await admin.getByLabel('Reason').fill('Check resource forms');
+  await admin.getByRole('button', { name: 'Register', exact: true }).click();
+  const link = admin.getByRole('row').filter({ hasText: api }).getByRole('link');
+  await link.click();
+  const resource = new URL(admin.url()).pathname;
+  for (const suffix of ['', '/bind', '/delegate', '/sensitivity']) {
+    await openDashboard(admin, resource + suffix);
+    await expectAccessible(admin, resource + suffix);
+  }
   // An event's page, which its row in the feed opens, then its trace, its
   // spans and log lines: the administrator's own sign-in has one. Its spans
   // reach ClickHouse a few seconds after the request, so the page is reloaded

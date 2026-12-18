@@ -118,6 +118,17 @@ impl AccountPage for Resource {
             ResourceChange::RemoveScope { name } => Ok(ResourceEdit::RemoveScope(name)),
             ResourceChange::Grant { client, scopes } => ResourceEdit::grant(&client, &scopes),
             ResourceChange::Revoke { client } => ResourceEdit::revoke(&client),
+            ResourceChange::Bind { client } => ResourceEdit::bind(&client),
+            ResourceChange::Sensitivity { name, sensitive } => name
+                .parse()
+                .map(|name| ResourceEdit::Sensitivity(name, sensitive.0))
+                .map_err(Into::into),
+            ResourceChange::Delegate {
+                source,
+                from_scope,
+                to_scope,
+                revoke,
+            } => ResourceEdit::delegate(&source, &from_scope, &to_scope, revoke.0),
             ResourceChange::Delete {} => Ok(ResourceEdit::Delete),
         }
         .map_err(OwnedResourceError::from)?;

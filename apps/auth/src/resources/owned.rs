@@ -151,9 +151,12 @@ impl From<ResourceRegistryError> for ApiError {
             ResourceRegistryError::Exists { .. }
             | ResourceRegistryError::QuotaExceeded
             | ResourceRegistryError::TooManyScopes => Self::conflict(message),
-            ResourceRegistryError::ReservedName(_)
+            ResourceRegistryError::InvalidBinding
+            | ResourceRegistryError::SameResource
+            | ResourceRegistryError::ReservedName(_)
             | ResourceRegistryError::ReservedIdentifier(_)
             | ResourceRegistryError::UnknownScope(_)
+            | ResourceRegistryError::UnknownSource(_)
             | ResourceRegistryError::UnknownClient(_) => Self::bad_request(message),
             ResourceRegistryError::Database(error) => error.into(),
         }

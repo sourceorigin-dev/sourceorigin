@@ -117,6 +117,7 @@ async fn grants_end_with_the_access_and_the_resource_they_rely_on() {
     assert!(resources.revoke_access(&first, id).await.expect("revoke"));
     assert!(!resources.revoke_access(&first, id).await.expect("again"));
     assert!(revoked(&pool, first_family).await);
+    assert_eq!(consents(&pool, identifier.as_str()).await, 1);
     assert!(!revoked(&pool, second_family).await);
 
     assert!(

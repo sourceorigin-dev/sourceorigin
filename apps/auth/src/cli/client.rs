@@ -402,6 +402,8 @@ pub(super) struct CreateClient {
     /// `urn:ietf:params:oauth:grant-type:device_code`, which signs devices
     /// without a browser in, and `client_credentials`, which gives a confidential
     /// client tokens for itself, with no user, for the resources it was granted.
+    /// `urn:ietf:params:oauth:grant-type:token-exchange` lets a confidential
+    /// API client exchange user tokens under another resource's delegation policy.
     /// Defaults to `authorization_code`, and `refresh_token` for a confidential
     /// client.
     #[arg(long = "grant-type")]

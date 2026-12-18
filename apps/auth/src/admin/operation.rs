@@ -85,6 +85,12 @@ operations! {
         GrantResourceAccess,
         /// End a client's access to a resource.
         RevokeResourceAccess,
+        /// Set the API client.
+        BindResource,
+        /// Change delegation.
+        DelegateResource,
+        /// Set scope sensitivity.
+        ScopeSensitivity,
         /// Delete a resource for good.
         DeleteResource,
         /// Approve an origin for a client's pages to sign users in.

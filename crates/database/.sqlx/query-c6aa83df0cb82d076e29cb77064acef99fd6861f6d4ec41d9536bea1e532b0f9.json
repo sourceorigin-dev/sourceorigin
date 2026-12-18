@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT name, description FROM resource_scopes\n                WHERE resource_id = $1\n                ORDER BY name",
+  "query": "SELECT name, description, sensitive FROM resource_scopes\n                WHERE resource_id = $1\n                ORDER BY name",
   "describe": {
     "columns": [
       {
@@ -12,6 +12,11 @@
         "ordinal": 1,
         "name": "description",
         "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "sensitive",
+        "type_info": "Bool"
       }
     ],
     "parameters": {
@@ -21,8 +26,9 @@
     },
     "nullable": [
       false,
+      false,
       false
     ]
   },
-  "hash": "e77b3f943235d28bddfcd1c5dbc2d1190936d36aa4d40a1a82a575b2e40a5931"
+  "hash": "c6aa83df0cb82d076e29cb77064acef99fd6861f6d4ec41d9536bea1e532b0f9"
 }

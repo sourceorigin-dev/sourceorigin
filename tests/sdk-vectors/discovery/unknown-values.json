@@ -23,7 +23,8 @@
         "auth_time",
         "amr",
         "acr",
-        "sid"
+        "sid",
+        "act"
       ],
       "code_challenge_methods_supported": [
         "plain",
@@ -36,11 +37,13 @@
         "refresh_token",
         "urn:ietf:params:oauth:grant-type:device_code",
         "client_credentials",
-        "urn:ietf:params:oauth:grant-type:token-exchange"
+        "urn:ietf:params:oauth:grant-type:token-exchange",
+        "urn:example:grant-type:future"
       ],
       "id_token_signing_alg_values_supported": [
         "RS256"
       ],
+      "introspection_endpoint": "https://auth.example.com/oauth/introspect",
       "issuer": "https://auth.example.com",
       "jwks_uri": "https://auth.example.com/.well-known/jwks.json",
       "op_policy_uri": "https://sourceorigin.dev/privacy",
@@ -101,7 +104,8 @@
         "auth_time",
         "amr",
         "acr",
-        "sid"
+        "sid",
+        "act"
       ],
       "code_challenge_methods_supported": [
         "S256"
@@ -112,11 +116,13 @@
         "authorization_code",
         "refresh_token",
         "urn:ietf:params:oauth:grant-type:device_code",
-        "client_credentials"
+        "client_credentials",
+        "urn:ietf:params:oauth:grant-type:token-exchange"
       ],
       "id_token_signing_alg_values_supported": [
         "RS256"
       ],
+      "introspection_endpoint": "https://auth.example.com/oauth/introspect",
       "issuer": "https://auth.example.com",
       "jwks_uri": "https://auth.example.com/.well-known/jwks.json",
       "op_policy_uri": "https://sourceorigin.dev/privacy",

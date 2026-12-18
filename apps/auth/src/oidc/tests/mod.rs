@@ -32,6 +32,7 @@ mod authorization;
 mod client_credentials;
 mod device;
 mod errors;
+mod exchange;
 mod logout;
 mod platform;
 mod policy;

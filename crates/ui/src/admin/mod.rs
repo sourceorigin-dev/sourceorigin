@@ -828,6 +828,27 @@ changes! {
         reason: Some(REASON),
         danger: true,
     },
+    /// Set the API client.
+    BindResource {
+        title: "Set the API client",
+        description: "Use a confidential client of the same owner for introspection and token exchange. Clear the field to remove the binding.",
+        button: "Save changes",
+        reason: Some(REASON),
+    },
+    /// Change delegation.
+    DelegateResource {
+        title: "Change delegation",
+        description: "Allow another API to act for users here. Each permission maps one scope on its token to one scope here.",
+        button: "Save changes",
+        reason: Some(REASON),
+    },
+    /// Set scope sensitivity.
+    ScopeSensitivity {
+        title: "Set scope sensitivity",
+        description: "Sensitive scopes are excluded from token exchange, even when a mapping exists.",
+        button: "Save changes",
+        reason: Some(REASON),
+    },
     /// Deleting a resource for good.
     DeleteResource {
         title: "Delete this resource",

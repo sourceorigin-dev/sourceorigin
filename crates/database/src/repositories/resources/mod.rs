@@ -9,7 +9,10 @@ use crate::{
 };
 use sourceorigin_common::{
     ClientId, ResourceId, UserId,
-    admin::{GrantedResource, Resource, ResourceAccess, ResourceDetail, ScopeDefinition},
+    admin::{
+        DelegatedScope, Delegation, GrantedResource, Resource, ResourceAccess, ResourceDetail,
+        ScopeDefinition,
+    },
     clients::{ClientOwner, DisplayName, ScopeDescription},
     protocol::resource::{ResourceIdentifier, ResourceScope},
 };
@@ -20,7 +23,7 @@ macro_rules! resources {
     ($($query:tt)*) => {
         query_record!(
             Resource,
-            r#"r.id AS "id: ResourceId", r.identifier, r.display_name,
+            r#"r.id AS "id: ResourceId", r.identifier, r.display_name, r.client_id AS "client_id: ClientId",
             r.owner_id AS "owner_id: UserId", r.created_at, r.updated_at"#,
             $($query)*
         )
@@ -167,6 +170,7 @@ impl ResourceRepository<'_> {
             )
         )?;
         Ok(Some(ResourceDetail {
+            delegations: self.delegations(id).await?,
             resource,
             scopes,
             access,
@@ -192,6 +196,7 @@ impl ResourceRepository<'_> {
                 GrantedResource,
                 r#"SELECT
                     r.identifier, r.display_name,
+                    delegated_scopes(r.id, $2) AS "delegations!: JsonArray<DelegatedScope>",
                     COALESCE(
                         (
                             SELECT jsonb_agg(
@@ -222,7 +227,7 @@ impl ResourceRepository<'_> {
             fetch_all,
             sqlx::query_as!(
                 ScopeDefinition,
-                "SELECT name, description FROM resource_scopes
+                "SELECT name, description, sensitive FROM resource_scopes
                 WHERE resource_id = $1
                 ORDER BY name",
                 id.as_uuid(),
@@ -385,8 +390,8 @@ impl ResourceRepository<'_> {
         Ok(())
     }
 
-    /// Ends `client`'s access to the resource `id`, and revokes the refresh
-    /// families the client holds for it. Returns whether it had access.
+    /// Ends `client`'s access to the resource `id`, revoking its refresh
+    /// families and consents for it. Returns whether it had access.
     ///
     /// # Errors
     ///
@@ -413,6 +418,10 @@ impl ResourceRepository<'_> {
                     WHERE f.client_id = $1
                     AND f.audience = revoked.identifier
                     AND f.revoked_at IS NULL
+                ),
+                consents AS (
+                    DELETE FROM oidc_consents c USING revoked
+                    WHERE c.client_id = $1 AND c.audience = revoked.identifier
                 )
                 SELECT identifier FROM revoked",
                 client.as_str(),
@@ -422,6 +431,10 @@ impl ResourceRepository<'_> {
         .is_some())
     }
 }
+
+/// How an API authenticates and what it may exchange.
+mod exchange;
+pub use exchange::DelegationPolicy;
 
 /// Database tests for resources, their scopes and the grants that end with them.
 #[cfg(test)]

@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH client AS (\n                    UPDATE oidc_clients\n                    SET deleted_at = now(), enabled = FALSE, updated_at = now()\n                    WHERE id = $1 AND deleted_at IS NULL\n                    RETURNING id\n                ),\n                secrets AS (\n                    DELETE FROM oidc_client_secrets s USING client WHERE s.client_id = client.id\n                ),\n                consents AS (\n                    DELETE FROM oidc_consents c USING client WHERE c.client_id = client.id\n                ),\n                bindings AS (\n                    UPDATE resources SET client_id = NULL FROM client\n                    WHERE resources.client_id = client.id\n                ),\n                access AS (\n                    DELETE FROM client_resource_access a USING client\n                    WHERE a.client_id = client.id\n                ),\n                families AS (\n                    UPDATE refresh_token_families f\n                    SET revoked_at = now()\n                    FROM client, LATERAL (\n                        SELECT id FROM refresh_token_families\n                        WHERE client_id = client.id AND revoked_at IS NULL\n                        ORDER BY id\n                        FOR UPDATE SKIP LOCKED\n                    ) free\n                    WHERE f.id = free.id\n                )\n                SELECT id FROM client",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "6cd3d1dfd963c370a77eea470e0a069ef5e66af56af960e31c0915f3827987f7"
+}

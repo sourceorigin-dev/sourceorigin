@@ -22,7 +22,7 @@ impl DomainEvent {
     /// left out, since the history shows only a refresh replay's, and every
     /// session's revocation is counted, its expiry included, though the history
     /// hides that one.
-    pub const HISTORY_KINDS: [&'static str; 37] = [
+    pub const HISTORY_KINDS: [&'static str; 38] = [
         "account_created",
         "signed_in",
         "session_revoked",
@@ -36,6 +36,7 @@ impl DomainEvent {
         "primary_email_changed",
         "email_removed",
         "consent_granted",
+        "token_exchanged",
         "device_authorized",
         "consent_revoked",
         "code_replayed",
@@ -144,6 +145,12 @@ impl DomainEvent {
             Self::Email(EmailEvent::Removed { email_id }) => HistoryEntry::EmailRemoved {
                 email_id: *email_id,
             },
+            Self::Grant(GrantEvent::Exchanged {
+                client_id, target, ..
+            }) => HistoryEntry::Delegated {
+                client: client_id.clone(),
+                target: target.clone(),
+            },
             Self::Grant(GrantEvent::ConsentGranted { scopes, .. }) => {
                 HistoryEntry::ConsentGranted {
                     scopes: scopes.clone(),
@@ -234,6 +241,9 @@ impl DomainEvent {
                 ResourceEvent::Registered { .. }
                 | ResourceEvent::Updated { .. }
                 | ResourceEvent::Deleted { .. }
+                | ResourceEvent::Binding { .. }
+                | ResourceEvent::Sensitivity { .. }
+                | ResourceEvent::Delegation { .. }
                 | ResourceEvent::AccessGranted { .. }
                 | ResourceEvent::AccessRevoked { .. },
             )
@@ -359,6 +369,14 @@ pub enum HistoryEntry {
         /// The address's ID.
         email_id: EmailId,
     },
+    /// An API acted for this account at another API.
+    #[serde(rename = "token.exchanged")]
+    Delegated {
+        /// The API's client.
+        client: crate::ClientId,
+        /// The downstream API.
+        target: String,
+    },
     /// The user approved an application's access.
     #[serde(rename = "consent.granted")]
     ConsentGranted {
@@ -475,6 +493,7 @@ impl HistoryEntry {
             | Self::SessionRevoked { .. }
             | Self::CompromiseReported { .. }
             | Self::ConsentRevoked
+            | Self::Delegated { .. }
             | Self::RecoveryStarted
             | Self::Recovered { .. }
             | Self::RecoveryUndone => false,
@@ -540,6 +559,7 @@ impl HistoryEntry {
             | Self::PrimaryEmailChanged { .. }
             | Self::EmailRemoved { .. }
             | Self::ConsentGranted { .. }
+            | Self::Delegated { .. }
             | Self::DeviceAuthorized
             | Self::ConsentRevoked
             | Self::TokenReused

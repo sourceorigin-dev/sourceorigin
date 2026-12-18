@@ -624,12 +624,104 @@ impl OidcRepository<'_> {
                     WHERE user_id = $1
                     AND client_id = $2
                     AND audience = $3
-                    AND scopes @> $4
+                    AND NOT implicit AND scopes @> $4
                 ) AS "consented!""#,
                 user.as_uuid(),
                 client.as_str(),
                 audience,
                 Json(scopes) as _,
+            )
+        )
+    }
+
+    /// The generation of an approved resource grant: the user's explicit approval
+    /// when it covers `scopes`, which outlasts the app's trust. A trusted app
+    /// without one gets an implicit grant on first use.
+    ///
+    /// # Errors
+    /// Returns a database error if the query fails.
+    pub async fn grant_generation(
+        &mut self,
+        user: UserId,
+        client: &ClientId,
+        audience: &str,
+        scopes: &[String],
+        trusted: bool,
+    ) -> Result<Option<TokenId>, DatabaseError> {
+        let explicit = self
+            .covering_grant(user, client, audience, scopes, false)
+            .await?;
+        if explicit.is_some() || !trusted {
+            return Ok(explicit);
+        }
+        self.remember_grant(user, client, audience, scopes, true)
+            .await?;
+        self.covering_grant(user, client, audience, scopes, true)
+            .await
+    }
+
+    /// The generation of the implicit or explicit grant that covers `scopes`.
+    async fn covering_grant(
+        &mut self,
+        user: UserId,
+        client: &ClientId,
+        audience: &str,
+        scopes: &[String],
+        implicit: bool,
+    ) -> Result<Option<TokenId>, DatabaseError> {
+        run!(
+            self,
+            fetch_optional,
+            sqlx::query_scalar!(
+                r#"SELECT generation AS "generation: TokenId" FROM oidc_consents
+            WHERE user_id = $1 AND client_id = $2 AND audience = $3
+                AND implicit = $4 AND scopes @> $5"#,
+                user.as_uuid(),
+                client.as_str(),
+                audience,
+                implicit,
+                Json(scopes) as _
+            )
+        )
+    }
+
+    /// The expiry of the original session if it and the grant are still active.
+    ///
+    /// # Errors
+    /// Returns a database error if the query fails.
+    pub async fn active_grant(
+        &mut self,
+        user: UserId,
+        session: SessionId,
+        client: &ClientId,
+        audience: &str,
+        generation: TokenId,
+        family: Option<TokenId>,
+    ) -> Result<Option<DateTime<Utc>>, DatabaseError> {
+        run!(
+            self,
+            fetch_optional,
+            sqlx::query_scalar!(
+                "SELECT s.expires_at FROM oidc_consents g
+                JOIN users u ON u.id = g.user_id AND u.status = 'active'
+                JOIN sessions s ON s.user_id = u.id AND s.id = $2
+                JOIN oidc_clients c ON c.id = g.client_id AND c.enabled
+                JOIN resources r ON r.identifier = g.audience
+                JOIN client_resource_access a ON a.resource_id = r.id AND a.client_id = c.id
+                WHERE g.user_id = $1 AND g.client_id = $3 AND g.audience = $4 AND g.generation = $5
+                    AND (NOT g.implicit OR c.trusted)
+                    AND s.revoked_at IS NULL AND s.expires_at > now()
+                    AND ($6::uuid IS NULL OR EXISTS (
+                        SELECT FROM refresh_token_families f
+                        WHERE f.id = $6 AND f.revoked_at IS NULL AND f.user_id = u.id
+                            AND f.client_id = c.id AND f.session_id = s.id AND f.audience = g.audience
+                    ))",
+                user.as_uuid(),
+                session.as_uuid(),
+                client.as_str(),
+                audience,
+                generation.as_uuid(),
+                family.map(TokenId::as_uuid)
             )
         )
     }
@@ -645,10 +737,10 @@ impl OidcRepository<'_> {
             fetch_all,
             sqlx::query_as!(
                 Consent,
-                r#"SELECT client_id, audience, scopes AS "scopes: JsonArray<String>"
+                r#"SELECT client_id, audience, implicit, scopes AS "scopes: JsonArray<String>"
                 FROM oidc_consents
                 WHERE user_id = $1
-                ORDER BY client_id, audience"#,
+                ORDER BY client_id, audience, implicit"#,
                 user.as_uuid(),
             )
         )
@@ -666,21 +758,38 @@ impl OidcRepository<'_> {
         audience: &str,
         scopes: &[String],
     ) -> Result<(), DatabaseError> {
+        self.remember_grant(user, client, audience, scopes, false)
+            .await
+    }
+
+    /// Creates an implicit or explicit grant for this user, client and audience,
+    /// or adds scopes to the existing grant without changing its generation.
+    ///
+    /// # Errors
+    /// Returns [`DatabaseError`] if the query fails.
+    async fn remember_grant(
+        &mut self,
+        user: UserId,
+        client: &ClientId,
+        audience: &str,
+        scopes: &[String],
+        implicit: bool,
+    ) -> Result<(), DatabaseError> {
         run!(
             self,
             execute,
             sqlx::query!(
-                "INSERT INTO oidc_consents (user_id, client_id, audience, scopes)
-                VALUES ($1, $2, $3, $4)
-                ON CONFLICT (user_id, client_id, audience) DO UPDATE
-                SET scopes = (
+                "INSERT INTO oidc_consents (user_id, client_id, audience, scopes, implicit)
+                VALUES ($1, $2, $3, $4, $5)
+                ON CONFLICT (user_id, client_id, audience, implicit) DO UPDATE SET scopes = (
                     SELECT jsonb_agg(DISTINCT value)
                     FROM jsonb_array_elements(oidc_consents.scopes || EXCLUDED.scopes)
-                )",
+                ) WHERE NOT oidc_consents.scopes @> EXCLUDED.scopes",
                 user.as_uuid(),
                 client.as_str(),
                 audience,
                 Json(scopes) as _,
+                implicit,
             )
         )?;
         Ok(())
@@ -756,7 +865,9 @@ impl OidcRepository<'_> {
     /// Lists the enabled clients the user consented to, or whose refresh grant
     /// from a live session still works, by name: the apps that keep access to
     /// the account. A trusted client the user only signed in to holds nothing
-    /// that outlives its access tokens, so it is not listed.
+    /// that outlives its access tokens, so it is not listed; one that used an
+    /// API for the user is listed while it stays trusted. A refresh grant for an
+    /// API is listed only while a grant it can refresh under remains.
     ///
     /// # Errors
     ///
@@ -768,9 +879,9 @@ impl OidcRepository<'_> {
             sqlx::query_as!(
                 StoredApp,
                 r#"WITH granted AS (
-                    SELECT client_id, audience, scopes, FALSE AS refresh
-                    FROM oidc_consents
-                    WHERE user_id = $1
+                    SELECT g.client_id, g.audience, g.scopes, FALSE AS refresh
+                    FROM oidc_consents g JOIN oidc_clients c ON c.id = g.client_id
+                    WHERE g.user_id = $1 AND (NOT g.implicit OR c.trusted)
                     UNION ALL
                     SELECT f.client_id, f.audience, f.scopes, TRUE
                     FROM refresh_token_families f
@@ -779,6 +890,12 @@ impl OidcRepository<'_> {
                     AND f.revoked_at IS NULL
                     AND session.revoked_at IS NULL
                     AND session.expires_at > now()
+                    AND (f.audience = f.client_id OR EXISTS (
+                        SELECT FROM oidc_consents g JOIN oidc_clients c ON c.id = g.client_id
+                        WHERE g.user_id = f.user_id AND g.client_id = f.client_id
+                            AND g.audience = f.audience AND g.scopes @> f.scopes
+                            AND (NOT g.implicit OR c.trusted)
+                    ))
                 )
                 SELECT
                     c.id AS "client_id!: ClientId", c.display_name AS "name!", c.trusted AS "trusted!",
@@ -793,6 +910,10 @@ impl OidcRepository<'_> {
                                 SELECT jsonb_build_object(
                                     'identifier', r.identifier,
                                     'display_name', r.display_name,
+                                    'delegations', delegated_scopes(
+                                        r.id,
+                                        array_agg(DISTINCT d.name) FILTER (WHERE a.scopes ? d.name)
+                                    ),
                                     'scopes', COALESCE(
                                         jsonb_agg(DISTINCT jsonb_build_object(
                                             'name', d.name, 'description', d.description
@@ -804,6 +925,8 @@ impl OidcRepository<'_> {
                                 JOIN resources r ON r.identifier = own.audience
                                 LEFT JOIN resource_scopes d
                                     ON d.resource_id = r.id AND own.scopes ? d.name
+                                LEFT JOIN client_resource_access a
+                                    ON a.resource_id = r.id AND a.client_id = c.id
                                 WHERE own.client_id = c.id
                                 GROUP BY r.id
                             ) api

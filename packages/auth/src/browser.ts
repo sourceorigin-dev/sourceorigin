@@ -46,7 +46,9 @@ const NO_SILENT_SESSION = [
 ];
 
 /** A public client's registration: its ID and callback, exactly as registered. */
-export type BrowserClientConfig = Omit<ClientConfig, 'clientSecret'> & {
+export type BrowserClientConfig = Omit<ClientConfig, 'clientSecret' | 'redirectUri'> & {
+  /** The callback, exactly as registered. */
+  redirectUri: string;
   /** @internal The page's APIs; tests replace them. */
   platform?: Platform;
 };
@@ -100,6 +102,7 @@ export class BrowserClient {
   private constructor(issuer: Issuer, config: BrowserClientConfig) {
     const { platform: injected, ...registration } = config;
     this.client = issuer.client(registration);
+    this.client.callback();
     this.platform = injected ?? platform();
     this.#key = `@sourceorigin/auth:login:${registration.clientId}`;
   }
@@ -117,7 +120,7 @@ export class BrowserClient {
    */
   async handleCallback(): Promise<Session | null> {
     const here = new URL(this.platform.location.href);
-    const callback = new URL(this.client.config.redirectUri);
+    const callback = new URL(this.client.callback());
     const answered = ['code', 'state', 'error', 'iss'].some((name) => here.searchParams.has(name));
     if (here.origin !== callback.origin || here.pathname !== callback.pathname || !answered) {
       return null;

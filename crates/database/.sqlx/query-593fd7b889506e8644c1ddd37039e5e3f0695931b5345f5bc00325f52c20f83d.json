@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT\n                    r.identifier, r.display_name,\n                    delegated_scopes(r.id, $2) AS \"delegations!: JsonArray<DelegatedScope>\",\n                    COALESCE(\n                        (\n                            SELECT jsonb_agg(\n                                jsonb_build_object('name', s.name, 'description', s.description)\n                                ORDER BY s.name\n                            )\n                            FROM resource_scopes s\n                            WHERE s.resource_id = r.id AND s.name = ANY($2)\n                        ),\n                        '[]'::jsonb\n                    ) AS \"scopes!: JsonArray<ScopeDefinition>\"\n                FROM resources r\n                WHERE r.identifier = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "identifier",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "display_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "delegations!: JsonArray<DelegatedScope>",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 3,
+        "name": "scopes!: JsonArray<ScopeDefinition>",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "593fd7b889506e8644c1ddd37039e5e3f0695931b5345f5bc00325f52c20f83d"
+}

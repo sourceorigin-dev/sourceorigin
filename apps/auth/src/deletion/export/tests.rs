@@ -125,6 +125,7 @@ fn serializes_every_section_in_its_documented_shape() {
             last_seen_at: at,
         }],
         consents: vec![Consent {
+            implicit: false,
             client_id: client.to_string(),
             audience: "notes".into(),
             scopes: vec!["openid".into()],
@@ -167,6 +168,7 @@ fn serializes_every_section_in_its_documented_shape() {
         resources: vec![ResourceDetail {
             resource: Resource {
                 id: resource,
+                client_id: Some(client.clone()),
                 identifier: "https://notes.example/api".into(),
                 display_name: "Notes API".into(),
                 owner_id: Some(user),
@@ -176,7 +178,9 @@ fn serializes_every_section_in_its_documented_shape() {
             scopes: vec![ScopeDefinition {
                 name: "notes:read".into(),
                 description: "Read your notes".into(),
+                sensitive: false,
             }],
+            delegations: vec![],
             access: vec![ResourceAccess {
                 client_id: client.clone(),
                 client_name: "Notes".into(),
@@ -235,7 +239,7 @@ fn serializes_every_section_in_its_documented_shape() {
         serde_json::to_value(&records).expect("export"),
         json!({
             "format": "sourceorigin.account-export",
-            "version": 8,
+            "version": 9,
             "exported_at": time,
             "profile": {
                 "id": user,
@@ -301,7 +305,7 @@ fn serializes_every_section_in_its_documented_shape() {
                 "first_seen_at": time,
                 "last_seen_at": time,
             }],
-            "consents": [{"client_id": "notes", "audience": "notes", "scopes": ["openid"]}],
+            "consents": [{"implicit": false, "client_id": "notes", "audience": "notes", "scopes": ["openid"]}],
             "grants": [{
                 "id": grant,
                 "client_id": "notes",
@@ -337,12 +341,14 @@ fn serializes_every_section_in_its_documented_shape() {
             }],
             "resources": [{
                 "id": resource,
+                "client_id": "notes",
+                "delegations": [],
                 "identifier": "https://notes.example/api",
                 "display_name": "Notes API",
                 "owner_id": user,
                 "created_at": time,
                 "updated_at": time,
-                "scopes": [{ "name": "notes:read", "description": "Read your notes" }],
+                "scopes": [{ "name": "notes:read", "description": "Read your notes", "sensitive": false }],
                 "access": [{
                     "client_id": "notes",
                     "client_name": "Notes",
