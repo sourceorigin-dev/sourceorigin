@@ -26,6 +26,16 @@ manage that client. Keep its secret on the server.
 4. Enter the **Required source scope**, such as `reviews:submit`, and the
    **Scope to grant here**, such as `statements:review`. Both scopes must
    already exist on their respective APIs. Select **Allow delegation**.
+5. On the first API's page, find the offer under **Other APIs it may call**,
+   marked **Waiting for your answer**, and select **Accept**. When one account
+   manages both APIs, the delegation counts at once and needs no answer.
+
+   ![Reviews API's Other APIs it may call: Statements API offers statements:review for reviews:submit, waiting for an answer, with Accept and Decline delegation](../../images/apps/delegation-offer.png)
+
+Until the first API's owner accepts it, a delegation does nothing: exchange
+refuses its scope, and consent pages don't show it. So the owner of another API
+can't make your API act for users, or appear on your app's consent page,
+without your agreement. To refuse an offer, select **Decline delegation**.
 
 The other API's page lists the delegation under **Token exchange**, by the first
 API's name:
@@ -97,6 +107,8 @@ owners did:
 
 - On the receiving API, select **Revoke delegation** beside a mapping.
   Removing either scope also removes the mapping.
+- On the first API, select **Remove delegation** beside it under **Other APIs it
+  may call**. The other API's owner must offer it again before it counts.
 - Choose **Mark sensitive** beside a target scope to exclude it from exchange.
   **Clear sensitivity** lets existing mappings grant it again.
 - On the source API, clear **API client ID** and save to stop that client
@@ -113,6 +125,6 @@ even if the user later approves the app again.
 | --- | --- |
 | `invalid_client` or `unauthorized_client` | Authenticate the source API's confidential client and enable **Token exchange** on it. |
 | `invalid_grant` | Use a current user access token for the source API. Check the API client binding, session and original app access. |
-| `invalid_scope` | Check the scopes on the actual incoming token, the target's incoming mappings and sensitive flags. At least one scope must remain. |
+| `invalid_scope` | Check the scopes on the actual incoming token, the target's incoming mappings and sensitive flags, and that the first API's owner accepted each mapping. At least one scope must remain. |
 | `invalid_target` | Name another registered API by its exact identifier, including the path. |
 | `invalid_request` | Check the [exchange parameters](../reference/oidc.md#token-exchange) and the limit of three actors. |

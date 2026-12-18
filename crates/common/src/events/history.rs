@@ -246,6 +246,7 @@ impl DomainEvent {
                 | ResourceEvent::Binding { .. }
                 | ResourceEvent::Sensitivity { .. }
                 | ResourceEvent::Delegation { .. }
+                | ResourceEvent::DelegationAnswered { .. }
                 | ResourceEvent::AccessGranted { .. }
                 | ResourceEvent::AccessRevoked { .. },
             )

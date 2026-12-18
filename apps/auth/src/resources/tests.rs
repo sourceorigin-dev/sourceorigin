@@ -257,3 +257,79 @@ async fn only_the_owners_confidential_client_can_represent_an_api() {
         assert_eq!(detail.resource.client_id, binding);
     }
 }
+
+/// A delegation another owner's API offers waits for the source API's owner:
+/// exchange ignores it until they accept it, and declining removes it.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn an_offer_from_another_owner_counts_once_accepted() {
+    use sourceorigin_common::protocol::oauth::Scopes;
+    let database = Replicas::database().await;
+    let service = AccountService::new(database.clone());
+    let browser = Browser::new_account(&database).await;
+    let client = browser
+        .register_app(&database, ClientKind::Public, "https://notes.example")
+        .await;
+    let (source, source_uri) = api(&database, &client, "notes:read").await;
+    let owner = browser.owner(&database).await;
+    let target = service
+        .create_resource(&owner, &new("Files API"))
+        .await
+        .expect("register");
+    let files = service
+        .owned_resource(owner, &target.to_string())
+        .await
+        .expect("API");
+    let offer = [
+        ResourceEdit::put_scope("files:read", "Read your files"),
+        ResourceEdit::delegate(source_uri.as_str(), "notes:read", "files:read", false),
+    ];
+    for edit in offer {
+        service
+            .edit_resource(&files, edit.expect("edit"))
+            .await
+            .expect("offer");
+    }
+    let permitted = async || {
+        let mut tx = database.begin().await.expect("transaction");
+        let policy = tx
+            .resources()
+            .delegation_policy(source, target)
+            .await
+            .expect("policy");
+        policy.permitted(&"notes:read".parse::<Scopes>().expect("scopes"))
+    };
+    let accepted = async || {
+        let detail = database.resources().detail(source).await.expect("detail");
+        let outgoing = detail.expect("source").outgoing;
+        outgoing
+            .iter()
+            .map(|offer| offer.accepted)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(accepted().await, [false]);
+    assert!(permitted().await.is_empty());
+
+    for (accept, after) in [(true, vec![true]), (false, vec![])] {
+        let identifier = database
+            .resources()
+            .detail(target)
+            .await
+            .expect("detail")
+            .expect("target")
+            .resource
+            .identifier;
+        let edit =
+            ResourceEdit::answer(&identifier, "notes:read", "files:read", accept).expect("answer");
+        change_resources(&database, async |resources| {
+            resources.edit(source, edit).await
+        })
+        .await
+        .expect("answer");
+        assert_eq!(accepted().await, after);
+        assert_eq!(
+            permitted().await.to_string(),
+            if accept { "files:read" } else { "" }
+        );
+    }
+}

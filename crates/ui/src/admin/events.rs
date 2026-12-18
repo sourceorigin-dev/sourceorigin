@@ -518,12 +518,25 @@ impl EventRow<'_> {
             }) => Description::new(if revoked {
                 "Delegation revoked"
             } else {
-                "Delegation allowed"
+                "Delegation offered"
             })
             .with("Resource", resource_id)
             .with("Source", &mapping.source)
             .with("From", &mapping.from_scope)
             .with("To", &mapping.to_scope),
+            DomainEvent::Resource(ResourceEvent::DelegationAnswered {
+                resource_id,
+                offer,
+                accepted,
+            }) => Description::new(if accepted {
+                "Delegation accepted"
+            } else {
+                "Delegation declined"
+            })
+            .with("Resource", resource_id)
+            .with("Target", &offer.target)
+            .with("From", &offer.from_scope)
+            .with("To", &offer.to_scope),
             DomainEvent::Resource(ResourceEvent::Updated { resource_id }) => {
                 Description::new("Resource changed")
                     .with("Resource", resource_id)

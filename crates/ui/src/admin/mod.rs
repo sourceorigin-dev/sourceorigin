@@ -835,10 +835,17 @@ changes! {
         button: "Save changes",
         reason: Some(REASON),
     },
-    /// Change delegation.
+    /// Offer or revoke a delegation.
     DelegateResource {
         title: "Change delegation",
-        description: "Allow another API to act for users here. Each permission maps one scope on its token to one scope here.",
+        description: "Let another API act for users here, or revoke that. Each permission maps one scope on its token to one scope here. It counts once that API's owner accepts it, at once when one owner manages both.",
+        button: "Save changes",
+        reason: Some(REASON),
+    },
+    /// Accept or decline a delegation another API offers.
+    AnswerDelegation {
+        title: "Answer a delegation",
+        description: "Accept, for this API, a delegation another API offers it, so its API client may exchange tokens there, or decline it. Declining removes it, accepted or not.",
         button: "Save changes",
         reason: Some(REASON),
     },
