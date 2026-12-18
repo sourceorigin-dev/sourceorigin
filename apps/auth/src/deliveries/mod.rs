@@ -15,6 +15,8 @@ mod backchannel;
 mod email;
 /// The HTTP client for destinations third parties supply, [`OutboundClient`].
 mod outbound;
+/// SCIM requests that keep apps' users up to date, [`ScimSender`].
+mod scim;
 /// Retry policy, the HTTP client's safety checks and the worker loop.
 #[cfg(test)]
 mod tests;
@@ -22,6 +24,7 @@ mod tests;
 pub(crate) use backchannel::BackchannelLogoutSender;
 pub(crate) use email::{AnnouncementSender, EmailSender, InvitationSender};
 pub(crate) use outbound::OutboundClient;
+pub(crate) use scim::ScimSender;
 
 use crate::jobs::{Jobs, Shutdown};
 use axum::http::StatusCode;
@@ -166,9 +169,25 @@ pub(crate) enum Failure {
     /// The recipient could not be read from the database.
     #[error("recipient lookup failed")]
     Database,
+    /// Another attempt for the same account and receiver was in progress.
+    #[error("another attempt in progress")]
+    Busy,
+    /// The receiver answered successfully, but not with what the protocol says.
+    #[error("unexpected response")]
+    Response,
+    /// The credential the receiver takes could not be opened.
+    #[error("credential could not be opened")]
+    Credential,
 }
 
 impl DeliveryError {
+    /// What went wrong, whether another attempt may succeed or not.
+    pub(crate) const fn failure(self) -> Failure {
+        match self {
+            Self::Retryable { failure, .. } | Self::Permanent(failure) => failure,
+        }
+    }
+
     /// A failure another attempt may get past, at the retry policy's own pace:
     /// nothing, such as a receiver's `Retry-After`, asked for a particular wait.
     pub(crate) const fn retryable(failure: Failure) -> Self {

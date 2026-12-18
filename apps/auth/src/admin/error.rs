@@ -3,7 +3,7 @@
 use super::UserRef;
 use crate::{
     ClientRegistryError, KeyError, deletion::DeletionError, handles::HandlesError,
-    resources::ResourceRegistryError, security::ApiError,
+    resources::ResourceRegistryError, scim::ScimError, security::ApiError,
 };
 use sourceorigin_common::{
     DeliveryId, PasskeyId,
@@ -223,6 +223,9 @@ pub(crate) enum AdminError {
     /// A signing key change was refused or failed.
     #[error(transparent)]
     SigningKey(KeyError),
+    /// A change to a client's SCIM target was refused or failed.
+    #[error(transparent)]
+    Scim(#[from] ScimError),
 }
 
 impl From<KeyError> for AdminError {
@@ -295,6 +298,7 @@ impl AdminError {
             Self::Link(_) => "link",
             Self::Audit(_) => "audit",
             Self::SigningKey(_) => "signing_key",
+            Self::Scim(_) => "scim",
         }
     }
 
@@ -375,7 +379,8 @@ impl From<AdminError> for ApiError {
             | AdminError::SigningKey(KeyError::Mismatched(_) | KeyError::NoActiveKey) => {
                 Self::conflict(message)
             }
-            error @ AdminError::SigningKey(KeyError::Stored { .. }) => {
+            error
+            @ AdminError::SigningKey(KeyError::Stored { .. } | KeyError::ScimToken { .. }) => {
                 Self::log_error(&error);
                 Self::conflict(message)
             }
@@ -386,6 +391,7 @@ impl From<AdminError> for ApiError {
             AdminError::Client(error) => error.for_operators(),
             AdminError::Resource(error) => error.into(),
             AdminError::Deletion(error) => error.into(),
+            AdminError::Scim(error) => error.into(),
             error @ (AdminError::Crypto(_)
             | AdminError::Event(_)
             | AdminError::Link(_)
@@ -393,6 +399,26 @@ impl From<AdminError> for ApiError {
             | AdminError::SigningKey(KeyError::Crypto(_) | KeyError::Refused(_))) => {
                 Self::internal(error)
             }
+        }
+    }
+}
+
+impl From<ScimError> for ApiError {
+    /// Maps a SCIM error to its status and message: a refusal to 400, 404 or
+    /// 409, a sealing failure to 500.
+    fn from(error: ScimError) -> Self {
+        let message = error.to_string();
+        match error {
+            ScimError::NoTarget => Self::not_found(message),
+            ScimError::InvalidBaseUrl
+            | ScimError::UnparsableBaseUrl(_)
+            | ScimError::PrivateBaseUrl
+            | ScimError::InvalidToken => Self::bad_request(message),
+            ScimError::ClientDeleted
+            | ScimError::Unanswered(_)
+            | ScimError::AlreadyEnabled
+            | ScimError::AlreadyDisabled => Self::conflict(message),
+            error @ ScimError::Sealing(_) => Self::internal(error),
         }
     }
 }

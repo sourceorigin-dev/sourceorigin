@@ -37,7 +37,7 @@ pub use repositories::{
     AuditRepository, DashboardRepository, DeliveryRepository, EmailRepository, EventRepository,
     ExportRepository, FederationRepository, HandleRepository, MaintenanceRepository,
     NotificationRepository, OidcRepository, PasskeyRepository, PictureRepository,
-    RecoveryRepository, ResourceRepository, SecurityRepository, SessionRepository,
+    RecoveryRepository, ResourceRepository, ScimRepository, SecurityRepository, SessionRepository,
     SigningKeyRepository, TokenRepository, UserRepository,
     administrators::AdministratorsLocked,
     announcements::{DraftedAnnouncement, Recipients, SentAnnouncement},
@@ -47,7 +47,7 @@ pub use repositories::{
     deliveries::{
         Announcement, AnnouncementEmail, BackchannelLogout, Channel, Delivery, DeliveryBacklog,
         DeliveryOutcome, DeliveryStatus, DeliverySummary, Email, EmailMessage, Invitation,
-        LogoutRecipient, NewDelivery, PendingAddress, PendingRecovery,
+        LogoutRecipient, NewDelivery, PendingAddress, PendingRecovery, Scim, ScimRecipient,
     },
     emails::{InsertUnverifiedEmail, InsertVerifiedEmail, PendingVerification, StoredEmail},
     events::{EventCursor, EventFilter, RecordedActor, RecordedEvent, StoredEvent, Verifications},
@@ -68,6 +68,9 @@ pub use repositories::{
     passkeys::{CeremonyKind, ConsumedCeremony, InsertCeremony, InsertPasskey, StoredPasskey},
     pictures::StoredPicture,
     recoveries::{InsertRecovery, StoredRecovery},
+    scim::{
+        InsertScimTarget, ScimAccount, ScimDestination, ScimResource, ScimState, SealedScimToken,
+    },
     security::{InsertInvitation, InvitationKey, OpenInvitation},
     sessions::{
         InsertSession, LAST_SEEN_INTERVAL, SessionAuthentication, SessionScope, StoredSession,

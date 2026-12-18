@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE scim_targets\n                SET enabled = FALSE, last_error = $2, last_error_at = now(), updated_at = now()\n                WHERE client_id = $1 AND enabled",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "194a1cb20a01273084147c751390cd0e303b345953b2ff18dcc86c8c8fc4b00a"
+}

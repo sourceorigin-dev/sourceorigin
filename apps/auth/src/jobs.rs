@@ -8,6 +8,7 @@ use crate::{
     deletion::{DeletionError, Deletions},
     deliveries::{
         AnnouncementSender, BackchannelLogoutSender, EmailSender, InvitationSender, OutboundClient,
+        ScimSender,
     },
 };
 use chrono::Utc;
@@ -124,12 +125,19 @@ impl Jobs {
         jobs.exclusive(Verifier::new(audit_keys), database.clone());
         let (store, reloaded) = (store.clone(), keys.clone());
         jobs.spawn(|shutdown| store.run(reloaded, shutdown));
+        let outbound = OutboundClient::new().map_err(StartupError::Outbound)?;
         let logout = BackchannelLogoutSender::new(
             config.oidc.origin.serialized(),
             keys.clone(),
-            OutboundClient::new().map_err(StartupError::Outbound)?,
+            outbound.clone(),
         );
         jobs.deliveries(logout, database);
+        let scim = ScimSender::new(
+            outbound,
+            Arc::clone(&config.key_encryption_keys),
+            database.clone(),
+        );
+        jobs.deliveries(scim, database);
         let email = EmailSender::new(database.clone(), &config.email, config.dashboard.as_ref());
         jobs.deliveries(email, database);
         jobs.deliveries(

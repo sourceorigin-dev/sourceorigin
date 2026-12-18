@@ -56,6 +56,12 @@ The page says **The app no longer has access to your account.** The app can
 no longer refresh its access, and needs your approval again before it signs
 you in. Access it already has can last up to 5 minutes.
 
+Some apps receive their users from Origin Auth over
+[SCIM](../apps/scim-provisioning.md). Removing such an app's access also
+deactivates or deletes your user in the app, within a few seconds. Such an app
+also gets your new handle, display name or primary address, as far as you let
+it see them.
+
 An app made by SourceOrigin gets its access back, without asking, the next time you
 sign in to it.
 

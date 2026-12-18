@@ -19,8 +19,11 @@ mod keys;
 mod recovery;
 /// APIs registered as resources, their scopes and the clients they admit.
 mod resources;
+/// Clients' SCIM targets.
+mod scim;
 
 pub(crate) use alerts::ALERTS_SHOWN;
+pub(crate) use scim::ScimSettings;
 
 use super::{AdminError, Operator, Reason};
 use sourceorigin_common::{UserId, events::DomainEvent};

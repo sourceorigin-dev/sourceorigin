@@ -273,6 +273,25 @@ fn one_event_per_kind() -> Vec<events::DomainEvent> {
             client_id: client_id.clone(),
             previous_expire_at: chrono::Utc::now(),
         }),
+        DomainEvent::Client(ClientEvent::ScimTargetSet {
+            client_id: client_id.clone(),
+            deprovision: admin::ScimDeprovision::Deactivate,
+        }),
+        DomainEvent::Client(ClientEvent::ScimTargetEnabled {
+            client_id: client_id.clone(),
+        }),
+        DomainEvent::Client(ClientEvent::ScimTargetDisabled {
+            client_id: client_id.clone(),
+        }),
+        DomainEvent::Client(ClientEvent::ScimTargetPaused {
+            client_id: client_id.clone(),
+        }),
+        DomainEvent::Client(ClientEvent::ScimTargetRemoved {
+            client_id: client_id.clone(),
+        }),
+        DomainEvent::Client(ClientEvent::ScimSyncRequested {
+            client_id: client_id.clone(),
+        }),
         DomainEvent::RelatedOrigin(RelatedOriginEvent::Approved {
             client_id: client_id.clone(),
             origin: origin.clone().into(),

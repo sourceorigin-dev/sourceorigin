@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM scim_resources r USING scim_targets t\n                WHERE r.client_id = t.client_id AND t.client_id = $1 AND t.base_url <> $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c8a6ffda928d76e75a89f6aa9efac1feac9bdd2f9b51030481bef6443c2b8b77"
+}

@@ -106,6 +106,7 @@ fn audit_job_actors_read() {
     for (job, name) in [
         (JobName::AuditVerification, "audit_verification"),
         (JobName::AuditSealer, "audit_sealer"),
+        (JobName::ScimProvisioning, "scim_provisioning"),
     ] {
         let stored = serde_json::json!({"type": "system", "job": name});
         assert_eq!(

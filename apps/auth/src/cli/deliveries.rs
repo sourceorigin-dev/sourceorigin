@@ -17,7 +17,7 @@ pub(super) enum DeliveriesCommand {
         #[arg(long)]
         status: Option<DeliveryStatus>,
         /// Only deliveries on this channel: `backchannel_logout`, `email`,
-        /// `announcement` or `invitation`.
+        /// `announcement`, `invitation` or `scim`.
         #[arg(long)]
         channel: Option<String>,
         /// The most deliveries to list.

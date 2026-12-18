@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE scim_targets\n                SET last_success_at = CASE WHEN $2::text IS NULL THEN now() ELSE last_success_at END,\n                    last_error = COALESCE($2, last_error),\n                    last_error_at = CASE WHEN $2::text IS NULL THEN last_error_at ELSE now() END\n                WHERE client_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d14c12fd0449970b1a07cf04c64595f2a614e942080eb90da9e19ab6cc992f7d"
+}

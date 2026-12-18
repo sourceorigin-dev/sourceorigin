@@ -38,6 +38,8 @@ mod output;
 mod reference;
 /// Registering, inspecting and changing the APIs registered as resources.
 mod resource;
+/// Clients' SCIM targets.
+mod scim;
 /// Serving the public and admin listeners.
 mod serve;
 /// Finding, showing, disabling, reactivating, recovering, deleting and restoring
@@ -71,6 +73,7 @@ use invite::InviteCommand;
 use keys::KeysCommand;
 use output::Output;
 use resource::{ResourceCommand, ScopeCommand};
+use scim::ScimCommand;
 use sourceorigin_common::ErrorChain;
 use sourceorigin_database::{Database, EventRecorded, PoolSampled};
 use sourceorigin_telemetry::{
@@ -143,6 +146,10 @@ enum Administration {
     /// scopes and the clients they admit. Changes apply to the next request.
     #[command(subcommand)]
     Resource(Box<ResourceCommand>),
+    /// Set, inspect, enable, disable, remove and sync where a client's accounts
+    /// are pushed over SCIM 2.0.
+    #[command(subcommand)]
+    Scim(ScimCommand),
     /// Page through, verify and prune the audit history.
     #[command(subcommand)]
     Audit(AuditCommand),
@@ -296,6 +303,14 @@ impl Administration {
                 ResourceCommand::Grant { .. } => Op::GrantResourceAccess,
                 ResourceCommand::Revoke { .. } => Op::RevokeResourceAccess,
             },
+            Self::Scim(command) => match command {
+                ScimCommand::Show { .. } => Op::ViewScimTarget,
+                ScimCommand::Set { .. } => Op::SetScimTarget,
+                ScimCommand::Enable { .. } => Op::EnableScimTarget,
+                ScimCommand::Disable { .. } => Op::DisableScimTarget,
+                ScimCommand::Remove { .. } => Op::RemoveScimTarget,
+                ScimCommand::Sync { .. } => Op::SyncScimTarget,
+            },
             Self::Audit(command) => match command {
                 AuditCommand::List(_) => Op::ListEvents,
                 AuditCommand::Verify { .. } => Op::VerifyAuditChain,
@@ -350,6 +365,7 @@ impl Administration {
             Self::Invite(command) => command.run(console).await,
             Self::Client(command) => command.run(console).await,
             Self::Resource(command) => command.run(console).await,
+            Self::Scim(command) => command.run(console).await,
             Self::Audit(command) => command.run(console).await,
             Self::Admin(command) => command.run(console).await,
             Self::Handle(command) => command.run(console).await,

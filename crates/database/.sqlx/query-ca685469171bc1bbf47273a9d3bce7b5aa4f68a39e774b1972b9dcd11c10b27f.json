@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO scim_resources (client_id, user_id, remote_id, pushed)\n                VALUES ($1, $2, $3, $4)\n                ON CONFLICT (client_id, user_id) DO UPDATE\n                SET remote_id = EXCLUDED.remote_id, pushed = EXCLUDED.pushed, updated_at = now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid",
+        "Text",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ca685469171bc1bbf47273a9d3bce7b5aa4f68a39e774b1972b9dcd11c10b27f"
+}

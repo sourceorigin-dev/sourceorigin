@@ -53,9 +53,10 @@ pub(super) enum KeysCommand {
         #[command(flatten)]
         confirm: Confirm,
     },
-    /// Seal every stored signing key again under `AUTH_KEY_ENCRYPTION_KEY`, after
-    /// a change of key-encryption key, so `AUTH_KEY_ENCRYPTION_KEY_ACCEPTED` can
-    /// be removed. Refuses, changing nothing, if a key opens under neither.
+    /// Seal every stored signing key and SCIM token again under
+    /// `AUTH_KEY_ENCRYPTION_KEY`, after a change of key-encryption key, so
+    /// `AUTH_KEY_ENCRYPTION_KEY_ACCEPTED` can be removed. Refuses, changing
+    /// nothing, if a key or token opens under neither.
     Rewrap {
         /// Why.
         #[command(flatten)]
@@ -160,7 +161,7 @@ impl KeysCommand {
                 } = &console()?;
                 confirm.ask(
                     &out,
-                    "Seal every signing key again under AUTH_KEY_ENCRYPTION_KEY: a replica that has it neither as its key-encryption key nor as its accepted one can no longer open them",
+                    "Seal every signing key and SCIM token again under AUTH_KEY_ENCRYPTION_KEY: a replica that has it neither as its key-encryption key nor as its accepted one can no longer open them",
                 )?;
                 let ids = service
                     .rewrap_signing_keys(operator, &store()?, why.reason)

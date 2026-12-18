@@ -67,7 +67,10 @@ pub(crate) trait Channels {
 }
 
 /// Every channel `record` fans out to. Add a channel here once it is implemented.
-pub(crate) type Registered = (BackchannelLogout, (Email, (Announcement, (Invitation, ()))));
+pub(crate) type Registered = (
+    BackchannelLogout,
+    (Email, (Announcement, (Invitation, (Scim, ())))),
+);
 
 impl Channels for () {
     /// The end of the list.
@@ -400,7 +403,8 @@ impl DeliveryRepository<'_> {
     /// `status` or on `channel`. Each says what it sends and to whom, from its
     /// recipient and payload: the kind of an email and of the notification it
     /// delivers, never the address one copies; the account, with its handle
-    /// while it has one; and the app a logout token tells, with its name.
+    /// while it has one; and the app a logout token or a SCIM request tells,
+    /// with its name.
     ///
     /// # Errors
     ///
@@ -435,7 +439,7 @@ impl DeliveryRepository<'_> {
                 CROSS JOIN LATERAL (
                     SELECT CASE
                         WHEN d.channel IN ('email', 'announcement') THEN d.recipient #>> '{}'
-                        WHEN d.channel = 'backchannel_logout' THEN d.recipient ->> 'sub'
+                        WHEN d.channel IN ('backchannel_logout', 'scim') THEN d.recipient ->> 'sub'
                     END AS id
                 ) stored
                 CROSS JOIN LATERAL (
@@ -445,7 +449,8 @@ impl DeliveryRepository<'_> {
                 ) account
                 LEFT JOIN handles h ON h.user_id = account.user_id AND h.released_at IS NULL
                 LEFT JOIN oidc_clients c
-                    ON d.channel = 'backchannel_logout' AND c.id = d.recipient ->> 'client_id'
+                    ON d.channel IN ('backchannel_logout', 'scim')
+                    AND c.id = d.recipient ->> 'client_id'
                 WHERE ($1::text IS NULL OR d.status = $1)
                 AND ($2::text IS NULL OR d.channel = $2)
                 ORDER BY d.created_at DESC, d.id DESC
@@ -534,6 +539,9 @@ pub use email::{Email, EmailMessage, PendingAddress, PendingRecovery};
 /// Invitations' emails, to addresses of no account.
 mod invitation;
 pub use invitation::Invitation;
+/// SCIM requests bringing apps' users up to date.
+mod scim;
+pub use scim::{Scim, ScimRecipient};
 /// Database tests for fan-out, claims and leases.
 #[cfg(test)]
 mod tests;

@@ -1,7 +1,8 @@
 //! The OIDC clients, as the `client` command manages them: the list, one client's page,
-//! registering and changing one, enabling, disabling, suspending and deleting it, and rotating
-//! a confidential client's secret. The origins approved for a client's pages have their own
-//! pages, in [`origins`]. Applying a client a deployment manages stays the CLI's: see
+//! registering and changing one, enabling, disabling, suspending and deleting it, rotating a
+//! confidential client's secret, and enabling, disabling, syncing and removing its SCIM target.
+//! Setting a SCIM target stays the CLI's, as only it takes the token. The origins approved for
+//! a client's pages have their own pages, in [`origins`]. Applying a client a deployment manages stays the CLI's: see
 //! [`AdminOperation::ApplyClient`](crate::admin::AdminOperation::ApplyClient).
 //!
 //! Every page of one client sits under its ID, at `/clients/{client}/overview` for the
@@ -25,8 +26,8 @@ use sourceorigin_common::{
 };
 use sourceorigin_ui::{
     AdminClientRow, Change, ClientChanges, ClientDraft, ClientPage, ClientRow, Crumb,
-    NewClientForm, OperatorDraft, Query, Registration, Revealed, SecretRow, SecretsChange,
-    SecretsState,
+    NewClientForm, OperatorDraft, Query, Registration, Revealed, ScimChanges, ScimSection,
+    SecretRow, SecretsChange, SecretsState,
 };
 use topcoat::{
     Result,
@@ -68,6 +69,7 @@ pub(super) async fn detail(cx: &Cx) -> Result<Response> {
     }
     let found = service.client_detail(&admin.operator, &id).await?;
     let approved = service.list_related_origins(&admin.operator).await?;
+    let scim = service.scim_target(&admin.operator, &id).await?;
     let client = &found.client;
     let row = ClientRow::from(&found);
     let page = || Client(id.clone());
@@ -107,6 +109,21 @@ pub(super) async fn detail(cx: &Cx) -> Result<Response> {
         delete: action(href!(delete, page()).resolve(cx)),
         secret: (found.kind == ClientKind::Confidential).then(|| href!(rotate, page()).resolve(cx)),
     });
+    let scim = ScimSection {
+        target: scim.as_ref(),
+        changes: scim
+            .as_ref()
+            .filter(|_| client.deleted_at.is_none())
+            .map(|target| ScimChanges {
+                sync: action(href!(sync_scim, page()).resolve(cx)),
+                status: action(if target.enabled {
+                    href!(disable_scim, page()).resolve(cx)
+                } else {
+                    href!(enable_scim, page()).resolve(cx)
+                }),
+                remove: action(href!(remove_scim, page()).resolve(cx)),
+            }),
+    };
     let shown = ClientPage {
         client: row,
         trusted: client.trusted,
@@ -120,6 +137,7 @@ pub(super) async fn detail(cx: &Cx) -> Result<Response> {
         origins,
         approve,
         changes,
+        scim,
     };
     let shown = &shown;
     let page = view! { cx =>
@@ -287,10 +305,18 @@ pub(super) async fn rotate(
     Box::pin(App::render(cx, StatusCode::OK, "Client secrets", page)).await
 }
 
-/// A change to a client that only needs confirming, as its `client` command
-/// makes it, each on its own page.
+/// A change to a client that only needs confirming, as its `client` or `scim`
+/// command makes it, each on its own page.
 #[derive(Clone, Copy)]
 enum Toggle {
+    /// `scim sync`.
+    SyncScim,
+    /// `scim enable`.
+    EnableScim,
+    /// `scim disable`.
+    DisableScim,
+    /// `scim remove`.
+    RemoveScim,
     /// `client enable`.
     Enable,
     /// `client disable`.
@@ -312,6 +338,10 @@ impl Toggle {
             Self::Suspend => Change::SuspendClient,
             Self::Unsuspend => Change::UnsuspendClient,
             Self::Delete => Change::DeleteClient,
+            Self::SyncScim => Change::SyncScim,
+            Self::EnableScim => Change::EnableScim,
+            Self::DisableScim => Change::DisableScim,
+            Self::RemoveScim => Change::RemoveScim,
         }
     }
 
@@ -341,6 +371,13 @@ impl Toggle {
                     .await
             }
             Self::Delete => service.delete_client(operator, id, reason).await,
+            Self::SyncScim => service
+                .sync_scim_target(operator, id, reason)
+                .await
+                .map(drop),
+            Self::EnableScim => service.set_scim_enabled(operator, id, true, reason).await,
+            Self::DisableScim => service.set_scim_enabled(operator, id, false, reason).await,
+            Self::RemoveScim => service.remove_scim_target(operator, id, reason).await,
         }
     }
 
@@ -354,7 +391,14 @@ impl Toggle {
         let back = href!(detail, Client(id.clone())).resolve(cx);
         let done = match self {
             Self::Delete => href!(list).resolve(cx),
-            Self::Enable | Self::Disable | Self::Suspend | Self::Unsuspend => back.clone(),
+            Self::Enable
+            | Self::Disable
+            | Self::Suspend
+            | Self::Unsuspend
+            | Self::SyncScim
+            | Self::EnableScim
+            | Self::DisableScim
+            | Self::RemoveScim => back.clone(),
         };
         let change = self.change();
         let page = ReasonPage::new(change, &back);
@@ -388,6 +432,31 @@ pub(super) async fn suspend(cx: &Cx, form: Option<Form<ReasonForm>>) -> Result<R
 #[route([GET, POST] "/clients/{client}/unsuspend")]
 pub(super) async fn unsuspend(cx: &Cx, form: Option<Form<ReasonForm>>) -> Result<Response> {
     Toggle::Unsuspend.page(cx, form).await
+}
+
+/// `/clients/{client}/scim/sync`: pushes every account of a client's SCIM
+/// target again.
+#[route([GET, POST] "/clients/{client}/scim/sync")]
+pub(super) async fn sync_scim(cx: &Cx, form: Option<Form<ReasonForm>>) -> Result<Response> {
+    Toggle::SyncScim.page(cx, form).await
+}
+
+/// `/clients/{client}/scim/enable`: enables a disabled or paused SCIM target.
+#[route([GET, POST] "/clients/{client}/scim/enable")]
+pub(super) async fn enable_scim(cx: &Cx, form: Option<Form<ReasonForm>>) -> Result<Response> {
+    Toggle::EnableScim.page(cx, form).await
+}
+
+/// `/clients/{client}/scim/disable`: stops pushing a client's accounts.
+#[route([GET, POST] "/clients/{client}/scim/disable")]
+pub(super) async fn disable_scim(cx: &Cx, form: Option<Form<ReasonForm>>) -> Result<Response> {
+    Toggle::DisableScim.page(cx, form).await
+}
+
+/// `/clients/{client}/scim/remove`: removes a client's SCIM target.
+#[route([GET, POST] "/clients/{client}/scim/remove")]
+pub(super) async fn remove_scim(cx: &Cx, form: Option<Form<ReasonForm>>) -> Result<Response> {
+    Toggle::RemoveScim.page(cx, form).await
 }
 
 /// `/clients/{client}/delete`: deletes a client for good.

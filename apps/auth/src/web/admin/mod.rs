@@ -452,6 +452,12 @@ impl AdminApplication {
             | Op::UnsuspendClient
             | Op::DeleteClient
             | Op::RotateClientSecret
+            | Op::ViewScimTarget
+            | Op::SetScimTarget
+            | Op::EnableScimTarget
+            | Op::DisableScimTarget
+            | Op::RemoveScimTarget
+            | Op::SyncScimTarget
             | Op::ApproveRelatedOrigin
             | Op::RemoveRelatedOrigin
             | Op::ViewResource
@@ -525,7 +531,7 @@ impl AdminApplication {
             Op::ResendInvitation => &invitations::resend,
             Op::RevokeInvitation => &invitations::revoke,
             Op::ListClients => &clients::list,
-            Op::ViewClient => &clients::detail,
+            Op::ViewClient | Op::ViewScimTarget => &clients::detail,
             Op::CreateClient => &clients::create,
             Op::UpdateClient => &clients::edit,
             Op::EnableClient => &clients::enable,
@@ -534,6 +540,10 @@ impl AdminApplication {
             Op::UnsuspendClient => &clients::unsuspend,
             Op::DeleteClient => &clients::delete,
             Op::RotateClientSecret => &clients::rotate,
+            Op::EnableScimTarget => &clients::enable_scim,
+            Op::DisableScimTarget => &clients::disable_scim,
+            Op::RemoveScimTarget => &clients::remove_scim,
+            Op::SyncScimTarget => &clients::sync_scim,
             Op::ListResources => &resources::list,
             Op::ViewResource => &resources::detail,
             Op::CreateResource => &resources::create,
@@ -570,7 +580,11 @@ impl AdminApplication {
             Op::UpdateAlert => &alerts::update,
             Op::ViewAnalytics => &analytics::analytics,
             Op::ViewTrace => &traces::trace,
-            Op::PurgeUser | Op::ApplyClient | Op::PruneAuditChain | Op::QueryAnalytics => {
+            Op::PurgeUser
+            | Op::ApplyClient
+            | Op::SetScimTarget
+            | Op::PruneAuditChain
+            | Op::QueryAnalytics => {
                 return None;
             }
         })
@@ -706,6 +720,10 @@ impl AdminApplication {
             Op::SuspendClient => Change::SuspendClient,
             Op::UnsuspendClient => Change::UnsuspendClient,
             Op::DeleteClient => Change::DeleteClient,
+            Op::SyncScimTarget => Change::SyncScim,
+            Op::EnableScimTarget => Change::EnableScim,
+            Op::DisableScimTarget => Change::DisableScim,
+            Op::RemoveScimTarget => Change::RemoveScim,
             Op::CreateResource => Change::RegisterResource,
             Op::RenameResource => Change::RenameResource,
             Op::DefineResourceScope => Change::DefineScope,
@@ -738,6 +756,8 @@ impl AdminApplication {
             | Op::CreateClient
             | Op::UpdateClient
             | Op::RotateClientSecret
+            | Op::ViewScimTarget
+            | Op::SetScimTarget
             | Op::ListResources
             | Op::ViewResource
             | Op::ListEvents

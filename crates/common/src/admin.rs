@@ -490,6 +490,49 @@ pub struct SecretLifetime {
     pub expires_at: Option<DateTime<Utc>>,
 }
 
+crate::str_enum! {
+    /// What a SCIM target does with an account the app may no longer have: one
+    /// whose consent was withdrawn, or that was disabled or scheduled for
+    /// deletion. A purged account is always deleted.
+    pub enum ScimDeprovision {
+        /// Keep the app's user, with `active` false.
+        Deactivate = "deactivate",
+        /// Delete the app's user.
+        Delete = "delete",
+    }
+}
+
+/// A client's SCIM target, as `scim show` and the client's page show it: where
+/// auth pushes the accounts holding a consent for the client, and how that went
+/// last. Never its token.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ScimTarget {
+    /// The client.
+    pub client_id: ClientId,
+    /// The app's SCIM base URL, which `/Users` follows.
+    pub base_url: String,
+    /// What becomes of an account the app may no longer have.
+    pub deprovision: ScimDeprovision,
+    /// Whether auth pushes accounts to it: false once disabled, or paused after
+    /// the app refused its token.
+    pub enabled: bool,
+    /// What the last failed request ended with: a status code or an error kind.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_error: Option<String>,
+    /// When it failed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_error_at: Option<DateTime<Utc>>,
+    /// When the app last accepted a request.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_success_at: Option<DateTime<Utc>>,
+    /// The accounts the app holds a user for, as far as auth knows.
+    pub provisioned: u64,
+    /// When it was first set.
+    pub created_at: DateTime<Utc>,
+    /// When it last changed.
+    pub updated_at: DateTime<Utc>,
+}
+
 /// Where an account recovery stands. The database crate computes it as it reads
 /// one; the migration's `undoable_recovery` is the one SQL copy, which the
 /// database's backstops use.
@@ -1051,6 +1094,8 @@ crate::str_enum! {
         Announcement = "announcement",
         /// Invitations' emails.
         Invitation = "invitation",
+        /// SCIM requests, keeping an app's copy of each account it was granted.
+        Scim = "scim",
     }
 }
 
@@ -1063,6 +1108,7 @@ impl DeliveryChannel {
             Self::Email => "Account emails",
             Self::Announcement => "Announcements",
             Self::Invitation => "Invitations",
+            Self::Scim => "SCIM provisioning",
         }
     }
 }
@@ -1084,6 +1130,8 @@ crate::str_enum! {
         Invitation = "invitation",
         /// A logout token, telling an app that a session ended.
         BackchannelLogout = "backchannel_logout",
+        /// The SCIM requests that bring an app's copy of an account up to date.
+        Scim = "scim",
         /// A kind this release does not know.
         Other = "other",
     } else Other
@@ -1257,6 +1305,7 @@ impl DeliverySummary {
             DeliveryKind::Announcement => "Announcement email".to_owned(),
             DeliveryKind::Invitation => "Invitation email".to_owned(),
             DeliveryKind::BackchannelLogout => "Back-channel logout".to_owned(),
+            DeliveryKind::Scim => "SCIM provisioning".to_owned(),
             DeliveryKind::Other => self.channel.clone(),
         }
     }
