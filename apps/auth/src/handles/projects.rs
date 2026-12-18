@@ -104,9 +104,7 @@ impl ProjectNames {
     ) -> Result<Json<ProjectName>, ApiError> {
         let name = Handle::parse(&request.name)?;
         let mut tx = db.begin().await?;
-        if Self::lock_owner(&mut tx, request.owner_id).await? != Some(AccountStatus::Active) {
-            return Err(Self::inactive());
-        }
+        let status = Self::lock_owner(&mut tx, request.owner_id).await?;
         let mut handles = tx.handles();
         if let Some(existing) = handles
             .existing_project(request.owner_id, request.project_id)
@@ -118,6 +116,9 @@ impl ProjectNames {
                 ));
             }
             return Ok(Json(existing));
+        }
+        if status != Some(AccountStatus::Active) {
+            return Err(Self::inactive());
         }
         super::Handles::check_reservations(&mut handles, &name).await?;
         let held = handles

@@ -602,9 +602,11 @@ canonical UUIDv7 strings.
    `project_id` and `name` to `/project-names/reserve`. Origin Auth applies
    the handle rules and returns the normalized `name`, `project_id`,
    `reservation_id` and `expires_at`. A hold lasts three minutes. Retry
-   with the same project ID and name to recover a lost reply. Retries
-   keep the original deadline. Choosing a different name starts a new
-   request with a new project ID.
+   with the same owner, project ID and name to recover a lost reply. A
+   live hold keeps its ID and deadline, even if the owner is now inactive.
+   After expiry, reserving again requires an active owner and an available
+   name. It creates a new reservation ID and deadline. Choosing a different
+   name starts a new request with a new project ID.
 2. Save the pending project and all three IDs in the catalog. Keep it
    out of public lookup.
 3. POST `owner_id`, `project_id` and `reservation_id` to
@@ -618,8 +620,11 @@ A 404 means the attempt is missing, expired or mismatched. Never activate
 that attempt. A fresh reservation has its own ID.
 
 To abandon an attempt, POST the same three IDs to `/project-names/release`.
-It returns 204 when the hold is gone, including on a retry. A confirmed
-match returns 409 and stays bound.
+It returns 204 when no matching hold remains, including on a retry.
+A confirmed match returns 409 and stays bound. Purging the account
+removes the owner ID, so the old key no longer matches. Release then
+returns 204 even if a confirmed project still holds the name. Never
+infer name availability from a release response.
 
 A missing or invalid service credential returns 401. Invalid or reserved
 names return 400, even when the owner holds a reserved profile handle.
