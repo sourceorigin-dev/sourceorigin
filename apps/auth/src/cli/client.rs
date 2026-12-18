@@ -11,7 +11,7 @@ use sourceorigin_common::{
     admin::{ApprovedOrigin, Client, ClientDetail},
     clients::{
         AllowedScopes, BackchannelLogoutUri, ClientKind, ClientRegistration, DisplayName,
-        PostLogoutUris, RedirectUri, RelatedOrigin,
+        RedirectUri, RelatedOrigin,
     },
     config::{Origin, SecretReference},
     protocol::oauth::{GrantType, Scope},
@@ -380,8 +380,11 @@ pub(super) struct CreateClient {
     /// The name consent screens show.
     #[arg(long)]
     name: DisplayName,
-    /// An authorization callback, matched exactly; repeat for several. A client
-    /// with the authorization code grant needs at least one.
+    /// An authorization callback, matched exactly, but for the port of a public
+    /// client's `http://127.0.0.1/…` or `http://[::1]/…`; repeat for several. A
+    /// public client may use a private-use scheme, such as
+    /// `com.example.app:/callback`. A client with the authorization code grant
+    /// needs at least one.
     #[arg(long = "redirect-uri")]
     redirect_uris: Vec<RedirectUri>,
     /// A page the browser may return to after logout; repeat for several.
@@ -491,9 +494,10 @@ impl CreateClient {
             id: self.id,
             display_name: self.name,
             kind,
-            redirect_uris: grant_types.redirect_uris(self.redirect_uris)?,
-            post_logout_uris: PostLogoutUris::new(self.post_logout_uris)
-                .map_err(CliError::count("post-logout URIs"))?,
+            redirect_uris: grant_types.redirect_uris(kind, self.redirect_uris)?,
+            post_logout_uris: kind
+                .post_logout_uris(self.post_logout_uris)
+                .map_err(CliError::PostLogoutUris)?,
             allowed_scopes: AllowedScopes::new(scopes).map_err(CliError::count("scopes"))?,
             grant_types,
             trusted: self.trusted,
@@ -577,17 +581,22 @@ impl UpdateClient {
         Ok(ClientRegistration {
             display_name: self.name.map_or_else(|| client.display_name.parse(), Ok)?,
             kind: client.kind,
-            redirect_uris: grant_types.redirect_uris(Self::edit(
-                &client.redirect_uris,
-                &self.remove_redirect_uris,
-                self.add_redirect_uris,
-            )?)?,
-            post_logout_uris: PostLogoutUris::new(Self::edit(
-                &client.post_logout_uris,
-                &self.remove_post_logout_uris,
-                self.add_post_logout_uris,
-            )?)
-            .map_err(CliError::count("post-logout URIs"))?,
+            redirect_uris: grant_types.redirect_uris(
+                client.kind,
+                Self::edit(
+                    &client.redirect_uris,
+                    &self.remove_redirect_uris,
+                    self.add_redirect_uris,
+                )?,
+            )?,
+            post_logout_uris: client
+                .kind
+                .post_logout_uris(Self::edit(
+                    &client.post_logout_uris,
+                    &self.remove_post_logout_uris,
+                    self.add_post_logout_uris,
+                )?)
+                .map_err(CliError::PostLogoutUris)?,
             allowed_scopes: AllowedScopes::new(scopes).map_err(CliError::count("scopes"))?,
             grant_types,
             trusted: self.trusted || (client.trusted && !self.untrusted),

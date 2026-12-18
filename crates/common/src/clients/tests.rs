@@ -46,7 +46,9 @@ fn redirect_uris_follow_the_transport_and_exact_match_rules() {
             .expect_err("http")
             .to_string(),
         "URI http://example.com/cb must use https; http is allowed only on a \
-         loopback IP, e.g. http://127.0.0.1:8080/callback"
+         loopback IP, e.g. http://127.0.0.1:8080/callback, and a native app's own \
+         scheme only as a reverse domain name without a host, e.g. \
+         com.example.app:/callback"
     );
     for (value, expected) in [
         (
@@ -87,7 +89,113 @@ fn redirect_uris_follow_the_transport_and_exact_match_rules() {
         "https://app.example:8443/cb"
             .parse::<RedirectUri>()
             .map(|uri| uri.origin()),
-        Ok("https://app.example:8443".into())
+        Ok(Some("https://app.example:8443".into()))
+    );
+}
+
+/// A native app's private-use scheme is a reverse domain name without a host
+/// (RFC 8252 §7.1), and has no origin a browser could send.
+#[test]
+fn private_use_schemes_are_reverse_domains_without_a_host() {
+    let uri: RedirectUri = "com.example.app:/callback".parse().expect("private-use");
+    assert!(uri.is_private_use());
+    assert_eq!(uri.origin(), None);
+    for invalid in [
+        "app:/callback",
+        "com.example.app://callback",
+        "com.example.app:///callback",
+        "com.example.app:////evil.example/callback",
+        "com.-example.app:/callback",
+        "com.example-.app:/callback",
+        "com.example.app:callback",
+        "com..app:/callback",
+        "com.exa+mple:/callback",
+    ] {
+        assert!(
+            matches!(
+                invalid.parse::<RedirectUri>(),
+                Err(InvalidRedirectUri::Insecure { .. })
+            ),
+            "{invalid}"
+        );
+    }
+}
+
+/// A public client's HTTP loopback IP callback matches on any port (RFC 8252
+/// §7.3); every other URI, and a confidential client's, matches only exactly.
+#[test]
+fn only_public_loopback_redirects_match_on_any_port() {
+    let public = ClientKind::Public;
+    for (registered, requested, matches) in [
+        ("http://127.0.0.1/cb", "http://127.0.0.1:51004/cb", true),
+        (
+            "http://127.0.0.1:8080/cb",
+            "http://127.0.0.1:51004/cb",
+            true,
+        ),
+        ("http://127.0.0.1:8080/cb", "http://127.0.0.1/cb", true),
+        ("http://[::1]/cb", "http://[::1]:51004/cb", true),
+        ("http://127.0.0.1/cb", "http://127.0.0.1:51004/other", false),
+        ("http://127.0.0.1/cb", "http://127.0.0.2:51004/cb", false),
+        (
+            "http://127.0.0.1/cb",
+            "http://127.0.0.1:51004/cb?x=1",
+            false,
+        ),
+        ("http://127.0.0.1/cb", "http://127.0.0.1:51004/cb#x", false),
+        (
+            "http://127.0.0.1/cb",
+            "http://user@127.0.0.1:51004/cb",
+            false,
+        ),
+        ("http://127.0.0.1/cb", "http://127.0.0.1:051004/cb", false),
+        ("http://127.0.0.1/cb", "http://localhost:51004/cb", false),
+        (
+            "https://app.example/cb",
+            "https://app.example:8443/cb",
+            false,
+        ),
+        ("com.example.app:/cb", "com.example.app:/cb", true),
+        ("com.example.app:/cb", "com.example.app:/cb/", false),
+    ] {
+        assert_eq!(
+            public.redirects_to(registered, requested),
+            matches,
+            "{registered} {requested}"
+        );
+    }
+    assert!(
+        !ClientKind::Confidential.redirects_to("http://127.0.0.1/cb", "http://127.0.0.1:51004/cb")
+    );
+}
+
+/// Only a public client registers private-use schemes, as callbacks or
+/// post-logout pages.
+#[test]
+fn only_public_clients_register_private_use_schemes() {
+    let native = || {
+        "com.example.app:/callback"
+            .parse::<RedirectUri>()
+            .expect("URI")
+    };
+    let grants = ClientKind::Public.default_grant_types().iter().copied();
+    let grants = GrantTypes::new(grants).expect("grants");
+    grants
+        .redirect_uris(ClientKind::Public, [native()])
+        .expect("public callback");
+    ClientKind::Public
+        .post_logout_uris([native()])
+        .expect("public logout page");
+    let refused = Err(InvalidRedirectUris::PrivateUse {
+        uri: "com.example.app:/callback".into(),
+    });
+    assert_eq!(
+        grants.redirect_uris(ClientKind::Confidential, [native()]),
+        refused
+    );
+    assert_eq!(
+        ClientKind::Confidential.post_logout_uris([native()]),
+        refused
     );
 }
 
@@ -235,26 +343,34 @@ fn only_the_authorization_code_grant_needs_a_redirect_uri() {
     let callback = || "https://app.example/callback".parse::<RedirectUri>();
     let browser =
         GrantTypes::new([GrantType::AuthorizationCode, GrantType::DeviceCode]).expect("grants");
-    assert_eq!(browser.redirect_uris([]), Err(InvalidRedirectUris::Missing));
+    assert_eq!(
+        browser.redirect_uris(ClientKind::Public, []),
+        Err(InvalidRedirectUris::Missing)
+    );
     assert_eq!(
         browser
-            .redirect_uris([callback().expect("URI")])
+            .redirect_uris(ClientKind::Public, [callback().expect("URI")])
             .expect("one")
             .len(),
         1
     );
     let device = GrantTypes::new([GrantType::DeviceCode, GrantType::RefreshToken]).expect("grants");
-    assert!(device.redirect_uris([]).expect("none").is_empty());
+    assert!(
+        device
+            .redirect_uris(ClientKind::Public, [])
+            .expect("none")
+            .is_empty()
+    );
     assert_eq!(
         device
-            .redirect_uris([callback().expect("URI")])
+            .redirect_uris(ClientKind::Public, [callback().expect("URI")])
             .expect("one")
             .len(),
         1
     );
     let many = (0..17).map(|n| format!("https://app.example/{n}").parse().expect("URI"));
     assert!(matches!(
-        device.redirect_uris(many),
+        device.redirect_uris(ClientKind::Public, many),
         Err(InvalidRedirectUris::Count(_))
     ));
 }

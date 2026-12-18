@@ -88,6 +88,25 @@ impl ClientPolicy {
         Ok(self.0.trusted || oidc.consented(user, &self.0.id, audience, scopes).await?)
     }
 
+    /// Whether `request` may skip `user`'s consent page, as [`Self::consented`]
+    /// says, unless it asked for `prompt=consent` or comes back where saved
+    /// consent never stands in for the user
+    /// ([`StoredOidcClient::remembers_consent_for`]).
+    pub(crate) async fn skips_consent(
+        &self,
+        oidc: OidcRepository<'_>,
+        user: UserId,
+        request: &StoredAuthorizationRequest,
+    ) -> Result<bool, DatabaseError> {
+        if request.interaction.forces_consent()
+            || (!self.0.trusted && !self.0.remembers_consent_for(&request.redirect_uri))
+        {
+            return Ok(false);
+        }
+        self.consented(oidc, user, &request.audience, &request.scopes)
+            .await
+    }
+
     /// Whether the client still allows `request`: as a code it may issue, and, when
     /// it now requires pushed requests, only if the client pushed it.
     pub(crate) fn allows(&self, request: &StoredAuthorizationRequest) -> Result<(), PolicyRefusal> {
@@ -144,7 +163,7 @@ impl ClientPolicy {
         audience: &str,
     ) -> Result<(), PolicyRefusal> {
         self.allows_tokens(GrantType::AuthorizationCode, scopes, audience)?;
-        if !self.0.redirect_uris.iter().any(|uri| uri == redirect_uri) {
+        if !self.0.redirects_to(redirect_uri) {
             return Err(PolicyRefusal::RedirectUri);
         }
         Ok(())

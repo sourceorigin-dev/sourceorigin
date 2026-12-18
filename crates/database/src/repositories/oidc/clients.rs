@@ -23,7 +23,7 @@ use sourceorigin_common::{
 use sqlx::types::Json;
 use std::collections::BTreeSet;
 
-/// A registered client with its exact URI allowlists. A deleted client is still
+/// A registered client with its URI allowlists. A deleted client is still
 /// returned, disabled, with its `deleted_at`, but without its name, redirect URIs
 /// or back-channel logout URI, which the `oidc_clients_scrub_deleted` trigger erases.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -34,7 +34,7 @@ pub struct StoredOidcClient {
     pub display_name: String,
     /// Public, or confidential with secrets.
     pub kind: ClientKind,
-    /// Exact allowed authorization redirect URIs.
+    /// Allowed authorization redirect URIs, as [`Self::redirects_to`] matches them.
     pub redirect_uris: Vec<String>,
     /// Exact allowed post-logout redirect URIs.
     pub post_logout_uris: Vec<String>,
@@ -142,6 +142,30 @@ impl StoredOidcClient {
 }
 
 impl StoredOidcClient {
+    /// Whether an authorization response may be sent to `requested`, as
+    /// [`ClientKind::redirects_to`] matches it against each registered URI.
+    #[must_use]
+    pub fn redirects_to(&self, requested: &str) -> bool {
+        self.redirect_uris
+            .iter()
+            .any(|registered| self.kind.redirects_to(registered, requested))
+    }
+
+    /// Whether a user's saved consent may stand in for them when a sign-in comes
+    /// back to `requested`: only for a URI registered exactly, as any app on
+    /// the device may listen on a loopback port the client didn't register, and,
+    /// for a public client, which can't prove who redeems its code, not one that
+    /// [`RedirectUri::refuses_saved_consent`] (RFC 8252 §8.6).
+    #[must_use]
+    pub fn remembers_consent_for(&self, requested: &str) -> bool {
+        self.redirect_uris
+            .iter()
+            .any(|registered| registered == requested)
+            && requested.parse().is_ok_and(|uri: RedirectUri| {
+                self.kind != ClientKind::Public || !uri.refuses_saved_consent()
+            })
+    }
+
     /// The scopes a grant of this client for `audience` may hold, or `None` when
     /// the client may not ask for tokens for `audience`. Its own ID is an
     /// audience it may always ask for, with the scopes auth defines; a resource
@@ -227,8 +251,9 @@ struct RedirectRows {
     uris: Vec<String>,
     /// Its [`OidcRedirectKind`].
     kinds: Vec<String>,
-    /// Its origin, which public clients' CORS looks up.
-    origins: Vec<String>,
+    /// Its origin, which public clients' CORS looks up; `None` for a private-use
+    /// scheme, which has none.
+    origins: Vec<Option<String>>,
 }
 
 impl RedirectRows {
@@ -292,7 +317,7 @@ impl OidcRepository<'_> {
                 owner.created_via().as_str(),
                 &redirects.uris,
                 &redirects.kinds,
-                &redirects.origins,
+                &redirects.origins as _,
                 registration.require_pushed_authorization_requests,
                 registration
                     .backchannel_logout_uri
@@ -356,7 +381,7 @@ impl OidcRepository<'_> {
                 registration.trusted,
                 &redirects.uris,
                 &redirects.kinds,
-                &redirects.origins,
+                &redirects.origins as _,
                 registration.require_pushed_authorization_requests,
                 registration
                     .backchannel_logout_uri

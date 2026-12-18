@@ -37,7 +37,10 @@ export type ClientConfig = {
   clientId: string;
   /** A confidential client's secret, sent with HTTP Basic. A public client has none. */
   clientSecret?: string | undefined;
-  /** Its registered callback, exactly as registered. */
+  /**
+   * Its callback, exactly as registered, or with the port it listens on for a
+   * public client's HTTP loopback callback.
+   */
   redirectUri: string;
 };
 

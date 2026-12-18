@@ -23,7 +23,8 @@ pub(in crate::oidc) struct AuthorizationParameters {
     response_type: String,
     /// Client making the request.
     pub(super) client_id: Option<String>,
-    /// Where to send the result; must exactly match a registered URI.
+    /// Where to send the result; must match a registered URI, as
+    /// [`StoredOidcClient::redirects_to`] matches it.
     redirect_uri: String,
     /// Requested scopes, space-separated.
     scope: String,
@@ -60,9 +61,11 @@ impl AuthorizationParameters {
     /// The redirect URI, which must be registered for `client`. Until it is, errors
     /// cannot be redirected.
     pub(super) fn redirect_uri(&self, client: &StoredOidcClient) -> Result<Url, OAuthError> {
-        if !client.redirect_uris.contains(&self.redirect_uri) {
-            return Err(OAuthCode::InvalidRequest
-                .reject("redirect_uri is not registered for this client; it must match exactly"));
+        if !client.redirects_to(&self.redirect_uri) {
+            return Err(OAuthCode::InvalidRequest.reject(
+                "redirect_uri is not registered for this client; it must match exactly, \
+                 but for the port of a public client's HTTP loopback IP",
+            ));
         }
         Url::parse(&self.redirect_uri).map_err(|error| {
             OAuthCode::InvalidRequest.reject_with("redirect_uri is not a valid URL", error)

@@ -185,7 +185,9 @@ RS256, and back-channel logout tokens.
 
 **What is checked** (`apps/auth/src/oidc`):
 
-- Redirect URIs must match a registered one exactly, and a public client must
+- Redirect URIs must match a registered one exactly, but for the port of a
+  public client's HTTP loopback IP (`ClientKind::redirects_to`), and a code is
+  redeemed only with the exact URI it was issued for. A public client must
   use S256 PKCE (`oidc/authorize/parameters.rs`). A confidential client
   authenticates with its secret, so PKCE is optional for it (RFC 9700 §2.1.1);
   a challenge it sends is enforced, and a `code_verifier` for a code issued
@@ -195,7 +197,9 @@ RS256, and back-channel logout tokens.
 - Only the claims a client asked for, and the user consented to, are released.
   Apps registered in the developer console are never trusted, so they ask for
   consent unless the user already gave it for the scopes asked, and their scopes
-  are limited ([OIDC clients](../operations/clients.md)).
+  are limited. Saved consent never covers a public client's private-use scheme,
+  HTTP loopback port 80 or a loopback port it didn't register, which any app on the device may
+  claim ([OIDC clients](../operations/clients.md)).
 - Browsers may call the token, revocation and UserInfo endpoints only from an
   enabled public client's redirect origins. Related-origin passkey sign-in is
   open only to the origins an administrator approved for a trusted client

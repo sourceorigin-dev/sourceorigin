@@ -155,5 +155,5 @@ the key that seals the SDKs' session cookies.
   another environment's secret, or with one whose grace period ended. Check that
   `client_id` and `client_secret` name the same app, then deploy.
 - **Auth answers `redirect_uri is not registered for this client; it must match
-  exactly`.** The environment's callback isn't registered on its app. On a
+  exactly, …`.** The environment's callback isn't registered on its app. On a
   preview, register the preview's hostname.

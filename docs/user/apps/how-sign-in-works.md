@@ -34,7 +34,9 @@ secret already proves each exchange.
 
 A redirect URI is the page of your app that Origin Auth sends the user back to,
 with the code. Origin Auth matches it exactly, so register every one your app
-uses. It uses HTTPS, or HTTP on a loopback IP for a native app.
+uses. It uses HTTPS, or HTTP on a loopback IP for a native app, which matches on
+any port. A native app may use its own URL scheme instead
+([native apps](native-apps.md)).
 
 An app can also register post-logout URIs: pages Origin Auth may send the user
 back to after they sign out.
@@ -90,7 +92,9 @@ and lists what the app will receive, and what it may do with the API it asks
 tokens for. Origin Auth remembers their answer for each scope and each API, so
 a new one asks again. Apps registered in the console are never trusted to skip
 that first ask, and their consent page says they are unverified, registered by
-your handle.
+your handle. A sign-in that returns to a [native app](native-apps.md) on an
+HTTP loopback port it didn't register or port 80, or to its own scheme, asks
+every time.
 
 Users can remove an app's access under **Connected apps** in their settings. The
 app then asks for consent again at its next sign-in.

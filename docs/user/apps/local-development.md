@@ -33,9 +33,12 @@ Plain HTTP is accepted only on a loopback IP address:
 | `http://localhost:3000/auth/callback` | No: `localhost` is a name, not an IP address |
 | `http://192.168.1.20:3000/auth/callback` | No: a LAN address needs HTTPS |
 
-Redirect URIs match exactly, port and path included. Register one per port you
-use, up to 16, and open your app at that same address in the browser, such as
-`http://127.0.0.1:3000`, not `http://localhost:3000`: your app's sign-in
+Redirect URIs match exactly, port and path included, so register one per port
+you use, up to 16. An app without a backend's HTTP loopback redirect URI also
+matches on other ports, which lets a [native app](native-apps.md) leave the port
+out, but a browser app still registers its port: its calls to the token
+endpoint are allowed only from the exact origin it registered. Open your app at that same address in the browser, such
+as `http://127.0.0.1:3000`, not `http://localhost:3000`: your app's sign-in
 cookies belong to the host they were set on.
 
 ## Keep the secret out of the repository
@@ -71,7 +74,8 @@ restart then signs you out.
   only on a loopback IP".** Use `127.0.0.1` or `[::1]` instead of `localhost`
   or a LAN address.
 - **Auth answers `redirect_uri is not registered for this client; it must match
-  exactly`.** The port or path your app sends differs from the registered one.
+  exactly, …`.** The port or path your app sends differs from the registered
+  one.
   Register the URI your app sends, character for character.
 - **Back-channel logout never reaches your machine.** Origin Auth posts logout
   tokens only to HTTPS addresses on the public internet. Locally, your app's

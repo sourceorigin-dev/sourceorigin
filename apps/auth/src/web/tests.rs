@@ -334,23 +334,26 @@ async fn consent_page_says_who_asks_and_who_answers() {
     assert_eq!(redirect(&switched), sign_in);
 }
 
-/// No Content-Security-Policy can name a native application's loopback callback, or
-/// a host with characters host sources lack, so the consent form may post only to
-/// auth, then links on to the callback rather than redirecting, which the browser
-/// would block.
+/// No Content-Security-Policy can name a native application's loopback callback or
+/// own scheme, or a host with characters host sources lack, so the consent form may
+/// post only to auth, then links on to the callback rather than redirecting, which
+/// the browser would block.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn consent_links_on_to_callbacks_no_policy_can_name() {
-    for origin in [
-        "http://[::1]:8080",
-        "http://127.0.0.1:8080",
-        "https://client_test.example",
+    for (origin, destination) in [
+        ("http://[::1]:8080", "[::1]"),
+        ("http://127.0.0.1:8080", "127.0.0.1"),
+        ("https://client_test.example", "client_test.example"),
+        ("com.example.notes:", "com.example.notes"),
     ] {
         let harness = Harness::new(origin).await;
         let page = harness.consent_page().await;
         let response = harness.follow(&page).await;
         let policy = policy(&response).to_owned();
         assert!(policy.ends_with("form-action 'self'"), "{origin}: {policy}");
+        let shown = format!("You’ll be sent to <strong>{destination}</strong>");
+        assert!(html(response).await.contains(&shown), "{origin}");
 
         let transaction = parameter(&page, "transaction");
         let approve = [

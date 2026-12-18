@@ -122,9 +122,10 @@ impl OidcApplication {
 
     /// Consumes the pending authorization of `context` and returns the client
     /// redirect: an error for a denial, or a new authorization code. Explicit
-    /// decisions come from the consent page and save and record consent;
-    /// implicit ones must already be allowed. Whether to count the steps is read
-    /// before the transaction, which would hold its locks while waiting.
+    /// decisions come from the consent page and save and record consent the user
+    /// hadn't given yet; implicit ones must already be allowed by the client's
+    /// registration, locked in the transaction. Whether to count the steps is
+    /// read before the transaction, which would hold its locks while waiting.
     pub(crate) async fn decide(
         &self,
         context: RequestContext,
@@ -134,11 +135,6 @@ impl OidcApplication {
     ) -> Result<Url, OAuthError> {
         let session = Session::required(&self.database, headers).await?;
         let pending = self.find_authorization_request(&input.transaction).await?;
-        if !explicit && !self.can_authorize(&pending, &session).await? {
-            return Err(
-                OAuthCode::InvalidRequest.reject("this authorization needs the user's consent")
-            );
-        }
         let opaque = OpaqueToken::parse(TokenPrefix::AuthorizationRequest, &input.transaction)?;
         let digests = self.accepted_digests(&opaque);
         let silent = pending.interaction.is_silent();
@@ -165,6 +161,15 @@ impl OidcApplication {
         policy
             .allows(&request)
             .map_err(|refusal| refusal.reject(OAuthCode::InvalidRequest))?;
+        if !explicit
+            && !policy
+                .skips_consent(transaction.oidc(), session.user_id, &request)
+                .await?
+        {
+            return Err(
+                OAuthCode::InvalidRequest.reject("this authorization needs the user's consent")
+            );
+        }
         Self::require_authorization_session(&request, &session)?;
         let redirect = Url::parse(&request.redirect_uri)?;
         let client_redirect = self.client_redirect(&redirect, request.client_state.as_deref());
@@ -175,7 +180,17 @@ impl OidcApplication {
             ConsentDecision::Deny => OAuthCode::AccessDenied
                 .redirect_url(&client_redirect, "the user denied the request"),
             ConsentDecision::Approve => {
-                if explicit {
+                let granted = explicit
+                    && !transaction
+                        .oidc()
+                        .consented(
+                            session.user_id,
+                            &request.client_id,
+                            &request.audience,
+                            &request.scopes,
+                        )
+                        .await?;
+                if granted {
                     transaction
                         .oidc()
                         .save_consent(
@@ -236,24 +251,16 @@ impl OidcApplication {
         Ok(code)
     }
 
-    /// Whether the authorization may skip the consent page: the client is trusted or
-    /// the user already consented, and the request did not ask for `prompt=consent`.
+    /// Whether the authorization may skip the consent page, as
+    /// [`ClientPolicy::skips_consent`] says.
     pub(super) async fn can_authorize(
         &self,
         request: &StoredAuthorizationRequest,
         session: &StoredSession,
     ) -> Result<bool, OAuthError> {
-        if request.interaction.forces_consent() {
-            return Ok(false);
-        }
         let client = ClientPolicy::read(&self.database, &request.client_id).await?;
         Ok(client
-            .consented(
-                self.database.oidc(),
-                session.user_id,
-                &request.audience,
-                &request.scopes,
-            )
+            .skips_consent(self.database.oidc(), session.user_id, request)
             .await?)
     }
 }

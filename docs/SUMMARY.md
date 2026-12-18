@@ -33,6 +33,7 @@
 - [Signing in with Rust](user/apps/sign-in-rust.md)
 - [Signing in with TypeScript](user/apps/sign-in-typescript.md)
 - [Browser apps](user/apps/browser-apps.md)
+- [Native and command-line apps](user/apps/native-apps.md)
 - [Signing in on a device without a browser](user/apps/device-sign-in.md)
 - [Registering an API](user/apps/apis.md)
 - [Calling an API as your app](user/apps/service-tokens.md)

@@ -12,9 +12,11 @@
 //!
 //! let id: ClientId = "notes-web".parse()?;
 //! let callback: RedirectUri = "https://notes.example/callback".parse()?;
-//! assert_eq!(callback.origin(), "https://notes.example");
-//! // Plain HTTP is only for loopback IPs, where native apps listen.
+//! assert_eq!(callback.origin().as_deref(), Some("https://notes.example"));
+//! // Plain HTTP is only for loopback IPs, where native apps listen; a native app
+//! // may also use its own reverse-domain scheme.
 //! assert!("http://127.0.0.1:8080/callback".parse::<RedirectUri>().is_ok());
+//! assert!("com.example.notes:/callback".parse::<RedirectUri>().is_ok());
 //! assert!(matches!(
 //!     "http://notes.example/callback".parse::<RedirectUri>(),
 //!     Err(InvalidRedirectUri::Insecure { .. })
@@ -123,6 +125,66 @@ impl ClientKind {
             }
             Self::Public | Self::Confidential => Ok(grants),
         }
+    }
+
+    /// The pages a client of this kind may return to after logout, from `uris`:
+    /// up to 16, each once.
+    ///
+    /// # Errors
+    /// Fails if there are more, or if a confidential client lists a private-use
+    /// scheme.
+    pub fn post_logout_uris(
+        self,
+        uris: impl IntoIterator<Item = RedirectUri>,
+    ) -> Result<PostLogoutUris, InvalidRedirectUris> {
+        let uris = PostLogoutUris::new(uris)?;
+        uris.iter().try_for_each(|uri| self.registers(uri))?;
+        Ok(uris)
+    }
+
+    /// Checks that a client of this kind may register `uri`.
+    ///
+    /// # Errors
+    /// Fails for a private-use scheme on a confidential client.
+    fn registers(self, uri: &RedirectUri) -> Result<(), InvalidRedirectUris> {
+        match self {
+            Self::Confidential if uri.is_private_use() => Err(InvalidRedirectUris::PrivateUse {
+                uri: uri.to_string(),
+            }),
+            Self::Public | Self::Confidential => Ok(()),
+        }
+    }
+
+    /// Whether a client of this kind that registered `registered` may be sent to
+    /// `requested`: the same string, or, for a public client, the same HTTP
+    /// loopback IP URI on any port (RFC 8252 §7.3). `requested` must be written
+    /// as URL parsing normalizes it, as registered URIs are.
+    ///
+    /// ```
+    /// use sourceorigin_common::clients::ClientKind;
+    ///
+    /// let registered = "http://127.0.0.1/callback";
+    /// assert!(ClientKind::Public.redirects_to(registered, "http://127.0.0.1:51004/callback"));
+    /// assert!(!ClientKind::Confidential.redirects_to(registered, "http://127.0.0.1:51004/callback"));
+    /// assert!(!ClientKind::Public.redirects_to(registered, "http://127.0.0.1:51004/other"));
+    /// ```
+    #[must_use]
+    pub fn redirects_to(self, registered: &str, requested: &str) -> bool {
+        if registered == requested {
+            return true;
+        }
+        if self != Self::Public {
+            return false;
+        }
+        let (Ok(registered), Ok(mut candidate)) = (Url::parse(registered), Url::parse(requested))
+        else {
+            return false;
+        };
+        registered.scheme() == "http"
+            && RedirectUri::ip(&registered).is_some_and(|ip| ip.is_loopback())
+            && candidate.as_str() == requested
+            && candidate.set_port(registered.port()).is_ok()
+            && candidate == registered
     }
 }
 
@@ -355,12 +417,16 @@ impl FromStr for ScopeDescription {
 }
 
 /// A URI of the client that auth sends the browser to: an authorization callback or
-/// a post-logout page. It uses HTTPS, or HTTP on a loopback IP for native apps (RFC
-/// 8252 §7.3) and development, and has no user name, password or fragment.
+/// a post-logout page. It uses HTTPS, HTTP on a loopback IP for native apps (RFC
+/// 8252 §7.3) and development, or a native app's private-use scheme named after a
+/// domain it owns, with no host, e.g. `com.example.notes:/callback` (RFC 8252
+/// §7.1), which only a public client registers. It has no user
+/// name, password or fragment.
 ///
 /// It must be written exactly as URL parsing normalizes it, e.g.
 /// `https://app.example/` rather than `https://APP.example`: clients send it
-/// verbatim, and auth compares it as a string.
+/// verbatim, and auth compares it as a string, except for the port of a public
+/// client's loopback URI ([`ClientKind::redirects_to`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RedirectUri(Url);
 
@@ -380,7 +446,8 @@ pub enum InvalidRedirectUri {
     /// The URL uses another scheme, or HTTP on a host other than a loopback IP.
     #[error(
         "URI {uri} must use https; http is allowed only on a loopback IP, \
-         e.g. http://127.0.0.1:8080/callback"
+         e.g. http://127.0.0.1:8080/callback, and a native app's own scheme only \
+         as a reverse domain name without a host, e.g. com.example.app:/callback"
     )]
     Insecure {
         /// The rejected value.
@@ -420,10 +487,45 @@ impl RedirectUri {
     }
 
     /// The URI's origin as browsers send it in an `Origin` header, e.g.
-    /// `https://app.example`, which may call the token endpoint for a public client.
+    /// `https://app.example`, which may call the token endpoint for a public
+    /// client, or `None` for a private-use scheme, which no page is served from.
     #[must_use]
-    pub fn origin(&self) -> String {
-        self.0.origin().ascii_serialization()
+    pub fn origin(&self) -> Option<String> {
+        let origin = self.0.origin();
+        origin.is_tuple().then(|| origin.ascii_serialization())
+    }
+
+    /// Whether the URI uses a native app's private-use scheme rather than HTTP(S).
+    #[must_use]
+    pub fn is_private_use(&self) -> bool {
+        !matches!(self.0.scheme(), "https" | "http")
+    }
+
+    /// Whether saved consent never stands in for the user on a redirect to the
+    /// URI, even registered exactly: a private-use scheme, which any app on the
+    /// device may claim, or an HTTP URI without a port, which names loopback
+    /// port 80, where no native app listens (RFC 8252 §8.6). A loopback port
+    /// registered exactly keeps it, as a browser app's in local development
+    /// does.
+    #[must_use]
+    pub fn refuses_saved_consent(&self) -> bool {
+        self.is_private_use() || (self.0.scheme() == "http" && self.0.port().is_none())
+    }
+
+    /// Whether `url` has the shape RFC 8252 §7.1 gives a native app's URI: a
+    /// reverse domain name as its scheme, such as `com.example.app`, no `//`
+    /// authority, even an empty one, and a path starting with `/`.
+    fn is_reverse_domain_uri(url: &Url) -> bool {
+        let reverse_domain = url.scheme().contains('.')
+            && url.scheme().split('.').all(|label| {
+                !label.is_empty()
+                    && !label.starts_with('-')
+                    && !label.ends_with('-')
+                    && label
+                        .bytes()
+                        .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+            });
+        reverse_domain && !url.has_authority() && url.path().starts_with('/')
     }
 
     /// The IP address `url` names as its host, if it names one.
@@ -444,7 +546,10 @@ impl FromStr for RedirectUri {
         let url = Url::parse(value)
             .map_err(|source| InvalidRedirectUri::NotAbsolute { uri: uri(), source })?;
         let loopback = Self::ip(&url).is_some_and(|ip| ip.is_loopback());
-        if !(url.scheme() == "https" || (url.scheme() == "http" && loopback)) {
+        if !(url.scheme() == "https"
+            || (url.scheme() == "http" && loopback)
+            || Self::is_reverse_domain_uri(&url))
+        {
             return Err(InvalidRedirectUri::Insecure { uri: uri() });
         }
         if !url.username().is_empty() || url.password().is_some() {
@@ -688,27 +793,30 @@ pub type AllowedScopes = BoundedVec<Scope, 1, { Scope::ALL.len() }>;
 pub type GrantTypes = BoundedVec<GrantType, 1, { GrantType::ALL.len() }>;
 
 impl GrantTypes {
-    /// The authorization callbacks a client with these grants is registered
-    /// with, from `uris`: up to 16, each once.
+    /// The authorization callbacks a client of `kind` with these grants is
+    /// registered with, from `uris`: up to 16, each once.
     ///
     /// # Errors
     /// Fails if there are more, or none for a client with
-    /// [`GrantType::AuthorizationCode`], which sends its users back to one. A
-    /// client that signs in only devices, or only itself, needs none.
+    /// [`GrantType::AuthorizationCode`], which sends its users back to one, or
+    /// if a confidential client lists a private-use scheme. A client that signs
+    /// in only devices, or only itself, needs none.
     pub fn redirect_uris(
         &self,
+        kind: ClientKind,
         uris: impl IntoIterator<Item = RedirectUri>,
     ) -> Result<RedirectUris, InvalidRedirectUris> {
         let uris = RedirectUris::new(uris)?;
         if uris.is_empty() && self.contains(&GrantType::AuthorizationCode) {
             return Err(InvalidRedirectUris::Missing);
         }
+        uris.iter().try_for_each(|uri| kind.registers(uri))?;
         Ok(uris)
     }
 }
 
-/// Redirect URIs a client with its grant types may not be registered with.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Error)]
+/// Why a client may not be registered with its redirect or post-logout URIs.
+#[derive(Clone, Debug, PartialEq, Eq, Error)]
 pub enum InvalidRedirectUris {
     /// There are more than a client may list.
     #[error(transparent)]
@@ -718,6 +826,15 @@ pub enum InvalidRedirectUris {
         "an app with the authorization_code grant needs a redirect URI, where its users come back after signing in"
     )]
     Missing,
+    /// A confidential client lists a private-use scheme.
+    #[error(
+        "URI {uri} uses a native app's own scheme, which only a browser or native app \
+         may register, not a web app with a backend"
+    )]
+    PrivateUse {
+        /// The rejected value.
+        uri: String,
+    },
 }
 
 /// Everything an operator decides about a client. Every field is valid by
@@ -730,8 +847,9 @@ pub struct ClientRegistration {
     pub display_name: DisplayName,
     /// Public, or confidential with a secret.
     pub kind: ClientKind,
-    /// Where authorization responses may be sent, matched exactly: at least one
-    /// with [`GrantType::AuthorizationCode`].
+    /// Where authorization responses may be sent, matched by
+    /// [`ClientKind::redirects_to`]: at least one with
+    /// [`GrantType::AuthorizationCode`].
     pub redirect_uris: RedirectUris,
     /// Where the browser may return after logout, matched exactly.
     pub post_logout_uris: PostLogoutUris,
