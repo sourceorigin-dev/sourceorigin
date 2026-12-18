@@ -40,7 +40,7 @@ stopped:
 
 An app that doesn't use the SDKs may show auth's own answer in the browser
 instead, a JSON object such as
-`{"error":"invalid_request","error_description":"redirect_uri is not registered for this client; it must match exactly"}`.
+`{"error":"invalid_request","error_description":"redirect_uri is not registered for this client; it must match exactly, but for the port of a public client's HTTP loopback IP"}`.
 
 ## 2. Check discovery
 
@@ -79,7 +79,7 @@ names the problem:
 | `invalid_client` | `client_id is not a registered, enabled client` | Wrong client ID, or the app is disabled, suspended or deleted |
 | `invalid_client` | `the client secret is incorrect or expired` | Wrong secret, or one replaced by a rotation whose grace period ended |
 | `invalid_client` | `this public client must not send HTTP Basic credentials` | The app was registered without a backend. The login routes need one with a secret: register a new app, since the kind never changes |
-| `invalid_request` | `redirect_uri is not registered for this client; it must match exactly` | Compare `SOURCEORIGIN_REDIRECT_URI` with the registration |
+| `invalid_request` | `redirect_uri is not registered for this client; it must match exactly, …` | Compare `SOURCEORIGIN_REDIRECT_URI` with the registration |
 | `invalid_scope` | `scope includes values this client may not request for this audience` | The registration doesn't allow every scope, often `offline_access`. An API's scope, such as `notes:read`, always fails here: the login routes don't name an API |
 
 ## 4. Compare with the registration
@@ -100,7 +100,10 @@ the change, on the app's **Settings** tab.
   loopback IP, such as `http://127.0.0.1:3000/auth/callback`. Open the app at
   the redirect URI's host too: a sign-in started on `localhost` has no pending
   login on the `127.0.0.1` callback.
-- **Another port.** The redirect URI is compared with its port.
+- **Another port.** An app with a backend's redirect URI is compared with its
+  port. An app without a backend's HTTP loopback redirect URI matches on any
+  port (HTTPS never does), but a browser app's token calls still need the exact
+  registered origin, so it registers its port.
 - **`offline_access` missing.** The login routes request it on every sign-in.
 - **Sessions end after about five minutes.** **Refresh tokens**, under **Grant types**, is off:
   a session without a refresh token lasts as long as its access token.

@@ -170,11 +170,15 @@ sign-in**. See [passkey sign-in on your own pages](../../user/apps/passkey-sign-
   (`none`). Confidential clients (`--confidential`) use `client_secret_basic`
   with a secret auth generates. Public clients must send S256 PKCE; confidential
   clients may leave it out, and a challenge they send is enforced.
-- **Redirect URIs** must match exactly. They use HTTPS, or HTTP on a loopback IP
-  for native apps, without credentials or a fragment. Write them as URL parsing
-  normalizes them: `https://app.example/`, not `https://APP.example`. The
-  origins of an enabled public client's redirect URIs may call the token,
-  revocation and userinfo endpoints from a browser.
+- **Redirect URIs** must match exactly, except that a public client's HTTP
+  loopback IP redirect URI matches on any port (RFC 8252 §7.3). They use HTTPS,
+  HTTP on a loopback IP for native apps, or, for a public client only, a
+  private-use scheme named after a reversed domain with no host, such as
+  `com.example.notes:/callback` (RFC 8252 §7.1). They hold no credentials or
+  fragment. Write them as URL parsing normalizes them: `https://app.example/`,
+  not `https://APP.example`. The origins of an enabled public client's HTTP(S)
+  redirect URIs may call the token, revocation and userinfo endpoints from a
+  browser; a private-use scheme has no origin.
 - **Scopes** are those of Origin Auth's own the client may request: `openid`,
   `profile`, `email` and `offline_access`. They default to the first three, and
   `offline_access` for a confidential client, which the SDKs' login routes
@@ -197,7 +201,10 @@ sign-in**. See [passkey sign-in on your own pages](../../user/apps/passkey-sign-
   The dashboard's and the developer console's forms start with the same
   defaults for the kind chosen.
 - **Trusted** (`--trusted`) skips the consent screen. It is for first-party
-  clients only.
+  clients only. Trusting a public client with a private-use scheme or an HTTP
+  loopback redirect URI, even one with a port, which it matches on any port,
+  lets any app on the device that claims them get its codes without asking
+  (RFC 8252 §8.6).
 - **Pushed requests** (`--require-par`) make the client push its authorization
   requests, so none of their parameters travel through the browser.
   `update --no-require-par` lifts it.

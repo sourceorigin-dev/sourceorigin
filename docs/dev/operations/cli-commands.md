@@ -485,7 +485,7 @@ Arguments:
 Options:
 
 - `--name <NAME>`: The name consent screens show. Required.
-- `--redirect-uri <REDIRECT_URIS>`: An authorization callback, matched exactly; repeat for several. A client with the authorization code grant needs at least one.
+- `--redirect-uri <REDIRECT_URIS>`: An authorization callback, matched exactly, but for the port of a public client's `http://127.0.0.1/…` or `http://[::1]/…`; repeat for several. A public client may use a private-use scheme, such as `com.example.app:/callback`. A client with the authorization code grant needs at least one.
 - `--post-logout-uri <POST_LOGOUT_URIS>`: A page the browser may return to after logout; repeat for several.
 - `--scope <SCOPES>`: A scope of Origin Auth's own the client may request, such as `openid`; repeat for several. Defaults to `openid`, `profile` and `email`, and `offline_access` for a confidential client. An API's scopes are granted with `resource grant`.
 - `--confidential`: The client runs on a server and authenticates with a secret.
@@ -512,7 +512,7 @@ Arguments:
 Options:
 
 - `--name <NAME>`: The name consent screens show. Required.
-- `--redirect-uri <REDIRECT_URIS>`: An authorization callback, matched exactly; repeat for several. A client with the authorization code grant needs at least one.
+- `--redirect-uri <REDIRECT_URIS>`: An authorization callback, matched exactly, but for the port of a public client's `http://127.0.0.1/…` or `http://[::1]/…`; repeat for several. A public client may use a private-use scheme, such as `com.example.app:/callback`. A client with the authorization code grant needs at least one.
 - `--post-logout-uri <POST_LOGOUT_URIS>`: A page the browser may return to after logout; repeat for several.
 - `--scope <SCOPES>`: A scope of Origin Auth's own the client may request, such as `openid`; repeat for several. Defaults to `openid`, `profile` and `email`, and `offline_access` for a confidential client. An API's scopes are granted with `resource grant`.
 - `--confidential`: The client runs on a server and authenticates with a secret.

@@ -812,7 +812,7 @@ pub(crate) async fn client_form<'a>(
                 </label>
                 help(
                     of: &redirects,
-                    "One per line, matched exactly: where Origin Auth sends users back after signing in. HTTPS, or HTTP on a loopback IP for native apps. An app without the authorization code grant needs none."
+                    "One per line: where Origin Auth sends users back after signing in, matched exactly, but for the port of an HTTP loopback IP in an app without a backend. HTTPS, or HTTP on a loopback IP for native apps. A native app may use its own scheme named after a domain it owns, such as com.example.app:/callback. An app without the authorization code grant needs none."
                 )
                 refusal(of: &redirects)
                 <label>

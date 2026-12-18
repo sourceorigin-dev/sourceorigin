@@ -297,7 +297,8 @@ pub struct ClientConfig {
     pub client_id: ClientId,
     /// How it authenticates.
     pub credentials: Credentials,
-    /// Its registered callback, exactly as registered.
+    /// Its callback, exactly as registered, or with the port it listens on for
+    /// a public client's HTTP loopback callback.
     pub redirect_uri: Url,
 }
 

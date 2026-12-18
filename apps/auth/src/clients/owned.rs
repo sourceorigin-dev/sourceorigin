@@ -19,8 +19,7 @@ use sourceorigin_common::{
     ClientId,
     admin::{ClientResource, SecretLifetime},
     clients::{
-        AllowedScopes, ClientField, ClientKind, ClientOwner, ClientRegistration, PostLogoutUris,
-        RedirectUri,
+        AllowedScopes, ClientField, ClientKind, ClientOwner, ClientRegistration, RedirectUri,
     },
     protocol::oauth::{GrantType, Scope},
 };
@@ -34,7 +33,7 @@ use thiserror::Error;
 pub(crate) struct ClientSettings {
     /// The name consent screens show.
     pub(crate) display_name: String,
-    /// Authorization callbacks, matched exactly.
+    /// Authorization callbacks, matched as [`ClientKind::redirects_to`] says.
     pub(crate) redirect_uris: Vec<String>,
     /// Pages the browser may return to after logout.
     pub(crate) post_logout_uris: Vec<String>,
@@ -110,7 +109,7 @@ pub(crate) struct OwnedClientView {
     pub(crate) display_name: String,
     /// Public, or confidential with secrets.
     pub(crate) kind: ClientKind,
-    /// Authorization callbacks, matched exactly.
+    /// Authorization callbacks, matched as [`ClientKind::redirects_to`] says.
     pub(crate) redirect_uris: Vec<String>,
     /// Pages the browser may return to after logout.
     pub(crate) post_logout_uris: Vec<String>,
@@ -196,13 +195,17 @@ impl ClientSettings {
                 .map_err(InvalidSetting::with(ClientField::DisplayName))?,
             kind,
             redirect_uris: grant_types
-                .redirect_uris(Self::uris(&ClientField::RedirectUris, &self.redirect_uris)?)
+                .redirect_uris(
+                    kind,
+                    Self::uris(&ClientField::RedirectUris, &self.redirect_uris)?,
+                )
                 .map_err(InvalidSetting::with(ClientField::RedirectUris))?,
-            post_logout_uris: PostLogoutUris::new(Self::uris(
-                &ClientField::PostLogoutUris,
-                &self.post_logout_uris,
-            )?)
-            .map_err(InvalidSetting::with(ClientField::PostLogoutUris))?,
+            post_logout_uris: kind
+                .post_logout_uris(Self::uris(
+                    &ClientField::PostLogoutUris,
+                    &self.post_logout_uris,
+                )?)
+                .map_err(InvalidSetting::with(ClientField::PostLogoutUris))?,
             allowed_scopes: AllowedScopes::new(self.allowed_scopes)
                 .map_err(InvalidSetting::with(ClientField::AllowedScopes))?,
             grant_types,

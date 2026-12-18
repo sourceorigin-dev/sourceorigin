@@ -1,6 +1,7 @@
 //! Authorization requests: consent, PKCE, scoped claims and account hints.
 
 use super::*;
+use crate::tests::replace;
 use sourceorigin_common::events::GrantEvent;
 use sourceorigin_database::SessionScope;
 
@@ -90,6 +91,96 @@ async fn public_consent_pkce_claim_scoping_and_replay() {
             }),
         ]
     );
+    assert_eq!(flow.notifications().await, [Notification::AppAuthorized]);
+}
+
+/// A native app's loopback callback matches on whatever port the app listens on
+/// (RFC 8252 §7.3), and its code redeems only with that port; its own private-use
+/// scheme matches exactly (§7.1). Saved consent skips the consent page for a
+/// loopback port registered exactly, but never for another port, port 80 or the
+/// scheme, which any app on the device may claim (§8.6); approving again what the
+/// user already granted notifies them only once.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn native_apps_come_back_on_any_loopback_port_or_their_own_scheme() {
+    let mut flow = Flow::new(false, true).await;
+    let native = ClientRegistration {
+        redirect_uris: RedirectUris::new(
+            [
+                "http://127.0.0.1/callback",
+                "http://127.0.0.1:3000/callback",
+                "com.example.notes:/callback",
+            ]
+            .map(|uri| uri.parse().expect("URI")),
+        )
+        .expect("callbacks"),
+        ..flow.client.clone()
+    };
+    replace(&flow.app.database, &native)
+        .await
+        .expect("native callbacks");
+    for requested in [
+        "http://127.0.0.1:51004/callback",
+        "com.example.notes:/callback",
+    ] {
+        flow.send_redirect_uri(requested);
+        let code = flow.code(Scope::OpenId.as_str()).await;
+        flow.id_token(flow.exchange(&code, Flow::verifier(), None).await)
+            .await;
+    }
+    flow.send_redirect_uri("http://127.0.0.1:51004/callback");
+    let code = flow.code(Scope::OpenId.as_str()).await;
+    flow.send_redirect_uri("http://127.0.0.1:51005/callback");
+    Flow::assert_invalid_grant(flow.exchange(&code, Flow::verifier(), None).await).await;
+    for unregistered in [
+        "http://127.0.0.1:51004/other",
+        "http://[::1]:51004/callback",
+        "com.example.notes:/other",
+    ] {
+        flow.send_redirect_uri(unregistered);
+        let response = flow.authorize(Scope::OpenId.as_str(), None).await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST, "{unregistered}");
+        assert!(
+            response.headers().get(header::LOCATION).is_none(),
+            "{unregistered}"
+        );
+    }
+    let untrusted = ClientRegistration {
+        trusted: false,
+        ..native
+    };
+    replace(&flow.app.database, &untrusted)
+        .await
+        .expect("untrusted");
+    for (requested, remembered) in [
+        ("http://127.0.0.1:3000/callback", true),
+        ("http://127.0.0.1:51004/callback", false),
+        ("http://127.0.0.1/callback", false),
+        ("com.example.notes:/callback", false),
+    ] {
+        flow.send_redirect_uri(requested);
+        let page = location(&flow.authorize(Scope::OpenId.as_str(), None).await);
+        assert_eq!(page.path(), routes::page::CONSENT, "{requested}");
+        let transaction = parameter(&page, "transaction");
+        let decision = [
+            ("transaction", transaction.as_str()),
+            ("decision", APPROVE_CONSENT),
+        ];
+        let approved = flow
+            .request(Method::POST, routes::page::CONSENT, &decision, None)
+            .await;
+        assert_eq!(approved.status(), StatusCode::OK, "{requested}");
+        let response = flow
+            .authorize(Scope::OpenId.as_str(), Some(Prompt::None.as_str()))
+            .await;
+        let redirect = flow.client_redirect(&response);
+        let error = redirect.query_pairs().find(|(name, _)| name == "error");
+        assert_eq!(
+            error.map(|(_, value)| value.into_owned()),
+            (!remembered).then(|| OAuthCode::ConsentRequired.as_str().to_owned()),
+            "{requested}"
+        );
+    }
     assert_eq!(flow.notifications().await, [Notification::AppAuthorized]);
 }
 

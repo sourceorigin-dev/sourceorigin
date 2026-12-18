@@ -30,7 +30,7 @@ impl WebApplication {
             .await
             .map_err(|error| Failure::signing_in(error, &transaction))?;
         let redirect = Url::parse(&consent.request.redirect_uri).map_err(OAuthError::from)?;
-        let host = redirect.host_str().unwrap_or_default().to_owned();
+        let host = redirect.host_str().unwrap_or(redirect.scheme()).to_owned();
         let sign_in = LoginQuery::continuing(&transaction).on(routes::page::LOGIN)?;
         let page = view! { cx =>
             sourceorigin_ui::consent(

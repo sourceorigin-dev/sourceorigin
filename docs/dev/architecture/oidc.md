@@ -44,7 +44,8 @@ digest under every configured key, so a change of key breaks nothing
 `/oauth/authorize` (`OidcApplication::authorize`) takes a request by query or
 form post. It reads a pushed request's `client_id` and `request_uri` first, so no
 other parameter can fail it. Otherwise it finds the client, which must be
-enabled, matches `redirect_uri` exactly against its registration, and bounds
+enabled, matches `redirect_uri` against its registration (exactly, but for the
+port of a public client's HTTP loopback IP, RFC 8252 §7.3), and bounds
 `state`. Until then an error answers as OAuth error JSON, which a browser's
 navigation reads on auth's error page; from then on, every error goes back to the
 client's redirect URI with `iss`, and `state` if the request had one
@@ -141,15 +142,22 @@ browser nowhere it no longer allows.
    page whether it was the owner's.
 4. **Consent.** A trusted client, or one the account already consented to for
    these scopes and audience, skips the consent page unless `prompt=consent`
-   asks for it. Otherwise the browser goes to `/authorize?transaction=…`, or the
-   client gets `consent_required` for `prompt=none`.
+   asks for it. Saved consent counts only for a redirect URI registered exactly,
+   and never for a public client's private-use scheme or HTTP loopback URI
+   without a port, which names port 80
+   (`StoredOidcClient::remembers_consent_for`, RFC 8252 §8.6). A loopback port
+   registered exactly keeps it, as a browser app's in local development does,
+   though another app could listen there while the client's isn't running.
+   Otherwise the browser goes to `/authorize?transaction=…`, or the client gets
+   `consent_required` for `prompt=none`.
 
 `decide` (`authorize/consent.rs`) consumes the pending request, whether the
 consent page posted the decision or consent was implicit. An approval locks the
 account and the session first, so a consent never commits after its session
 ended, then share-locks the client (`ClientPolicy::share`) and checks its policy
-again. An explicit approval saves the consent, per account, client, audience and
-scopes, and records `ConsentGranted`. A denial redirects with `access_denied`.
+again. An explicit approval the account hadn't already given saves the consent,
+per account, client, audience and scopes, and records `ConsentGranted`. A denial
+redirects with `access_denied`.
 
 Each step a sign-in passes, from `requested` through `sign_in` and `consent` to
 `authorized` or `denied`, is an `authorization_steps` row

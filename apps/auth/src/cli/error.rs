@@ -98,9 +98,14 @@ pub(super) enum CliError {
     /// The grant types are none, or one the client's kind may not have.
     #[error("invalid grant types")]
     GrantTypes(#[from] InvalidGrantTypes),
-    /// The redirect URIs are too many, or none for a client that needs one.
+    /// The redirect URIs are too many, none for a client that needs one, or a
+    /// private-use scheme on a confidential client.
     #[error("invalid redirect URIs")]
     RedirectUris(#[from] InvalidRedirectUris),
+    /// The post-logout URIs are too many, or a private-use scheme on a
+    /// confidential client.
+    #[error("invalid post-logout URIs")]
+    PostLogoutUris(#[source] InvalidRedirectUris),
     /// The secret given with `--secret` could not be read.
     #[error("could not read the client secret given with --secret")]
     SecretUnreadable(#[from] SecretError),

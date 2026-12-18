@@ -17,7 +17,7 @@ use chrono::Utc;
 use serde_json::{Value, json};
 use sourceorigin_common::{
     AuthenticationMethod, Handle, PasskeyId, UserId,
-    clients::{ClientKind, ClientRegistration},
+    clients::{ClientKind, ClientRegistration, RedirectUris},
     events::{Actor, CodeRedemptionFailure, DomainEvent, RevocationReason},
     notifications::Notification,
     protocol::claims::{Acr, IdTokenClaims},
@@ -126,6 +126,12 @@ impl Flow {
             basic,
             context: RequestContext::TEST,
         }
+    }
+    /// Sends `uri` as the `redirect_uri` of the scenario's later authorization and
+    /// token requests, whatever the client registered.
+    fn send_redirect_uri(&mut self, uri: &str) {
+        self.client.redirect_uris =
+            RedirectUris::new([uri.parse().expect("redirect URI")]).expect("one redirect URI");
     }
     /// The same scenario, sending its requests to `router`, such as one of [`Replicas`].
     fn on(&self, router: &Router) -> Self {

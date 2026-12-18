@@ -26,8 +26,11 @@ Pick a fixed port, such as 3000, and use `127.0.0.1`, not `localhost`:
 - Auth accepts plain HTTP only on a loopback IP, such as
   `http://127.0.0.1:3000/auth/callback` or `http://[::1]:3000/auth/callback`.
   It refuses `http://localhost/...`.
-- Auth compares the redirect URI as a whole string, port included, so the app
-  must always run on the port that was registered.
+- Auth compares an app with a backend's redirect URI as a whole string, port
+  included, so the app must always run on the port that was registered. An app
+  without a backend's HTTP loopback redirect URI matches on any port, but a
+  browser app still registers its port, as token calls are allowed only from
+  that exact origin.
 - Open the app at the same host as the redirect URI. The cookie of a sign-in in
   progress is set for the host the browser started on, so a sign-in started on
   `localhost` fails on the `127.0.0.1` callback.

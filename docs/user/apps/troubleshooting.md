@@ -13,7 +13,7 @@ that says what went wrong: search this page for either.
   as `curl`, gets the error as JSON:
 
   ```json
-  {"error":"invalid_request","error_description":"redirect_uri is not registered for this client; it must match exactly"}
+  {"error":"invalid_request","error_description":"redirect_uri is not registered for this client; it must match exactly, but for the port of a public client's HTTP loopback IP"}
   ```
 
 - **At your redirect URI.** Once auth has checked the client and the redirect
@@ -27,7 +27,7 @@ that says what went wrong: search this page for either.
 | `error_description` | What to do |
 | --- | --- |
 | `client_id is not a registered, enabled client` | Check the client ID on the app's **Overview** tab. A disabled, suspended or deleted app answers this too. |
-| `redirect_uri is not registered for this client; it must match exactly` | Register the URI your app sends, character for character: scheme, host, port, path and trailing slash. See [local development](local-development.md#which-redirect-uris-work-locally) for loopback addresses. |
+| `redirect_uri is not registered for this client; it must match exactly, but for the port of a public client's HTTP loopback IP` | Register the URI your app sends, character for character: scheme, host, port, path and trailing slash. Only an app without a backend may change the port of an HTTP loopback IP. See [local development](local-development.md#which-redirect-uris-work-locally) and [native apps](native-apps.md). |
 | `authorization request is malformed: …` | A parameter is repeated or has the wrong type. The rest of the description names it. |
 | `state must be at most 512 bytes` | Send a shorter `state`. Auth won't send an oversized one back to your app. |
 | `request_uri is unknown, expired, already used or issued to another client` (`invalid_request_uri`) | A pushed request lasts 60 seconds and works once. Push a new one for each sign-in. A page that [signs users in with passkeys itself](passkey-sign-in.md) can get it from `/webauthn/related/start` too. |
