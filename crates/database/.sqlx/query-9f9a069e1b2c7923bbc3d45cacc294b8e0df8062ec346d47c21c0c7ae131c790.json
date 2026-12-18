@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE resource_delegations SET accepted_at = now()\n             WHERE from_resource_id = $1 AND from_scope = $2 AND to_resource_id = $3\n                AND to_scope = $4 AND accepted_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9f9a069e1b2c7923bbc3d45cacc294b8e0df8062ec346d47c21c0c7ae131c790"
+}

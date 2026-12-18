@@ -689,6 +689,17 @@ pub enum DomainEvent {
             /// Whether the mapping was removed.
             revoked: bool,
         },
+        /// The source API accepted or declined a delegation another API offered
+        /// it. A declined one is removed.
+        #[serde(rename = "resource_delegation_answered")]
+        DelegationAnswered {
+            /// The source API.
+            resource_id: ResourceId,
+            /// The target and scope pair.
+            offer: crate::admin::Offer,
+            /// Whether it was accepted.
+            accepted: bool,
+        },
         /// A resource was deleted: the refresh grants and consents for it ended.
         #[serde(rename = "resource_deleted")]
         Deleted {
@@ -1222,6 +1233,7 @@ impl ResourceEvent {
             }
             | Self::Sensitivity { .. }
             | Self::Delegation { .. }
+            | Self::DelegationAnswered { .. }
             | Self::Registered { .. }
             | Self::Updated { .. }
             | Self::Deleted { .. } => Columns::NONE,

@@ -35,6 +35,8 @@ pub struct ResourcePage<'a> {
     pub bind: String,
     /// Where an incoming permission is added or revoked.
     pub delegate: String,
+    /// Where an outgoing permission is accepted or declined.
+    pub answer: String,
     /// Where its sensitive scopes are designated.
     pub sensitivity: String,
     /// The page deleting it.
@@ -202,6 +204,21 @@ async fn token_exchange<'a>(
                 }
             </ul>
             if page.detail.delegations.is_empty() { <p class="empty">"No incoming delegations."</p> }
+        </section>
+        <section class="card" aria-labelledby="outgoing-heading">
+            <header>
+                <h2 id="outgoing-heading">"Other APIs it may call"</h2>
+                icon_link(href: page.answer.as_str(), kind: Icon::Pencil, name: "Answer a delegation", class: "tip-end")
+            </header>
+            <ul class="list">
+                for outgoing in &page.detail.outgoing {
+                    <li><div class="text">
+                        <strong>(outgoing.target_name.as_str())</strong>
+                        <small>(outgoing.summary())</small>
+                    </div></li>
+                }
+            </ul>
+            if page.detail.outgoing.is_empty() { <p class="empty">"No API offers it delegated access."</p> }
         </section>
     })
 }

@@ -8,7 +8,7 @@ use crate::resources::ResourceEdit;
 use clap::Subcommand;
 use sourceorigin_common::{
     ClientId,
-    admin::{Delegation, Resource, ResourceDetail},
+    admin::{Delegation, Offer, Resource, ResourceDetail},
     clients::{DisplayName, ScopeDescription},
     protocol::resource::{ResourceIdentifier, ResourceScope},
 };
@@ -105,6 +105,24 @@ pub(super) enum ResourceCommand {
         /// Remove this permission.
         #[arg(long)]
         revoke: bool,
+        /// Why.
+        #[command(flatten)]
+        why: Why,
+    },
+    /// Accept, as the source API, a delegation the target API's owner offers it,
+    /// or decline it. Declining removes it, accepted or not.
+    Answer {
+        /// The API receiving the original token, which the offer is for.
+        from: ResourceIdentifier,
+        /// The API offering delegated access.
+        to: ResourceIdentifier,
+        /// The required scope on the original token.
+        from_scope: ResourceScope,
+        /// The scope offered there.
+        to_scope: ResourceScope,
+        /// Decline the offer instead of accepting it.
+        #[arg(long)]
+        decline: bool,
         /// Why.
         #[command(flatten)]
         why: Why,
@@ -286,6 +304,25 @@ impl ResourceCommand {
                 let edit = ResourceEdit::Delegate { mapping, revoke };
                 (to, edit, why, "Updated delegation for")
             }
+            Self::Answer {
+                from,
+                to,
+                from_scope,
+                to_scope,
+                decline,
+                why,
+            } => {
+                let offer = Offer {
+                    target: to,
+                    from_scope,
+                    to_scope,
+                };
+                let edit = ResourceEdit::Answer {
+                    offer,
+                    accept: !decline,
+                };
+                (from, edit, why, "Answered a delegation for")
+            }
             Self::Revoke {
                 client,
                 identifier,
@@ -350,7 +387,7 @@ report!(ResourceDetail, self, out, {
     )?;
     out.section("Incoming delegations")?;
     out.table(
-        ["SOURCE", "NAME", "FROM SCOPE", "TO SCOPE"],
+        ["SOURCE", "NAME", "FROM SCOPE", "TO SCOPE", "ACCEPTED"],
         "No delegations.",
         self.delegations.iter().map(|incoming| {
             let mapping = &incoming.mapping;
@@ -359,6 +396,22 @@ report!(ResourceDetail, self, out, {
                 Cell::new(&incoming.source_name),
                 Cell::new(&mapping.from_scope),
                 Cell::new(&mapping.to_scope),
+                incoming.accepted.into(),
+            ]
+        }),
+    )?;
+    out.section("Outgoing delegations")?;
+    out.table(
+        ["TARGET", "NAME", "FROM SCOPE", "TO SCOPE", "ACCEPTED"],
+        "No delegations.",
+        self.outgoing.iter().map(|outgoing| {
+            let offer = &outgoing.offer;
+            [
+                Cell::new(&offer.target),
+                Cell::new(&outgoing.target_name),
+                Cell::new(&offer.from_scope),
+                Cell::new(&offer.to_scope),
+                outgoing.accepted.into(),
             ]
         }),
     )?;

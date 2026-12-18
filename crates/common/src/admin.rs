@@ -440,7 +440,8 @@ pub struct Delegation {
     pub to_scope: ResourceScope,
 }
 
-/// An incoming permission, with its source API's name.
+/// An incoming permission, with its source API's name and whether that API's
+/// owner accepted it: until then, exchange ignores it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct IncomingDelegation {
     /// The source API's name.
@@ -448,10 +449,13 @@ pub struct IncomingDelegation {
     /// The permission.
     #[serde(flatten)]
     pub mapping: Delegation,
+    /// Whether the source API's owner accepted it.
+    pub accepted: bool,
 }
 
 impl IncomingDelegation {
-    /// The permission as one line: `<source identifier> · <from_scope> allows <to_scope>`.
+    /// The permission as one line: `<source identifier> · <from_scope> allows
+    /// <to_scope>`, then `· Waiting for its owner to accept` until it does.
     #[must_use]
     pub fn summary(&self) -> String {
         let Delegation {
@@ -459,8 +463,62 @@ impl IncomingDelegation {
             from_scope,
             to_scope,
         } = &self.mapping;
-        format!("{source} · {from_scope} allows {to_scope}")
+        let line = mapping_line(source, from_scope, to_scope);
+        if self.accepted {
+            line
+        } else {
+            format!("{line} · Waiting for its owner to accept")
+        }
     }
+}
+
+/// A permission another API offers an API: its tokens carrying
+/// `from_scope` may become `to_scope` at `target`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Offer {
+    /// The API offering it.
+    pub target: ResourceIdentifier,
+    /// The scope the API's tokens must carry.
+    pub from_scope: ResourceScope,
+    /// The scope it may get at `target`.
+    pub to_scope: ResourceScope,
+}
+
+/// An outgoing permission, with its target API's name and whether this API's
+/// owner accepted it: until then, exchange ignores it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OutgoingDelegation {
+    /// The target API's name.
+    pub target_name: String,
+    /// The permission.
+    #[serde(flatten)]
+    pub offer: Offer,
+    /// Whether this API's owner accepted it.
+    pub accepted: bool,
+}
+
+impl OutgoingDelegation {
+    /// The permission as one line: `<target identifier> · <from_scope> allows
+    /// <to_scope>`, then `· Waiting for your answer` until it is accepted.
+    #[must_use]
+    pub fn summary(&self) -> String {
+        let Offer {
+            target,
+            from_scope,
+            to_scope,
+        } = &self.offer;
+        let line = mapping_line(target, from_scope, to_scope);
+        if self.accepted {
+            line
+        } else {
+            format!("{line} · Waiting for your answer")
+        }
+    }
+}
+
+/// A delegation as one line: the other API's identifier, then the scopes it maps.
+fn mapping_line(api: &ResourceIdentifier, from: &ResourceScope, to: &ResourceScope) -> String {
+    format!("{api} · {from} allows {to}")
 }
 
 /// A resource with its scopes and the clients it admits.
@@ -477,6 +535,8 @@ pub struct ResourceDetail {
     pub client_name: Option<String>,
     /// Permissions this API gives other APIs to act for a user.
     pub delegations: Vec<IncomingDelegation>,
+    /// Permissions other APIs offer this one, accepted or not.
+    pub outgoing: Vec<OutgoingDelegation>,
 }
 
 impl ResourceDetail {

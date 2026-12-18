@@ -292,6 +292,7 @@ impl Administration {
                 ResourceCommand::Rename { .. } => Op::RenameResource,
                 ResourceCommand::Bind { .. } => Op::BindResource,
                 ResourceCommand::Delegate { .. } => Op::DelegateResource,
+                ResourceCommand::Answer { .. } => Op::AnswerDelegation,
                 ResourceCommand::Scope(ScopeCommand::Sensitivity { .. }) => Op::ScopeSensitivity,
                 ResourceCommand::Delete { .. } => Op::DeleteResource,
                 ResourceCommand::Scope(ScopeCommand::Add { .. }) => Op::DefineResourceScope,

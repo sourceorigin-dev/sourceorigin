@@ -186,6 +186,7 @@ pub(super) async fn detail(cx: &Cx) -> Result<Response> {
         grant: href!(grant, Resource(id)).resolve(cx),
         bind: href!(bind, Resource(id)).resolve(cx),
         delegate: href!(delegate, Resource(id)).resolve(cx),
+        answer: href!(answer, Resource(id)).resolve(cx),
         sensitivity: href!(sensitivity, Resource(id)).resolve(cx),
         delete: href!(delete, Resource(id)).resolve(cx),
         scopes,
@@ -381,6 +382,7 @@ impl App {
             | ResourceEdit::RemoveScope(_)
             | ResourceEdit::Grant(..)
             | ResourceEdit::Delegate { .. }
+            | ResourceEdit::Answer { .. }
             | ResourceEdit::Sensitivity(..)
             | ResourceEdit::Bind(_)
             | ResourceEdit::Revoke(_) => back.clone(),
@@ -476,6 +478,50 @@ pub(super) async fn delegate(
         )
     };
     App::render(cx, StatusCode::OK, Change::DelegateResource.title(), page).await
+}
+
+/// A permission another API offers the API on the page.
+#[derive(Clone, Deserialize, Default)]
+struct Answer {
+    /// The identifier of the API offering it.
+    target: String,
+    /// The required scope on this API's token.
+    from_scope: String,
+    /// The scope offered there.
+    to_scope: String,
+    /// Whether to decline it rather than accept it.
+    #[serde(default)]
+    decline: sourceorigin_ui::Checkbox,
+}
+
+/// Accepts or declines one outgoing delegation.
+#[route([GET, POST] "/resources/{resource}/answer")]
+pub(super) async fn answer(cx: &Cx, form: Option<Form<Administered<Answer>>>) -> Result<Response> {
+    let (back, refused) = App::edit_resource(cx, form, |a: Answer| {
+        ResourceEdit::answer(&a.target, &a.from_scope, &a.to_scope, !a.decline.0)
+    })
+    .await?;
+    let empty = Answer::default();
+    let (a, reason) = refused.as_ref().map_or((&empty, ""), |refused| {
+        (&refused.form.change, refused.reason())
+    });
+    let (refusal, target) = (refused.as_deref(), App::target(cx).await);
+    let page = view! { cx =>
+        sourceorigin_ui::dashboard_change(
+            change: Change::AnswerDelegation, target: target, back: back.as_str(), refusal: refusal, reason: reason,
+            <label>"Target API identifier"
+                <input name="target" type="url" required="" maxlength="255" value=(a.target.as_str()) autofocus="">
+            </label>
+            <label>"Required scope here"
+                <input name="from_scope" required="" maxlength="64" value=(a.from_scope.as_str())>
+            </label>
+            <label>"Scope offered there"
+                <input name="to_scope" required="" maxlength="64" value=(a.to_scope.as_str())>
+            </label>
+            <label><input name="decline" type="checkbox" checked=(a.decline.0)>"Decline this delegation"</label>
+        )
+    };
+    App::render(cx, StatusCode::OK, Change::AnswerDelegation.title(), page).await
 }
 
 /// The scope to exclude from exchange or allow again.

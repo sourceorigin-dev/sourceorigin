@@ -161,6 +161,7 @@ impl AdminOperation {
             | Self::RevokeResourceAccess
             | Self::BindResource
             | Self::DelegateResource
+            | Self::AnswerDelegation
             | Self::ScopeSensitivity
             | Self::DeleteResource
             | Self::ApproveRelatedOrigin
