@@ -74,8 +74,8 @@ impl From<StoredReservation> for ReservedHandle {
 }
 
 impl HandleRepository<'_> {
-    /// Finds the row sharing `handle`'s skeleton: the handle itself, or the one it
-    /// looks like. Skeletons are unique, so there is at most one.
+    /// Finds the current or retained profile handle with the same skeleton as
+    /// `handle`. A project without a profile returns `None`.
     ///
     /// # Errors
     ///
@@ -131,9 +131,8 @@ impl HandleRepository<'_> {
         )
     }
 
-    /// Lists the handles no account holds but that are kept from others: released
-    /// ones, which only their former owner may claim again, and purged accounts'
-    /// last ones, by handle.
+    /// Lists released handles, including purged accounts' last handles, in
+    /// alphabetical order. Skips live project holds and confirmed project names.
     ///
     /// # Errors
     ///
@@ -227,9 +226,8 @@ impl HandleRepository<'_> {
         )
     }
 
-    /// Deletes a released handle, or the last one of a purged account, so anyone may
-    /// claim it, and returns its row. The only way a handle returns to the pool; an
-    /// account's current handle is never deleted.
+    /// Deletes and returns a released handle if no live hold or confirmed
+    /// project protects it. Returns `None` if no handle qualifies.
     ///
     /// # Errors
     ///
@@ -266,8 +264,9 @@ impl HandleRepository<'_> {
         Ok(())
     }
 
-    /// Makes `handle` the account's current handle: a new row, or the account's own
-    /// released one. Returns `false` if another account holds or held it.
+    /// Claims a free handle, reclaims the account's released handle or pairs it
+    /// with the account's own project. Returns `false` if the exact name is
+    /// taken and [`DatabaseError::Conflict`] if a look-alike blocks it.
     async fn claim(&mut self, user_id: UserId, handle: &Handle) -> Result<bool, DatabaseError> {
         run!(
             self,
