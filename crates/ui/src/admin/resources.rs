@@ -4,7 +4,7 @@
 use super::{Action, Change, confirm, data_table, moment};
 use crate::{form::icon_link, icons::Icon, layout::page_head};
 use sourceorigin_common::admin::{
-    Delegation, Resource, ResourceAccess, ResourceDetail, ScopeDefinition,
+    IncomingDelegation, Resource, ResourceAccess, ResourceDetail, ScopeDefinition,
 };
 use topcoat::{
     Result,
