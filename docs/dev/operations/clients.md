@@ -311,7 +311,8 @@ A client registered this way follows the rules of
 
 - it stays public, untrusted, with the authorization code grant alone;
 - it requests only `openid`, `profile` and `email`, so it never gets refresh
-  tokens.
+  tokens;
+- no API can give it access: `resource grant` refuses it.
 
 These limits hold for every change, your own included. Lift them to change
 anything else. At the terminal:

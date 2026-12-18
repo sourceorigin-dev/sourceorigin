@@ -12,6 +12,7 @@
 
 use sourceorigin_common::{
     ClientId, UserId,
+    admin::ClientResource,
     clients::{
         ClientField, ClientKind, ClientOwner, ClientRegistration, OpenRegistrationLimit,
         RelatedOrigin,
@@ -204,7 +205,7 @@ impl<'a, 't> ClientRegistry<'a, 't> {
         if registration.kind == ClientKind::Public && secret.is_some() {
             return Err(ClientRegistryError::Public(registration.id.clone()));
         }
-        Self::within_policy(registration)?;
+        Self::within_policy(registration, &[])?;
         if let ClientOwner::Account(user_id) = owner {
             self.reserve(user_id).await?;
         }
@@ -276,7 +277,7 @@ impl<'a, 't> ClientRegistry<'a, 't> {
         if registration.id != *id || registration.kind != current.kind {
             return Err(ClientRegistryError::Immutable(id.clone()).into());
         }
-        Self::within_policy(&registration)?;
+        Self::within_policy(&registration, &current.resources)?;
         let changed = current.changes(&registration);
         if !changed.is_empty() {
             self.replace(&registration, changed.clone()).await?;
@@ -319,7 +320,7 @@ impl<'a, 't> ClientRegistry<'a, 't> {
         if current.kind != registration.kind {
             return Err(ClientRegistryError::Immutable(id.clone()));
         }
-        Self::within_policy(registration)?;
+        Self::within_policy(registration, &current.resources)?;
         let mut applied = Applied::Unchanged;
         let changed = current.changes(registration);
         if !changed.is_empty() {
@@ -334,10 +335,18 @@ impl<'a, 't> ClientRegistry<'a, 't> {
         Ok(applied)
     }
 
-    /// Refuses a registration that breaks the policy it is registered under.
-    fn within_policy(registration: &ClientRegistration) -> Result<(), ClientRegistryError> {
-        (registration.registration_policy)
-            .check(registration)
+    /// Refuses a registration that breaks the policy it is registered under, for
+    /// a client with access to `resources`.
+    fn within_policy(
+        registration: &ClientRegistration,
+        resources: &[ClientResource],
+    ) -> Result<(), ClientRegistryError> {
+        let policy = registration.registration_policy;
+        (policy.check(registration))
+            .and_then(|()| match resources {
+                [] => Ok(()),
+                _ => policy.admits_resources(),
+            })
             .map_err(|limit| ClientRegistryError::Policy {
                 client: registration.id.clone(),
                 limit,

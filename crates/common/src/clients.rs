@@ -855,8 +855,9 @@ crate::str_enum! {
         /// No limits beyond those of whoever registers or changes it.
         Standard = "standard",
         /// It registered itself without a token, in open mode: a public client,
-        /// never trusted, with the authorization code grant alone and only the
-        /// scopes in [`RegistrationPolicy::OPEN_SCOPES`].
+        /// never trusted, with the authorization code grant alone, only the
+        /// scopes in [`RegistrationPolicy::OPEN_SCOPES`] and no access to any
+        /// resource.
         Open = "open",
     }
 }
@@ -902,6 +903,17 @@ impl RegistrationPolicy {
             }
         }
     }
+
+    /// Checks that a client under this policy may be given access to resources.
+    ///
+    /// # Errors
+    /// [`OpenRegistrationLimit::Resources`] under [`Self::Open`].
+    pub const fn admits_resources(self) -> Result<(), OpenRegistrationLimit> {
+        match self {
+            Self::Standard => Ok(()),
+            Self::Open => Err(OpenRegistrationLimit::Resources),
+        }
+    }
 }
 
 /// What a client registered under [`RegistrationPolicy::Open`] may not have.
@@ -919,6 +931,9 @@ pub enum OpenRegistrationLimit {
     /// A scope besides `openid`, `profile` and `email`.
     #[error("an openly registered client may request only openid, profile and email, not {0}")]
     Scope(Scope),
+    /// Access to a resource, an API's scopes.
+    #[error("an openly registered client may not be given access to a resource")]
+    Resources,
 }
 
 impl OpenRegistrationLimit {
@@ -926,7 +941,7 @@ impl OpenRegistrationLimit {
     #[must_use]
     pub const fn field(self) -> ClientField {
         match self {
-            Self::Confidential => ClientField::RegistrationPolicy,
+            Self::Confidential | Self::Resources => ClientField::RegistrationPolicy,
             Self::Trusted => ClientField::Trusted,
             Self::Grant(_) => ClientField::GrantTypes,
             Self::Scope(_) => ClientField::AllowedScopes,

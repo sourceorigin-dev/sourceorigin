@@ -132,8 +132,9 @@ new one.
 
 `ClientRegistration::registration_policy` holds open registration's limits.
 `ClientRegistry` checks them (`RegistrationPolicy::check`) on every create,
-update and apply, so no path, an operator's included, writes a registration
-that breaks them; only an operator's update that sets
+update and apply, and `ResourceRegistry` refuses to grant such a client a
+resource (`RegistrationPolicy::admits_resources`), so no path, an operator's
+included, writes a registration that breaks them; only an operator's update that sets
 `RegistrationPolicy::Standard` lifts them.
 
 ## Sign-in and consent

@@ -78,7 +78,7 @@ later change too:
 
 - It is public: `token_endpoint_auth_method` is `none`.
 - It uses the authorization code grant alone, so it never gets refresh tokens.
-- It requests only `openid`, `profile` and `email`.
+- It requests only `openid`, `profile` and `email`, and is given access to no API.
 - Users always see the consent screen.
 
 Only an Origin Auth operator or administrator can lift them.

@@ -1,7 +1,10 @@
 //! Dynamic client registration (RFC 7591) and its management (RFC 7592).
 
 use super::*;
-use crate::ClientRegistryError;
+use crate::{
+    ClientRegistryError,
+    resources::{ResourceEdit, ResourceRegistryError},
+};
 use sourceorigin_common::{
     ClientId,
     clients::{CreatedVia, OpenRegistrationLimit, RegistrationPolicy},
@@ -164,8 +167,9 @@ async fn clients_register_and_manage_themselves() {
 }
 
 /// An openly registered client is public, without refresh tokens or scopes
-/// beyond `openid profile email`, at registration and on every later update,
-/// its own or an operator's, until an operator lifts its limits.
+/// beyond `openid profile email` or access to an API, at registration and on
+/// every later update, its own or an operator's, until an operator lifts its
+/// limits.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn open_registration_keeps_its_limits() {
@@ -242,7 +246,27 @@ async fn open_registration_keeps_its_limits() {
             ..
         })
     ));
+    let other = crate::tests::registration(ClientKind::Public, "https://notes.example");
+    crate::tests::register(database, &other)
+        .await
+        .expect("client");
+    let (api, _) = crate::tests::api(database, &other.id, "notes:read").await;
+    let grant = async || {
+        crate::tests::change_resources(database, async |resources| {
+            let grant = ResourceEdit::grant(id.as_str(), "notes:read").expect("grant");
+            resources.edit(api, grant).await
+        })
+        .await
+    };
+    assert!(matches!(
+        grant().await,
+        Err(ResourceRegistryError::Policy {
+            limit: OpenRegistrationLimit::Resources,
+            ..
+        })
+    ));
     widen(RegistrationPolicy::Standard).await.expect("lifted");
+    grant().await.expect("granted once lifted");
 }
 
 /// Without open mode, registering needs an initial access token, and none is
