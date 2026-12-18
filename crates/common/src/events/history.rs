@@ -22,7 +22,7 @@ impl DomainEvent {
     /// left out, since the history shows only a refresh replay's, and every
     /// session's revocation is counted, its expiry included, though the history
     /// hides that one.
-    pub const HISTORY_KINDS: [&'static str; 37] = [
+    pub const HISTORY_KINDS: [&'static str; 38] = [
         "account_created",
         "signed_in",
         "session_revoked",
