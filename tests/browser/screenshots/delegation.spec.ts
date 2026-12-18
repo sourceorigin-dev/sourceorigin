@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { addPasskeys, authorization, signUp } from '../helpers';
+import { addPasskeys, authorization, signedUp, signUp } from '../helpers';
 import { handle, shoot } from './docs';
 
 /** The app the screenshots register. Nothing serves it: they stop at its consent. */
@@ -28,10 +28,11 @@ async function registerApi(
 
 /**
  * The guide to calling another API for a user: an API with its API client set,
- * another API accepting a delegation from it, then the consent page of an app
- * using the first API, which says what the delegation lets it do.
+ * another account's API offering it a delegation, which the first API's owner
+ * accepts, then the consent page of an app using the first API, which says what
+ * the delegation lets it do.
  */
-test('calling another API for a user', async ({ page, context }) => {
+test('calling another API for a user', async ({ page, context, browser }) => {
   await addPasskeys(context, page);
   await signUp(page, handle());
 
@@ -69,24 +70,45 @@ test('calling another API for a user', async ({ page, context }) => {
   await page.getByRole('button', { name: 'Save API client', exact: true }).click();
   await expect(page.getByText('Reviews API server (')).toBeVisible();
 
+  const reviewsPage = page.url();
+  const bob = await signedUp(browser, handle('bob'));
   const statements = `https://${handle('statements')}.example/api`;
-  await registerApi(page, statements, 'Statements API', [
+  await registerApi(bob, statements, 'Statements API', [
     ['statements:review', 'Review your statements'],
     ['statements:delete', 'Delete your statements']
   ]);
-  await page.getByRole('button', { name: 'Mark sensitive for statements:delete' }).click();
-  await expect(page.getByText('Sensitive · excluded from token exchange')).toBeVisible();
-  await page.getByRole('button', { name: 'Add a delegation', exact: true }).click();
-  await page.getByLabel('Source API identifier', { exact: true }).fill(reviews);
-  await page.getByLabel('Required source scope', { exact: true }).fill('reviews:submit');
-  await page.getByLabel('Scope to grant here', { exact: true }).fill('statements:review');
-  await page.getByRole('button', { name: 'Allow delegation', exact: true }).click();
-  await expect(page.getByText('Reviews API', { exact: true })).toBeVisible();
-  await page.goto(page.url());
-  await shoot(page, 'apps/delegation', page.locator('main'));
+  await bob.getByRole('button', { name: 'Mark sensitive for statements:delete' }).click();
+  await expect(bob.getByText('Sensitive · excluded from token exchange')).toBeVisible();
+  await bob.getByRole('button', { name: 'Add a delegation', exact: true }).click();
+  await bob.getByLabel('Source API identifier', { exact: true }).fill(reviews);
+  await bob.getByLabel('Required source scope', { exact: true }).fill('reviews:submit');
+  await bob.getByLabel('Scope to grant here', { exact: true }).fill('statements:review');
+  await bob.getByRole('button', { name: 'Allow delegation', exact: true }).click();
+  await expect(bob.getByText('Waiting for its owner to accept')).toBeVisible();
 
+  // An offer not yet accepted shows on no consent page.
   const request = authorization(appId, `${app}/callback`, 'openid reviews:submit');
-  await page.goto(`${request.url}&resource=${encodeURIComponent(reviews)}`);
+  const consentPage = `${request.url}&resource=${encodeURIComponent(reviews)}`;
+  await page.goto(consentPage);
+  await expect(page.getByRole('heading', { name: 'Continue to Reviews?' })).toBeVisible();
+  await expect(page.getByText('can also use other APIs as you')).toHaveCount(0);
+
+  await page.goto(reviewsPage);
+  const offers = page.locator('section', {
+    has: page.getByRole('heading', { name: 'Other APIs it may call' })
+  });
+  await expect(offers.getByText('Waiting for your answer')).toBeVisible();
+  await shoot(page, 'apps/delegation-offer', offers);
+  // `shoot` rewrote the forms' fields too, so they post what the page holds again.
+  await page.goto(reviewsPage);
+  await offers.getByRole('button', { name: /^Accept delegation from Statements API/ }).click();
+  await expect(offers.getByText('Waiting for your answer')).toHaveCount(0);
+
+  await bob.goto(bob.url());
+  await expect(bob.getByText('Waiting for its owner to accept')).toHaveCount(0);
+  await shoot(bob, 'apps/delegation', bob.locator('main'));
+
+  await page.goto(consentPage);
   await expect(
     page.getByRole('heading', { name: 'Reviews API can also use other APIs as you' })
   ).toBeVisible();

@@ -98,6 +98,18 @@ pub enum ResourceChange {
         #[serde(default, skip_serializing_if = "Checkbox::is_off")]
         revoke: Checkbox,
     },
+    /// Accepts or declines, as the source API, a delegation another API offers.
+    Answer {
+        /// The identifier of the API offering it.
+        target: String,
+        /// Required scope on this API's token.
+        from_scope: String,
+        /// The scope offered there.
+        to_scope: String,
+        /// Whether to accept it; declining removes it.
+        #[serde(default, skip_serializing_if = "Checkbox::is_off")]
+        accept: Checkbox,
+    },
     /// Deletes it for good.
     Delete {},
 }
@@ -267,6 +279,9 @@ pub async fn resource_settings<'a>(
         let delegations = Child::new(view! {
             delegation_settings(page: page, detail: detail, confirmed: confirmed, refused: refused, alert: alert)
         });
+        let outgoing = Child::new(view! {
+            outgoing_delegations(page: page, detail: detail, confirmed: confirmed)
+        });
         page_head(
             title: resource.display_name.as_str(),
             tip: Some("An API that access tokens are issued for."),
@@ -298,6 +313,7 @@ pub async fn resource_settings<'a>(
         (scopes)
         (access)
         (delegations)
+        (outgoing)
         <section class="card" aria-labelledby="danger-heading">
             <header><h2 id="danger-heading">"Danger zone"</h2></header>
             <ul class="list">
@@ -487,6 +503,57 @@ async fn resource_access<'a>(
     })
 }
 
+/// Each delegation other APIs offer this API, accepted or not, with a form to
+/// accept one that waits and to decline or remove each.
+#[component]
+async fn outgoing_delegations<'a>(
+    /// Where the changes post.
+    page: &'a str,
+    /// The API being edited.
+    detail: &'a ResourceDetail,
+    /// Whether a passkey recently confirmed the session.
+    confirmed: bool,
+) -> Result<impl View> {
+    Ok(view! {
+        <section class="card" aria-labelledby="outgoing-heading">
+            <header>
+                <h2 id="outgoing-heading">"Other APIs it may call"</h2>
+                info(text: "Owners of other APIs can let this API act for their users. Accept an offer before your API client exchanges tokens there. Offers between your own APIs need no answer.")
+            </header>
+            <ul class="list">
+                for outgoing in &detail.outgoing {
+                    let offer = &outgoing.offer;
+                    let answer = |accept| ResourceChange::Answer {
+                        target: offer.target.to_string(), from_scope: offer.from_scope.to_string(),
+                        to_scope: offer.to_scope.to_string(), accept: Checkbox(accept),
+                    };
+                    let mapping = format!("{} {} to {}", outgoing.target_name, offer.from_scope, offer.to_scope);
+                    let decline = if outgoing.accepted { "Remove delegation" } else { "Decline delegation" };
+                    <li>
+                        <div class="text">
+                            <strong>(outgoing.target_name.as_str())</strong>
+                            <small>(outgoing.summary())</small>
+                        </div>
+                        if !outgoing.accepted {
+                            change_form(
+                                action: page, change: answer(true), label: "Accept",
+                                aria_label: format!("Accept delegation from {mapping}"),
+                                class: "small", confirm: !confirmed,
+                            )
+                        }
+                        change_form(
+                            action: page, change: answer(false), label: (Icon::Trash, decline),
+                            aria_label: format!("{decline} from {mapping}"),
+                            class: "icon-button danger tip-end", confirm: !confirmed,
+                        )
+                    </li>
+                }
+            </ul>
+            if detail.outgoing.is_empty() { <p class="empty">"No other API has offered this one delegated access."</p> }
+        </section>
+    })
+}
+
 /// The API's own client and each incoming scope mapping.
 #[component]
 async fn delegation_settings<'a>(
@@ -529,7 +596,7 @@ async fn delegation_settings<'a>(
         <section class="card" aria-labelledby="exchange-heading">
             <header>
                 <h2 id="exchange-heading">"Token exchange"</h2>
-                info(text: "Your API client can inspect incoming tokens and exchange them at other APIs. Each delegation below lets another API act for users here.")
+                info(text: "Your API client can inspect incoming tokens and exchange them at other APIs. Each delegation below lets another API act for users here, once its owner accepts it.")
                 dialog_button(id: "bind-api", kind: Icon::Pencil, name: "Set the API client")
                 dialog_button(id: "delegate-api", kind: Icon::Plus, name: "Add a delegation", class: "tip-end")
             </header>
@@ -582,6 +649,7 @@ async fn delegation_settings<'a>(
                 <label>"Scope to grant here"
                     <input name="to_scope" required="" maxlength="64" value=(mapping.map(|m| m.2))>
                 </label>
+                <small class="field-help">"The source API's owner accepts it on their API's page. Between your own APIs, it counts at once."</small>
             )
         )
     })

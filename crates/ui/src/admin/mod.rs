@@ -838,7 +838,7 @@ changes! {
     /// Letting another API act for users at this one.
     AddDelegation {
         title: "Add a delegation",
-        description: "Let another API act for users here. Its tokens carrying the first scope can be exchanged for ones carrying the second.",
+        description: "Let another API act for users here. Its tokens carrying the first scope can be exchanged for ones carrying the second. It counts once that API's owner accepts it, or at once when one owner manages both.",
         button: "Allow delegation",
         reason: Some(REASON),
     },
@@ -847,6 +847,21 @@ changes! {
         title: "Revoke this delegation",
         description: "That API can't exchange its tokens for this scope any more. Tokens already issued work until they expire, within five minutes.",
         button: "Revoke",
+        reason: Some(REASON),
+        danger: true,
+    },
+    /// Accepting a delegation another API offers.
+    AcceptDelegation {
+        title: "Accept this delegation",
+        description: "This API's client can then exchange its tokens for ones at the other API, for the users who gave an app access here.",
+        button: "Accept",
+        reason: Some(REASON),
+    },
+    /// Declining a delegation another API offers, or ending one accepted.
+    DeclineDelegation {
+        title: "Decline this delegation",
+        description: "It is removed, even if it was accepted, and only the other API's owner can offer it again. Tokens already issued work until they expire, within five minutes.",
+        button: "Decline",
         reason: Some(REASON),
         danger: true,
     },

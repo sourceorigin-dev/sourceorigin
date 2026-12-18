@@ -460,6 +460,7 @@ impl AdminApplication {
             | Op::RevokeResourceAccess
             | Op::BindResource
             | Op::DelegateResource
+            | Op::AnswerDelegation
             | Op::ScopeSensitivity
             | Op::DeleteResource
             | Op::ResendInvitation
@@ -545,6 +546,7 @@ impl AdminApplication {
             Op::RevokeResourceAccess => &resources::revoke,
             Op::BindResource => &resources::bind,
             Op::DelegateResource => &resources::delegate,
+            Op::AnswerDelegation => &resources::accept_delegation,
             Op::ScopeSensitivity => &resources::mark_sensitive,
             Op::DeleteResource => &resources::delete,
             Op::ListEvents => &lists::events,
@@ -685,11 +687,12 @@ impl AdminApplication {
     /// The pages making a change that is not an operation's main one, which
     /// [`Self::page`] and [`Self::made_by`] give, each with its change.
     fn further_changes() -> impl Iterator<Item = (&'static dyn Route, Change)> {
-        let pages: [(&'static dyn Route, Change); 5] = [
+        let pages: [(&'static dyn Route, Change); 6] = [
             (&users::revoke_sessions, Change::RevokeSessions),
             (&users::revoke_session, Change::RevokeSession),
             (&settings::display_name, Change::ChangeDisplayName),
             (&resources::revoke_delegation, Change::RevokeDelegation),
+            (&resources::decline_delegation, Change::DeclineDelegation),
             (&resources::clear_sensitivity, Change::ClearSensitivity),
         ];
         pages.into_iter()
@@ -726,6 +729,7 @@ impl AdminApplication {
             Op::RevokeResourceAccess => Change::RevokeAccess,
             Op::BindResource => Change::BindResource,
             Op::DelegateResource => Change::AddDelegation,
+            Op::AnswerDelegation => Change::AcceptDelegation,
             Op::ScopeSensitivity => Change::MarkSensitive,
             Op::DeleteResource => Change::DeleteResource,
             Op::GrantAdministrator => Change::GrantAdministrator,

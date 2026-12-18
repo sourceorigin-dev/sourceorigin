@@ -13,7 +13,9 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use sourceorigin_common::{
-    ClientId, ResourceId, admin::Delegation, protocol::resource::ResourceScope,
+    ClientId, ResourceId,
+    admin::{Delegation, Offer},
+    protocol::resource::ResourceScope,
 };
 use sourceorigin_ui::{AdminResourceRow, Change, Crumb, Query, ResourcePage, Target};
 use topcoat::{
@@ -101,6 +103,18 @@ struct DelegationQuery {
 }
 
 impl Query for DelegationQuery {}
+
+/// The query of [`accept_delegation`] and [`decline_delegation`]: the delegation
+/// another API offers.
+#[query_params(error = bad_request)]
+#[derive(Serialize)]
+struct OfferQuery {
+    /// The delegation, as the resource's page lists it.
+    #[serde(flatten)]
+    offer: Offer,
+}
+
+impl Query for OfferQuery {}
 
 /// `/resources`: every resource, each linking its page.
 #[route(GET "/resources")]
@@ -219,6 +233,21 @@ pub(super) async fn detail(cx: &Cx) -> Result<Response> {
             Ok((incoming, action(query.on(&page)?)))
         })
         .collect::<Result<_>>()?;
+    let offers = found
+        .outgoing
+        .iter()
+        .map(|outgoing| {
+            let query = OfferQuery {
+                offer: outgoing.offer.clone(),
+            };
+            let accept = (!outgoing.accepted)
+                .then(|| query.on(&href!(accept_delegation, Resource(id)).resolve(cx)))
+                .transpose()?
+                .map(&action);
+            let decline = href!(decline_delegation, Resource(id)).resolve(cx);
+            Ok((outgoing, accept, action(query.on(&decline)?)))
+        })
+        .collect::<Result<_>>()?;
     let shown = ResourcePage {
         detail: &found,
         owner: (found.resource.owner_id).map(|owner| App::account(cx, owner)),
@@ -230,6 +259,7 @@ pub(super) async fn detail(cx: &Cx) -> Result<Response> {
         delete: href!(delete, Resource(id)).resolve(cx),
         scopes,
         delegations,
+        offers,
         access,
     };
     let page = view! { cx => sourceorigin_ui::resource_page(page: &shown) };
@@ -422,6 +452,7 @@ impl App {
             | ResourceEdit::RemoveScope(_)
             | ResourceEdit::Grant(..)
             | ResourceEdit::Delegate { .. }
+            | ResourceEdit::Answer { .. }
             | ResourceEdit::Sensitivity(..)
             | ResourceEdit::Bind(_)
             | ResourceEdit::Revoke(_) => back.clone(),
@@ -440,6 +471,20 @@ impl App {
                 .await
         })
         .await
+    }
+
+    /// The page of `change`, which accepts the delegation the query names, or, if
+    /// not `accept`, declines it.
+    async fn answer_change(
+        cx: &Cx,
+        form: Option<Form<ReasonForm>>,
+        change: Change,
+        accept: bool,
+    ) -> Result<Response> {
+        let offer = query_params::<OfferQuery>(cx)?.offer.clone();
+        let subject = offer.summary();
+        let edit = ResourceEdit::Answer { offer, accept };
+        Self::resource_reason_change(cx, form, change, Some(&subject), edit).await
     }
 
     /// The page of `change`, which marks the scope the query names `sensitive`, or
@@ -539,6 +584,23 @@ pub(super) async fn revoke_delegation(cx: &Cx, form: Option<Form<ReasonForm>>) -
         revoke: true,
     };
     App::resource_reason_change(cx, form, Change::RevokeDelegation, Some(&subject), edit).await
+}
+
+/// `/resources/{resource}/offers/accept?target=…&from_scope=…&to_scope=…`: accepts
+/// a delegation another API offers this one.
+#[route([GET, POST] "/resources/{resource}/offers/accept")]
+pub(super) async fn accept_delegation(cx: &Cx, form: Option<Form<ReasonForm>>) -> Result<Response> {
+    App::answer_change(cx, form, Change::AcceptDelegation, true).await
+}
+
+/// `/resources/{resource}/offers/decline?target=…&from_scope=…&to_scope=…`: removes
+/// a delegation another API offers this one, accepted or not.
+#[route([GET, POST] "/resources/{resource}/offers/decline")]
+pub(super) async fn decline_delegation(
+    cx: &Cx,
+    form: Option<Form<ReasonForm>>,
+) -> Result<Response> {
+    App::answer_change(cx, form, Change::DeclineDelegation, false).await
 }
 
 /// `/resources/{resource}/scopes/mark-sensitive?scope=…`: excludes the scope from

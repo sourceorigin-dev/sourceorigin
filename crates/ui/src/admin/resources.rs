@@ -4,7 +4,8 @@
 use super::{Action, Change, confirm, data_table, moment};
 use crate::{form::icon_link, icons::Icon, layout::page_head};
 use sourceorigin_common::admin::{
-    IncomingDelegation, Resource, ResourceAccess, ResourceDetail, ScopeDefinition,
+    IncomingDelegation, OutgoingDelegation, Resource, ResourceAccess, ResourceDetail,
+    ScopeDefinition,
 };
 use topcoat::{
     Result,
@@ -44,6 +45,9 @@ pub struct ResourcePage<'a> {
     pub scopes: Vec<(&'a ScopeDefinition, Action, Action)>,
     /// Each delegation it allows, with the change revoking it.
     pub delegations: Vec<(&'a IncomingDelegation, Action)>,
+    /// Each delegation another API offers it, with the change accepting it, until
+    /// it is, and the change declining it.
+    pub offers: Vec<(&'a OutgoingDelegation, Option<Action>, Action)>,
     /// Each client it admits, with the client's page and the change revoking its
     /// access.
     pub access: Vec<(&'a ResourceAccess, String, Action)>,
@@ -210,6 +214,25 @@ async fn token_exchange<'a>(
                 }
             </ul>
             if page.delegations.is_empty() { <p class="empty">"No incoming delegations."</p> }
+        </section>
+        <section class="card" aria-labelledby="outgoing-heading">
+            <header><h2 id="outgoing-heading">"Other APIs it may call"</h2></header>
+            <ul class="list">
+                for (outgoing, accept, decline) in &page.offers {
+                    let subject = outgoing.offer.summary();
+                    <li>
+                        <div class="text">
+                            <strong>(outgoing.target_name.as_str())</strong>
+                            <small>(outgoing.summary())</small>
+                        </div>
+                        if let Some(accept) = accept {
+                            confirm(action: accept, change: Change::AcceptDelegation, subject: subject.as_str())
+                        }
+                        confirm(action: decline, change: Change::DeclineDelegation, glyph: Icon::Trash, subject: subject.as_str())
+                    </li>
+                }
+            </ul>
+            if page.offers.is_empty() { <p class="empty">"No API offers it delegated access."</p> }
         </section>
     })
 }

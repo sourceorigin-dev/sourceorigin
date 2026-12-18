@@ -297,15 +297,30 @@ Save the client secret when printed. The source resource and its client must
 have the same owner. Setting a client also allows it to inspect tokens issued
 for that resource. Use `resource bind <identifier> --clear` to remove it.
 Repeat `resource delegate` with `--revoke` to remove a mapping.
+
+A mapping between resources with different owners is the target owner's offer
+until the source resource's owner accepts it. Until then, exchange and consent
+pages ignore it. Mappings between resources of one owner, operators' included,
+count at once. Accept an offer for the source, or decline it to remove it:
+
+```sh
+auth-service resource answer https://api.sourceorigin.dev/ https://origin.sourceorigin.dev/ \
+    reviews:submit statements:review --reason "The owner asked"
+```
+
+Add `--decline` to decline it. `resource show` lists each resource's incoming
+and outgoing delegations, and whether each was accepted.
 `resource scope sensitivity <identifier> <scope> true` blocks exchange into a
 scope, and `false` lets existing mappings grant it again. Supply `--reason`
 on each change.
 
 In **Resources** on the dashboard, open the source and choose **Set the API
 client**. On the target, use **Add a delegation** to add a mapping, and
-**Revoke this delegation** beside one to end it. Beside each scope,
-**Mark sensitive** and **Clear sensitivity** change whether exchange can grant
-it. Each change needs a reason. Account owners can
+**Revoke this delegation** beside one to end it. On the source, **Other APIs it
+may call** lists the mappings other resources offer it, each with **Accept** and
+**Decline this delegation**. Beside each scope, **Mark sensitive** and **Clear
+sensitivity** change whether exchange can grant it. Each change needs a reason.
+Account owners can
 [manage delegation in the developer console](../../user/apps/delegation.md).
 
 ## Secrets

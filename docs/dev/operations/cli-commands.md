@@ -795,6 +795,7 @@ Commands:
 - [`auth-service resource grant`](#auth-service-resource-grant): Let a client ask for a resource's tokens, with these scopes of it, which replace any it could request before.
 - [`auth-service resource bind`](#auth-service-resource-bind): Set the confidential client that represents this API, or clear it.
 - [`auth-service resource delegate`](#auth-service-resource-delegate): Allow a source API to act for users at a target API, or revoke that mapping.
+- [`auth-service resource answer`](#auth-service-resource-answer): Accept, as the source API, a delegation the target API's owner offers it, or decline it. Declining removes it, accepted or not.
 - [`auth-service resource revoke`](#auth-service-resource-revoke): End a client's access to a resource, with its refresh tokens for it.
 
 ## `auth-service resource create`
@@ -1020,6 +1021,28 @@ Arguments:
 Options:
 
 - `--revoke`: Remove this permission.
+- `--reason <REASON>`: Why, recorded with the change: 1 to 500 characters. Required.
+- `--operator <NAME>`: Who runs the command, as its events record them, such as your handle. Defaults to `AUTH_OPERATOR`, then `$USER`; administrative commands need one.
+- `--json`: Print the result as JSON for scripts, and every message, prompt and failure as one JSON object per line on standard error, among the service's log lines: read only the lines that start with `{`. A result has the shape of the view the admin dashboard shows, where it has one.
+
+## `auth-service resource answer`
+
+Accept, as the source API, a delegation the target API's owner offers it, or decline it. Declining removes it, accepted or not.
+
+```text
+auth-service resource answer [OPTIONS] --reason <REASON> <FROM> <TO> <FROM_SCOPE> <TO_SCOPE>
+```
+
+Arguments:
+
+- `<FROM>`: The API receiving the original token, which the offer is for.
+- `<TO>`: The API offering delegated access.
+- `<FROM_SCOPE>`: The required scope on the original token.
+- `<TO_SCOPE>`: The scope offered there.
+
+Options:
+
+- `--decline`: Decline the offer instead of accepting it.
 - `--reason <REASON>`: Why, recorded with the change: 1 to 500 characters. Required.
 - `--operator <NAME>`: Who runs the command, as its events record them, such as your handle. Defaults to `AUTH_OPERATOR`, then `$USER`; administrative commands need one.
 - `--json`: Print the result as JSON for scripts, and every message, prompt and failure as one JSON object per line on standard error, among the service's log lines: read only the lines that start with `{`. A result has the shape of the view the admin dashboard shows, where it has one.

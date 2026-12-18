@@ -186,6 +186,15 @@ fn one_event_per_kind() -> Vec<events::DomainEvent> {
             },
             revoked: false,
         }),
+        DomainEvent::Resource(ResourceEvent::DelegationAnswered {
+            resource_id: ResourceId::new(),
+            offer: admin::Offer {
+                target: "https://files.example/api".parse().expect("identifier"),
+                from_scope: "notes:read".parse().expect("source"),
+                to_scope: "files:read".parse().expect("target"),
+            },
+            accepted: true,
+        }),
         DomainEvent::Grant(GrantEvent::Exchanged {
             client_id: client_id.clone(),
             source: "https://notes.example/api".into(),

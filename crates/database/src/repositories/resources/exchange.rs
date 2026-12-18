@@ -4,7 +4,7 @@ use super::{
     ClientId, DatabaseError, Delegation, RepositoryExecutor, ResourceId, ResourceIdentifier,
     ResourceRepository, ResourceScope,
 };
-use sourceorigin_common::admin::IncomingDelegation;
+use sourceorigin_common::admin::{IncomingDelegation, Offer, OutgoingDelegation};
 use sourceorigin_common::protocol::oauth::Scopes;
 
 /// The target API's non-sensitive mappings for a single source API.
@@ -88,36 +88,74 @@ impl ResourceRepository<'_> {
         )
     }
 
-    /// Adds or removes an incoming mapping. Returns whether a row changed.
+    /// Adds the mapping of `source`'s `from` to `target`'s `to`, accepted already
+    /// when `accepted`; an existing one stays as it is. Returns whether it is new.
     ///
     /// # Errors
     /// Returns a database error if the write fails.
-    pub async fn delegate(
+    pub async fn offer(
         &mut self,
         source: ResourceId,
         target: ResourceId,
-        mapping: &Delegation,
-        revoke: bool,
+        (from, to): (&ResourceScope, &ResourceScope),
+        accepted: bool,
     ) -> Result<bool, DatabaseError> {
-        let from = mapping.from_scope.as_str();
-        let to = mapping.to_scope.as_str();
-        if revoke {
-            run!(
-                self,
-                changed_one,
-                sqlx::query!(
+        run!(self, changed_one, sqlx::query!(
+            "INSERT INTO resource_delegations (from_resource_id, from_scope, to_resource_id, to_scope, accepted_at)
+             VALUES ($1, $2, $3, $4, CASE WHEN $5 THEN now() END) ON CONFLICT DO NOTHING",
+            source.as_uuid(), from.as_str(), target.as_uuid(), to.as_str(), accepted
+        ))
+    }
+
+    /// Accepts the mapping of `source`'s `from` to `target`'s `to`. Returns
+    /// whether it was waiting for an answer.
+    ///
+    /// # Errors
+    /// Returns a database error if the write fails.
+    pub async fn accept(
+        &mut self,
+        source: ResourceId,
+        target: ResourceId,
+        (from, to): (&ResourceScope, &ResourceScope),
+    ) -> Result<bool, DatabaseError> {
+        run!(
+            self,
+            changed_one,
+            sqlx::query!(
+                "UPDATE resource_delegations SET accepted_at = now()
+             WHERE from_resource_id = $1 AND from_scope = $2 AND to_resource_id = $3
+                AND to_scope = $4 AND accepted_at IS NULL",
+                source.as_uuid(),
+                from.as_str(),
+                target.as_uuid(),
+                to.as_str()
+            )
+        )
+    }
+
+    /// Removes the mapping of `source`'s `from` to `target`'s `to`, accepted or
+    /// not. Returns whether it existed.
+    ///
+    /// # Errors
+    /// Returns a database error if the write fails.
+    pub async fn withdraw(
+        &mut self,
+        source: ResourceId,
+        target: ResourceId,
+        (from, to): (&ResourceScope, &ResourceScope),
+    ) -> Result<bool, DatabaseError> {
+        run!(
+            self,
+            changed_one,
+            sqlx::query!(
                 "DELETE FROM resource_delegations WHERE from_resource_id = $1 AND from_scope = $2
-                    AND to_resource_id = $3 AND to_scope = $4",
-                source.as_uuid(), from, target.as_uuid(), to
+                AND to_resource_id = $3 AND to_scope = $4",
+                source.as_uuid(),
+                from.as_str(),
+                target.as_uuid(),
+                to.as_str()
             )
-            )
-        } else {
-            run!(self, changed_one, sqlx::query!(
-                "INSERT INTO resource_delegations (from_resource_id, from_scope, to_resource_id, to_scope)
-                 VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING",
-                source.as_uuid(), from, target.as_uuid(), to
-            ))
-        }
+        )
     }
 
     /// Lists the mappings managed by the target's owner, with their sources' names.
@@ -130,7 +168,8 @@ impl ResourceRepository<'_> {
             fetch_all,
             sqlx::query!(
                 r#"SELECT r.display_name AS source_name, r.identifier AS "source: ResourceIdentifier",
-                d.from_scope AS "from_scope: ResourceScope", d.to_scope AS "to_scope: ResourceScope"
+                d.from_scope AS "from_scope: ResourceScope", d.to_scope AS "to_scope: ResourceScope",
+                d.accepted_at IS NOT NULL AS "accepted!"
             FROM resource_delegations d JOIN resources r ON r.id = d.from_resource_id
             WHERE to_resource_id = $1 ORDER BY r.display_name, r.identifier, d.from_scope, d.to_scope"#,
                 target.as_uuid()
@@ -145,6 +184,39 @@ impl ResourceRepository<'_> {
                     from_scope: row.from_scope,
                     to_scope: row.to_scope,
                 },
+                accepted: row.accepted,
+            })
+            .collect())
+    }
+
+    /// Lists the mappings other APIs offer `source`, accepted or not, with the
+    /// targets' names.
+    pub(super) async fn outgoing(
+        &mut self,
+        source: ResourceId,
+    ) -> Result<Vec<OutgoingDelegation>, DatabaseError> {
+        let rows = run!(
+            self,
+            fetch_all,
+            sqlx::query!(
+                r#"SELECT r.display_name AS target_name, r.identifier AS "target: ResourceIdentifier",
+                d.from_scope AS "from_scope: ResourceScope", d.to_scope AS "to_scope: ResourceScope",
+                d.accepted_at IS NOT NULL AS "accepted!"
+            FROM resource_delegations d JOIN resources r ON r.id = d.to_resource_id
+            WHERE from_resource_id = $1 ORDER BY r.display_name, r.identifier, d.from_scope, d.to_scope"#,
+                source.as_uuid()
+            )
+        )?;
+        Ok(rows
+            .into_iter()
+            .map(|row| OutgoingDelegation {
+                target_name: row.target_name,
+                offer: Offer {
+                    target: row.target,
+                    from_scope: row.from_scope,
+                    to_scope: row.to_scope,
+                },
+                accepted: row.accepted,
             })
             .collect())
     }
@@ -168,6 +240,7 @@ impl ResourceRepository<'_> {
             FROM resource_delegations d
             JOIN resource_scopes s ON (s.resource_id, s.name) = (d.to_resource_id, d.to_scope)
             WHERE d.from_resource_id = $1 AND d.to_resource_id = $2 AND NOT s.sensitive
+                AND d.accepted_at IS NOT NULL
             FOR SHARE OF d, s"#,
                 source.as_uuid(),
                 target.as_uuid()
