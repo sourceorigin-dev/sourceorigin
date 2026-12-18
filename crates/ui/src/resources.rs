@@ -535,23 +535,24 @@ async fn delegation_settings<'a>(
             </header>
             <div class="body">
                 <dl class="facts">
-                    <dt>"API client"</dt><dd>(if client.is_empty() { "None" } else { client })</dd>
+                    <dt>"API client"</dt><dd>(detail.api_client())</dd>
                 </dl>
             </div>
             <ul class="list">
-                for item in &detail.delegations {
+                for incoming in &detail.delegations {
+                    let item = &incoming.mapping;
                     let remove = ResourceChange::Delegate {
                         source: item.source.to_string(), from_scope: item.from_scope.to_string(),
                         to_scope: item.to_scope.to_string(), revoke: Checkbox(true),
                     };
                     <li>
                         <div class="text">
-                            <strong>(item.source.as_str())</strong>
-                            <small>(format!("{} allows {}", item.from_scope, item.to_scope))</small>
+                            <strong>(incoming.source_name.as_str())</strong>
+                            <small>(incoming.summary())</small>
                         </div>
                         change_form(
                             action: page, change: remove, label: (Icon::Trash, "Revoke delegation"),
-                            aria_label: format!("Revoke delegation from {} {} to {}", item.source, item.from_scope, item.to_scope),
+                            aria_label: format!("Revoke delegation from {} {} to {}", incoming.source_name, item.from_scope, item.to_scope),
                             class: "icon-button danger tip-end", confirm: !confirmed,
                         )
                     </li>

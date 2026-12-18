@@ -189,7 +189,9 @@ fn one_event_per_kind() -> Vec<events::DomainEvent> {
         DomainEvent::Grant(GrantEvent::Exchanged {
             client_id: client_id.clone(),
             source: "https://notes.example/api".into(),
+            source_name: "Notes API".into(),
             target: "https://files.example/api".into(),
+            target_name: "Files API".into(),
             actor: protocol::claims::Actor {
                 sub: client_id.to_string(),
                 act: None,

@@ -384,27 +384,36 @@ pub struct GrantedResource {
     pub delegations: Vec<DelegatedScope>,
 }
 
+impl GrantedResource {
+    /// Each downstream API its scopes reach, by name, with what each allows there.
+    #[must_use]
+    pub fn reach(&self) -> Vec<(&str, Vec<&str>)> {
+        let mut reach: Vec<(&DelegatedScope, Vec<&str>)> = Vec::new();
+        for scope in &self.delegations {
+            match reach.last_mut() {
+                Some((api, can)) if api.target == scope.target => can.push(&scope.description),
+                _ => reach.push((scope, vec![&scope.description])),
+            }
+        }
+        reach
+            .into_iter()
+            .map(|(api, can)| (api.target_name.as_str(), can))
+            .collect()
+    }
+}
+
 /// A downstream permission a scope on a connected app's token can reach, through
 /// up to three exchanges.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DelegatedScope {
-    /// The scope on the original token.
-    pub from_scope: String,
-    /// The downstream API.
+    /// The downstream API's identifier.
     pub target: String,
+    /// The name its owner gave the downstream API.
+    pub target_name: String,
     /// The downstream scope.
     pub to_scope: String,
-}
-
-impl std::fmt::Display for DelegatedScope {
-    /// Describes the scope mapping on consent and connected apps.
-    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            out,
-            "With {}, {} at {} can be requested for you",
-            self.from_scope, self.to_scope, self.target
-        )
-    }
+    /// What the downstream scope allows, as its owner described it.
+    pub description: String,
 }
 
 /// A client's access to a resource: the scopes of the resource it may request.
@@ -445,6 +454,24 @@ impl Delegation {
     }
 }
 
+/// An incoming permission, with the name its source API's owner gave it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IncomingDelegation {
+    /// The source API's name.
+    pub source_name: String,
+    /// The permission.
+    #[serde(flatten)]
+    pub mapping: Delegation,
+}
+
+impl IncomingDelegation {
+    /// The source's identifier and the scopes the permission maps, under its name.
+    #[must_use]
+    pub fn summary(&self) -> String {
+        self.mapping.summary()
+    }
+}
+
 /// A resource with its scopes and the clients it admits.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ResourceDetail {
@@ -455,8 +482,22 @@ pub struct ResourceDetail {
     pub scopes: Vec<ScopeDefinition>,
     /// The clients that may ask for its tokens, by client ID.
     pub access: Vec<ResourceAccess>,
+    /// The name of its API client, the app `resource.client_id` names.
+    pub client_name: Option<String>,
     /// Permissions this API gives other APIs to act for a user.
-    pub delegations: Vec<Delegation>,
+    pub delegations: Vec<IncomingDelegation>,
+}
+
+impl ResourceDetail {
+    /// Its API client by name and ID, or `None`.
+    #[must_use]
+    pub fn api_client(&self) -> String {
+        match (&self.resource.client_id, &self.client_name) {
+            (Some(id), Some(name)) => format!("{name} ({id})"),
+            (Some(id), None) => id.to_string(),
+            (None, _) => "None".to_owned(),
+        }
+    }
 }
 
 /// A resource a client may ask for tokens for, with the scopes it may request.

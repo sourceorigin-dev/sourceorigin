@@ -350,11 +350,13 @@ report!(ResourceDetail, self, out, {
     )?;
     out.section("Incoming delegations")?;
     out.table(
-        ["SOURCE", "FROM SCOPE", "TO SCOPE"],
+        ["SOURCE", "NAME", "FROM SCOPE", "TO SCOPE"],
         "No delegations.",
-        self.delegations.iter().map(|mapping| {
+        self.delegations.iter().map(|incoming| {
+            let mapping = &incoming.mapping;
             [
                 Cell::new(&mapping.source),
+                Cell::new(&incoming.source_name),
                 Cell::new(&mapping.from_scope),
                 Cell::new(&mapping.to_scope),
             ]
