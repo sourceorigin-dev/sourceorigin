@@ -34,7 +34,8 @@ pub(crate) use content::{FormTarget, FormTargets};
 pub(crate) use context::{Budget, RequestContext};
 pub(crate) use cookie::BrowserCookie;
 pub(crate) use http::{
-    CacheClass, Cached, FETCH_SITE_HEADER, HttpSecurity, HttpSecurityError, Throttled,
+    CacheClass, Cached, FETCH_SITE_HEADER, HttpSecurity, HttpSecurityError, REQUEST_TIMEOUT,
+    Throttled,
 };
 pub(crate) use page::Explanation;
 pub(crate) use presented::PresentedSecret;

@@ -201,6 +201,10 @@ impl HistoryRow<'_> {
             HistoryEntry::AdministratorRevoked => "Administrator rights removed".to_owned(),
             HistoryEntry::DashboardSignedIn => "Signed in to the admin dashboard".to_owned(),
             HistoryEntry::DashboardSignedOut => "Signed out of the admin dashboard".to_owned(),
+            HistoryEntry::ProjectNameConfirmed { name } => name.as_ref().map_or_else(
+                || "Project name confirmed".to_owned(),
+                |name| format!("Project name confirmed for /{name}"),
+            ),
             HistoryEntry::HandleChanged => "Handle changed".to_owned(),
             HistoryEntry::DisplayNameChanged => "Display name changed".to_owned(),
             HistoryEntry::PictureChanged => "Profile picture changed".to_owned(),

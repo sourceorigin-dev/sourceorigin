@@ -39,6 +39,8 @@ pub enum Actor {
         /// The authenticated client.
         client_id: ClientId,
     },
+    /// The authenticated SourceOrigin project catalog.
+    Catalog,
     /// A background job.
     System {
         /// The job.
@@ -58,6 +60,7 @@ impl Actor {
             | Self::Admin { .. }
             | Self::Cli { .. }
             | Self::System { .. }
+            | Self::Catalog
             | Self::Anonymous => None,
         }
     }
@@ -68,7 +71,11 @@ impl Actor {
         match self {
             Self::User { session_id, .. } => *session_id,
             Self::Admin { session_id, .. } => Some(*session_id),
-            Self::Cli { .. } | Self::Client { .. } | Self::System { .. } | Self::Anonymous => None,
+            Self::Cli { .. }
+            | Self::Client { .. }
+            | Self::System { .. }
+            | Self::Catalog
+            | Self::Anonymous => None,
         }
     }
 }

@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE handles SET hold_until = NULL\n             WHERE project_owner_id = $1 AND project_id = $2 AND reservation_id = $3\n                AND hold_until > clock_timestamp()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b42c0549639e95ebbabbbe9c81bc1febe21a514509489f558e7e9aa6343bce1c"
+}

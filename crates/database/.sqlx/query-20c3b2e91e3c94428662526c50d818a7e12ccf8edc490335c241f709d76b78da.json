@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE handles SET hold_until = clock_timestamp() WHERE project_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "20c3b2e91e3c94428662526c50d818a7e12ccf8edc490335c241f709d76b78da"
+}

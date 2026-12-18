@@ -11,6 +11,8 @@ once, and is deleted for good 30 days later. Until then, you can restore it.
   Once the account is deleted for good, nobody can get it back.
 - The apps you registered in the developer console are deleted with your
   account.
+- Confirmed project names stay reserved after account deletion. Account
+  settings cannot transfer a project or release its name.
 
 ## Delete it
 
@@ -71,7 +73,8 @@ Some things stay:
 - **Your security events,** without any personal details. What is left of them
   no longer names you: only IDs that point to no account.
 - **Your handles,** for a year. Nobody else can take a handle your account
-  held, unless SourceOrigin support releases it. After a year, anyone may.
+  held, unless SourceOrigin support releases it. A name in use by a project
+  stays reserved even after that year.
 - **What apps keep.** Apps you signed in to keep their own records of you. Ask
   each app to delete them.
 

@@ -9,6 +9,16 @@ pub(crate) mod service {
     pub(crate) const READY: &str = "/health/ready";
 }
 
+/// Only on the private project catalog listener.
+pub(crate) mod project_names {
+    /// Hold a project name.
+    pub(crate) const RESERVE: &str = "/project-names/reserve";
+    /// Permanently bind a name.
+    pub(crate) const CONFIRM: &str = "/project-names/confirm";
+    /// Cancel an unconfirmed hold.
+    pub(crate) const RELEASE: &str = "/project-names/release";
+}
+
 /// Passkey ceremonies and passkey management.
 pub(crate) mod passkey {
     /// Starts account registration with a new passkey.

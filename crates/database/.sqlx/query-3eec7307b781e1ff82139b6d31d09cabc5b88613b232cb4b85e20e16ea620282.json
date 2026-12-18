@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS(SELECT FROM handles WHERE skeleton = handle_skeleton($1)\n                AND claimed_at IS NULL AND (hold_until IS NULL OR hold_until > clock_timestamp())\n                AND (handle <> $1 OR project_owner_id IS NULL OR project_owner_id IS DISTINCT FROM $2))\n                AS \"blocked!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "blocked!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "3eec7307b781e1ff82139b6d31d09cabc5b88613b232cb4b85e20e16ea620282"
+}

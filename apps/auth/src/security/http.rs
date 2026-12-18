@@ -47,11 +47,10 @@ sourceorigin_telemetry::signal! {
     }
 }
 /// Deadline includes origin checks, rate-limit persistence and the handler.
-const REQUEST_TIMEOUT: StdDuration = StdDuration::from_secs(30);
-/// Requests each listener runs at once. More are refused at once instead of
-/// queueing for the database pool's 10 connections until their deadline.
+pub(crate) const REQUEST_TIMEOUT: StdDuration = StdDuration::from_secs(30);
+/// Maximum concurrent requests on each public and admin listener.
 pub(super) const MAX_IN_FLIGHT: usize = 64;
-/// When a request refused for [`MAX_IN_FLIGHT`] may try again.
+/// How long to wait before retrying a request refused by a busy listener.
 const OVERLOADED_RETRY: StdDuration = StdDuration::from_secs(1);
 
 /// The CORS headers a response carries.
@@ -168,7 +167,7 @@ pub(crate) enum HttpSecurityError {
     /// This client's category budget is exhausted.
     #[error("request budget exhausted")]
     RateLimited,
-    /// The listener already runs [`MAX_IN_FLIGHT`] requests.
+    /// The listener has no free request slot.
     #[error("too many requests in flight")]
     Overloaded,
     /// The complete request exceeded its deadline.

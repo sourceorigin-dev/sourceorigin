@@ -180,3 +180,170 @@ async fn locked_lookups_read_a_rename_they_waited_for() {
     let user = lookup.await.expect("lookup task");
     assert_eq!((user.handle, user.profile_version), (renamed, 2));
 }
+
+/// A hold expiring behind the confirmation's lock cannot be confirmed.
+/// Another owner can immediately claim its skeleton with a new reservation.
+#[tokio::test]
+#[ignore = "requires a disposable TEST_DATABASE_URL"]
+async fn expired_attempts_do_not_follow_reassigned_names() {
+    use sourceorigin_common::project_names::{ProjectId, ProjectReservation};
+    let pool = Database::test_pool().await;
+    let db = Database { pool: pool.clone() };
+    let owner = db.users().insert_named("first").await;
+    let other = db.users().insert_named("second").await;
+    let name = InsertUser::named("moon").handle;
+    let project = ProjectId::new();
+    let mut tx = db.begin().await.expect("transaction");
+    let held = tx
+        .handles()
+        .hold_project(owner, project, &name)
+        .await
+        .expect("hold")
+        .expect("free");
+    tx.commit().await.expect("commit");
+    let key = ProjectReservation {
+        owner_id: owner,
+        project_id: project,
+        reservation_id: held.reservation_id,
+    };
+    let mut tx = db.begin().await.expect("transaction");
+    tx.handles()
+        .lock_project(key)
+        .await
+        .expect("lock")
+        .expect("held");
+    sqlx::query!(
+        "UPDATE handles SET hold_until = clock_timestamp() WHERE project_id = $1",
+        project.as_uuid()
+    )
+    .execute(&mut *tx.inner)
+    .await
+    .expect("expire");
+    assert!(!tx.handles().confirm_project(key).await.expect("too late"));
+    tx.commit().await.expect("commit");
+    let alike = Handle::parse(&name.as_str().replace("moon", "m00n")).expect("look-alike");
+    let next = ProjectId::new();
+    let mut tx = db.begin().await.expect("transaction");
+    let retry = tx
+        .handles()
+        .hold_project(owner, project, &name)
+        .await
+        .expect("retry expired hold")
+        .expect("new hold");
+    assert_ne!(retry.reservation_id, key.reservation_id);
+    tx.rollback().await.expect("restore the expired hold");
+    let mut tx = db.begin().await.expect("transaction");
+    let replacement = tx
+        .handles()
+        .hold_project(other, next, &alike)
+        .await
+        .expect("hold")
+        .expect("free");
+    tx.commit().await.expect("commit");
+    assert_ne!(replacement.reservation_id, key.reservation_id);
+    let mut tx = db.begin().await.expect("transaction");
+    assert!(!tx.handles().confirm_project(key).await.expect("stale"));
+    tx.handles()
+        .release_project(key)
+        .await
+        .expect("stale release");
+    let current = ProjectReservation {
+        owner_id: other,
+        project_id: next,
+        reservation_id: replacement.reservation_id,
+    };
+    assert_eq!(
+        tx.handles().lock_project(current).await.expect("lookup"),
+        Some(replacement)
+    );
+    tx.commit().await.expect("commit");
+}
+
+/// Expiry releases only the project slot on a paired name. A confirmed
+/// project survives its account's purge and the profile retention deadline.
+#[tokio::test]
+#[ignore = "requires a disposable TEST_DATABASE_URL"]
+async fn cleanup_preserves_each_independent_binding() {
+    use sourceorigin_common::project_names::{ProjectId, ProjectReservation};
+    let pool = Database::test_pool().await;
+    let db = Database { pool: pool.clone() };
+    let user = InsertUser::named("paired");
+    db.users().insert(&user).await.expect("profile");
+    let hold = async || {
+        let mut tx = db.begin().await.expect("transaction");
+        let project_id = ProjectId::new();
+        let held = tx
+            .handles()
+            .hold_project(user.id, project_id, &user.handle)
+            .await
+            .expect("hold")
+            .expect("paired");
+        tx.commit().await.expect("commit");
+        ProjectReservation {
+            owner_id: user.id,
+            project_id,
+            reservation_id: held.reservation_id,
+        }
+    };
+    let first = hold().await;
+    sqlx::query!(
+        "UPDATE handles SET hold_until = clock_timestamp() WHERE project_id = $1",
+        first.project_id.as_uuid()
+    )
+    .execute(&pool)
+    .await
+    .expect("expire");
+    let clean = async || {
+        db.maintenance()
+            .purge_expired_auth_state(1000)
+            .await
+            .expect("cleanup")
+    };
+    clean().await;
+    let mut tx = db.begin().await.expect("lookup");
+    assert!(
+        tx.handles()
+            .lock_project(first)
+            .await
+            .expect("lookup")
+            .is_none()
+    );
+    tx.commit().await.expect("commit");
+    assert_eq!(
+        db.users()
+            .find_by_id(user.id)
+            .await
+            .expect("lookup")
+            .expect("profile")
+            .handle,
+        user.handle
+    );
+    let second = hold().await;
+    let mut tx = db.begin().await.expect("transaction");
+    assert!(tx.handles().confirm_project(second).await.expect("confirm"));
+    assert!(tx.deletions().purge(user.id).await.expect("purge"));
+    tx.commit().await.expect("commit");
+    sqlx::query!(
+        "UPDATE handles SET released_at = now() - interval '2 years' WHERE handle = $1",
+        user.handle.as_str()
+    )
+    .execute(&pool)
+    .await
+    .expect("age profile");
+    clean().await;
+    assert!(
+        db.handles()
+            .delete_released(&user.handle)
+            .await
+            .expect("release")
+            .is_none()
+    );
+    let collision = db
+        .users()
+        .insert(&InsertUser {
+            handle: user.handle,
+            ..InsertUser::named("new")
+        })
+        .await;
+    assert!(matches!(collision, Err(DatabaseError::Conflict(_))));
+}

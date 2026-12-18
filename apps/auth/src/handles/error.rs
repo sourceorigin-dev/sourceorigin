@@ -14,8 +14,8 @@ pub(crate) enum HandlesError {
     /// The handle breaks the syntax, or is reserved.
     #[error(transparent)]
     Refused(#[from] HandleError),
-    /// Another account has the handle.
-    #[error("another account has this handle")]
+    /// An account or project blocks the handle.
+    #[error("this handle is taken")]
     Taken,
     /// The handle belonged to another account, which keeps it until an operator
     /// releases it.

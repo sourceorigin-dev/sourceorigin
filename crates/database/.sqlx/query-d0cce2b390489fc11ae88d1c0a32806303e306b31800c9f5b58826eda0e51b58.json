@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH held AS (\n                SELECT handle, claimed_at FROM handles WHERE project_owner_id = $1\n                    AND project_id = $2 AND reservation_id = $3 AND hold_until IS NOT NULL FOR UPDATE\n             ), removed AS (\n                DELETE FROM handles USING held\n                WHERE handles.handle = held.handle AND held.claimed_at IS NULL\n             )\n             UPDATE handles SET project_owner_id = NULL, project_id = NULL, reservation_id = NULL, hold_until = NULL\n             FROM held WHERE handles.handle = held.handle AND held.claimed_at IS NOT NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d0cce2b390489fc11ae88d1c0a32806303e306b31800c9f5b58826eda0e51b58"
+}

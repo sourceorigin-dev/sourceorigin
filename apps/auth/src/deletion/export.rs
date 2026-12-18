@@ -40,7 +40,7 @@ use tracing::Instrument;
 /// The `format` of every export.
 const FORMAT: &str = "sourceorigin.account-export";
 /// The export's version; a change to its shape gets a new one.
-const VERSION: u32 = 7;
+const VERSION: u32 = 8;
 /// Where the serialized credential holds whether the passkey may be synced.
 const BACKUP_ELIGIBLE_POINTER: &str = "/cred/backup_eligible";
 /// Where the serialized credential holds whether the passkey is synced.
@@ -63,13 +63,8 @@ static STREAMING: Semaphore = Semaphore::const_new(STREAMS);
 const VIEWS: &str = DomainEvent::Account(AccountEvent::Viewed {}).kind();
 
 /// Everything auth stores about an account, read from one snapshot and streamed
-/// as one document: `{"format": "sourceorigin.account-export", "version": 7, …,
-/// "events": […]}`. Version 2 added the profile picture; version 3 moved
-/// dashboard sessions under the sessions they rest on. Version 4 added what
-/// ended and is still stored, each session's apps, the owned apps' related
-/// origins, every event about the account, notifications and announcements;
-/// version 5 the known devices; in version 6, `handle_changed_at` is `null`
-/// until the handle first changes; version 7 added `left_usage_statistics_at`.
+/// as one document: `{"format": "sourceorigin.account-export", "version": 8, …,
+/// "events": […]}`.
 pub(crate) struct AccountExport {
     /// Every section but the events, read when the export starts.
     records: Records,
@@ -96,6 +91,8 @@ struct Records {
     picture: Option<Picture>,
     /// The handles the account holds or held, the current one first.
     handles: Vec<HandleHeld>,
+    /// Confirmed projects, by name.
+    project_names: Vec<sourceorigin_common::project_names::ConfirmedProject>,
     /// The account's administrator rights, if it has them.
     administrator: Option<Administrator>,
     /// Email addresses, verified or not, primary first.
@@ -453,6 +450,7 @@ impl AccountExport {
             version: VERSION,
             exported_at: Utc::now(),
             picture,
+            project_names: tx.handles().projects_of(user_id).await?,
             handles: (tx.handles().of_user(user_id).await?)
                 .into_iter()
                 .map(HandleHeld::from)

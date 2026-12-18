@@ -364,12 +364,10 @@ impl AdminService {
         Self::finish(tx, operator, &reason, Some(user_id), vec![changed]).await
     }
 
-    /// Deletes the released handle `handle`, or a purged account's last one, for
-    /// `reason`, so anyone may claim it again: the only way a handle returns to
-    /// the pool, for cases such as a trademark dispute.
+    /// Frees a former profile handle for reuse and records the operator's reason.
     ///
     /// # Errors
-    /// Fails when no released handle, or purged account's, is `handle`.
+    /// Fails when the handle is absent, current or held by a project.
     pub(crate) async fn release_handle(
         &self,
         operator: &Operator,
@@ -388,8 +386,7 @@ impl AdminService {
         Self::finish(tx, operator, &reason, released.user_id, vec![event]).await
     }
 
-    /// Lists the handles no account holds but that are kept from others, by
-    /// handle: released ones, and purged accounts' last ones. Each may be released.
+    /// Lists former profile handles the operator can free, in handle order.
     ///
     /// # Errors
     /// Fails when the operator may not read, or the query fails.
@@ -414,10 +411,9 @@ impl AdminService {
         Ok(Self::views(self.database.handles().list_reserved().await?))
     }
 
-    /// Reserves `handle` for `reason`, which says who or what it is kept for:
-    /// signup and the settings refuse it and its look-alikes until an administrator
-    /// gives it to an account, or removes it from the list. An account already
-    /// holding it keeps it.
+    /// Reserves `handle` and its look-alikes for `reason`. Signup, settings
+    /// and new projects refuse them until an administrator removes the
+    /// reservation. An override for one profile rename leaves it in place.
     ///
     /// # Errors
     /// Fails when the operator may not make changes, or the handle rules reserve
@@ -439,8 +435,8 @@ impl AdminService {
         Self::finish(tx, operator, &reason, None, vec![reserved]).await
     }
 
-    /// Removes `handle` from the reserved list, for `reason`, so anyone may claim
-    /// it again.
+    /// Removes the administrator's reservation of `handle` for `reason`.
+    /// Existing profiles and projects keep their names.
     ///
     /// # Errors
     /// Fails when the operator may not make changes, or no administrator reserved

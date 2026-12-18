@@ -1,6 +1,6 @@
-//! Serving the public listener and, when configured, the admin dashboard's listener.
+//! Serving the public listener and optional dashboard and project catalog listeners.
 //!
-//! A stop is bounded: on SIGTERM both listeners stop accepting and jobs are told
+//! A stop is bounded: on SIGTERM all listeners stop accepting and jobs are told
 //! to stop, at once. Open requests and running jobs then get
 //! [`Jobs::SHUTDOWN_GRACE`], concurrently, before they are cut off, and telemetry
 //! gets what `Cli::run` allows to flush.
@@ -45,14 +45,22 @@ const WRITE_STALL_TIMEOUT: Duration = Duration::from_secs(10);
 
 impl Command {
     /// Builds the configured service, loads its signing keys, starts background
-    /// jobs and serves the public listener, and the admin dashboard's listener when
-    /// one is configured, until a shutdown signal. Requests and jobs then get
+    /// jobs and serves all configured listeners until a shutdown signal.
+    /// Requests and jobs then get
     /// [`Jobs::SHUTDOWN_GRACE`] to finish.
     pub(super) async fn serve(database: Database) -> Result<(), CliError> {
         let config = AuthConfig::from_environment()?;
         let public = TcpListener::bind(config.public_listener).await?;
         let admin = match &config.dashboard {
             Some(dashboard) => Some((TcpListener::bind(dashboard.listener).await?, dashboard)),
+            None => None,
+        };
+        let catalog = match &config.catalog {
+            Some(api) => Some((
+                TcpListener::bind(api.listener).await?,
+                api.listener,
+                crate::handles::ProjectNames::routes(database.clone(), api.digest),
+            )),
             None => None,
         };
         let store = KeyStore::new(database.clone(), Arc::clone(&config.key_encryption_keys));
@@ -76,6 +84,12 @@ impl Command {
                 Self::listen(listener, admin_router, &stop).await;
             }
         };
+        let catalog = async {
+            if let Some((listener, address, router)) = catalog {
+                tracing::info!(%address, "private project catalog API listening");
+                Self::listen(listener, router, &stop).await;
+            }
+        };
         let jobs = async {
             stop.subscribe().wait_for(|stopped| *stopped).await.ok();
             jobs.shutdown().await
@@ -84,8 +98,13 @@ impl Command {
             Self::shutdown_signal().await;
             stop.send_replace(true);
         };
-        let ((), (), jobs, ()) =
-            tokio::join!(Self::listen(public, router, &stop), admin, jobs, signal);
+        let ((), (), (), jobs, ()) = tokio::join!(
+            Self::listen(public, router, &stop),
+            admin,
+            catalog,
+            jobs,
+            signal
+        );
         Ok(jobs?)
     }
 

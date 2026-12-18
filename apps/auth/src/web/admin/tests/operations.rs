@@ -273,7 +273,10 @@ async fn handles_are_reserved_given_released_and_unreserved() {
     );
     assert_eq!(redirect(&post(&release, &[REASON]).await), "/handles");
     let refused = html(post(&release, &[REASON]).await).await;
-    assert!(refused.contains("This handle is not released"), "{refused}");
+    assert!(
+        refused.contains("Only former handles with no project can be released"),
+        "{refused}"
+    );
     assert_eq!(redirect(&post(&unreserve, &[REASON]).await), "/handles");
     let page = html(harness.visit(&dashboard, "/handles").await).await;
     assert!(

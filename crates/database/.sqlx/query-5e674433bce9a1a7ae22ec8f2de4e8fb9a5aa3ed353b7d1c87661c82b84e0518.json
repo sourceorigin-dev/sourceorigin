@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "DELETE FROM handles h\n                WHERE h.handle = $1 AND (h.released_at IS NOT NULL OR h.user_id IS NULL)\n                RETURNING h.handle AS \"handle: Handle\", h.user_id AS \"user_id: UserId\", h.claimed_at,\n            h.released_at ",
+  "query": "SELECT h.handle AS \"handle: Handle\", h.user_id AS \"user_id: UserId\", h.claimed_at AS \"claimed_at!\",\n            h.released_at FROM handles h\n                WHERE h.skeleton = handle_skeleton($1) AND h.claimed_at IS NOT NULL",
   "describe": {
     "columns": [
       {
@@ -15,7 +15,7 @@
       },
       {
         "ordinal": 2,
-        "name": "claimed_at",
+        "name": "claimed_at!",
         "type_info": "Timestamptz"
       },
       {
@@ -32,9 +32,9 @@
     "nullable": [
       false,
       true,
-      false,
+      true,
       true
     ]
   },
-  "hash": "bd8359fb1c277765a6cb27ca961454df0f7b3642403956a022ebe4b600044b6f"
+  "hash": "5e674433bce9a1a7ae22ec8f2de4e8fb9a5aa3ed353b7d1c87661c82b84e0518"
 }

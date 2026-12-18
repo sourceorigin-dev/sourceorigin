@@ -101,7 +101,8 @@ been restored meanwhile.
    personal data of every event it is the subject or actor of
    (`AccountDeletionRepository::purge`). Its handles lose their owner, which releases
    them: cleanup deletes them a year later, when anyone may claim them, unless
-   an operator releases one sooner (`handle release`);
+   an operator releases one sooner (`handle release`). A [project name](database.md#handles)
+   stays reserved even when its owner is purged;
 4. records `AccountEvent::Purged`, once the account is gone, so the purge's own
    request data is not stored.
 
@@ -134,10 +135,11 @@ It holds every record auth keeps about the account, and no secret, digest or key
 material: passkeys show their label, dates and backup state only. Only the owner
 may download it, never an administrator, since it carries every IP address and
 every event about the account out of auth. Like every response, it is never
-cached. Version 7 holds:
+cached. Version 8 holds:
 
 - the profile, with when the account left usage statistics, if it did, the
-  picture, handles, administrator rights, email addresses, consents and refresh
+  picture, handles, confirmed project names and IDs, administrator rights,
+  email addresses, consents and refresh
   grants;
 - passkeys, linked identities and sessions, ended ones included until cleanup
   deletes them, each session with its IP addresses, the apps it signed in to,
@@ -194,7 +196,7 @@ five minutes (`MaintenanceRepository::purge_expired_auth_state`):
 | Known devices, with their browser and platform | 400 days after they were last seen |
 | Notifications | a year after they arrive |
 | Who received an announcement | a year after it is sent; one to chosen accounts goes with its last recipient |
-| A purged account's handles | a year after the purge |
+| A purged account's handles | a year after the purge, longer while a project uses the name |
 | Deliveries | 7 days after they succeed, 30 after they fail or are cancelled |
 
 The 90 days match the events' personal data, so a history entry that still

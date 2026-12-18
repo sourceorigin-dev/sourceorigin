@@ -106,7 +106,8 @@ operations! {
         RenameHandle,
         /// Free a released handle for anyone to claim.
         ReleaseHandle,
-        /// Reserve a handle, so nobody takes it until an administrator gives it.
+        /// Block a handle and its look-alikes at signup, in account settings
+        /// and when creating projects.
         ReserveHandle,
         /// Remove a handle from the reserved list.
         UnreserveHandle,

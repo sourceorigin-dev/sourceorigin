@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT h.handle AS \"handle: Handle\", h.user_id AS \"user_id: UserId\", h.claimed_at,\n            h.released_at FROM handles h\n                WHERE h.skeleton = handle_skeleton($1)",
+  "query": "SELECT h.handle AS \"handle: Handle\", h.user_id AS \"user_id: UserId\", h.claimed_at AS \"claimed_at!\",\n            h.released_at FROM handles h\n                WHERE h.released_at IS NOT NULL AND (h.project_id IS NULL OR h.hold_until <= clock_timestamp())\n                ORDER BY h.handle",
   "describe": {
     "columns": [
       {
@@ -15,7 +15,7 @@
       },
       {
         "ordinal": 2,
-        "name": "claimed_at",
+        "name": "claimed_at!",
         "type_info": "Timestamptz"
       },
       {
@@ -25,16 +25,14 @@
       }
     ],
     "parameters": {
-      "Left": [
-        "Text"
-      ]
+      "Left": []
     },
     "nullable": [
       false,
       true,
-      false,
+      true,
       true
     ]
   },
-  "hash": "69f5eb43a36b89c147b5d12ab592f923a78742c964af1c157e43fd54ae538b25"
+  "hash": "d3b164f392ac2f3894592af15c14cc368ad40d494604fdf432d691ee930e6cbf"
 }
