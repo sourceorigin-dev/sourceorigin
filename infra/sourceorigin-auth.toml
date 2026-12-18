@@ -1,16 +1,18 @@
 #:schema https://raw.githubusercontent.com/sourceorigin-dev/piqueld/main/docs/application-manifest.schema.json
-# SourceOrigin on piqueld. The environments below are the application's only ones:
-# staging builds `main` on every push, production only receives releases
-# promoted from staging, and previews deploy branches or local worktrees. See
-# docs/dev/operations/deploying.md.
+# Origin Auth on piqueld: auth, its PostgreSQL and the ClickHouse every service
+# of SourceOrigin records into. infra/sourceorigin.toml deploys sourceorigin.dev
+# and the documentation as the `sourceorigin` application. The environments
+# below are the application's only ones: staging builds `main` on every push,
+# production only receives releases promoted from staging, and previews deploy
+# branches or local worktrees. See docs/dev/operations/deploying.md.
 api_version = "piqueld.dev/v1alpha1"
 kind = "Application"
 
 [metadata]
-name = "sourceorigin"
+name = "sourceorigin-auth"
 
 [spec.manifest]
-path = "infra/piqueld.toml"
+path = "infra/sourceorigin-auth.toml"
 sync = { mode = "webhook" }
 
 [spec.manifest.repository]
@@ -18,11 +20,12 @@ url = "https://github.com/sourceorigin-dev/sourceorigin.git"
 branch = "main"
 
 # Hostnames have no default: an environment without its own fails to deploy
-# instead of competing for another one's. Neither do `smtp_secret`, the stored
-# Resend key an environment sends with, and `email_from`: production sends as
-# sourceorigin.dev with its own key, staging and previews as dev.sourceorigin.dev with
-# another, so their mail never spends production's reputation. See
-# docs/dev/operations/email.md.
+# instead of competing for another one's. `web_host` is sourceorigin.dev's, which
+# the `sourceorigin` application serves and auth's pages link. Neither do
+# `smtp_secret`, the stored Resend key an environment sends with, and
+# `email_from`: production sends as sourceorigin.dev with its own key, staging and
+# previews as dev.sourceorigin.dev with another, so their mail never spends
+# production's reputation. See docs/dev/operations/email.md.
 [spec.variables]
 invite_required = "true"
 # Previews sign audit checkpoints with a generated key. Staging and production
@@ -45,12 +48,10 @@ google_secret = "no-provider-secret"
 promote_from = "staging"
 
 [spec.environments.production.variables]
-web_host = "sourceorigin.dev"
 auth_host = "auth.sourceorigin.dev"
-www_host = "www.sourceorigin.dev"
 admin_host = "admin.sourceorigin.dev"
-docs_host = "docs.sourceorigin.dev"
 analytics_host = "analytics.sourceorigin.dev"
+web_host = "sourceorigin.dev"
 smtp_secret = "resend-production"
 email_from = "Origin Account <security@sourceorigin.dev>"
 audit_key = "audit-key-production-2"
@@ -64,12 +65,10 @@ sync = true
 visibility = "private"
 
 [spec.environments.staging.variables]
-web_host = "staging.sourceorigin.dev"
 auth_host = "auth.staging.sourceorigin.dev"
-www_host = "www.staging.sourceorigin.dev"
 admin_host = "admin.staging.sourceorigin.dev"
-docs_host = "docs.staging.sourceorigin.dev"
 analytics_host = "analytics.staging.sourceorigin.dev"
+web_host = "staging.sourceorigin.dev"
 smtp_secret = "resend-dev"
 email_from = "Origin Account <security@dev.sourceorigin.dev>"
 audit_key = "audit-key-staging-2"
@@ -79,31 +78,20 @@ google_client_id = "981383173703-rvipsfet9n9270sqp30jttjrsl8beo66.apps.googleuse
 google_secret = "google-staging"
 
 # Flat hostnames, so the `*.dev.sourceorigin.dev` certificate covers every preview.
-# Preview databases start empty, so anyone on the tailnet may register.
+# Preview databases start empty, so anyone on the tailnet may register. A
+# preview's pages link staging's sourceorigin.dev: a preview of the
+# `sourceorigin` application has a slug of its own, which nothing here can name.
 [spec.previews]
 visibility = "private"
 
 [spec.previews.variables]
-web_host = "${{ env.slug }}.dev.sourceorigin.dev"
-auth_host = "auth-${{ env.slug }}.dev.sourceorigin.dev"
-www_host = "www-${{ env.slug }}.dev.sourceorigin.dev"
+auth_host = "${{ env.slug }}.dev.sourceorigin.dev"
 admin_host = "admin-${{ env.slug }}.dev.sourceorigin.dev"
-docs_host = "docs-${{ env.slug }}.dev.sourceorigin.dev"
 analytics_host = "analytics-${{ env.slug }}.dev.sourceorigin.dev"
+web_host = "staging.sourceorigin.dev"
 smtp_secret = "resend-dev"
 email_from = "Origin Account <security@dev.sourceorigin.dev>"
 invite_required = "false"
-
-# sourceorigin.dev, its own web server: the homepage and the policies. It redirects
-# every other path, with its query, to the same one on auth, so links to
-# sourceorigin.dev's settings paths keep working. See "sourceorigin.dev" in
-# docs/dev/operations/deploying.md.
-[[spec.routes]]
-name = "web"
-hostname = "${{ vars.web_host }}"
-service = "web"
-port = 8080
-visibility = "public"
 
 [[spec.routes]]
 name = "auth"
@@ -121,14 +109,6 @@ service = "auth"
 port = 8081
 visibility = "private"
 
-# The documentation book, as its deployment's commit has it.
-[[spec.routes]]
-name = "docs"
-hostname = "${{ vars.docs_host }}"
-service = "docs"
-port = 8080
-visibility = "public"
-
 # ClickHouse's own pages, `/play` for SQL and `/dashboard` for its charts, reachable
 # only from the tailnet: a way to read the analytics that needs neither auth nor
 # its admin dashboard. They sign in as ClickHouse's `sourceorigin` user. See
@@ -140,13 +120,13 @@ service = "clickhouse"
 port = 8123
 visibility = "private"
 
-# Routes cannot be limited to one environment, so staging and previews redirect
-# their own `www` name too. The gateway answers; path and query are kept.
-[[spec.routes]]
-name = "www"
-hostname = "${{ vars.www_host }}"
-redirect = { to = "https://${{ vars.web_host }}", status = 308, preserve_path = true }
-visibility = "public"
+# sourceorigin.dev's web server, in the `sourceorigin` application, inserts its
+# rows, spans and logs as `sourceorigin_writer` over a private link: it reaches
+# ClickHouse as `clickhouse.sourceorigin-auth`, in the environment of its own
+# name, and nothing else here. Previews never export, and none may import.
+[[spec.exports]]
+service = "clickhouse"
+applications = ["sourceorigin"]
 
 # Mounted as the client secret of a sign-in provider an environment leaves off,
 # since every mount needs a secret. Auth never reads it.
@@ -198,6 +178,8 @@ generate = { type = "random", bytes = 32, encoding = "hex" }
 
 # The password of `sourceorigin_writer`, the ClickHouse user auth and
 # sourceorigin.dev's web server insert rows as. `migrate` sets it on every deploy.
+# The `sourceorigin` application stores a copy of staging's and of production's:
+# see "Stored secrets" in docs/dev/operations/secrets.md.
 [[spec.secrets]]
 name = "analytics-writer-password"
 generate = { type = "random", bytes = 32, encoding = "hex" }
@@ -320,58 +302,6 @@ target = "/run/secrets/google-client-secret"
 type = "http"
 port = 8080
 path = "/health/ready"
-
-# sourceorigin.dev's web server. It needs no database, and only the analytics
-# writer's secret, for its rows, spans and logs: it relies on auth only to sign
-# people in, through links and redirects.
-[[spec.services]]
-name = "web"
-
-[spec.services.source]
-type = "git"
-repository = "self"
-
-[spec.services.source.build]
-type = "docker"
-dockerfile = "infra/rust.Dockerfile"
-target = "web"
-
-[spec.services.environment]
-WEB_LISTENER = "0.0.0.0:8080"
-WEB_AUTH_ORIGIN = "https://${{ vars.auth_host }}"
-ANALYTICS_URL = "http://sourceorigin_writer@clickhouse:8123/sourceorigin"
-ANALYTICS_PASSWORD = "file:///run/secrets/analytics-writer-password"
-
-[[spec.services.secrets]]
-name = "analytics-writer-password"
-target = "/run/secrets/analytics-writer-password"
-
-[spec.services.healthcheck]
-type = "http"
-port = 8080
-path = "/health"
-
-# The documentation book, built by infra/docs.Dockerfile from this commit's docs/.
-[[spec.services]]
-name = "docs"
-
-[spec.services.source]
-type = "git"
-repository = "self"
-
-[spec.services.source.build]
-type = "docker"
-dockerfile = "infra/docs.Dockerfile"
-
-# static-web-server uses a few MiB serving static files.
-[spec.services.resources]
-cpu_millis = 500
-memory_bytes = 67108864 # 64 MiB
-
-[spec.services.healthcheck]
-type = "http"
-port = 8080
-path = "/"
 
 [[spec.services]]
 name = "postgres"

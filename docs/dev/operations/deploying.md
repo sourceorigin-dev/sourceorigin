@@ -4,36 +4,43 @@ This page helps you run SourceOrigin's deployments: set up its environments on a
 piqueld daemon, ship a change to staging and then to production, roll
 production back, and try a branch on a preview.
 
-`infra/piqueld.toml` deploys SourceOrigin as one piqueld application, `sourceorigin`,
-read from this repository. It runs five services in every environment:
+SourceOrigin deploys as two piqueld applications, each read from its own
+manifest in this repository:
 
-| Service | What it serves |
-| --- | --- |
-| `auth` | auth.sourceorigin.dev, with the account settings and the developer console, and the admin dashboard on a second listener |
-| `web` | sourceorigin.dev: the homepage and the policies (see [sourceorigin.dev](#sourceorigindev)) |
-| `docs` | this book (see [documentation](#documentation)) |
-| `postgres` | the environment's database (see [database](#database)) |
-| `clickhouse` | the environment's analytics, with their pages on a private route (see [analytics database](analytics.md)) |
+| Application | Manifest | Service | What it serves |
+| --- | --- | --- | --- |
+| `sourceorigin-auth` | `infra/sourceorigin-auth.toml` | `auth` | auth.sourceorigin.dev, with the account settings and the developer console, and the admin dashboard on a second listener |
+| | | `postgres` | the environment's database (see [database](#database)) |
+| | | `clickhouse` | the environment's analytics, with their pages on a private route (see [analytics database](analytics.md)) |
+| `sourceorigin` | `infra/sourceorigin.toml` | `web` | sourceorigin.dev: the homepage and the policies (see [sourceorigin.dev](#sourceorigindev)) |
+| | | `docs` | this book (see [documentation](#documentation)) |
 
-The environments and previews share the manifest. Its variables give each
-deployment its own hostnames:
+Each application has its own deployments, so deploying one never replaces the
+other's services. They meet in two places: each knows the other's hostname, and
+`web` inserts its analytics into `clickhouse` over
+[a link](#the-link-between-the-applications).
 
-| Deployment | Source | Web | Auth | Admin | Docs | Analytics | Reachable from |
+Each application's environments and previews share its manifest. Its variables
+give each deployment its own hostnames:
+
+| Deployment | Source | Auth | Admin | Analytics | Web | Docs | Reachable from |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `production` | promoted from staging | `sourceorigin.dev` | `auth.sourceorigin.dev` | `admin.sourceorigin.dev` | `docs.sourceorigin.dev` | `analytics.sourceorigin.dev` | internet; admin and analytics from the tailnet |
-| `staging` | `main`, on every push | `staging.sourceorigin.dev` | `auth.staging.sourceorigin.dev` | `admin.staging.sourceorigin.dev` | `docs.staging.sourceorigin.dev` | `analytics.staging.sourceorigin.dev` | tailnet |
-| previews | a branch or a local worktree | `<slug>.dev.sourceorigin.dev` | `auth-<slug>.dev.sourceorigin.dev` | `admin-<slug>.dev.sourceorigin.dev` | `docs-<slug>.dev.sourceorigin.dev` | `analytics-<slug>.dev.sourceorigin.dev` | tailnet |
+| `production` | promoted from staging | `auth.sourceorigin.dev` | `admin.sourceorigin.dev` | `analytics.sourceorigin.dev` | `sourceorigin.dev` | `docs.sourceorigin.dev` | internet; admin and analytics from the tailnet |
+| `staging` | `main`, on every push | `auth.staging.sourceorigin.dev` | `admin.staging.sourceorigin.dev` | `analytics.staging.sourceorigin.dev` | `staging.sourceorigin.dev` | `docs.staging.sourceorigin.dev` | tailnet |
+| previews of `sourceorigin-auth` | a branch or a local worktree | `<slug>.dev.sourceorigin.dev` | `admin-<slug>.dev.sourceorigin.dev` | `analytics-<slug>.dev.sourceorigin.dev` | staging's | | tailnet |
+| previews of `sourceorigin` | a branch or a local worktree | staging's | | | `<slug>.dev.sourceorigin.dev` | `docs-<slug>.dev.sourceorigin.dev` | tailnet |
 
 Each environment keeps its own traces, logs and analytics in its `clickhouse`:
 see [the analytics database](analytics.md).
 
 ## Before you start
 
-- `piquelctl`, signed in to the daemon, with `apps:deploy` on `sourceorigin`,
-  `apps:exec` to run commands in its containers, and `secrets:write` to change
-  its secrets.
-- A piqueld daemon with in-container HTTP probes, local previews and
-  manifest-declared environments, configured with:
+- `piquelctl`, signed in to the daemon, with `apps:deploy` on both applications,
+  `apps:exec` to run commands in their containers, and `secrets:write` to change
+  their secrets.
+- A piqueld daemon with in-container HTTP probes, local previews,
+  manifest-declared environments and links between applications, configured
+  with:
   - managed ingress, with the private apps node, and a DNS provider for
     `sourceorigin.dev`. Private routes get DNS-01 certificates: `*.dev.sourceorigin.dev`
     covers every preview.
@@ -51,69 +58,81 @@ see [the analytics database](analytics.md).
 
 ## Set up the environments
 
-The manifest declares both environments and where each deploys from: staging
+Each manifest declares both environments and where each deploys from: staging
 follows pushes to `main` (`sync = true`), and production receives releases
-promoted from staging (`promote_from = "staging"`). Saving the manifest creates
+promoted from staging (`promote_from = "staging"`). Saving a manifest creates
 them, and every later push to `main` keeps them in line with it. Change them in
-the manifest, never with `piquelctl env create`, `env source` or `env sync`. CI
-validates every change to it with `piquelctl app validate`, and
+the manifests, never with `piquelctl env create`, `env source` or `env sync`. CI
+validates every change to a manifest with `piquelctl app validate`, and
 `just infra check` runs the same check locally.
 
-To set them up on a new daemon, once the manifest is on `main`:
+To set them up on a new daemon, once the manifests are on `main`:
 
-1. Save the manifest, which creates the application and its environments
+1. Save both manifests, which creates the applications and their environments
    without deploying them:
 
    ```sh
-   piquelctl app apply --file infra/piqueld.toml
+   piquelctl app apply --file infra/sourceorigin-auth.toml
+   piquelctl app apply --file infra/sourceorigin.toml
    ```
 
-2. Store the secrets piqueld can't generate: the Resend keys, the sign-in
-   providers' client secrets and the audit keys. See
+2. Store the secrets of `sourceorigin-auth` that piqueld can't generate: the
+   Resend keys, the sign-in providers' client secrets and the audit keys. See
    [stored secrets](secrets.md#stored-secrets). A deployment that mounts a
    missing secret fails.
-3. Deploy staging:
+3. Deploy auth's staging:
+
+   ```sh
+   piquelctl --wait-timeout 30m env deploy sourceorigin-auth staging
+   ```
+
+   piqueld generates each environment's other secrets on its first deployment.
+4. Give `sourceorigin` its copy of the analytics writer's password, as
+   [the analytics writer's password](secrets.md#the-analytics-writers-password)
+   describes, then deploy its staging:
 
    ```sh
    piquelctl --wait-timeout 30m env deploy sourceorigin staging
    ```
 
-   piqueld generates each environment's other secrets on its first deployment.
-4. Create the webhook's secret, then print its payload URL:
+5. For each application, create its webhook's secret, then print its payload
+   URL:
 
    ```sh
-   piquelctl app repository webhook rotate sourceorigin   # prints the secret once
-   piquelctl app repository webhook show sourceorigin     # prints the payload URL
+   piquelctl app repository webhook rotate sourceorigin-auth   # prints the secret once
+   piquelctl app repository webhook show sourceorigin-auth     # prints the payload URL
    ```
 
-5. Add a webhook to this repository on GitHub, with that URL and secret, the
-   `application/json` content type and the `push` event.
-6. Grant staging its first administrator, as
+6. Add a webhook to this repository on GitHub for each application, with its
+   URL and secret, the `application/json` content type and the `push` event.
+7. Grant staging its first administrator, as
    [grant the first administrator](administration.md#grant-the-first-administrator)
    describes with `--env staging`.
 
-Staging now follows `main`. Production waits for its first
-[promotion](#promote-to-production); once it runs, grant its first
-administrator the same way.
+Staging now follows `main`. Production waits for each application's first
+[promotion](#promote-to-production). Before the first promotion of
+`sourceorigin`, give it its copy of production's analytics writer's password.
+Once auth's production runs, grant its first administrator the same way.
 
 ## Deploy staging
 
-Merge to `main`. The push reaches piqueld through the webhook, and staging
-builds and deploys that commit. Every deployment runs one job before its
-rollout: `migrate`, which applies the database's migrations, creates or extends
-the analytics tables, and resets the role and users auth connects as.
+Merge to `main`. The push reaches piqueld through each application's webhook,
+and each staging builds and deploys that commit, on its own. Every deployment
+of `sourceorigin-auth` runs one job before its rollout: `migrate`, which applies
+the database's migrations, creates or extends the analytics tables, and resets
+the role and users auth connects as.
 
-To follow it:
+To follow one, name its application:
 
 ```sh
-piquelctl env history sourceorigin staging                   # its deployments, newest first
-piquelctl --wait-timeout 30m env wait sourceorigin staging --ready routes
-piquelctl env logs sourceorigin staging --service auth
+piquelctl env history sourceorigin-auth staging                   # its deployments, newest first
+piquelctl --wait-timeout 30m env wait sourceorigin-auth staging --ready routes
+piquelctl env logs sourceorigin-auth staging --service auth
 ```
 
 `env wait` returns once the deployment succeeded and every route answers. To
 deploy `main` again without a push, run
-`piquelctl --wait-timeout 30m env deploy sourceorigin staging`.
+`piquelctl --wait-timeout 30m env deploy sourceorigin-auth staging`.
 
 ## Promote to production
 
@@ -121,19 +140,23 @@ Production never builds: it runs the images staging built and ran, never
 rebuilt. So nothing a build reads may differ between environments, and every
 per-environment value is a runtime `environment` entry.
 
+Each application is promoted on its own, with the same steps. When a change
+needs both, promote `sourceorigin-auth` first: its `migrate` creates the tables
+sourceorigin.dev's rows go to.
+
 1. Test staging, from a device on the tailnet.
 2. Note the ID of the deployment you tested, the newest one
-   `piquelctl env history sourceorigin staging` lists.
+   `piquelctl env history sourceorigin-auth staging` lists.
 3. Review what the promotion would change:
 
    ```sh
-   piquelctl env promote sourceorigin production --deployment <deployment-id> --plan
+   piquelctl env promote sourceorigin-auth production --deployment <deployment-id> --plan
    ```
 
 4. Promote it:
 
    ```sh
-   piquelctl --wait-timeout 30m env promote sourceorigin production --deployment <deployment-id> --yes
+   piquelctl --wait-timeout 30m env promote sourceorigin-auth production --deployment <deployment-id> --yes
    ```
 
 piqueld refuses the promotion unless staging's current deployment succeeded and
@@ -142,7 +165,7 @@ deployed again since, so it never promotes something you didn't test.
 
 Production renders the release with its own variables and its current secrets,
 and runs its jobs before the rollout. Check it with `piquelctl env history
-sourceorigin production`, and `piquelctl env url sourceorigin production`, which says
+sourceorigin-auth production`, and `piquelctl env url sourceorigin-auth production`, which says
 whether each route is ready.
 
 ## Roll back production
@@ -153,18 +176,20 @@ promoted environments back automatically. Staging doesn't: it stays degraded
 until you deploy or restore it.
 
 To return production to an earlier deployment yourself, such as when a release
-misbehaves without failing its health check:
+misbehaves without failing its health check, name the application. These
+commands name `sourceorigin-auth`; `sourceorigin` takes the same ones, and has
+no job or migration:
 
 1. List its deployments:
 
    ```sh
-   piquelctl env history sourceorigin production --limit 10
+   piquelctl env history sourceorigin-auth production --limit 10
    ```
 
 2. Restore the one to return to:
 
    ```sh
-   piquelctl env restore sourceorigin production <deployment-id>
+   piquelctl env restore sourceorigin-auth production <deployment-id>
    ```
 
 A restore deploys the earlier deployment exactly as it ran, with its images,
@@ -178,8 +203,8 @@ further back, read the migrations added since.
 > versions the earlier deployment used. After rotating a secret, restore only a
 > deployment made since, or promote again instead.
 
-`piquelctl app releases sourceorigin` lists the releases.
-`piquelctl env promote sourceorigin production --release <release-id>` deploys an
+`piquelctl app releases sourceorigin-auth` lists the releases.
+`piquelctl env promote sourceorigin-auth production --release <release-id>` deploys an
 earlier one, with production's current secrets, and runs its `migrate` job.
 That job fails when the database holds a migration the release doesn't know,
 which stops the deployment before its rollout, so production keeps running what
@@ -194,36 +219,83 @@ while staging's current deployment is unhealthy. To pick up the new value
 without new code, deploy production's own release again:
 
 1. Find the release production runs: the newest deployment that succeeded in
-   `piquelctl env history sourceorigin production --limit 10`.
+   `piquelctl env history sourceorigin-auth production --limit 10`.
 2. Check what it would deploy, and that it can use every secret:
 
    ```sh
-   piquelctl env promote sourceorigin production --release <release-id> --plan
+   piquelctl env promote sourceorigin-auth production --release <release-id> --plan
    ```
 
 3. Deploy it:
 
    ```sh
-   piquelctl --wait-timeout 30m env promote sourceorigin production --release <release-id>
+   piquelctl --wait-timeout 30m env promote sourceorigin-auth production --release <release-id>
    ```
 
 It deploys the same images with production's current secrets. Its `migrate`
 job finds nothing to apply, since production already ran that release.
 
-## Previews
+## The link between the applications
 
-A preview is a disposable copy of SourceOrigin, with its own database and secrets,
-on tailnet URLs. To deploy the current worktree, uncommitted files included:
+sourceorigin.dev's web server records its analytics, spans and logs in the same
+ClickHouse as auth, which runs in `sourceorigin-auth`. The two applications
+share no network, so `sourceorigin-auth` exports `clickhouse` to `sourceorigin`
+(`[[spec.exports]]`), and `sourceorigin` imports it (`[[spec.imports]]`). `web`
+then reaches it as `clickhouse.sourceorigin-auth`, and nothing else of
+`sourceorigin-auth`.
 
-```sh
-just preview          # prints its URLs once every route answers
-just preview-delete   # deletes it and its database
+An environment reaches the environment of the same name: staging's `web`
+inserts into staging's ClickHouse. To see whether the link connects:
+
+```console
+$ piquelctl env show sourceorigin staging
+...
+Import: clickhouse.sourceorigin-auth from sourceorigin-auth staging: connected
 ```
 
+The link connects once both environments have deployed it. piqueld then
+restarts ClickHouse and `web` to join them to the link's network, and again
+when the link goes away. `web` signs in as
+`sourceorigin_writer`, with a copy of the password `sourceorigin-auth`
+generates: see
+[the analytics writer's password](secrets.md#the-analytics-writers-password).
+
+`web` never waits for ClickHouse. While the link is not connected, or
+ClickHouse is restarting, sourceorigin.dev keeps serving and discards the rows
+it can't insert.
+
+## Previews
+
+A preview is a disposable deployment of one application, on tailnet URLs. Each
+application has its own, since piqueld previews one application at a time:
+
+```sh
+just preview               # Origin Auth, with its own database and analytics
+just preview-delete        # deletes it and its databases
+just preview-site          # sourceorigin.dev and this book
+just preview-site-delete   # deletes it
+```
+
+Each deploys the current worktree, uncommitted files included, and prints its
+URLs once every route answers. Deploy the one your change touches: almost
+always Origin Auth's.
+
+The two previews of a branch don't know each other, since a preview's
+hostnames come from a slug only its own application knows, and previews can't
+export a service:
+
+- A preview of Origin Auth links staging's sourceorigin.dev for the policies.
+- A preview of sourceorigin.dev sends people to staging's auth, and records no
+  analytics.
+
+So a change that spans both, such as a new link from sourceorigin.dev to an
+auth page, is tested in CI's browser suite, which runs both servers together,
+and on staging.
+
 `just preview --slot <name>` keeps several previews of one branch. A pushed
-branch can also be previewed with `piquelctl preview create sourceorigin --branch
-<branch>`, which deploys again on every push. `piquelctl preview prune
-sourceorigin --branch-gone` deletes the previews whose branch is gone.
+branch can also be previewed with `piquelctl preview create sourceorigin-auth
+--branch <branch>`, which deploys again on every push. `piquelctl preview prune
+sourceorigin-auth --branch-gone` deletes the previews whose branch is gone.
 
 A preview's database starts empty, and anyone may register without an
 invitation. Previews send mail with the development key (see
@@ -236,7 +308,7 @@ Agents follow the
 and
 [`test-change`](https://github.com/sourceorigin-dev/sourceorigin/tree/main/.agents/skills/test-change)
 skills. Their token needs `previews:deploy` and `previews:delete` on
-`sourceorigin`, which cannot touch staging or production.
+both applications, which cannot touch staging or production.
 
 ## Running auth-service commands
 
@@ -245,7 +317,7 @@ skills. Their token needs `previews:deploy` and `previews:delete` on
 naming yourself with `--operator`:
 
 ```sh
-piquelctl app exec sourceorigin auth --env production -- auth-service --operator alice admin list
+piquelctl app exec sourceorigin-auth auth --env production -- auth-service --operator alice admin list
 ```
 
 The command shares the container's configuration and secrets, and `piquelctl`
@@ -253,7 +325,7 @@ exits with its exit code. The container knows nothing of who you are, so every
 event the command causes records the name `--operator` gives, and an
 administrative command refuses to run without one. A command that asks for
 confirmation needs a terminal: add `-t`, or give the command `--yes`. For a
-preview, run `piquelctl preview exec sourceorigin <branch> auth -- auth-service
+preview, run `piquelctl preview exec sourceorigin-auth <branch> auth -- auth-service
 --operator <you> …`.
 
 ## Documentation

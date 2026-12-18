@@ -487,7 +487,7 @@ each owner who still needs one.
 ### Recoveries during a deploy
 
 Start recoveries only once a rollout has succeeded: once
-`piquelctl env wait sourceorigin production --ready routes` succeeds (exits 0).
+`piquelctl env wait sourceorigin-auth production --ready routes` succeeds (exits 0).
 While a rollout runs, both releases serve and claim deliveries. A rollout that
 fails rolls back on its own. A recovery started then is the one most likely to
 lose its email or meet an older page. Restoring the previous deployment is
