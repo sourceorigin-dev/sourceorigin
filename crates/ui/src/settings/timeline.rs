@@ -191,8 +191,8 @@ impl HistoryRow<'_> {
                 format!("Access approved: {}", scopes.join(", "))
             }
             HistoryEntry::DeviceAuthorized => "Device signed in with a code".to_owned(),
-            HistoryEntry::Delegated { client, target } => {
-                format!("{client} acted for you at {target}")
+            HistoryEntry::Delegated { source, target } => {
+                format!("{source} used {target} as you")
             }
             HistoryEntry::ConsentRevoked => "App access withdrawn".to_owned(),
             HistoryEntry::TokenReused => {

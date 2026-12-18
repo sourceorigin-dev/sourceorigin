@@ -301,15 +301,24 @@ async fn access<'a>(
                     for scope in &resource.scopes {
                         <li>icon(kind: Icon::Check)<span class="text">(scope.description.as_str())</span></li>
                     }
-                    for permission in &resource.delegations {
-                        <li>icon(kind: Icon::Check)<span class="text">(permission.to_string())</span></li>
-                    }
                     if resource.scopes.is_empty() {
                         <li>icon(kind: Icon::Check)<span class="text">"Connect to it with your account"</span></li>
                     }
                 </ul>
                 <p class="help">(format!("{} is the API at ", resource.display_name)) <code>(resource.identifier.as_str())</code> "."</p>
             </section>
+            if !resource.delegations.is_empty() {
+                <section class="card" aria-labelledby="reach-heading">
+                    <header>
+                        <h2 id="reach-heading">(format!("{} can also use other APIs as you", resource.display_name))</h2>
+                    </header>
+                    <ul class="list">
+                        for (api, can) in resource.reach() {
+                            <li>icon(kind: Icon::Check)<span class="text">(format!("{api}: {}", can.join(", ")))</span></li>
+                        }
+                    </ul>
+                </section>
+            }
         }
     })
 }
