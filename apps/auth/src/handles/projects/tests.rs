@@ -154,9 +154,8 @@ async fn retries_recover_only_the_exact_attempt() {
     catalog
         .call(routes::RESERVE, &request, StatusCode::CONFLICT)
         .await;
-    let pending = catalog
-        .hold(owner_id, &InsertUser::named("pending").handle)
-        .await;
+    request.project_id = ProjectId::new();
+    let held = catalog.success(routes::RESERVE, &request).await;
     catalog
         .db
         .users()
@@ -164,11 +163,20 @@ async fn retries_recover_only_the_exact_attempt() {
         .await
         .expect("disable");
     assert_eq!(confirm().await, first);
+    assert_eq!(catalog.success(routes::RESERVE, &request).await, held);
+    let pending = ProjectReservation {
+        owner_id,
+        project_id: held.project_id,
+        reservation_id: held.reservation_id,
+    };
     catalog
         .call(routes::CONFIRM, &pending, StatusCode::CONFLICT)
         .await;
     catalog
         .call(routes::RELEASE, &pending, StatusCode::NO_CONTENT)
+        .await;
+    catalog
+        .call(routes::RESERVE, &request, StatusCode::CONFLICT)
         .await;
     let events = catalog
         .db
