@@ -1,6 +1,6 @@
 ## What and why
 
-Fixes #123 <!-- Only when an issue exists; delete this line otherwise. -->
+Fixes ORI-123 <!-- Only when an issue exists; delete this line otherwise. -->
 
 ## Testing
 

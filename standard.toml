@@ -42,4 +42,5 @@ scopes = [
     "user",
     "web",
 ]
+issue-prefix = "ORI-"
 approvers = ["PiquelChips"]
