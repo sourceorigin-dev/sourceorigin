@@ -190,14 +190,14 @@ async fn token_exchange<'a>(
             <div class="body">
                 <dl class="facts">
                     <dt>"API client"</dt>
-                    <dd>(page.detail.resource.client_id.as_ref().map_or("None", |id| id.as_str()))</dd>
+                    <dd>(page.detail.api_client())</dd>
                 </dl>
             </div>
             <ul class="list">
-                for mapping in &page.detail.delegations {
+                for incoming in &page.detail.delegations {
                     <li><div class="text">
-                        <strong>(mapping.source.as_str())</strong>
-                        <small>(format!("{} allows {}", mapping.from_scope, mapping.to_scope))</small>
+                        <strong>(incoming.source_name.as_str())</strong>
+                        <small>(incoming.summary())</small>
                     </div></li>
                 }
             </ul>

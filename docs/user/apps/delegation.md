@@ -6,10 +6,9 @@ The person stays the subject of the call. The token also identifies your API.
 
 ## Before you start
 
-[Register each API](apis.md) separately. For example, SourceOrigin can accept
-tokens for `https://api.sourceorigin.dev/` and call Origin at
-`https://origin.sourceorigin.dev/`. Each API checks its own audience.
-The scopes below illustrate one way to authorize a review.
+[Register each API](apis.md) separately. In this guide's example, Reviews API
+accepts tokens for `https://reviews.example/api` and calls Statements API at
+`https://statements.example/api`. Each API checks its own audience.
 
 The app that signed the user in needs direct access to the first API.
 The first API needs a confidential client of its own. Its owner must also
@@ -28,6 +27,11 @@ manage that client. Keep its secret on the server.
    **Scope to grant here**, such as `statements:review`. Both scopes must
    already exist on their respective APIs. Select **Allow delegation**.
 
+The other API's page lists the delegation under **Token exchange**, by the first
+API's name:
+
+![Statements API's page: statements:delete marked sensitive, and under Token exchange a delegation from Reviews API, where reviews:submit allows statements:review](../../images/apps/delegation.png)
+
 Each mapping permits one scope. Even APIs you own together need a mapping.
 The target can also set its own API client to check tokens live or to call a
 third API. Operators and administrators can
@@ -45,7 +49,7 @@ In Rust, `incoming` is a `BearerToken`.
 
 ```rust,ignore
 let client = issuer.api_client(client_id, client_secret.into());
-let target = sourceorigin_auth::Resource::new("https://origin.sourceorigin.dev/")?;
+let target = sourceorigin_auth::Resource::new("https://statements.example/api")?;
 let scopes = "statements:review".parse()?;
 let issued = client.exchange_token(&incoming, &target, Some(&scopes)).await?;
 let response = http.post(review_url).bearer_auth(issued.access_token.expose()).send().await?;
@@ -55,7 +59,7 @@ In TypeScript, `incoming` is a string.
 
 ```ts
 const client = issuer.client({ clientId, clientSecret });
-const issued = await client.exchangeToken(incoming, 'https://origin.sourceorigin.dev/', [
+const issued = await client.exchangeToken(incoming, 'https://statements.example/api', [
   'statements:review'
 ]);
 const response = await fetch(reviewUrl, {
@@ -77,8 +81,17 @@ access to a particular repository.
 
 For a live check after validation, call `client.is_active(&token).await?` in
 Rust or `await client.isActive(token)` in TypeScript with the target's client.
-Refuse the request if the check fails. The person sees the mapping in
-[Connected apps](../account/connected-apps.md) and each exchange in security history.
+Refuse the request if the check fails.
+
+People see what a delegation allows before they approve an app that uses your
+API. The consent page names each other API and describes its scopes, as their
+owners did:
+
+![The consent page of Reviews: Reviews will use Reviews API as you to submit reviews, and Reviews API can also use other APIs as you, with Statements API to review your statements](../../images/apps/delegation-consent.png)
+
+[Connected apps](../account/connected-apps.md) shows the same, and
+[security history](../account/security-history.md) shows each exchange, such as
+"Reviews API used Statements API as you".
 
 ## End access
 

@@ -338,7 +338,9 @@ impl OidcApplication {
                 client_id: client_id.clone(),
                 actor,
                 source: resource.identifier,
+                source_name: resource.display_name,
                 target: target.identifier,
+                target_name: target.display_name,
                 scopes: scopes.into_stored(),
             }),
         )

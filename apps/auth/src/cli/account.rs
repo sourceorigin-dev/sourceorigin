@@ -575,15 +575,18 @@ report!([ConnectedApp], self, out, {
         ],
         "No apps.",
         self.iter().map(|app| {
-            let resources = app.resources.iter().map(|resource| {
-                let scopes = resource.scopes.iter().map(|scope| scope.name.as_str());
-                let scopes: Vec<_> = scopes.collect();
-                let direct = format!("{} ({})", resource.identifier, scopes.join(" "));
-                std::iter::once(direct)
-                    .chain(resource.delegations.iter().map(ToString::to_string))
-                    .collect::<Vec<_>>()
-                    .join(". ")
-            });
+            let resources =
+                app.resources.iter().map(|resource| {
+                    let scopes = resource.scopes.iter().map(|scope| scope.name.as_str());
+                    let scopes: Vec<_> = scopes.collect();
+                    let direct = format!("{} ({})", resource.identifier, scopes.join(" "));
+                    std::iter::once(direct)
+                        .chain(resource.delegations.iter().map(|scope| {
+                            format!("delegated {} ({})", scope.target, scope.to_scope)
+                        }))
+                        .collect::<Vec<_>>()
+                        .join(". ")
+                });
             [
                 Cell::new(&app.client_id),
                 Cell::new(&app.name),

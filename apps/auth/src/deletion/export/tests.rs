@@ -180,6 +180,7 @@ fn serializes_every_section_in_its_documented_shape() {
                 description: "Read your notes".into(),
                 sensitive: false,
             }],
+            client_name: Some("Notes".into()),
             delegations: vec![],
             access: vec![ResourceAccess {
                 client_id: client.clone(),
@@ -239,7 +240,7 @@ fn serializes_every_section_in_its_documented_shape() {
         serde_json::to_value(&records).expect("export"),
         json!({
             "format": "sourceorigin.account-export",
-            "version": 9,
+            "version": 10,
             "exported_at": time,
             "profile": {
                 "id": user,
@@ -342,6 +343,7 @@ fn serializes_every_section_in_its_documented_shape() {
             "resources": [{
                 "id": resource,
                 "client_id": "notes",
+                "client_name": "Notes",
                 "delegations": [],
                 "identifier": "https://notes.example/api",
                 "display_name": "Notes API",

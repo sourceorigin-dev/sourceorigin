@@ -4,6 +4,7 @@ use super::{
     ClientId, DatabaseError, Delegation, RepositoryExecutor, ResourceId, ResourceIdentifier,
     ResourceRepository, ResourceScope,
 };
+use sourceorigin_common::admin::IncomingDelegation;
 use sourceorigin_common::protocol::oauth::Scopes;
 
 /// The target API's non-sensitive mappings for a single source API.
@@ -119,23 +120,33 @@ impl ResourceRepository<'_> {
         }
     }
 
-    /// Lists the mappings managed by the target's owner.
+    /// Lists the mappings managed by the target's owner, with their sources' names.
     pub(super) async fn delegations(
         &mut self,
         target: ResourceId,
-    ) -> Result<Vec<Delegation>, DatabaseError> {
-        run!(
+    ) -> Result<Vec<IncomingDelegation>, DatabaseError> {
+        let rows = run!(
             self,
             fetch_all,
-            sqlx::query_as!(
-                Delegation,
-                r#"SELECT r.identifier AS "source: ResourceIdentifier", d.from_scope AS "from_scope: ResourceScope",
-                d.to_scope AS "to_scope: ResourceScope"
+            sqlx::query!(
+                r#"SELECT r.display_name AS source_name, r.identifier AS "source: ResourceIdentifier",
+                d.from_scope AS "from_scope: ResourceScope", d.to_scope AS "to_scope: ResourceScope"
             FROM resource_delegations d JOIN resources r ON r.id = d.from_resource_id
-            WHERE to_resource_id = $1 ORDER BY r.identifier, d.from_scope, d.to_scope"#,
+            WHERE to_resource_id = $1 ORDER BY r.display_name, r.identifier, d.from_scope, d.to_scope"#,
                 target.as_uuid()
             )
-        )
+        )?;
+        Ok(rows
+            .into_iter()
+            .map(|row| IncomingDelegation {
+                source_name: row.source_name,
+                mapping: Delegation {
+                    source: row.source,
+                    from_scope: row.from_scope,
+                    to_scope: row.to_scope,
+                },
+            })
+            .collect())
     }
 
     /// Reads the mappings for this hop, holding them and the scope flags until commit.
