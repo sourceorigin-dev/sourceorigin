@@ -138,11 +138,11 @@ the latest merge queue run, and `just web test` for the TypeScript SDK.
 
 ## Issues, commits & pull requests
 
-Issues live in GitHub Issues, labelled with their kind, such as `bug` or
-`refactor`, and the other labels that fit (`gh label list`). Titles of issues
-and pull requests follow Conventional Commits and say what changes for whoever
-uses it; pull requests are squash-merged, so the title becomes the commit on
-`main`.
+Issues live in Linear's `ORI` team, through the Linear MCP server: file new ones
+in Triage with a Type label, and name them in a pull request as `Fixes ORI-123`
+or `Part of ORI-123`. Titles of issues and pull requests follow Conventional
+Commits and say what changes for whoever uses it; pull requests are
+squash-merged, so the title becomes the commit on `main`.
 
 Keep pull requests small and focused: one change each, which a reviewer can
 read in one sitting. Split refactors from behaviour changes, and stack

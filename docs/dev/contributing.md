@@ -12,6 +12,9 @@ Open an issue first for anything larger than a fix, so the design is agreed
 before the code. SourceOrigin is still in early development: breaking changes are
 expected, and there are no real users whose data a change must migrate.
 
+The maintainers track issues in Linear's `ORI` team, which copies each new
+GitHub issue into its Triage. Triage and close them there, never on GitHub.
+
 ## Every surface gets the feature
 
 A feature reaches every surface it applies to:
