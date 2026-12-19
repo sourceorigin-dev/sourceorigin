@@ -213,7 +213,7 @@ pub async fn client_registration<'a>(
                     checked: settings.lift_open_limits.0,
                     label: view! { "Lift open registration limits" },
                     detail: view! {
-                        "It registered itself without a token, so it stays public, untrusted, with the authorization code grant and the openid, profile and email scopes alone. Lift the limits to change any setting."
+                        "It registered itself without a token, so it stays public, untrusted, with the authorization code grant and the openid, profile and email scopes alone, and no API may give it access. Lift the limits to change any setting."
                     },
                 )
             }
@@ -512,7 +512,7 @@ async fn client_facts<'a>(
             <dd><code>(client.grant_types.iter().map(|grant| grant.as_str()).collect::<Vec<_>>().join(" "))</code></dd>
             <dt>"Pushed requests"</dt><dd>(if client.require_pushed_authorization_requests { "Required" } else { "Optional" })</dd>
             <dt>"Consent screen"</dt><dd>(if page.trusted { "Skipped: trusted" } else { "Shown" })</dd>
-            <dt>"Registration limits"</dt><dd>(if page.open { "Open: public, sign-in scopes only, until lifted" } else { "None" })</dd>
+            <dt>"Registration limits"</dt><dd>(if page.open { "Open: public, sign-in scopes only, no API access, until lifted" } else { "None" })</dd>
             <dt>"Registered"</dt><dd>moment(at: page.created_at)</dd>
             <dt>"Changed"</dt><dd>moment(at: page.updated_at)</dd>
             <dt>"Last used"</dt>
