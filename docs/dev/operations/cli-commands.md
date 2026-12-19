@@ -583,6 +583,7 @@ Options:
 - `--no-require-par`: Accept authorization requests sent through the browser again.
 - `--backchannel-logout-uri <BACKCHANNEL_LOGOUT_URI>`: Post logout tokens to this URI instead.
 - `--no-backchannel-logout-uri`: Stop posting logout tokens to the client.
+- `--registration-policy <REGISTRATION_POLICY>`: `standard` lifts the limits of a client that registered itself without a token, so any setting may change; `open` sets them.
 - `--reason <REASON>`: Why, recorded with the change: 1 to 500 characters. Required.
 - `--operator <NAME>`: Who runs the command, as its events record them, such as your handle. Defaults to `AUTH_OPERATOR`, then `$USER`; administrative commands need one.
 - `--json`: Print the result as JSON for scripts, and every message, prompt and failure as one JSON object per line on standard error, among the service's log lines: read only the lines that start with `{`. A result has the shape of the view the admin dashboard shows, where it has one.

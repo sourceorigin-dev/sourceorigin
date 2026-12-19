@@ -4,21 +4,25 @@
 //! user still may make it.
 //! `AdminService` uses it for the `client` command and the admin dashboard's
 //! **Clients** page, `AccountService` for the clients accounts own ([`owned`]),
-//! and an account's purge to delete the clients it owns; dynamic registration
-//! (#44) will too.
+//! an account's purge to delete the clients it owns, and the registration
+//! endpoint for the clients that register themselves.
 //!
 //! Nothing is cached: every request reads the registration it needs from the
 //! database, so a change applies to the next request on every replica.
 
 use sourceorigin_common::{
     ClientId, UserId,
-    clients::{ClientField, ClientKind, ClientOwner, ClientRegistration, RelatedOrigin},
+    admin::ClientResource,
+    clients::{
+        ClientField, ClientKind, ClientOwner, ClientRegistration, OpenRegistrationLimit,
+        RelatedOrigin,
+    },
     events::{
         Actor, ClientEvent, DomainEvent, EventContext, RelatedOriginEvent, RequestOrigin,
         RevocationReason,
     },
 };
-use sourceorigin_crypto::{ClientSecret, CryptoError};
+use sourceorigin_crypto::{ClientSecret, CryptoError, RegistrationAccessToken};
 use sourceorigin_database::{DatabaseError, DatabaseTransaction, StoredOidcClient};
 use std::collections::BTreeSet;
 use thiserror::Error;
@@ -88,6 +92,17 @@ pub(crate) enum ClientRegistryError {
     /// must provide.
     #[error("client {0} is confidential, so applying it needs its secret")]
     MissingSecret(ClientId),
+    /// The registration breaks a limit of the policy it is registered under.
+    #[error(
+        "client {client}: {limit}, until an operator or administrator lifts its open registration limits"
+    )]
+    Policy {
+        /// The client.
+        client: ClientId,
+        /// The limit it breaks.
+        #[source]
+        limit: OpenRegistrationLimit,
+    },
     /// An update changed the client's ID or kind, which would orphan its grants
     /// or secrets.
     #[error("client {0}'s ID and kind cannot change; register a new client instead")]
@@ -178,8 +193,9 @@ impl<'a, 't> ClientRegistry<'a, 't> {
     /// register at most [`MAX_DAILY_REGISTRATIONS`] a day.
     ///
     /// # Errors
-    /// Fails if the ID is taken, the owner's quota or daily limit is used up, a public client is
-    /// given a secret, a secret cannot be generated or the database fails.
+    /// Fails if the ID is taken, the registration breaks its policy, the owner's
+    /// quota or daily limit is used up, a public client is given a secret, a
+    /// secret cannot be generated or the database fails.
     pub(crate) async fn create(
         &mut self,
         owner: ClientOwner,
@@ -189,6 +205,7 @@ impl<'a, 't> ClientRegistry<'a, 't> {
         if registration.kind == ClientKind::Public && secret.is_some() {
             return Err(ClientRegistryError::Public(registration.id.clone()));
         }
+        Self::within_policy(registration, &[])?;
         if let ClientOwner::Account(user_id) = owner {
             self.reserve(user_id).await?;
         }
@@ -248,8 +265,8 @@ impl<'a, 't> ClientRegistry<'a, 't> {
     /// nothing.
     ///
     /// # Errors
-    /// Fails if the client does not exist or was deleted, `edit` fails or changes
-    /// the ID or kind, or the database fails.
+    /// Fails if the client does not exist or was deleted, `edit` fails, changes
+    /// the ID or kind or breaks the registration's policy, or the database fails.
     pub(crate) async fn update<E: From<ClientRegistryError>>(
         &mut self,
         id: &ClientId,
@@ -260,6 +277,7 @@ impl<'a, 't> ClientRegistry<'a, 't> {
         if registration.id != *id || registration.kind != current.kind {
             return Err(ClientRegistryError::Immutable(id.clone()).into());
         }
+        Self::within_policy(&registration, &current.resources)?;
         let changed = current.changes(&registration);
         if !changed.is_empty() {
             self.replace(&registration, changed.clone()).await?;
@@ -275,7 +293,8 @@ impl<'a, 't> ClientRegistry<'a, 't> {
     ///
     /// # Errors
     /// Fails if `secret` is missing for a confidential client or given for a public
-    /// one, the client's kind differs, it was deleted, or the database fails.
+    /// one, the client's kind differs, it was deleted, the registration breaks its
+    /// policy, or the database fails.
     pub(crate) async fn apply(
         &mut self,
         registration: &ClientRegistration,
@@ -301,6 +320,7 @@ impl<'a, 't> ClientRegistry<'a, 't> {
         if current.kind != registration.kind {
             return Err(ClientRegistryError::Immutable(id.clone()));
         }
+        Self::within_policy(registration, &current.resources)?;
         let mut applied = Applied::Unchanged;
         let changed = current.changes(registration);
         if !changed.is_empty() {
@@ -313,6 +333,43 @@ impl<'a, 't> ClientRegistry<'a, 't> {
             applied = Applied::Updated;
         }
         Ok(applied)
+    }
+
+    /// Refuses a registration that breaks the policy it is registered under, for
+    /// a client with access to `resources`.
+    fn within_policy(
+        registration: &ClientRegistration,
+        resources: &[ClientResource],
+    ) -> Result<(), ClientRegistryError> {
+        let policy = registration.registration_policy;
+        (policy.check(registration))
+            .and_then(|()| match resources {
+                [] => Ok(()),
+                _ => policy.admits_resources(),
+            })
+            .map_err(|limit| ClientRegistryError::Policy {
+                client: registration.id.clone(),
+                limit,
+            })
+    }
+
+    /// Gives client `id` a new registration access token (RFC 7592), returned here
+    /// once, and stores its digest: the token it had stops working.
+    ///
+    /// # Errors
+    /// Fails if the client does not exist or was deleted, a token cannot be
+    /// generated or the database fails.
+    pub(crate) async fn issue_registration_token(
+        &mut self,
+        id: &ClientId,
+    ) -> Result<RegistrationAccessToken, ClientRegistryError> {
+        let token = RegistrationAccessToken::generate()?;
+        self.tx
+            .oidc()
+            .set_registration_token(id, token.digest().as_bytes())
+            .await
+            .map_err(ClientRegistryError::lookup(id))?;
+        Ok(token)
     }
 
     /// Writes an update checked by the caller, and records the `changed` settings.

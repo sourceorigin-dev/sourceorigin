@@ -69,6 +69,12 @@ sourceorigin_common::variables! {
     /// `false` lets anyone sign up; `true`, the default, requires an invitation.
     /// It changes signing up only: existing accounts keep their access.
     const INVITE_REQUIRED = "AUTH_INVITE_REQUIRED";
+    /// `true` lets any client register itself at `/oauth/register` without an
+    /// initial access token, as a public, untrusted client limited to the
+    /// authorization code grant and the `openid`, `profile` and `email` scopes,
+    /// until an operator or administrator lifts those limits. `false`, the
+    /// default, refuses every registration.
+    const OPEN_REGISTRATION = "AUTH_OPEN_REGISTRATION";
     /// How many requests one client may make a minute in each rate category, such
     /// as pages, sign-in and tokens.
     const REQUESTS_PER_MINUTE = "AUTH_REQUESTS_PER_MINUTE", default DEFAULT_REQUESTS_PER_MINUTE;
@@ -127,6 +133,9 @@ pub(crate) struct OidcConfig {
     pub digest_keys: Arc<TokenDigestKeys>,
     /// SourceOrigin's policies, which discovery advertises.
     pub policies: PolicyLinks,
+    /// Whether clients may register themselves without an initial access token,
+    /// under [`RegistrationPolicy::Open`](sourceorigin_common::clients::RegistrationPolicy::Open).
+    pub open_registration: bool,
 }
 
 /// SourceOrigin's policies, at their paths on sourceorigin.dev: every page's footer links them,
@@ -276,6 +285,7 @@ impl AuthConfig {
                 origin,
                 digest_keys,
                 policies: PolicyLinks::on(&WEB_ORIGIN.parse_or(DEFAULT_WEB_ORIGIN)?),
+                open_registration: OPEN_REGISTRATION.flag(false)?,
             },
             key_encryption_keys: Arc::new(KeyEncryptionKeys::from_environment()?),
             trusted_proxies: Self::trusted_proxies()?,

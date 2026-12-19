@@ -24,6 +24,9 @@ pub(super) enum Endpoint {
     OAuthBackChannel,
     /// Bearer-authenticated `UserInfo`.
     UserInfo,
+    /// Dynamic client registration and its management (RFC 7591, RFC 7592),
+    /// authenticated by their own tokens: no cookie is read.
+    Registration,
     /// Public metadata, signing keys and related origins, readable from any origin.
     Discovery,
     /// Public audit checkpoints, read from the database and readable from any origin.
@@ -118,6 +121,7 @@ impl Endpoint {
                 Self::OAuthBackChannel
             }
             oidc::USERINFO => Self::UserInfo,
+            oidc::REGISTER | oidc::REGISTRATION => Self::Registration,
             oidc::DISCOVERY | oidc::OAUTH_METADATA | oidc::JWKS | passkey::RELATED_ORIGINS => {
                 Self::Discovery
             }
@@ -145,7 +149,8 @@ impl Endpoint {
             }
             Self::OAuthBackChannel | Self::UserInfo => Origins::PublicClients,
             Self::RelatedLogin => Origins::Related,
-            Self::Health
+            Self::Registration
+            | Self::Health
             | Self::Authorize
             | Self::Logout
             | Self::Account
@@ -164,6 +169,7 @@ impl Endpoint {
         match self {
             Self::OAuthBackChannel
             | Self::UserInfo
+            | Self::Registration
             | Self::Authorize
             | Self::Logout
             | Self::Unsubscribe => true,
@@ -196,6 +202,7 @@ impl Endpoint {
             Self::Other => matches!(*method, Method::GET | Method::HEAD),
             Self::OAuthBackChannel
             | Self::UserInfo
+            | Self::Registration
             | Self::Discovery
             | Self::Checkpoints
             | Self::Picture
@@ -218,6 +225,7 @@ impl Endpoint {
         match self {
             Self::OAuthBackChannel => Some(RateCategory::Token),
             Self::UserInfo => Some(RateCategory::UserInfo),
+            Self::Registration => Some(RateCategory::Registration),
             Self::Account => Some(RateCategory::Account),
             Self::Authorize | Self::Logout | Self::RelatedLogin | Self::Other => {
                 Some(RateCategory::Login)
@@ -244,6 +252,8 @@ sourceorigin_common::str_enum! {
         Token = "token",
         /// Bearer-token claim lookups by relying parties.
         UserInfo = "userinfo",
+        /// Clients registering themselves, and managing their registration.
+        Registration = "registration",
         /// The passkey ceremonies under `/account/`.
         Account = "account",
         /// Passkey ceremonies, providers' callbacks, authorization, logout and the

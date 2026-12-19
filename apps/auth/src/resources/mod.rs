@@ -12,8 +12,8 @@ use sourceorigin_common::{
     ClientId, InvalidClientId, ResourceId, UserId,
     admin::Resource,
     clients::{
-        ClientOwner, DisplayName, InvalidDisplayName, InvalidScopeDescription, ReservedDisplayName,
-        ScopeDescription,
+        ClientOwner, DisplayName, InvalidDisplayName, InvalidScopeDescription,
+        OpenRegistrationLimit, ReservedDisplayName, ScopeDescription,
     },
     events::{DomainEvent, EventContext, ResourceEvent},
     protocol::resource::{
@@ -182,6 +182,17 @@ pub(crate) enum ResourceRegistryError {
     /// The client has no access to the resource.
     #[error("client {0} has no access to the resource")]
     NoAccess(ClientId),
+    /// The client keeps open registration's limits, which admit no resource.
+    #[error(
+        "client {client}: {limit}, until an operator or administrator lifts its open registration limits"
+    )]
+    Policy {
+        /// The client.
+        client: ClientId,
+        /// The limit it breaks.
+        #[source]
+        limit: OpenRegistrationLimit,
+    },
     /// The database failed.
     #[error("resource database operation failed")]
     Database(#[from] DatabaseError),
@@ -363,7 +374,8 @@ impl<'a, 't> ResourceRegistry<'a, 't> {
     ///
     /// # Errors
     /// Fails if the resource or the client does not exist, the client was
-    /// deleted, the resource does not define a scope, or the database fails.
+    /// deleted or keeps open registration's limits, the resource does not define
+    /// a scope, or the database fails.
     async fn grant(
         &mut self,
         client: &ClientId,
@@ -384,9 +396,15 @@ impl<'a, 't> ResourceRegistry<'a, 't> {
             locked => locked?,
         }
         let registered = self.tx.oidc().find_client(client.as_str()).await?;
-        if registered.is_none_or(|client| client.deleted_at.is_some()) {
+        let Some(registered) = registered.filter(|client| client.deleted_at.is_none()) else {
             return Err(unknown());
-        }
+        };
+        (registered.registration_policy)
+            .admits_resources()
+            .map_err(|limit| ResourceRegistryError::Policy {
+                client: client.clone(),
+                limit,
+            })?;
         self.tx.resources().grant_access(client, id, scopes).await?;
         Ok(DomainEvent::Resource(ResourceEvent::AccessGranted {
             resource_id: id,

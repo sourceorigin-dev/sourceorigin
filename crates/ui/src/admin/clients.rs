@@ -67,6 +67,10 @@ pub struct OperatorDraft {
     /// Whether it skips the consent screen.
     #[serde(default)]
     pub trusted: Checkbox,
+    /// Whether an openly registered client's limits are lifted, so it may be
+    /// changed as any other client.
+    #[serde(default)]
+    pub lift_open_limits: Checkbox,
     /// Why it is registered or changed, as typed.
     #[serde(default)]
     pub reason: String,
@@ -80,6 +84,7 @@ impl OperatorDraft {
         Self {
             draft: ClientDraft::from(client),
             trusted: Checkbox(trusted),
+            lift_open_limits: Checkbox(false),
             reason: String::new(),
         }
     }
@@ -124,6 +129,8 @@ pub enum Registration<'a> {
     Edit {
         /// Its name.
         name: &'a str,
+        /// Whether it registered itself openly, so its limits may be lifted.
+        open: bool,
     },
 }
 
@@ -145,7 +152,7 @@ impl Registration<'_> {
                 Some("A client operators manage. Its ID can never change or be registered again."),
                 "Register",
             ),
-            Self::Edit { name } => (format!("{name} · {}", self.title()), None, "Save changes"),
+            Self::Edit { name, .. } => (format!("{name} · {}", self.title()), None, "Save changes"),
         }
     }
 }
@@ -168,9 +175,9 @@ pub async fn client_registration<'a>(
     refusal: Option<&'a str>,
 ) -> Result<impl View> {
     let (title, tip, label) = registration.words();
-    let (id, kind) = match registration {
-        Registration::New { id, kind } => (Some(id), Some(kind)),
-        Registration::Edit { .. } => (None, None),
+    let (id, kind, open) = match registration {
+        Registration::New { id, kind } => (Some(id), Some(kind), false),
+        Registration::Edit { open, .. } => (None, None, open),
     };
     Ok(view! {
         page_head(title: title, tip: tip)
@@ -200,6 +207,16 @@ pub async fn client_registration<'a>(
                     "Skips the consent screen, and its pages may sign users in with their passkeys on approved origins. Only for SourceOrigin's own apps."
                 },
             )
+            if open {
+                choice(
+                    name: "lift_open_limits",
+                    checked: settings.lift_open_limits.0,
+                    label: view! { "Lift open registration limits" },
+                    detail: view! {
+                        "It registered itself without a token, so it stays public, untrusted, with the authorization code grant and the openid, profile and email scopes alone, and no API may give it access. Lift the limits to change any setting."
+                    },
+                )
+            }
             reason_input(label: REASON, value: settings.reason.as_str())
         )
     })
@@ -228,6 +245,8 @@ pub struct ClientPage<'a> {
     pub client: ClientRow<'a>,
     /// Whether it skips the consent screen.
     pub trusted: bool,
+    /// Whether it registered itself openly, and keeps open registration's limits.
+    pub open: bool,
     /// The resources it may request tokens for, beside itself.
     pub resources: &'a [ClientResource],
     /// The account that manages it, and its page; none for operators'.
@@ -493,6 +512,7 @@ async fn client_facts<'a>(
             <dd><code>(client.grant_types.iter().map(|grant| grant.as_str()).collect::<Vec<_>>().join(" "))</code></dd>
             <dt>"Pushed requests"</dt><dd>(if client.require_pushed_authorization_requests { "Required" } else { "Optional" })</dd>
             <dt>"Consent screen"</dt><dd>(if page.trusted { "Skipped: trusted" } else { "Shown" })</dd>
+            <dt>"Registration limits"</dt><dd>(if page.open { "Open: public, sign-in scopes only, no API access, until lifted" } else { "None" })</dd>
             <dt>"Registered"</dt><dd>moment(at: page.created_at)</dd>
             <dt>"Changed"</dt><dd>moment(at: page.updated_at)</dd>
             <dt>"Last used"</dt>

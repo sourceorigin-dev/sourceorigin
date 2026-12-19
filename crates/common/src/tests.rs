@@ -517,6 +517,7 @@ fn a_client_detail_extends_the_listed_client() {
         require_pushed_authorization_requests: false,
         token_endpoint_auth_method: protocol::oauth::ClientAuthMethod::None,
         backchannel_logout_uri: None,
+        registration_policy: clients::RegistrationPolicy::Standard,
         owner_id: None,
         last_used_at: None,
         suspended_at: None,

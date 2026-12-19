@@ -20,6 +20,7 @@ advertises `authorization_response_iss_parameter_supported`.
 | Device authorization | `/oauth/device_authorization` | `device_authorization_endpoint` |
 | Token | `/oauth/token` | `token_endpoint` |
 | Revocation | `/oauth/revoke` | `revocation_endpoint` |
+| Registration | `/oauth/register` | `registration_endpoint` |
 | UserInfo | `/oidc/userinfo` | `userinfo_endpoint` |
 | Logout | `/oidc/logout` | `end_session_endpoint` |
 | Signing keys | `/.well-known/jwks.json` | `jwks_uri` |
@@ -66,10 +67,23 @@ at the latest. The device's tokens carry that session as `sid`, report how
 the browser that approved signed in, and never report `phr`: someone can be
 tricked into approving a code shown on another's device.
 
+## Dynamic registration
+
+A client registers itself by posting its metadata as JSON to `/oauth/register`
+(RFC 7591), and reads, replaces and deletes its registration at the
+`registration_client_uri` it gets back, with its `registration_access_token`
+as a Bearer token (RFC 7592). Every answer carries a new registration access
+token, which replaces the one before. Without an initial access token, a
+client registers only where operators turned on open registration, and keeps
+open registration's limits: see
+[letting an app register itself](../apps/dynamic-registration.md). Software
+statements are ignored. Discovery advertises `registration_endpoint`.
+
 ## Errors
 
 Errors use the codes of RFC 6749 §4.1.2.1 and §5.2, RFC 6750 §3.1, RFC 8628
-§3.5, RFC 8707 §2 (`invalid_target`), RFC 9126 §4 and RFC 9101 §7
+§3.5, RFC 7591 §3.2.2 (`invalid_redirect_uri` and `invalid_client_metadata`),
+RFC 8707 §2 (`invalid_target`), RFC 9126 §4 and RFC 9101 §7
 (`invalid_request_uri`), OIDC Core §3.1.2.6, and OpenID Connect Unmet
 Authentication Requirements 1.0 (`unmet_authentication_requirements`), with an
 `error_description`. Until Origin Auth has checked the client and its
