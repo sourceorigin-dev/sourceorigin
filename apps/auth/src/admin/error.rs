@@ -41,6 +41,12 @@ pub(crate) enum AdminError {
     /// No unredeemed, unrevoked invitation has this ID.
     #[error("no unredeemed, unrevoked invitation has this ID")]
     InvitationNotFound,
+    /// The issuer supplied invalid registration token settings.
+    #[error(transparent)]
+    InvalidRegistrationToken(#[from] super::service::InvalidRegistrationToken),
+    /// The caller cannot revoke a token with this ID.
+    #[error("no unrevoked registration token has this ID")]
+    RegistrationTokenNotFound,
     /// No OIDC client has this ID.
     #[error("no OIDC client has this ID")]
     ClientNotFound,
@@ -244,6 +250,8 @@ impl AdminError {
             Self::StepUpRequired(_) => "step_up_required",
             Self::InvalidHandoff | Self::InvalidHandoffReturn(_) => "invalid_handoff",
             Self::UserNotFound => "user_not_found",
+            Self::InvalidRegistrationToken(_) => "invalid_registration_token",
+            Self::RegistrationTokenNotFound => "registration_token_not_found",
             Self::InvitationNotFound => "invitation_not_found",
             Self::ClientNotFound => "client_not_found",
             Self::DeliveryNotFound { .. } => "delivery_not_found",
@@ -326,6 +334,7 @@ impl From<AdminError> for ApiError {
         let message = error.to_string();
         match error {
             AdminError::InvalidReason
+            | AdminError::InvalidRegistrationToken(_)
             | AdminError::InvalidInviteExpiry(_)
             | AdminError::InvalidInvitationEmail(_)
             | AdminError::InvitationUnsendable(_)
@@ -342,6 +351,7 @@ impl From<AdminError> for ApiError {
             | AdminError::OwnRights
             | AdminError::LastAdministrator => Self::forbidden(message),
             AdminError::UserNotFound
+            | AdminError::RegistrationTokenNotFound
             | AdminError::InvitationNotFound
             | AdminError::ClientNotFound
             | AdminError::DeliveryNotFound { .. }

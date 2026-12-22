@@ -46,6 +46,12 @@ impl AdminOperation {
                     .map(drop),
                 service.view_user(operator, user).await.map(drop),
             ],
+            Self::ListRegistrationTokens => vec![
+                service
+                    .list_registration_tokens(operator, None)
+                    .await
+                    .map(drop),
+            ],
             Self::ListInvitations => vec![service.list_invitations(operator).await.map(drop)],
             Self::ListClients => vec![
                 service.list_clients(operator).await.map(drop),
@@ -141,6 +147,8 @@ impl AdminOperation {
             | Self::RestoreUser
             | Self::PurgeUser
             | Self::MessageUser
+            | Self::CreateRegistrationToken
+            | Self::RevokeRegistrationToken
             | Self::CreateInvitation
             | Self::ResendInvitation
             | Self::RevokeInvitation

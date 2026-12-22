@@ -54,6 +54,10 @@ test('accounts and apps', async ({ page, context }) => {
   await signUp(page, handle());
   await shoot(page, 'account/settings');
 
+  await page.goto('/developers/tokens');
+  await page.getByLabel('Label', { exact: true }).fill('Notes installer');
+  await shoot(page, 'apps/registration-tokens');
+
   await page.goto('/developers/new');
   await page.getByLabel('App name', { exact: true }).fill('Notes');
   await page.getByLabel('No, it runs in the browser or on a device').check();

@@ -12,7 +12,7 @@ use crate::{
     AppChange, AppSettingsState, ConnectedAppChange, ConnectedAppsState, DataChange, DeviceChange,
     EmailChange, EmailsState, FieldError, HistoryChange, HistoryState, InboxChange, LoginChange,
     LoginQuery, NewAppChange, NotificationState, ProfileChange, RecoverChange, ResourceChange,
-    ResourcesChange, SecretsChange, SignInChange, SignInState, UndoChange,
+    ResourcesChange, SecretsChange, SignInChange, SignInState, TokenChange, UndoChange,
     admin::OWNER_REASON,
     icons::{Glyph, Icon, icon},
     layout::alert_notice,
@@ -66,6 +66,8 @@ sourceorigin_common::str_enum! {
         AppRemoved = "app_removed",
         /// A public app was registered.
         ClientRegistered = "client_registered",
+        /// An initial access token stopped working.
+        RegistrationTokenRevoked = "registration_token_revoked",
         /// An app's settings were saved.
         ClientSaved = "client_saved",
         /// An app was enabled.
@@ -108,6 +110,7 @@ impl Notice {
             Self::DeviceSignedOut => "The device was signed out.",
             Self::OthersSignedOut => "Your other devices were signed out.",
             Self::AppRemoved => "The app no longer has access to your account.",
+            Self::RegistrationTokenRevoked => "The registration token was revoked.",
             Self::ClientRegistered => "The app was registered.",
             Self::ClientSaved | Self::ResourceChanged => "Your changes were saved.",
             Self::ClientEnabled => "The app was enabled.",
@@ -265,6 +268,8 @@ fields! {
     Connected(ConnectedAppChange),
     /// A registration of an app.
     NewApp(NewAppChange),
+    /// A change to registration tokens.
+    RegistrationToken(TokenChange),
     /// A change of an app's settings.
     App(AppChange),
     /// A change of an app's secrets.

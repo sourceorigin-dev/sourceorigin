@@ -217,6 +217,8 @@ impl HistoryRow<'_> {
             }
             HistoryEntry::Recovered { .. } => "Account recovered: a passkey was added".to_owned(),
             HistoryEntry::RecoveryUndone => "Account recovery undone".to_owned(),
+            HistoryEntry::RegistrationTokenCreated => "Registration token created".to_owned(),
+            HistoryEntry::RegistrationTokenRevoked => "Registration token revoked".to_owned(),
             HistoryEntry::AccountExported => "Account data downloaded".to_owned(),
             HistoryEntry::SignedOutEverywhere => {
                 "Signed out everywhere with a security email's link".to_owned()

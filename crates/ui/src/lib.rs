@@ -80,8 +80,8 @@ pub use admin::{
     DeliveryRow, DraftActions, DraftAnnouncement, DraftIntent, EventRow, FoundAccount, HandlesPage,
     HandoffProof, HandoffQuery, InvitationRow, Measure, MessageIntent, MessagePreview, MessageUser,
     Millis, NewClientForm, OperatorDraft, Problem, RecoveryKey, RecoveryRow, Registration,
-    ReleasedRow, ReservationRow, ReservedHolder, ResourcePage, Rights, SearchAction,
-    SendAnnouncement, SessionRow, SigningKeyRow, SlowPage, SlowRoute, StoredTable,
+    RegistrationTokenRow, ReleasedRow, ReservationRow, ReservedHolder, ResourcePage, Rights,
+    SearchAction, SendAnnouncement, SessionRow, SigningKeyRow, SlowPage, SlowRoute, StoredTable,
     Tab as DashboardTab, Target, TraceCut, TraceLog, TracePage, TraceReport, TraceSpan, UserFilter,
     UserRow, UserSearch, account_settings, admin_analytics, admin_overview, admin_trace,
     alert_list, alert_update_fields, announcement_form, announcement_list, announcement_page,
@@ -89,8 +89,8 @@ pub use admin::{
     dashboard_change, dashboard_confirmed, dashboard_failure, dashboard_frame,
     dashboard_signed_out, delivery_list, event_list, event_page, event_rows, handle_list,
     handoff_proof, invitation_created, invitation_list, message_page, no_access, previous_alerts,
-    recovery_list, reserved_handle_choice, resource_list, resource_page, signing_key_list,
-    signing_key_rotation, user_page, user_search,
+    recovery_list, registration_token_list, reserved_handle_choice, resource_list, resource_page,
+    signing_key_list, signing_key_rotation, user_page, user_search,
 };
 pub use asset::{Asset, FONTS, STYLESHEET};
 pub use charts::{Bar, Charted, Hue, Point, Series, compact};
@@ -100,8 +100,9 @@ pub use clients::{
 };
 pub use developers::{
     AppChange, AppLink, AppSettingsState, AppTab, InsightsPage, InsightsReport, MISSING,
-    NewAppChange, NewAppState, Registered, SecretsChange, SecretsState, app_header, app_insights,
-    app_secrets, app_settings, apps, new_app, overview,
+    NewAppChange, NewAppState, Registered, SecretsChange, SecretsState, TokenChange, TokenState,
+    app_header, app_insights, app_secrets, app_settings, apps, new_app, overview,
+    registration_tokens, token_created, token_fields,
 };
 pub use email::{Block, EmailContent, Inline, Mail, email_preview};
 pub use form::{

@@ -30,6 +30,7 @@ Commands:
 - [`auth-service keys`](#auth-service-keys): Inspect, rotate, revoke and rewrap signing keys, check token digest keys, and print the audit key's verifier key. Every replica picks up a signing key change within a minute.
 - [`auth-service user`](#auth-service-user): Search, show, disable, reactivate, recover, delete and restore accounts.
 - [`auth-service invite`](#auth-service-invite): Create, list, resend and revoke signup invitations.
+- [`auth-service registration-token`](#auth-service-registration-token): Create, list and revoke initial access tokens for dynamic registration.
 - [`auth-service client`](#auth-service-client): Register, inspect and change OIDC clients. Changes apply to the next request.
 - [`auth-service resource`](#auth-service-resource): Register, inspect and change the APIs access tokens are issued for, their scopes and the clients they admit. Changes apply to the next request.
 - [`auth-service audit`](#auth-service-audit): Page through, verify and prune the audit history.
@@ -439,6 +440,75 @@ Arguments:
 Options:
 
 - `--reason <REASON>`: Why, recorded with the change: 1 to 500 characters. Required.
+- `--operator <NAME>`: Who runs the command, as its events record them, such as your handle. Defaults to `AUTH_OPERATOR`, then `$USER`; administrative commands need one.
+- `--json`: Print the result as JSON for scripts, and every message, prompt and failure as one JSON object per line on standard error, among the service's log lines: read only the lines that start with `{`. A result has the shape of the view the admin dashboard shows, where it has one.
+
+## `auth-service registration-token`
+
+Create, list and revoke initial access tokens for dynamic registration.
+
+```text
+auth-service registration-token [OPTIONS] <COMMAND>
+```
+
+Options:
+
+- `--operator <NAME>`: Who runs the command, as its events record them, such as your handle. Defaults to `AUTH_OPERATOR`, then `$USER`; administrative commands need one.
+- `--json`: Print the result as JSON for scripts, and every message, prompt and failure as one JSON object per line on standard error, among the service's log lines: read only the lines that start with `{`. A result has the shape of the view the admin dashboard shows, where it has one.
+
+Commands:
+
+- [`auth-service registration-token list`](#auth-service-registration-token-list): List tokens and the client IDs registered with each, without secrets.
+- [`auth-service registration-token create`](#auth-service-registration-token-create): Print a new initial access token once.
+- [`auth-service registration-token revoke`](#auth-service-registration-token-revoke): Stop new registrations without changing existing clients.
+
+## `auth-service registration-token list`
+
+List tokens and the client IDs registered with each, without secrets.
+
+```text
+auth-service registration-token list [OPTIONS]
+```
+
+Options:
+
+- `--owner <OWNER>`: Only tokens for this account, by ID, handle or verified email.
+- `--operator <NAME>`: Who runs the command, as its events record them, such as your handle. Defaults to `AUTH_OPERATOR`, then `$USER`; administrative commands need one.
+- `--json`: Print the result as JSON for scripts, and every message, prompt and failure as one JSON object per line on standard error, among the service's log lines: read only the lines that start with `{`. A result has the shape of the view the admin dashboard shows, where it has one.
+
+## `auth-service registration-token create`
+
+Print a new initial access token once.
+
+```text
+auth-service registration-token create [OPTIONS] --label <LABEL> --expires <EXPIRES>
+```
+
+Options:
+
+- `--label <LABEL>`: A name for the token. Required.
+- `--expires <EXPIRES>`: How long it works, e.g. 24h or 7d, up to 90 days. Required.
+- `--uses <USES>`: Maximum registrations. Leave out for unlimited use.
+- `--owner <OWNER>`: The account that will manage the token and its clients. Omit for an operator token.
+- `--reason <REASON>`: Why, recorded with the change and shown in the account owner's history if the token has an owner. Use 1 to 500 characters. Default: `Issue a registration token`.
+- `--operator <NAME>`: Who runs the command, as its events record them, such as your handle. Defaults to `AUTH_OPERATOR`, then `$USER`; administrative commands need one.
+- `--json`: Print the result as JSON for scripts, and every message, prompt and failure as one JSON object per line on standard error, among the service's log lines: read only the lines that start with `{`. A result has the shape of the view the admin dashboard shows, where it has one.
+
+## `auth-service registration-token revoke`
+
+Stop new registrations without changing existing clients.
+
+```text
+auth-service registration-token revoke [OPTIONS] --reason <REASON> <ID>
+```
+
+Arguments:
+
+- `<ID>`: The ID from registration-token list.
+
+Options:
+
+- `--reason <REASON>`: Why, recorded with the change and shown to the owner in their history: 1 to 500 characters. Required.
 - `--operator <NAME>`: Who runs the command, as its events record them, such as your handle. Defaults to `AUTH_OPERATOR`, then `$USER`; administrative commands need one.
 - `--json`: Print the result as JSON for scripts, and every message, prompt and failure as one JSON object per line on standard error, among the service's log lines: read only the lines that start with `{`. A result has the shape of the view the admin dashboard shows, where it has one.
 

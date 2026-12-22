@@ -507,6 +507,7 @@ impl WebApplication {
             developers: page::developers::HOME,
             register: page::developers::NEW,
             apis: page::developers::RESOURCES,
+            tokens: page::developers::TOKENS,
             apps: &apps,
             dashboard: dashboard.as_deref(),
             unread,

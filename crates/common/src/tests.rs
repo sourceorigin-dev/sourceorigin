@@ -243,6 +243,12 @@ fn one_event_per_kind() -> Vec<events::DomainEvent> {
             client_id: client_id.clone(),
             reason: CodeRedemptionFailure::InvalidVerifier,
         }),
+        DomainEvent::RegistrationToken(events::RegistrationTokenEvent::Created {
+            token_id: TokenId::new(),
+        }),
+        DomainEvent::RegistrationToken(events::RegistrationTokenEvent::Revoked {
+            token_id: TokenId::new(),
+        }),
         DomainEvent::Invitation(InvitationEvent::Created {
             invitation_id: Some(TokenId::new()),
             expires_at: chrono::Utc::now(),

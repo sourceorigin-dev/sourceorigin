@@ -18,8 +18,8 @@ use sourceorigin_common::{
         CodeRedemptionFailure, DeliveryEvent, DomainEvent, EmailEvent, GrantEvent, GrantRevocation,
         HandleEvent, IdentityEvent, InvitationEvent, JobName, MessagingEvent,
         NotificationPreferenceEvent, PasskeyEvent, ProfileEvent, RecordedOrigin, RecoveryEvent,
-        RelatedOriginEvent, ResourceEvent, RevocationReason, SessionEvent, SignInFailure,
-        SigningKeyEvent,
+        RegistrationTokenEvent, RelatedOriginEvent, ResourceEvent, RevocationReason, SessionEvent,
+        SignInFailure, SigningKeyEvent,
     },
 };
 use std::fmt::Display;
@@ -373,6 +373,12 @@ impl EventRow<'_> {
                 Description::new(format!(
                     "{client_id} failed to redeem an authorization code: {why}"
                 ))
+            }
+            DomainEvent::RegistrationToken(RegistrationTokenEvent::Created { token_id }) => {
+                Description::new("Registration token created").with("Token", token_id)
+            }
+            DomainEvent::RegistrationToken(RegistrationTokenEvent::Revoked { token_id }) => {
+                Description::new("Registration token revoked").with("Token", token_id)
             }
             DomainEvent::Invitation(InvitationEvent::Created {
                 invitation_id,

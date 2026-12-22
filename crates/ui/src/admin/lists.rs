@@ -124,3 +124,51 @@ pub async fn invitation_created<'a>(
         </section>
     })
 }
+
+/// An initial access token and its revocation action when still usable.
+pub struct RegistrationTokenRow<'a> {
+    /// The public record and registered client IDs.
+    pub token: &'a sourceorigin_common::admin::RegistrationToken,
+    /// Where to revoke it.
+    pub revoke: Option<Action>,
+}
+
+/// All initial access tokens and their owners, newest first.
+#[component]
+pub async fn registration_token_list<'a>(
+    /// The tokens and their actions.
+    rows: &'a [RegistrationTokenRow<'a>],
+    /// Where to issue an operator token.
+    create: &'a str,
+    /// The time used to show expiry.
+    now: DateTime<Utc>,
+) -> Result<impl View> {
+    Ok(view! {
+        page_head(
+            title: "Registration tokens",
+            tip: Some("Initial access tokens let clients register themselves. Revocation leaves existing clients alone."),
+            actions: view! { <a class="button" href=(create)>"Create token"</a> },
+        )
+        <section class="card">
+            data_table(
+                headings: &["Token", "Owner", "Status", "Expires", "Clients", ""],
+                empty: "No registration tokens yet.",
+                filled: !rows.is_empty(),
+                for row in rows {
+                    <tr>
+                        <td><strong>(row.token.label.as_str())</strong><br><code>(row.token.id.to_string())</code></td>
+                        <td>(row.token.owner_id.map_or_else(|| "Operator".to_owned(), |id| id.to_string()))</td>
+                        <td>(row.token.status(now))</td>
+                        <td>moment(at: row.token.expires_at)</td>
+                        <td><code>(row.token.clients.join(", "))</code></td>
+                        <td class="right">
+                            if let Some(revoke) = &row.revoke {
+                                confirm(action: revoke, change: Change::RevokeRegistrationToken, glyph: Icon::Trash, subject: row.token.label.as_str())
+                            }
+                        </td>
+                    </tr>
+                }
+            )
+        </section>
+    })
+}

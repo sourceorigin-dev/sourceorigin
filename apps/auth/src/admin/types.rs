@@ -67,6 +67,8 @@ impl fmt::Display for Minutes {
 #[serde(try_from = "String")]
 pub(crate) struct Lifetime<const MIN: i64, const MAX: i64>(Minutes);
 
+/// How long an initial access token works, from one minute to 90 days.
+pub(crate) type RegistrationExpiry = Lifetime<1, { 90 * MINUTES_PER_DAY }>;
 /// How long a signup link stays valid: 1 hour to 365 days.
 pub(crate) type InviteExpiry = Lifetime<MINUTES_PER_HOUR, { 365 * MINUTES_PER_DAY }>;
 /// How long a client's earlier secrets keep working after a rotation: up to 30 days.

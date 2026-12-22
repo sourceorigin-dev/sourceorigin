@@ -288,3 +288,69 @@ impl WebApplication {
         self.account_page(cx, reader, outcome, &[], framed).await
     }
 }
+
+/// Initial access tokens for apps that register themselves.
+pub(in crate::web) struct Tokens;
+
+impl AccountPage for Tokens {
+    const SECTION: Section = Section::Developers;
+    const PATH: &'static str = developers::TOKENS;
+    const TITLE: &'static str = "Registration tokens";
+    type Change = sourceorigin_ui::TokenChange;
+    type Row = sourceorigin_ui::TokenState;
+
+    fn reopened(change: &Self::Change) -> Self::Row {
+        Self::Row {
+            draft: Some(change.clone()),
+            ..Self::Row::default()
+        }
+    }
+
+    async fn apply(
+        web: &WebApplication,
+        _: &Cx,
+        owner: Owner,
+        change: Self::Change,
+    ) -> Result<Applied<Self::Row>, AccountError> {
+        match change {
+            sourceorigin_ui::TokenChange::Create {
+                label,
+                expires,
+                uses,
+            } => {
+                let new = crate::admin::NewRegistrationToken::form(label, &expires, &uses)?;
+                let token = web.account.create_registration_token(&owner, new).await?;
+                Ok(Applied::Revealed(Self::Row {
+                    created: Some(Revealed::new(token)),
+                    draft: None,
+                }))
+            }
+            sourceorigin_ui::TokenChange::Revoke { id } => {
+                web.account.revoke_registration_token(&owner, id).await?;
+                Ok(Applied::Done(Notice::RegistrationTokenRevoked))
+            }
+        }
+    }
+
+    async fn render(
+        web: &WebApplication,
+        cx: &Cx,
+        reader: &Reader,
+        state: Self::Row,
+        outcome: (StatusCode, Messages<'_>),
+    ) -> Result<Response, Failure> {
+        let tokens = web.account.registration_tokens(reader.owner()).await?;
+        let page = view! { cx =>
+            sourceorigin_ui::registration_tokens(page: developers::TOKENS, tokens: &tokens, state: &state)
+        };
+        web.console_page(
+            cx,
+            Self::TITLE,
+            reader,
+            outcome,
+            Child::default(),
+            Child::new(page),
+        )
+        .await
+    }
+}

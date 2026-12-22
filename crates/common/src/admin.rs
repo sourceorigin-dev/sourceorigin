@@ -1622,3 +1622,27 @@ pub struct RegistrationToken {
     /// Client IDs in registration order, including deleted clients.
     pub clients: Vec<String>,
 }
+
+impl RegistrationToken {
+    /// Whether this token can still register a client at `now`.
+    #[must_use]
+    pub fn active(&self, now: DateTime<Utc>) -> bool {
+        self.revoked_at.is_none() && self.expires_at > now && self.remaining_uses != Some(0)
+    }
+
+    /// The reason this token stopped working, or how many registrations it allows.
+    #[must_use]
+    pub fn status(&self, now: DateTime<Utc>) -> String {
+        if self.revoked_at.is_some() {
+            "Revoked".into()
+        } else if self.expires_at <= now {
+            "Expired".into()
+        } else {
+            match self.remaining_uses {
+                Some(1) => "1 use left".into(),
+                Some(n) => format!("{n} uses left"),
+                None => "Unlimited uses".into(),
+            }
+        }
+    }
+}
