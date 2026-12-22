@@ -43,7 +43,7 @@ pub use jws::{Compact, KeyDefect, Malformed, Rs256VerifyingKey, Split, VerifyErr
 #[cfg(feature = "server")]
 pub use note::{NoteKey, NoteVerifier, NoteVerifiers};
 #[cfg(feature = "server")]
-pub use oauth::{ClientSecret, RegistrationAccessToken};
+pub use oauth::{ClientSecret, InitialAccessToken, RegistrationAccessToken};
 pub use pkce::Pkce;
 #[cfg(feature = "server")]
 pub use scram::ScramVerifier;

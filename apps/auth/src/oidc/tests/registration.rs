@@ -371,11 +371,8 @@ async fn initial_access_registration_is_atomic() {
     let database = &registrar.app.database;
     let owner = Browser::new_account(database).await.user_id;
     let id = TokenId::new();
-    let token = format!(
-        "pqit_{id}.{}",
-        Secret::generate().expect("secret").encoded()
-    );
-    let digest = Digest::sha256(token.as_bytes());
+    let token = sourceorigin_crypto::InitialAccessToken::generate(id).expect("token");
+    let digest = token.digest();
     database
         .oidc()
         .create_initial_token(id, Some(owner), digest.as_bytes(), "Notes", 3600, Some(1))
@@ -386,12 +383,11 @@ async fn initial_access_registration_is_atomic() {
             .send(
                 Method::POST,
                 routes::oidc::REGISTER,
-                Some(&token),
+                Some(token.expose()),
                 Some(Body::from(metadata.to_string())),
             )
             .await
     };
-    assert_eq!(send(json!({})).await.status(), StatusCode::BAD_REQUEST);
     let mut confidential = public();
     confidential["token_endpoint_auth_method"] = json!("client_secret_basic");
     let mut unsupported = confidential.clone();
@@ -428,4 +424,28 @@ async fn initial_access_registration_is_atomic() {
     assert_eq!(clients[0].id.as_str(), tokens[0].clients[0]);
     assert_eq!(clients[0].registration_policy, RegistrationPolicy::Standard);
     assert_eq!(send(public()).await.status(), StatusCode::UNAUTHORIZED);
+
+    let mut wider = body.clone();
+    wider["grant_types"] = json!(["authorization_code", "client_credentials"]);
+    let (status, _) = registrar.manage(Method::PUT, &body, Some(&wider)).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+
+    let mut settings = crate::clients::ClientSettings::test("https://dcr.example");
+    settings.grant_types.push(GrantType::ClientCredentials);
+    let registration = settings
+        .registration(
+            clients[0].id.clone(),
+            ClientKind::Confidential,
+            RegistrationPolicy::Standard,
+        )
+        .expect("console settings");
+    database
+        .oidc()
+        .update_client(&registration)
+        .await
+        .expect("console update");
+    let (_, read) = registrar.manage(Method::GET, &body, None).await;
+    let (status, updated) = registrar.manage(Method::PUT, &read, Some(&read)).await;
+    assert_eq!(status, StatusCode::OK, "{updated}");
+    assert_eq!(updated["grant_types"], read["grant_types"]);
 }

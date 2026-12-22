@@ -30,7 +30,9 @@ use sourceorigin_common::{
         oauth::{ClientAuthMethod, GrantType, ResponseType, Scope},
     },
 };
-use sourceorigin_crypto::{ClientSecret, Digest, RegistrationAccessToken, Secret};
+use sourceorigin_crypto::{
+    ClientSecret, Digest, InitialAccessToken, RegistrationAccessToken, Secret,
+};
 use sourceorigin_database::{DatabaseError, DatabaseTransaction, StoredOidcClient};
 use url::Url;
 
@@ -114,9 +116,13 @@ impl RegistrationRequest {
     /// # Errors
     /// Fails with `invalid_client_metadata` if `response_types` isn't `["code"]`
     /// with the authorization code grant and empty without it, if a grant is
-    /// unsupported for dynamic registration, or if `scope` names a
-    /// scope auth doesn't define.
-    fn settings(self, id: &ClientId) -> Result<(ClientKind, ClientSettings), OAuthError> {
+    /// unsupported for dynamic registration and absent from `current`, or if
+    /// `scope` names a scope auth doesn't define.
+    fn settings(
+        self,
+        id: &ClientId,
+        current: &[GrantType],
+    ) -> Result<(ClientKind, ClientSettings), OAuthError> {
         let kind = match self.token_endpoint_auth_method {
             Some(ClientAuthMethod::None) => ClientKind::Public,
             Some(ClientAuthMethod::ClientSecretBasic) | None => ClientKind::Confidential,
@@ -128,10 +134,10 @@ impl RegistrationRequest {
             !matches!(
                 grant,
                 GrantType::AuthorizationCode | GrantType::RefreshToken
-            )
+            ) && !current.contains(grant)
         }) {
             return Err(OAuthCode::InvalidClientMetadata
-                .reject("grant_types may list only authorization_code and refresh_token"));
+                .reject("only authorization_code and refresh_token can be added here"));
         }
         let codes = grant_types.contains(&GrantType::AuthorizationCode);
         if self
@@ -267,7 +273,7 @@ impl OidcApplication {
                 (None, None, RegistrationPolicy::Open)
             } else {
                 let bearer = Self::bearer(&headers, "an initial access token")?;
-                let digest = Digest::sha256(bearer.as_bytes());
+                let digest = InitialAccessToken::digest_presented(bearer);
                 let (id, owner) = tx
                     .oidc()
                     .initial_token(digest.as_bytes())
@@ -284,7 +290,7 @@ impl OidcApplication {
         let request = RegistrationRequest::read(body)?;
         let random = Secret::generate()?;
         let id = ClientId::generated(random.as_bytes());
-        let (kind, settings) = request.settings(&id)?;
+        let (kind, settings) = request.settings(&id, &[])?;
         let registration = settings.registration(id, kind, policy)?;
         let mut clients = ClientRegistry::new(&mut tx, context.client(&registration.id));
         let secret =
@@ -333,9 +339,9 @@ impl OidcApplication {
         if request.client_id.take().as_deref() != Some(id.as_str()) {
             return Err(OAuthCode::InvalidRequest.reject("client_id must be the client's own"));
         }
-        let (kind, settings) = request.settings(&id)?;
         let mut clients = ClientRegistry::new(&mut tx, context.client(&id));
         (clients.update(&id, |current| {
+            let (kind, settings) = request.settings(&id, &current.grant_types)?;
             if kind != current.kind {
                 return Err(OAuthCode::InvalidClientMetadata
                     .reject("token_endpoint_auth_method cannot change; register a new client"));

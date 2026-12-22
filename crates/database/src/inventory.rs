@@ -72,8 +72,6 @@ sourceorigin_common::str_enum! {
         OidcClientSecrets = "oidc_client_secrets",
         /// OIDC clients.
         OidcClients = "oidc_clients",
-        /// Initial access tokens for dynamic registration.
-        RegistrationTokens = "registration_tokens",
         /// The scopes accounts approved for clients.
         OidcConsents = "oidc_consents",
         /// The scopes trusted clients received without asking.
@@ -92,6 +90,8 @@ sourceorigin_common::str_enum! {
         RefreshTokenFamilies = "refresh_token_families",
         /// Digests of refresh tokens.
         RefreshTokens = "refresh_tokens",
+        /// Initial access tokens for dynamic registration.
+        RegistrationTokens = "registration_tokens",
         /// The scopes each resource defines.
         ResourceScopes = "resource_scopes",
         /// Incoming scope mappings for a resource.

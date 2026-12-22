@@ -73,7 +73,7 @@ sourceorigin_common::variables! {
     /// initial access token, as a public, untrusted client limited to the
     /// authorization code grant and the `openid`, `profile` and `email` scopes,
     /// until an operator or administrator lifts those limits. `false`, the
-    /// default, refuses every registration.
+    /// default, requires a valid initial access token.
     const OPEN_REGISTRATION = "AUTH_OPEN_REGISTRATION";
     /// How many requests one client may make a minute in each rate category, such
     /// as pages, sign-in and tokens.

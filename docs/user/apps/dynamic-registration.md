@@ -73,7 +73,7 @@ included:
 | `redirect_uris` | none | Where users come back after signing in. |
 | `post_logout_redirect_uris` | none | Where the browser may go after logout. |
 | `token_endpoint_auth_method` | `client_secret_basic` | `none` for an app without a secret. |
-| `grant_types` | `authorization_code` | The grants the app uses. |
+| `grant_types` | `authorization_code` | You can add `authorization_code` and `refresh_token`. An update can keep or remove grants already enabled elsewhere. |
 | `response_types` | `code` | `code` with the authorization code grant, none without. |
 | `scope` | `openid profile email` for public apps, `openid profile email offline_access` for confidential apps | The scopes the app may request, space-separated. |
 | `backchannel_logout_uri` | none | Where [logout tokens](back-channel-logout.md) are posted. |
