@@ -552,7 +552,7 @@ impl OidcApplication {
             && scopes.contains(Scope::OfflineAccess);
         let reference = GrantRef::read(
             &mut tx,
-            client,
+            &client.id,
             user.id,
             &family.audience,
             &family.scopes,
@@ -650,7 +650,7 @@ impl OidcApplication {
             client: &client.id,
             reference: GrantRef::read(
                 &mut tx,
-                client,
+                &client.id,
                 user.id,
                 &redeemed.audience,
                 &redeemed.scopes,

@@ -169,8 +169,7 @@ impl<'a, 't> Deletions<'a, 't> {
     /// sessions and grants, which tells their clients, deletes the clients it
     /// manages, then purges it. It locks the accounts of those clients' devices
     /// before it ends the sessions and their families: a sign-in to one of them
-    /// from `user`'s browser locks it before the browser's session, and a change
-    /// to its resource before the families of the clients granted it.
+    /// from `user`'s browser locks it before the browser's session.
     ///
     /// # Errors
     /// Fails when a client cannot be deleted or persistence fails.

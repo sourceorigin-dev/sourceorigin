@@ -128,8 +128,7 @@ Important invariants:
   and the device accounts it locked stay all there are. An owner deleting their
   app in the console, and a purge, lock the device accounts before the owner's
   account or the purged one's sessions and families: a sign-in from that
-  account's browser to a device account locks it before the browser's session,
-  and a device account's change to its resource locks it before families. The
+  account's browser to a device account locks it before the browser's session. The
   console locks the owner's account after them, and a purge locks the purged one
   before them, out of ID order; the advisory lock keeps two deletions from
   holding each other's. A suspended client is likewise always disabled. Registering a

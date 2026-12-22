@@ -3,8 +3,8 @@
 use super::{
     AccessGrant, AccessTokenClaims, Audience, ClientId, ClientPolicy, DatabaseTransaction,
     DomainEvent, EventContext, Form, GrantEvent, HeaderMap, Json, OAuthCode, OAuthError,
-    OidcApplication, Reject, Scopes, State, StoredOidcClient, TokenId, TokenResponse, TokenType,
-    UserId, Utc, oauth::ExchangeTokenType,
+    OidcApplication, Reject, Scopes, State, TokenId, TokenResponse, TokenType, UserId, Utc,
+    oauth::ExchangeTokenType,
 };
 use serde::{Deserialize, Serialize};
 use sourceorigin_common::{admin::Resource, clients::ClientKind, protocol::claims::Actor};
@@ -31,22 +31,22 @@ impl GrantRef {
     /// cannot be exchanged.
     pub(super) async fn read(
         tx: &mut DatabaseTransaction<'_>,
-        client: &StoredOidcClient,
+        client: &ClientId,
         user: UserId,
         audience: &str,
         scopes: &[String],
         family: Option<TokenId>,
     ) -> Result<Option<Self>, OAuthError> {
-        if audience == client.id.as_str() {
+        if audience == client.as_str() {
             return Ok(None);
         }
         let generation = tx
             .oidc()
-            .grant_generation(user, &client.id, audience, scopes)
+            .grant_generation(user, client, audience, scopes)
             .await?
             .ok_or_else(|| OAuthCode::InvalidGrant.reject(super::CONSENT_WITHDRAWN))?;
         Ok(Some(Self {
-            client: client.id.clone(),
+            client: client.clone(),
             audience: audience.to_owned(),
             generation,
             family,
