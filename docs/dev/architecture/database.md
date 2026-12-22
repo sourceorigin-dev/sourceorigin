@@ -148,6 +148,9 @@ Important invariants:
   locks several families (a deletion's, a logout's, an account-wide, an app
   removal's or a code-replay revocation) locks them in ID order, so two never
   wait for each other's families.
+- A change to an API locks its resource before the families and clients it
+  changes, so deleting a client, and a purge, lock the resources the client
+  authenticates as (`lock_bound`) before families and clients.
 - Removing an app from an account's settings, under the account lock, revokes
   the app's refresh families of the account, then deletes its consents, as a
   client's deletion orders them, then expires its outstanding codes. Code

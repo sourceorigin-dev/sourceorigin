@@ -167,8 +167,8 @@ impl<'a, 't> Deletions<'a, 't> {
 
     /// Deletes `user`, which [`Self::lock`] locked, in any status: ends its
     /// sessions and grants, which tells their clients, deletes the clients it
-    /// manages, then purges it. It locks the accounts of those clients' devices
-    /// before it ends the sessions and their families: a sign-in to one of them
+    /// manages, then purges it. It locks the accounts of those clients' devices, and
+    /// the resources they authenticate as, before it ends the sessions and their families: a sign-in to one of them
     /// from `user`'s browser locks it before the browser's session, and a change
     /// to its resource before the families of the clients granted it.
     ///
@@ -180,6 +180,7 @@ impl<'a, 't> Deletions<'a, 't> {
             .map(|client| client.id)
             .collect();
         self.tx.sessions().lock_device_accounts(&owned).await?;
+        self.tx.resources().lock_bound(&owned).await?;
         Session::end_all(
             self.tx,
             &self.context,

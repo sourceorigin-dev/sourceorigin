@@ -50,6 +50,27 @@ impl ResourceRepository<'_> {
         )
     }
 
+    /// Locks the resources that `clients` authenticate as until the transaction
+    /// ends, in ID order. A change to a resource locks it before families and
+    /// clients, so deleting a client, which clears its bindings, takes these first.
+    ///
+    /// # Errors
+    /// Returns [`DatabaseError::OutsideTransaction`] outside a transaction, or
+    /// another [`DatabaseError`] if the query fails.
+    pub async fn lock_bound(&mut self, clients: &[ClientId]) -> Result<(), DatabaseError> {
+        self.executor.require_transaction()?;
+        let clients: Vec<&str> = clients.iter().map(ClientId::as_str).collect();
+        run!(
+            self,
+            fetch_all,
+            sqlx::query_scalar!(
+                "SELECT id FROM resources WHERE client_id = ANY($1) ORDER BY id FOR UPDATE",
+                &clients as &[&str],
+            )
+        )?;
+        Ok(())
+    }
+
     /// Whether this client represents any API.
     ///
     /// # Errors
