@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT t.id AS \"id: TokenId\", t.owner_id AS \"owner_id: UserId\", t.label,\n                t.created_at, t.expires_at, t.revoked_at, t.remaining_uses,\n                ARRAY(SELECT c.id FROM oidc_clients c WHERE c.initial_token_id = t.id\n                      ORDER BY c.created_at, c.id) AS \"clients!\"\n            FROM registration_tokens t WHERE $1::uuid IS NULL OR t.owner_id = $1\n            ORDER BY t.created_at DESC, t.id DESC",
+  "query": "SELECT t.id AS \"id: TokenId\", t.owner_id AS \"owner_id: UserId\",\n                h.handle AS \"owner_handle?: Handle\", t.label,\n                t.created_at, t.expires_at, t.revoked_at, t.remaining_uses,\n                ARRAY(SELECT c.id FROM oidc_clients c WHERE c.initial_token_id = t.id\n                      ORDER BY c.created_at, c.id) AS \"clients!\"\n            FROM registration_tokens t\n            LEFT JOIN handles h ON h.user_id = t.owner_id AND h.released_at IS NULL\n            WHERE $1::uuid IS NULL OR t.owner_id = $1\n            ORDER BY t.created_at DESC, t.id DESC",
   "describe": {
     "columns": [
       {
@@ -15,31 +15,36 @@
       },
       {
         "ordinal": 2,
-        "name": "label",
+        "name": "owner_handle?: Handle",
         "type_info": "Text"
       },
       {
         "ordinal": 3,
+        "name": "label",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
         "name": "created_at",
         "type_info": "Timestamptz"
       },
       {
-        "ordinal": 4,
+        "ordinal": 5,
         "name": "expires_at",
         "type_info": "Timestamptz"
       },
       {
-        "ordinal": 5,
+        "ordinal": 6,
         "name": "revoked_at",
         "type_info": "Timestamptz"
       },
       {
-        "ordinal": 6,
+        "ordinal": 7,
         "name": "remaining_uses",
         "type_info": "Int4"
       },
       {
-        "ordinal": 7,
+        "ordinal": 8,
         "name": "clients!",
         "type_info": "TextArray"
       }
@@ -55,10 +60,11 @@
       false,
       false,
       false,
+      false,
       true,
       true,
       null
     ]
   },
-  "hash": "f1044b707c1a09446319b1ec4b7cb215530577946f652f730c6df99ef53f7717"
+  "hash": "a0f52d7d500cd35bbd35e3ab9909925d48d8423c4581602de8d8cce118eea798"
 }

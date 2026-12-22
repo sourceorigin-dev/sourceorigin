@@ -1609,6 +1609,9 @@ pub struct RegistrationToken {
     pub id: TokenId,
     /// The account that manages the token and its clients, or none for an operator.
     pub owner_id: Option<UserId>,
+    /// The owner's current handle, when available, for display in the dashboard.
+    #[serde(skip)]
+    pub owner_handle: Option<Handle>,
     /// The name its creator gave it.
     pub label: String,
     /// Registrations left, or none for unlimited use.
@@ -1623,26 +1626,37 @@ pub struct RegistrationToken {
     pub clients: Vec<String>,
 }
 
+/// Whether an initial access token can register another client.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RegistrationTokenState {
+    /// The token can register clients.
+    Active,
+    /// The last allowed registration used the token.
+    Exhausted,
+    /// Its lifetime has ended.
+    Expired,
+    /// Its owner or an operator or administrator revoked it.
+    Revoked,
+}
+
 impl RegistrationToken {
+    /// The token's state at `now`. Revocation takes precedence over expiry.
+    #[must_use]
+    pub fn state(&self, now: DateTime<Utc>) -> RegistrationTokenState {
+        if self.revoked_at.is_some() {
+            RegistrationTokenState::Revoked
+        } else if self.expires_at <= now {
+            RegistrationTokenState::Expired
+        } else if self.remaining_uses == Some(0) {
+            RegistrationTokenState::Exhausted
+        } else {
+            RegistrationTokenState::Active
+        }
+    }
+
     /// Whether this token can still register a client at `now`.
     #[must_use]
     pub fn active(&self, now: DateTime<Utc>) -> bool {
-        self.revoked_at.is_none() && self.expires_at > now && self.remaining_uses != Some(0)
-    }
-
-    /// The reason this token stopped working, or how many registrations it allows.
-    #[must_use]
-    pub fn status(&self, now: DateTime<Utc>) -> String {
-        if self.revoked_at.is_some() {
-            "Revoked".into()
-        } else if self.expires_at <= now {
-            "Expired".into()
-        } else {
-            match self.remaining_uses {
-                Some(1) => "1 use left".into(),
-                Some(n) => format!("{n} uses left"),
-                None => "Unlimited uses".into(),
-            }
-        }
+        self.state(now) == RegistrationTokenState::Active
     }
 }

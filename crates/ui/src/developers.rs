@@ -11,7 +11,8 @@ use crate::{
     charts::{Bar, Charted, Figure, Hue, Series, bar_chart, compact, figures, line_chart},
     clients::{
         ClientDraft, ClientRow, Connection, FieldError, Grace, Revealed, SecretRow, client_facts,
-        client_form, client_status, copy, secret_panel, secrets_list, step_bar,
+        client_form, client_status, copy, registration_token_status, secret_panel, secrets_list,
+        step_bar,
     },
     form::{Checkbox, Precision, Query, change_form, icon_link, open, time},
     icons::Icon,
@@ -946,7 +947,8 @@ pub async fn registration_tokens<'a>(
                         <div class="text">
                             <strong>(token.label.as_str())</strong>
                             <small>
-                                (token.status(now)) " · Expires " time(at: token.expires_at, precision: Precision::Minute)
+                                registration_token_status(token: token, now: now)
+                                " · Expires " time(at: token.expires_at, precision: Precision::Minute)
                             </small>
                             if !token.clients.is_empty() {
                                 <small>"Registered apps " <code>(token.clients.join(", "))</code></small>

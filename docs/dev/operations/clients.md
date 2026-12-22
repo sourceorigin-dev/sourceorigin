@@ -350,10 +350,16 @@ it, revokes its refresh tokens and removes its secrets and consents.
 ### Initial access tokens
 
 On the dashboard, open **Registration tokens** to see each token, its owner,
-expiry, remaining uses and registered clients. **Create token** issues an
-operator token. Enter a label, lifetime and a reason. Save the token when it
-appears. **Revoke** on a row stops new registrations once you give a reason.
-Existing clients keep working.
+expiry, remaining uses and registered clients. Select the owner's handle to
+open their account. **Operator** means the token has no account owner.
+Only **Active** tokens can register clients. **Used up** means the last
+allowed registration succeeded.
+
+![Registration tokens with their owners and status](../../images/admin/registration-tokens.png)
+
+**Create token** issues an operator token. Enter a label, lifetime and a
+reason. Save the token when it appears. **Revoke** on a row stops
+new registrations once you give a reason. Existing clients keep working.
 
 ![Creating a registration token on the dashboard](../../images/admin/registration-token.png)
 

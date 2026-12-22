@@ -41,6 +41,7 @@ pub(super) async fn list(cx: &Cx) -> Result<Response> {
         .iter()
         .map(|token| RegistrationTokenRow {
             token,
+            owner: token.owner_id.map(|id| App::account(cx, id)),
             revoke: token
                 .active(now)
                 .then(|| action(href!(revoke, Token(token.id)).resolve(cx))),

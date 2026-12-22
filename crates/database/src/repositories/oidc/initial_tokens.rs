@@ -1,7 +1,7 @@
 //! Initial access tokens for dynamic client registration.
 
 use super::{ClientId, DatabaseError, OidcRepository, RepositoryExecutor, TokenId, UserId};
-use sourceorigin_common::admin::RegistrationToken;
+use sourceorigin_common::{Handle, admin::RegistrationToken};
 
 impl OidcRepository<'_> {
     /// Stores an initial access token by its digest, valid for `seconds`.
@@ -40,11 +40,14 @@ impl OidcRepository<'_> {
             fetch_all,
             sqlx::query_as!(
                 RegistrationToken,
-                r#"SELECT t.id AS "id: TokenId", t.owner_id AS "owner_id: UserId", t.label,
+                r#"SELECT t.id AS "id: TokenId", t.owner_id AS "owner_id: UserId",
+                h.handle AS "owner_handle?: Handle", t.label,
                 t.created_at, t.expires_at, t.revoked_at, t.remaining_uses,
                 ARRAY(SELECT c.id FROM oidc_clients c WHERE c.initial_token_id = t.id
                       ORDER BY c.created_at, c.id) AS "clients!"
-            FROM registration_tokens t WHERE $1::uuid IS NULL OR t.owner_id = $1
+            FROM registration_tokens t
+            LEFT JOIN handles h ON h.user_id = t.owner_id AND h.released_at IS NULL
+            WHERE $1::uuid IS NULL OR t.owner_id = $1
             ORDER BY t.created_at DESC, t.id DESC"#,
                 owner.map(UserId::as_uuid),
             )

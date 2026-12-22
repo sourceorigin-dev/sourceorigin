@@ -1,7 +1,11 @@
 //! Invitations and registration tokens on the dashboard.
 
 use super::{Action, Badge, Change, badge, confirm, data_table, moment};
-use crate::{clients::copyable, icons::Icon, layout::page_head};
+use crate::{
+    clients::{copyable, registration_token_status},
+    icons::Icon,
+    layout::page_head,
+};
 use chrono::{DateTime, Utc};
 use sourceorigin_common::admin::{Invitation, InvitationSent, InvitationState};
 use topcoat::{
@@ -129,6 +133,8 @@ pub async fn invitation_created<'a>(
 pub struct RegistrationTokenRow<'a> {
     /// The public record and registered client IDs.
     pub token: &'a sourceorigin_common::admin::RegistrationToken,
+    /// The owner's account page, or none for an operator token.
+    pub owner: Option<String>,
     /// Where to revoke it.
     pub revoke: Option<Action>,
 }
@@ -157,8 +163,20 @@ pub async fn registration_token_list<'a>(
                 for row in rows {
                     <tr>
                         <td><strong>(row.token.label.as_str())</strong><br><code>(row.token.id.to_string())</code></td>
-                        <td>(row.token.owner_id.map_or_else(|| "Operator".to_owned(), |id| id.to_string()))</td>
-                        <td>(row.token.status(now))</td>
+                        <td>
+                            if let Some(href) = &row.owner {
+                                <a class="mono" href=(href.as_str())>
+                                    if let Some(handle) = &row.token.owner_handle {
+                                        (format!("@{handle}"))
+                                    } else {
+                                        "Account"
+                                    }
+                                </a>
+                            } else {
+                                "Operator"
+                            }
+                        </td>
+                        <td>registration_token_status(token: row.token, now: now)</td>
                         <td>moment(at: row.token.expires_at)</td>
                         <td>
                             for client in &row.token.clients {
