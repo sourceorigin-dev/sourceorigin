@@ -318,7 +318,9 @@ impl EventRow<'_> {
             DomainEvent::Grant(GrantEvent::Exchanged {
                 client_id,
                 source,
+                source_name,
                 target,
+                target_name,
                 actor,
                 scopes,
             }) => {
@@ -326,7 +328,12 @@ impl EventRow<'_> {
                     .map(|a| a.sub.as_str())
                     .collect::<Vec<_>>()
                     .join(", ");
-                Description::new(format!("{client_id} exchanged a token"))
+                let (from, to) = (
+                    source_name.as_ref().unwrap_or(&source),
+                    target_name.as_ref().unwrap_or(&target),
+                );
+                Description::new(format!("{from} used {to} for a user"))
+                    .with("Client", client_id)
                     .with("From", source)
                     .with("To", target)
                     .with("Actors", chain)

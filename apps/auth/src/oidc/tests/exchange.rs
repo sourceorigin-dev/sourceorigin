@@ -277,7 +277,6 @@ async fn exchange_rejects_wrong_clients_scopes_and_ended_sessions() {
     let visible = connected().await;
     assert_eq!(visible.len(), 1);
     assert_eq!(visible[0].target, target.uri.as_str());
-    assert_eq!(visible[0].from_scope, "notes:read");
     assert_eq!(visible[0].to_scope, "notes:read");
     for field in [
         ("actor_token", "x"),

@@ -169,8 +169,20 @@ impl ResourceRepository<'_> {
                 id.as_uuid(),
             )
         )?;
+        let client_name = match &resource.client_id {
+            Some(client) => run!(
+                self,
+                fetch_optional,
+                sqlx::query_scalar!(
+                    "SELECT display_name FROM oidc_clients WHERE id = $1",
+                    client.as_str()
+                )
+            )?,
+            None => None,
+        };
         Ok(Some(ResourceDetail {
             delegations: self.delegations(id).await?,
+            client_name,
             resource,
             scopes,
             access,

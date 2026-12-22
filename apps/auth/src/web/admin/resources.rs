@@ -211,12 +211,12 @@ pub(super) async fn detail(cx: &Cx) -> Result<Response> {
     let delegations = found
         .delegations
         .iter()
-        .map(|mapping| {
+        .map(|incoming| {
             let query = DelegationQuery {
-                mapping: mapping.clone(),
+                mapping: incoming.mapping.clone(),
             };
             let page = href!(revoke_delegation, Resource(id)).resolve(cx);
-            Ok((mapping, action(query.on(&page)?)))
+            Ok((incoming, action(query.on(&page)?)))
         })
         .collect::<Result<_>>()?;
     let shown = ResourcePage {

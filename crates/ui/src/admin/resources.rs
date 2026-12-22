@@ -4,7 +4,7 @@
 use super::{Action, Change, confirm, data_table, moment};
 use crate::{form::icon_link, icons::Icon, layout::page_head};
 use sourceorigin_common::admin::{
-    Delegation, Resource, ResourceAccess, ResourceDetail, ScopeDefinition,
+    IncomingDelegation, Resource, ResourceAccess, ResourceDetail, ScopeDefinition,
 };
 use topcoat::{
     Result,
@@ -43,7 +43,7 @@ pub struct ResourcePage<'a> {
     /// that, and the change removing it.
     pub scopes: Vec<(&'a ScopeDefinition, Action, Action)>,
     /// Each delegation it allows, with the change revoking it.
-    pub delegations: Vec<(&'a Delegation, Action)>,
+    pub delegations: Vec<(&'a IncomingDelegation, Action)>,
     /// Each client it admits, with the client's page and the change revoking its
     /// access.
     pub access: Vec<(&'a ResourceAccess, String, Action)>,
@@ -194,16 +194,16 @@ async fn token_exchange<'a>(
             <div class="body">
                 <dl class="facts">
                     <dt>"API client"</dt>
-                    <dd>(page.detail.resource.client_id.as_ref().map_or("None", |id| id.as_str()))</dd>
+                    <dd>(page.detail.api_client())</dd>
                 </dl>
             </div>
             <ul class="list">
-                for (mapping, revoke) in &page.delegations {
-                    let subject = mapping.summary();
+                for (incoming, revoke) in &page.delegations {
+                    let subject = incoming.mapping.summary();
                     <li>
                         <div class="text">
-                            <strong>(mapping.source.as_str())</strong>
-                            <small>(format!("{} allows {}", mapping.from_scope, mapping.to_scope))</small>
+                            <strong>(incoming.source_name.as_str())</strong>
+                            <small>(incoming.summary())</small>
                         </div>
                         confirm(action: revoke, change: Change::RevokeDelegation, glyph: Icon::Trash, subject: subject.as_str())
                     </li>
