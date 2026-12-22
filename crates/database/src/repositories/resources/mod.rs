@@ -182,6 +182,7 @@ impl ResourceRepository<'_> {
         };
         Ok(Some(ResourceDetail {
             delegations: self.delegations(id).await?,
+            outgoing: self.outgoing(id).await?,
             client_name,
             resource,
             scopes,

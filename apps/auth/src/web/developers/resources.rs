@@ -129,6 +129,12 @@ impl AccountPage for Resource {
                 to_scope,
                 revoke,
             } => ResourceEdit::delegate(&source, &from_scope, &to_scope, revoke.0),
+            ResourceChange::Answer {
+                target,
+                from_scope,
+                to_scope,
+                accept,
+            } => ResourceEdit::answer(&target, &from_scope, &to_scope, accept.0),
             ResourceChange::Delete {} => Ok(ResourceEdit::Delete),
         }
         .map_err(OwnedResourceError::from)?;

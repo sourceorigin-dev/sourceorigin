@@ -10,7 +10,7 @@
 
 use sourceorigin_common::{
     ClientId, InvalidClientId, ResourceId, UserId,
-    admin::{Delegation, Resource},
+    admin::{Delegation, Offer, Resource},
     clients::{
         ClientKind, ClientOwner, DisplayName, InvalidDisplayName, InvalidScopeDescription,
         OpenRegistrationLimit, ReservedDisplayName, ScopeDescription,
@@ -60,12 +60,19 @@ pub(crate) enum ResourceEdit {
     Bind(Option<ClientId>),
     /// Include or exclude a scope from exchange.
     Sensitivity(ResourceScope, bool),
-    /// Add or revoke an incoming scope mapping.
+    /// Offer or revoke an incoming scope mapping.
     Delegate {
         /// The incoming permission.
         mapping: Delegation,
         /// Whether to remove it.
         revoke: bool,
+    },
+    /// Accept or decline, as the source API, a mapping another API offers.
+    Answer {
+        /// The offered permission.
+        offer: Offer,
+        /// Whether to accept it; declining removes it.
+        accept: bool,
     },
     /// Delete it for good.
     Delete,
@@ -173,6 +180,27 @@ impl ResourceEdit {
         })
     }
 
+    /// Accepting or declining the offer of the scope `to` at the API `target`
+    /// for tokens carrying `from`.
+    ///
+    /// # Errors
+    /// Fails if the identifier or a scope is not one.
+    pub(crate) fn answer(
+        target: &str,
+        from: &str,
+        to: &str,
+        accept: bool,
+    ) -> Result<Self, InvalidResourceInput> {
+        Ok(Self::Answer {
+            offer: Offer {
+                target: target.trim().parse()?,
+                from_scope: from.trim().parse()?,
+                to_scope: to.trim().parse()?,
+            },
+            accept,
+        })
+    }
+
     /// Ending the access of the client `client`.
     ///
     /// # Errors
@@ -232,13 +260,14 @@ pub(crate) enum ResourceRegistryError {
     /// Only a confidential client of the same owner may represent this resource.
     #[error("use a confidential client managed by this API’s owner")]
     InvalidBinding,
-    /// No resource has the delegation's source identifier.
+    /// No API is registered at the identifier a delegation change names: its
+    /// source, or the target offering it.
     #[error("no API is registered at {0}")]
-    UnknownSource(ResourceIdentifier),
+    UnknownApi(ResourceIdentifier),
     /// Delegation requires a different API.
-    #[error("choose a different source API")]
+    #[error("choose a different API")]
     SameResource,
-    /// The delegation to end does not exist.
+    /// The delegation to answer or end does not exist.
     #[error("there is no such delegation")]
     UnknownDelegation,
     /// The database failed.
@@ -343,6 +372,7 @@ impl<'a, 't> ResourceRegistry<'a, 't> {
             ResourceEdit::Delegate { mapping, revoke } => {
                 self.delegate(id, mapping, revoke).await?
             }
+            ResourceEdit::Answer { offer, accept } => self.answer(id, offer, accept).await?,
             ResourceEdit::Delete => Some(self.delete(id).await?),
         };
         if let Some(event) = event {
@@ -380,34 +410,23 @@ impl<'a, 't> ResourceRegistry<'a, 't> {
         })))
     }
 
-    /// Changes a target's incoming policy under both API locks in ID order, and
-    /// answers the event to record: none for a delegation it already has.
+    /// Offers or revokes the delegation `mapping` to the target `id`, under both
+    /// APIs' locks, and answers the event to record: none when nothing changed.
+    /// An offer between two APIs of one owner is accepted at once; any other
+    /// waits for the source API's owner ([`Self::answer`]).
     ///
     /// # Errors
-    /// Fails if an API or a scope does not exist, both APIs are the same, the
-    /// delegation to revoke does not exist, or the database fails.
+    /// Fails if no API is at the source, it is `id` itself, `id` does not exist,
+    /// either API lacks its scope, the delegation to revoke does not exist, or
+    /// the database fails.
     async fn delegate(
         &mut self,
         id: ResourceId,
         mapping: Delegation,
         revoke: bool,
     ) -> Result<Option<DomainEvent>, ResourceRegistryError> {
-        let source = self
-            .tx
-            .resources()
-            .find_by_identifier(mapping.source.as_str())
-            .await?
-            .ok_or_else(|| ResourceRegistryError::UnknownSource(mapping.source.clone()))?
-            .id;
-        if source == id {
-            return Err(ResourceRegistryError::SameResource);
-        }
-        let mut ids = [source, id];
-        ids.sort_by_key(|key| key.as_uuid());
-        for key in ids {
-            self.locked(key).await?;
-        }
-        for (resource, name) in [(source, &mapping.from_scope), (id, &mapping.to_scope)] {
+        let (target, source) = self.pair(id, &mapping.source).await?;
+        for (resource, name) in [(source.id, &mapping.from_scope), (id, &mapping.to_scope)] {
             if !self
                 .tx
                 .resources()
@@ -419,11 +438,14 @@ impl<'a, 't> ResourceRegistry<'a, 't> {
                 return Err(ResourceRegistryError::UnknownScope(name.to_string()));
             }
         }
-        let changed = self
-            .tx
-            .resources()
-            .delegate(source, id, &mapping, revoke)
-            .await?;
+        let scopes = (&mapping.from_scope, &mapping.to_scope);
+        let mut resources = self.tx.resources();
+        let changed = if revoke {
+            resources.withdraw(source.id, id, scopes).await?
+        } else {
+            let accepted = source.owner_id == target.owner_id;
+            resources.offer(source.id, id, scopes, accepted).await?
+        };
         if revoke && !changed {
             return Err(ResourceRegistryError::UnknownDelegation);
         }
@@ -434,6 +456,73 @@ impl<'a, 't> ResourceRegistry<'a, 't> {
                 revoked: revoke,
             })),
         )
+    }
+
+    /// Accepts or declines, as the source `id`, the delegation `offer`, under
+    /// both APIs' locks, and answers the event to record: none when it was
+    /// accepted already. Declining removes it, accepted or not.
+    ///
+    /// # Errors
+    /// Fails if no API is at the target, it is `id` itself, `id` or the offer
+    /// does not exist, or the database fails.
+    async fn answer(
+        &mut self,
+        id: ResourceId,
+        offer: Offer,
+        accept: bool,
+    ) -> Result<Option<DomainEvent>, ResourceRegistryError> {
+        let (_, target) = self.pair(id, &offer.target).await?;
+        let scopes = (&offer.from_scope, &offer.to_scope);
+        let mut resources = self.tx.resources();
+        let changed = if accept {
+            resources.accept(id, target.id, scopes).await?
+        } else {
+            resources.withdraw(id, target.id, scopes).await?
+        };
+        if !changed {
+            let source = resources.detail(id).await?;
+            let mut offers = source.iter().flat_map(|source| &source.outgoing);
+            if !offers.any(|known| known.offer == offer) {
+                return Err(ResourceRegistryError::UnknownDelegation);
+            }
+        }
+        Ok(
+            changed.then_some(DomainEvent::Resource(ResourceEvent::DelegationAnswered {
+                resource_id: id,
+                offer,
+                accepted: accept,
+            })),
+        )
+    }
+
+    /// The resource `id` and the other API of a delegation, at `other`, both
+    /// locked in ID order.
+    ///
+    /// # Errors
+    /// Fails if no API is at `other`, it is `id` itself, `id` does not exist, or
+    /// the database fails.
+    async fn pair(
+        &mut self,
+        id: ResourceId,
+        other: &ResourceIdentifier,
+    ) -> Result<(Resource, Resource), ResourceRegistryError> {
+        let found = self
+            .tx
+            .resources()
+            .find_by_identifier(other.as_str())
+            .await?
+            .ok_or_else(|| ResourceRegistryError::UnknownApi(other.clone()))?
+            .id;
+        if found == id {
+            return Err(ResourceRegistryError::SameResource);
+        }
+        if id.as_uuid() < found.as_uuid() {
+            let this = self.locked(id).await?;
+            Ok((this, self.locked(found).await?))
+        } else {
+            let other = self.locked(found).await?;
+            Ok((self.locked(id).await?, other))
+        }
     }
 
     /// Renames the resource `id`, and answers the event to record: none for a

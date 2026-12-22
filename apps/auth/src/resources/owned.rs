@@ -157,7 +157,7 @@ impl From<ResourceRegistryError> for ApiError {
             | ResourceRegistryError::ReservedName(_)
             | ResourceRegistryError::ReservedIdentifier(_)
             | ResourceRegistryError::UnknownScope(_)
-            | ResourceRegistryError::UnknownSource(_)
+            | ResourceRegistryError::UnknownApi(_)
             | ResourceRegistryError::UnknownClient(_)
             | ResourceRegistryError::Policy { .. } => Self::bad_request(message),
             ResourceRegistryError::Database(error) => error.into(),

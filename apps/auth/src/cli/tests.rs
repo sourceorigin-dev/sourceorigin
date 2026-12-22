@@ -161,6 +161,16 @@ impl AdminOperation {
                 "--reason",
                 "Access",
             ],
+            Self::AnswerDelegation => &[
+                "resource",
+                "answer",
+                AN_API,
+                "notes:read",
+                "https://files.example/",
+                "files:read",
+                "--reason",
+                "Access",
+            ],
             Self::ScopeSensitivity => &[
                 "resource",
                 "scope",

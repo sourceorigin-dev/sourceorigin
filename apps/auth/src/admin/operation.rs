@@ -87,8 +87,10 @@ operations! {
         RevokeResourceAccess,
         /// Set the API client.
         BindResource,
-        /// Change delegation.
+        /// Offer or revoke a delegation to a resource.
         DelegateResource,
+        /// Accept or decline, as a source resource, a delegation another resource offers.
+        AnswerDelegation,
         /// Set scope sensitivity.
         ScopeSensitivity,
         /// Delete a resource for good.
