@@ -301,11 +301,13 @@ Repeat `resource delegate` with `--revoke` to remove a mapping.
 A mapping between resources with different owners is the target owner's offer
 until the source resource's owner accepts it. Until then, exchange and consent
 pages ignore it. Mappings between resources of one owner, operators' included,
-count at once. Accept an offer for the source, or decline it to remove it:
+count at once. For
+example, when an account's Statements API offers SourceOrigin its scope, accept
+the offer for the source, or decline it to remove it:
 
 ```sh
-auth-service resource answer https://api.sourceorigin.dev/ https://origin.sourceorigin.dev/ \
-    reviews:submit statements:review --reason "The owner asked"
+auth-service resource answer https://api.sourceorigin.dev/ reviews:submit \
+    https://statements.example/api statements:review --reason "The owner asked"
 ```
 
 Add `--decline` to decline it. `resource show` lists each resource's incoming

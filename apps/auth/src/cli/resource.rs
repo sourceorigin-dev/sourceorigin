@@ -93,6 +93,7 @@ pub(super) enum ResourceCommand {
         why: Why,
     },
     /// Allow a source API to act for users at a target API, or revoke that mapping.
+    /// Between APIs of different owners, it waits for `answer`.
     Delegate {
         /// The API receiving the original token.
         from: ResourceIdentifier,
@@ -114,10 +115,10 @@ pub(super) enum ResourceCommand {
     Answer {
         /// The API receiving the original token, which the offer is for.
         from: ResourceIdentifier,
+        /// The required scope on that token.
+        from_scope: ResourceScope,
         /// The API offering delegated access.
         to: ResourceIdentifier,
-        /// The required scope on the original token.
-        from_scope: ResourceScope,
         /// The scope offered there.
         to_scope: ResourceScope,
         /// Decline the offer instead of accepting it.
@@ -306,8 +307,8 @@ impl ResourceCommand {
             }
             Self::Answer {
                 from,
-                to,
                 from_scope,
+                to,
                 to_scope,
                 decline,
                 why,

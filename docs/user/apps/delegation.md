@@ -34,8 +34,8 @@ manage that client. Keep its secret on the server.
 
 Until the first API's owner accepts it, a delegation does nothing: exchange
 refuses its scope, and consent pages don't show it. So the owner of another API
-can't make your API act for users, or appear on your app's consent page,
-without your agreement. To refuse an offer, select **Decline delegation**.
+can't make your API act for users at theirs without your agreement. Once you
+accept, your app's consent page also shows any API that theirs can use in turn. To refuse an offer, select **Decline delegation**.
 
 The other API's page lists the delegation under **Token exchange**, by the first
 API's name:

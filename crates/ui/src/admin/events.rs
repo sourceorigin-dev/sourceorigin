@@ -522,7 +522,7 @@ impl EventRow<'_> {
             }) => Description::new(if revoked {
                 "Delegation revoked"
             } else {
-                "Delegation offered"
+                "Delegation added"
             })
             .with("Resource", resource_id)
             .with("Source", &mapping.source)

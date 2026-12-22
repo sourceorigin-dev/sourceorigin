@@ -289,7 +289,9 @@ Deleting a consent and granting it again gives it a new UUID generation.
 
 `resources.client_id` identifies the API. A row in `client_resource_access`
 only allows direct requests. The target owner edits `resource_delegations`
-through `ResourceRegistry`. Both scope keys cascade on deletion.
+through `ResourceRegistry`. A row counts once `accepted_at` is set: at once when
+one owner has both APIs, otherwise when the source's owner accepts it
+(`ResourceRegistry::answer`). Both scope keys cascade on deletion.
 `DelegationPolicy::permitted` maps only scopes on this token, excluding
 sensitive targets. Exchange rejects an empty result or any requested addition.
 The SQL function `delegated_scopes` gives consent and Connected apps the same

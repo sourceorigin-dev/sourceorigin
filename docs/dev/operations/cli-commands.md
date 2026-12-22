@@ -794,7 +794,7 @@ Commands:
 - [`auth-service resource scope`](#auth-service-resource-scope): Define or remove the scopes of a resource.
 - [`auth-service resource grant`](#auth-service-resource-grant): Let a client ask for a resource's tokens, with these scopes of it, which replace any it could request before.
 - [`auth-service resource bind`](#auth-service-resource-bind): Set the confidential client that represents this API, or clear it.
-- [`auth-service resource delegate`](#auth-service-resource-delegate): Allow a source API to act for users at a target API, or revoke that mapping.
+- [`auth-service resource delegate`](#auth-service-resource-delegate): Allow a source API to act for users at a target API, or revoke that mapping. Between APIs of different owners, it waits for `answer`.
 - [`auth-service resource answer`](#auth-service-resource-answer): Accept, as the source API, a delegation the target API's owner offers it, or decline it. Declining removes it, accepted or not.
 - [`auth-service resource revoke`](#auth-service-resource-revoke): End a client's access to a resource, with its refresh tokens for it.
 
@@ -1005,7 +1005,7 @@ Options:
 
 ## `auth-service resource delegate`
 
-Allow a source API to act for users at a target API, or revoke that mapping.
+Allow a source API to act for users at a target API, or revoke that mapping. Between APIs of different owners, it waits for `answer`.
 
 ```text
 auth-service resource delegate [OPTIONS] --reason <REASON> <FROM> <FROM_SCOPE> <TO> <TO_SCOPE>
@@ -1030,14 +1030,14 @@ Options:
 Accept, as the source API, a delegation the target API's owner offers it, or decline it. Declining removes it, accepted or not.
 
 ```text
-auth-service resource answer [OPTIONS] --reason <REASON> <FROM> <TO> <FROM_SCOPE> <TO_SCOPE>
+auth-service resource answer [OPTIONS] --reason <REASON> <FROM> <FROM_SCOPE> <TO> <TO_SCOPE>
 ```
 
 Arguments:
 
 - `<FROM>`: The API receiving the original token, which the offer is for.
+- `<FROM_SCOPE>`: The required scope on that token.
 - `<TO>`: The API offering delegated access.
-- `<FROM_SCOPE>`: The required scope on the original token.
 - `<TO_SCOPE>`: The scope offered there.
 
 Options:
