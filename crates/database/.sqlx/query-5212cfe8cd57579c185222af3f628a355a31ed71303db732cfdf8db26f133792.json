@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT t.id AS \"id: TokenId\", t.owner_id AS \"owner_id: UserId\",\n                h.handle AS \"owner_handle?: Handle\", t.label,\n                t.created_at, t.expires_at, t.revoked_at, t.remaining_uses,\n                ARRAY(SELECT c.id FROM oidc_clients c WHERE c.initial_token_id = t.id\n                      ORDER BY c.created_at, c.id) AS \"clients!\"\n            FROM registration_tokens t\n            LEFT JOIN handles h ON h.user_id = t.owner_id AND h.released_at IS NULL\n            WHERE $1::uuid IS NULL OR t.owner_id = $1\n            ORDER BY t.created_at DESC, t.id DESC",
+  "query": "SELECT t.id AS \"id: TokenId\", t.owner_id AS \"owner_id: UserId\",\n                h.handle AS \"owner_handle?: Handle\", t.label,\n                t.created_at, t.expires_at, t.revoked_at, t.remaining_uses,\n                COALESCE(registered.ids, '{}') AS \"clients!\",\n                COALESCE(registered.names, '{}') AS \"client_names!\"\n            FROM registration_tokens t\n            LEFT JOIN handles h ON h.user_id = t.owner_id AND h.released_at IS NULL\n            CROSS JOIN LATERAL (\n                SELECT array_agg(c.id ORDER BY c.created_at, c.id) AS ids,\n                       array_agg(c.display_name ORDER BY c.created_at, c.id) AS names\n                FROM oidc_clients c WHERE c.initial_token_id = t.id\n            ) registered\n            WHERE $1::uuid IS NULL OR t.owner_id = $1\n            ORDER BY t.created_at DESC, t.id DESC",
   "describe": {
     "columns": [
       {
@@ -47,6 +47,11 @@
         "ordinal": 8,
         "name": "clients!",
         "type_info": "TextArray"
+      },
+      {
+        "ordinal": 9,
+        "name": "client_names!",
+        "type_info": "TextArray"
       }
     ],
     "parameters": {
@@ -63,8 +68,9 @@
       false,
       true,
       true,
+      null,
       null
     ]
   },
-  "hash": "a0f52d7d500cd35bbd35e3ab9909925d48d8423c4581602de8d8cce118eea798"
+  "hash": "5212cfe8cd57579c185222af3f628a355a31ed71303db732cfdf8db26f133792"
 }

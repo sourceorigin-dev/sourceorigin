@@ -16,6 +16,26 @@ export function handle(name = 'alice'): string {
   return `${name}-docs${Date.now().toString(36)}`;
 }
 
+/** Register Notes desktop and leave its installer token with one use left. */
+export async function registerDesktop(page: Page): Promise<void> {
+  await page.goto('/developers/tokens');
+  await page.getByLabel('Label', { exact: true }).fill('Notes installer');
+  await page.getByLabel('Maximum registrations').fill('2');
+  await page.getByRole('button', { name: 'Create token' }).click();
+  const token = await page.locator('#registration-token').innerText();
+  const response = await page.request.post(`${authUrl}/oauth/register`, {
+    headers: { authorization: `Bearer ${token}` },
+    data: {
+      client_name: 'Notes desktop',
+      redirect_uris: ['https://notes.example/callback'],
+      token_endpoint_auth_method: 'none'
+    }
+  });
+  expect(response.status()).toBe(201);
+  await page.getByRole('link', { name: 'I saved it' }).click();
+  await expect(page.getByText('Notes desktop', { exact: true })).toBeVisible();
+}
+
 /** The deployment's ClickHouse, which `just docs screenshots` names, and its owner's password. */
 const analytics = {
   url: process.env.E2E_ANALYTICS_URL ?? '',

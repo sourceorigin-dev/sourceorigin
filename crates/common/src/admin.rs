@@ -1624,6 +1624,9 @@ pub struct RegistrationToken {
     pub revoked_at: Option<DateTime<Utc>>,
     /// Client IDs in registration order, including deleted clients.
     pub clients: Vec<String>,
+    /// Current names in registration order. Deleted clients have an empty name.
+    #[serde(skip)]
+    pub client_names: Vec<String>,
 }
 
 /// Whether an initial access token can register another client.

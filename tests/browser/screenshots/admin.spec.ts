@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { administrator, needsDashboard, openDashboard } from '../helpers';
-import { handle, shoot } from './docs';
+import { handle, registerDesktop, shoot } from './docs';
 
 needsDashboard();
 
@@ -24,12 +24,10 @@ test('admin dashboard', async ({ browser }) => {
   await dialog.getByRole('button', { name: 'Revoke', exact: true }).click();
   await expect(admin.getByText('Revoked', { exact: true })).toBeVisible();
 
-  await admin.goto('/developers/tokens');
-  await admin.getByLabel('Label', { exact: true }).fill('Notes installer');
-  await admin.getByRole('button', { name: 'Create token' }).click();
-  await admin.getByRole('link', { name: 'I saved it' }).click();
+  await registerDesktop(admin);
   await openDashboard(admin, '/registration-tokens');
   const notes = admin.getByRole('row').filter({ hasText: 'Notes installer' });
   await expect(notes.getByRole('link', { name: `@${username}`, exact: true })).toBeVisible();
+  await expect(notes.getByText('Notes desktop', { exact: true })).toBeVisible();
   await shoot(admin, 'admin/registration-tokens');
 });

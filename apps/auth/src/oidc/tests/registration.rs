@@ -415,6 +415,7 @@ async fn initial_access_registration_is_atomic() {
         .expect("tokens");
     assert_eq!(tokens[0].remaining_uses, Some(0));
     assert_eq!(tokens[0].clients, [body["client_id"].as_str().expect("id")]);
+    assert_eq!(tokens[0].client_names, ["Notes CLI"]);
     let clients = database
         .oidc()
         .list_owned_clients(owner)

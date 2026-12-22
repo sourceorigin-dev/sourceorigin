@@ -950,8 +950,14 @@ pub async fn registration_tokens<'a>(
                                 registration_token_status(token: token, now: now)
                                 " · Expires " time(at: token.expires_at, precision: Precision::Minute)
                             </small>
-                            if !token.clients.is_empty() {
-                                <small>"Registered apps " <code>(token.clients.join(", "))</code></small>
+                            if !token.client_names.is_empty() {
+                                <small>
+                                    "Registered apps "
+                                    for (index, name) in token.client_names.iter().enumerate() {
+                                        if index > 0 { ", " }
+                                        <bdi>(if name.is_empty() { "Deleted app" } else { name.as_str() })</bdi>
+                                    }
+                                </small>
                             }
                         </div>
                         if token.active(now) {

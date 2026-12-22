@@ -131,7 +131,7 @@ pub async fn invitation_created<'a>(
 
 /// An initial access token and its revocation action when still usable.
 pub struct RegistrationTokenRow<'a> {
-    /// The public record and registered client IDs.
+    /// The public record and the clients registered with this token.
     pub token: &'a sourceorigin_common::admin::RegistrationToken,
     /// The owner's account page, or none for an operator token.
     pub owner: Option<String>,
@@ -179,8 +179,8 @@ pub async fn registration_token_list<'a>(
                         <td>registration_token_status(token: row.token, now: now)</td>
                         <td>moment(at: row.token.expires_at)</td>
                         <td>
-                            for client in &row.token.clients {
-                                <div><code>(client.as_str())</code></div>
+                            for name in &row.token.client_names {
+                                <div><bdi>(if name.is_empty() { "Deleted client" } else { name.as_str() })</bdi></div>
                             }
                         </td>
                         <td class="right">

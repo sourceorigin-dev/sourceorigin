@@ -43,10 +43,15 @@ impl OidcRepository<'_> {
                 r#"SELECT t.id AS "id: TokenId", t.owner_id AS "owner_id: UserId",
                 h.handle AS "owner_handle?: Handle", t.label,
                 t.created_at, t.expires_at, t.revoked_at, t.remaining_uses,
-                ARRAY(SELECT c.id FROM oidc_clients c WHERE c.initial_token_id = t.id
-                      ORDER BY c.created_at, c.id) AS "clients!"
+                COALESCE(registered.ids, '{}') AS "clients!",
+                COALESCE(registered.names, '{}') AS "client_names!"
             FROM registration_tokens t
             LEFT JOIN handles h ON h.user_id = t.owner_id AND h.released_at IS NULL
+            CROSS JOIN LATERAL (
+                SELECT array_agg(c.id ORDER BY c.created_at, c.id) AS ids,
+                       array_agg(c.display_name ORDER BY c.created_at, c.id) AS names
+                FROM oidc_clients c WHERE c.initial_token_id = t.id
+            ) registered
             WHERE $1::uuid IS NULL OR t.owner_id = $1
             ORDER BY t.created_at DESC, t.id DESC"#,
                 owner.map(UserId::as_uuid),

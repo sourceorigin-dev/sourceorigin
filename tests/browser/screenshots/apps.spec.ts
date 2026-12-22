@@ -1,6 +1,6 @@
 import { type APIRequestContext, expect, test } from '@playwright/test';
 import { addPasskeys, authorization, authUrl, signUp } from '../helpers';
-import { analyticsQuery, handle, shoot } from './docs';
+import { analyticsQuery, handle, registerDesktop, shoot } from './docs';
 
 /** The app the screenshots register. Nothing serves it: they stop at its consent. */
 const app = 'https://notes.example';
@@ -54,8 +54,7 @@ test('accounts and apps', async ({ page, context }) => {
   await signUp(page, handle());
   await shoot(page, 'account/settings');
 
-  await page.goto('/developers/tokens');
-  await page.getByLabel('Label', { exact: true }).fill('Notes installer');
+  await registerDesktop(page);
   await shoot(page, 'apps/registration-tokens');
 
   await page.goto('/developers/new');
