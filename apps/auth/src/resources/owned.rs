@@ -145,9 +145,9 @@ impl From<ResourceRegistryError> for ApiError {
     fn from(error: ResourceRegistryError) -> Self {
         let message = error.to_string();
         match error {
-            ResourceRegistryError::Unknown | ResourceRegistryError::NoAccess(_) => {
-                Self::not_found(message)
-            }
+            ResourceRegistryError::Unknown
+            | ResourceRegistryError::NoAccess(_)
+            | ResourceRegistryError::UnknownDelegation => Self::not_found(message),
             ResourceRegistryError::Exists { .. }
             | ResourceRegistryError::QuotaExceeded
             | ResourceRegistryError::TooManyScopes => Self::conflict(message),

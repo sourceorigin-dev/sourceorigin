@@ -238,6 +238,9 @@ pub(crate) enum ResourceRegistryError {
     /// Delegation requires a different API.
     #[error("choose a different source API")]
     SameResource,
+    /// The delegation to end does not exist.
+    #[error("there is no such delegation")]
+    UnknownDelegation,
     /// The database failed.
     #[error("resource database operation failed")]
     Database(#[from] DatabaseError),
@@ -376,7 +379,12 @@ impl<'a, 't> ResourceRegistry<'a, 't> {
         })))
     }
 
-    /// Changes a target's incoming policy under both API locks in ID order.
+    /// Changes a target's incoming policy under both API locks in ID order, and
+    /// answers the event to record: none for a delegation it already has.
+    ///
+    /// # Errors
+    /// Fails if an API or a scope does not exist, both APIs are the same, the
+    /// delegation to revoke does not exist, or the database fails.
     async fn delegate(
         &mut self,
         id: ResourceId,
@@ -415,6 +423,9 @@ impl<'a, 't> ResourceRegistry<'a, 't> {
             .resources()
             .delegate(source, id, &mapping, revoke)
             .await?;
+        if revoke && !changed {
+            return Err(ResourceRegistryError::UnknownDelegation);
+        }
         Ok(
             changed.then_some(DomainEvent::Resource(ResourceEvent::Delegation {
                 resource_id: id,

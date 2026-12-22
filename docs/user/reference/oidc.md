@@ -251,7 +251,7 @@ HTTP Basic and posts form fields to `/oauth/token`
 | `subject_token` | A live Origin Auth user access token for this API |
 | `subject_token_type` | `urn:ietf:params:oauth:token-type:access_token` |
 | `resource` | One other registered API's exact identifier |
-| `scope` | Optional space-separated subset of the target scopes mapped from the token's scopes. Sensitive scopes are excluded. |
+| `scope` | Optional space-separated subset, of at most 16, of the target scopes mapped from the token's scopes; without it, all of them. Sensitive scopes are excluded. |
 | `requested_token_type` | Optional, same value as `subject_token_type` |
 
 `actor_token`, `actor_token_type` and `audience` are refused. The response includes

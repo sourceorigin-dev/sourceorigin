@@ -279,8 +279,9 @@ authenticated client and checks the issuing client. For a user token,
 `active_grant` checks the account, session, original client, resource access,
 consent generation and any refresh family. A token uses the user's explicit
 grant when it covers the scopes. Otherwise a trusted client's token uses a
-separate implicit grant, which ends when the client stops being trusted and
-cannot satisfy an explicit consent check. Approving a device code leaves an
+separate implicit grant, in `oidc_implicit_grants`, which ends when the client
+stops being trusted or loses access to the API, and cannot satisfy an explicit
+consent check. `oidc_grants` is the view over both. Approving a device code leaves an
 implicit grant and its generation intact.
 Deleting a consent and granting it again gives it a new UUID generation.
 

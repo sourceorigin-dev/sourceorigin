@@ -20,13 +20,29 @@ CREATE TABLE resource_delegations (
 CREATE INDEX resource_delegations_target_idx ON resource_delegations (to_resource_id, to_scope);
 
 -- Withdrawal deletes consent. A fresh generation on insertion keeps an old
--- token inactive even after reapproval. Implicit grants for trusted apps
--- never count as a user's explicit approval.
-ALTER TABLE oidc_consents
-    ADD COLUMN generation UUID NOT NULL DEFAULT uuidv7(),
-    ADD COLUMN implicit BOOLEAN NOT NULL DEFAULT FALSE,
-    DROP CONSTRAINT oidc_consents_pkey,
-    ADD PRIMARY KEY (user_id, client_id, audience, implicit);
+-- token inactive even after reapproval.
+ALTER TABLE oidc_consents ADD COLUMN generation UUID NOT NULL DEFAULT uuidv7();
+
+-- What trusted apps received without asking, which never counts as a user's
+-- approval. Its own table, so the previous release, which reads and writes
+-- oidc_consents by its key, never meets it. It ends with the app's access.
+CREATE TABLE oidc_implicit_grants (
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    client_id TEXT NOT NULL,
+    resource_id UUID NOT NULL,
+    scopes JSONB NOT NULL,
+    generation UUID NOT NULL DEFAULT uuidv7(),
+    PRIMARY KEY (user_id, client_id, resource_id),
+    FOREIGN KEY (client_id, resource_id) REFERENCES client_resource_access ON DELETE CASCADE
+);
+CREATE INDEX oidc_implicit_grants_access_idx ON oidc_implicit_grants (client_id, resource_id);
+
+CREATE VIEW oidc_grants AS
+    SELECT user_id, client_id, audience, scopes, generation, FALSE AS implicit
+    FROM oidc_consents
+    UNION ALL
+    SELECT g.user_id, g.client_id, r.identifier, g.scopes, g.generation, TRUE
+    FROM oidc_implicit_grants g JOIN resources r ON r.id = g.resource_id;
 
 -- Consent and Connected apps show the same reachable destinations: every
 -- scope a granted scope can become in up to three exchanges, each made by an

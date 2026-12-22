@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT generation AS \"generation!: TokenId\" FROM oidc_grants\n            WHERE user_id = $1 AND client_id = $2 AND audience = $3\n                AND implicit = $4 AND scopes @> $5",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "generation!: TokenId",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Bool",
+        "Jsonb"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "a125369a9144ade2efac0e47af53107152f37be70f01cebb57bc2ae772c90693"
+}
