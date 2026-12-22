@@ -231,7 +231,7 @@ async fn apply_changes_only_what_differs() {
         let secret = secret.map(|secret| ClientSecret::parse(secret).expect("secret"));
         let grace = grace.parse().expect("grace");
         change(&database, async |registry| {
-            registry.apply(client, secret, grace).await
+            registry.apply(client.clone(), secret, grace).await
         })
         .await
     };
@@ -327,7 +327,7 @@ async fn apply_refuses_mismatched_secrets_and_kinds() {
         let secret = secret.map(|secret| ClientSecret::parse(secret).expect("secret"));
         let grace = "1h".parse().expect("grace");
         change(&database, async |registry| {
-            registry.apply(client, secret, grace).await
+            registry.apply(client.clone(), secret, grace).await
         })
         .await
     };

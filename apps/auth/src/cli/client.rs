@@ -452,7 +452,7 @@ impl ApplyClient {
         let registration = self.client.registration()?;
         let applied = console
             .service
-            .apply_client(&console.operator, &registration, secret, self.grace, reason)
+            .apply_client(&console.operator, registration, secret, self.grace, reason)
             .await?;
         let applied = match applied {
             Applied::Registered => "registered",

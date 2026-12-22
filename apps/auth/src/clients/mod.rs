@@ -289,7 +289,7 @@ impl<'a, 't> ClientRegistry<'a, 't> {
     /// a confidential client's current secret: registers it, managed by operators,
     /// or updates what differs. Its other secrets keep working for `grace` at most,
     /// so the running deployment can roll out; zero revokes them now. Its enabled
-    /// state stays.
+    /// state and registration policy stay.
     ///
     /// # Errors
     /// Fails if `secret` is missing for a confidential client or given for a public
@@ -297,7 +297,7 @@ impl<'a, 't> ClientRegistry<'a, 't> {
     /// policy, or the database fails.
     pub(crate) async fn apply(
         &mut self,
-        registration: &ClientRegistration,
+        mut registration: ClientRegistration,
         secret: Option<ClientSecret>,
         grace: GracePeriod,
     ) -> Result<Applied, ClientRegistryError> {
@@ -311,7 +311,7 @@ impl<'a, 't> ClientRegistry<'a, 't> {
         };
         let current = match self.locked(id).await {
             Err(ClientRegistryError::Unknown(_)) => {
-                self.create(ClientOwner::Operator, registration, secret)
+                self.create(ClientOwner::Operator, &registration, secret)
                     .await?;
                 return Ok(Applied::Registered);
             }
@@ -320,11 +320,12 @@ impl<'a, 't> ClientRegistry<'a, 't> {
         if current.kind != registration.kind {
             return Err(ClientRegistryError::Immutable(id.clone()));
         }
-        Self::within_policy(registration, &current.resources)?;
+        registration.registration_policy = current.registration_policy;
+        Self::within_policy(&registration, &current.resources)?;
         let mut applied = Applied::Unchanged;
-        let changed = current.changes(registration);
+        let changed = current.changes(&registration);
         if !changed.is_empty() {
-            self.replace(registration, changed).await?;
+            self.replace(&registration, changed).await?;
             applied = Applied::Updated;
         }
         if let Some(secret) = secret

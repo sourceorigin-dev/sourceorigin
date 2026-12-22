@@ -1,0 +1,154 @@
+{
+  "description": "an issuer need not support dynamic registration",
+  "input": {
+    "document": {
+      "acr_values_supported": [
+        "phr",
+        "urn:sourceorigin:acr:social"
+      ],
+      "authorization_endpoint": "https://auth.example.com/oauth/authorize",
+      "authorization_response_iss_parameter_supported": true,
+      "backchannel_logout_session_supported": true,
+      "backchannel_logout_supported": true,
+      "claims_parameter_supported": false,
+      "claims_supported": [
+        "sub",
+        "name",
+        "preferred_username",
+        "picture",
+        "email",
+        "email_verified",
+        "profile_version",
+        "auth_time",
+        "amr",
+        "acr",
+        "sid"
+      ],
+      "code_challenge_methods_supported": [
+        "S256"
+      ],
+      "device_authorization_endpoint": "https://auth.example.com/oauth/device_authorization",
+      "end_session_endpoint": "https://auth.example.com/oidc/logout",
+      "grant_types_supported": [
+        "authorization_code",
+        "refresh_token",
+        "urn:ietf:params:oauth:grant-type:device_code",
+        "client_credentials"
+      ],
+      "id_token_signing_alg_values_supported": [
+        "RS256"
+      ],
+      "issuer": "https://auth.example.com",
+      "jwks_uri": "https://auth.example.com/.well-known/jwks.json",
+      "op_policy_uri": "https://sourceorigin.dev/privacy",
+      "op_tos_uri": "https://sourceorigin.dev/terms",
+      "pushed_authorization_request_endpoint": "https://auth.example.com/oauth/par",
+      "request_parameter_supported": false,
+      "request_uri_parameter_supported": false,
+      "require_pushed_authorization_requests": false,
+      "response_modes_supported": [
+        "query"
+      ],
+      "response_types_supported": [
+        "code"
+      ],
+      "revocation_endpoint": "https://auth.example.com/oauth/revoke",
+      "revocation_endpoint_auth_methods_supported": [
+        "none",
+        "client_secret_basic"
+      ],
+      "scopes_supported": [
+        "openid",
+        "profile",
+        "email",
+        "offline_access"
+      ],
+      "service_documentation": "https://github.com/sourceorigin-dev/sourceorigin#oidc-clients",
+      "subject_types_supported": [
+        "public"
+      ],
+      "token_endpoint": "https://auth.example.com/oauth/token",
+      "token_endpoint_auth_methods_supported": [
+        "none",
+        "client_secret_basic"
+      ],
+      "userinfo_endpoint": "https://auth.example.com/oidc/userinfo"
+    },
+    "issuer": "https://auth.example.com"
+  },
+  "expected": {
+    "ok": {
+      "acr_values_supported": [
+        "phr",
+        "urn:sourceorigin:acr:social"
+      ],
+      "authorization_endpoint": "https://auth.example.com/oauth/authorize",
+      "authorization_response_iss_parameter_supported": true,
+      "backchannel_logout_session_supported": true,
+      "backchannel_logout_supported": true,
+      "claims_parameter_supported": false,
+      "claims_supported": [
+        "sub",
+        "name",
+        "preferred_username",
+        "picture",
+        "email",
+        "email_verified",
+        "profile_version",
+        "auth_time",
+        "amr",
+        "acr",
+        "sid"
+      ],
+      "code_challenge_methods_supported": [
+        "S256"
+      ],
+      "device_authorization_endpoint": "https://auth.example.com/oauth/device_authorization",
+      "end_session_endpoint": "https://auth.example.com/oidc/logout",
+      "grant_types_supported": [
+        "authorization_code",
+        "refresh_token",
+        "urn:ietf:params:oauth:grant-type:device_code",
+        "client_credentials"
+      ],
+      "id_token_signing_alg_values_supported": [
+        "RS256"
+      ],
+      "issuer": "https://auth.example.com",
+      "jwks_uri": "https://auth.example.com/.well-known/jwks.json",
+      "op_policy_uri": "https://sourceorigin.dev/privacy",
+      "op_tos_uri": "https://sourceorigin.dev/terms",
+      "pushed_authorization_request_endpoint": "https://auth.example.com/oauth/par",
+      "request_parameter_supported": false,
+      "request_uri_parameter_supported": false,
+      "require_pushed_authorization_requests": false,
+      "response_modes_supported": [
+        "query"
+      ],
+      "response_types_supported": [
+        "code"
+      ],
+      "revocation_endpoint": "https://auth.example.com/oauth/revoke",
+      "revocation_endpoint_auth_methods_supported": [
+        "none",
+        "client_secret_basic"
+      ],
+      "scopes_supported": [
+        "openid",
+        "profile",
+        "email",
+        "offline_access"
+      ],
+      "service_documentation": "https://github.com/sourceorigin-dev/sourceorigin#oidc-clients",
+      "subject_types_supported": [
+        "public"
+      ],
+      "token_endpoint": "https://auth.example.com/oauth/token",
+      "token_endpoint_auth_methods_supported": [
+        "none",
+        "client_secret_basic"
+      ],
+      "userinfo_endpoint": "https://auth.example.com/oidc/userinfo"
+    }
+  }
+}

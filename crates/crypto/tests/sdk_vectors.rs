@@ -283,18 +283,39 @@ impl Vectors {
                 expected: Expected::ok(&metadata),
             },
         );
-        let mut insecure = valid.clone();
-        insecure["token_endpoint"] = json!("http://auth.example.com/oauth/token");
+        let without_registration = ServerMetadata {
+            registration_endpoint: None,
+            ..metadata
+        };
         self.case(
-            "discovery/insecure-endpoint.json",
+            "discovery/without-registration.json",
             &Case {
-                description: "every endpoint must use https, or credentials and keys would \
-                              cross the network in the clear (OIDC Discovery 1.0 §3)",
+                description: "an issuer need not support dynamic registration",
                 now: None,
-                input: json!({ "issuer": ISSUER, "document": insecure }),
-                expected: Expected::error(ErrorCategory::Discovery, ErrorReason::InvalidDocument),
+                input: json!({ "issuer": ISSUER, "document": without_registration }),
+                expected: Expected::ok(&without_registration),
             },
         );
+        for (case, field, path) in [
+            ("insecure-endpoint", "token_endpoint", "token"),
+            ("insecure-registration", "registration_endpoint", "register"),
+        ] {
+            let mut insecure = valid.clone();
+            insecure[field] = json!(format!("http://auth.example.com/oauth/{path}"));
+            self.case(
+                &format!("discovery/{case}.json"),
+                &Case {
+                    description: "every endpoint must use https, or credentials and keys would \
+                                  cross the network in the clear (OIDC Discovery 1.0 §3)",
+                    now: None,
+                    input: json!({ "issuer": ISSUER, "document": insecure }),
+                    expected: Expected::error(
+                        ErrorCategory::Discovery,
+                        ErrorReason::InvalidDocument,
+                    ),
+                },
+            );
+        }
         let mut no_pkce = valid;
         no_pkce
             .as_object_mut()

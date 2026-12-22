@@ -138,6 +138,8 @@ async fn clients_register_and_manage_themselves() {
         CreatedVia::Registration
     );
 
+    let (status, _) = registrar.manage(Method::HEAD, &registered, None).await;
+    assert_eq!(status, StatusCode::METHOD_NOT_ALLOWED);
     let (status, read) = registrar.manage(Method::GET, &registered, None).await;
     assert_eq!(status, StatusCode::OK, "{read}");
     assert_eq!(read["client_name"], "Notes CLI");
@@ -216,6 +218,20 @@ async fn open_registration_keeps_its_limits() {
     assert_eq!(status, StatusCode::BAD_REQUEST);
 
     let database = &registrar.app.database;
+    let mut deployment = crate::tests::registration(ClientKind::Public, "https://dcr.example");
+    deployment.id = id.clone();
+    assert!(matches!(
+        crate::tests::change(database, async |clients| {
+            clients
+                .apply(deployment, None, crate::GracePeriod::default())
+                .await
+        })
+        .await,
+        Err(ClientRegistryError::Policy {
+            limit: OpenRegistrationLimit::Grant(GrantType::RefreshToken),
+            ..
+        })
+    ));
     let widen = |policy| {
         let id = id.clone();
         async move {
