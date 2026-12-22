@@ -432,6 +432,8 @@ pub async fn failure<'a>(
         | ErrorCode::AuthorizationPending
         | ErrorCode::SlowDown
         | ErrorCode::ExpiredToken
+        | ErrorCode::InvalidRedirectUri
+        | ErrorCode::InvalidClientMetadata
         | ErrorCode::Other(_) => {
             "This request could not be completed. Start again from the application."
         }

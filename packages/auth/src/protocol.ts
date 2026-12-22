@@ -402,6 +402,11 @@ pushed_authorization_request_endpoint?: string,
  */
 device_authorization_endpoint?: string,
 /**
+ * Where clients register themselves (RFC 7591 §3). Absent from issuers that
+ * predate dynamic registration.
+ */
+registration_endpoint?: string,
+/**
  * Whether every client must push its authorization requests (RFC 9126 §5).
  * Individual clients may still be required to.
  */
@@ -662,7 +667,7 @@ export type Scope = "openid" | "profile" | "email" | "offline_access";
  */
 export const SCOPES: readonly Scope[] = ["openid", "profile", "email", "offline_access"];
 
-export type ErrorCode = "invalid_request" | "invalid_client" | "unauthorized_client" | "invalid_grant" | "invalid_scope" | "invalid_target" | "invalid_token" | "insufficient_scope" | "unsupported_response_type" | "unsupported_grant_type" | "login_required" | "consent_required" | "unmet_authentication_requirements" | "request_not_supported" | "invalid_request_uri" | "access_denied" | "authorization_pending" | "slow_down" | "expired_token" | "server_error" | (string & Record<never, never>);
+export type ErrorCode = "invalid_request" | "invalid_client" | "unauthorized_client" | "invalid_grant" | "invalid_scope" | "invalid_target" | "invalid_token" | "insufficient_scope" | "unsupported_response_type" | "unsupported_grant_type" | "login_required" | "consent_required" | "unmet_authentication_requirements" | "request_not_supported" | "invalid_request_uri" | "access_denied" | "authorization_pending" | "slow_down" | "expired_token" | "invalid_redirect_uri" | "invalid_client_metadata" | "server_error" | (string & Record<never, never>);
 
 /**
  * JSON error body of auth's OAuth endpoints (RFC 6749 §5.2).

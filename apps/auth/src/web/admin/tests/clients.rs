@@ -299,3 +299,57 @@ async fn a_client_named_new_has_its_overview() {
     let registration = html(harness.visit(&dashboard, "/clients/new").await).await;
     assert!(registration.contains(r#"name="id""#), "{registration}");
 }
+
+/// An openly registered client's settings page offers to lift its limits. Saving
+/// a refresh token grant without lifting them is refused; lifting them saves it.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn an_administrator_lifts_open_registration_limits() {
+    use sourceorigin_common::{
+        clients::{
+            AllowedScopes, ClientKind, ClientOwner, ClientRegistration, GrantTypes,
+            RegistrationPolicy,
+        },
+        protocol::oauth::{GrantType, Scope},
+    };
+    let harness = Harness::new().await;
+    let admin = harness.admin().await;
+    let client = ClientRegistration {
+        allowed_scopes: AllowedScopes::new([Scope::OpenId]).expect("scopes"),
+        grant_types: GrantTypes::new([GrantType::AuthorizationCode]).expect("grants"),
+        registration_policy: RegistrationPolicy::Open,
+        ..crate::tests::registration(ClientKind::Public, "https://open.example")
+    };
+    crate::tests::change(&harness.database, async |clients| {
+        clients
+            .create(ClientOwner::Registration, &client, None)
+            .await
+    })
+    .await
+    .expect("open client");
+    let settings = format!("/clients/{}/settings", client.id);
+    let dashboard = harness.confirmed(&admin, &settings, Utc::now()).await;
+    let form = html(harness.visit(&dashboard, &settings).await).await;
+    assert!(form.contains(r#"name="lift_open_limits""#), "{form}");
+    let save = async |lift: &[(&'static str, &'static str)]| {
+        let mut fields = vec![
+            ("display_name", "Test app"),
+            ("redirect_uris", "https://open.example/callback"),
+            ("openid", "on"),
+            ("authorization_code", "on"),
+            ("refresh_token", "on"),
+            REASON,
+        ];
+        fields.extend_from_slice(lift);
+        harness.post(&dashboard, &settings, &fields).await
+    };
+    let refused = html(save(&[]).await).await;
+    assert!(refused.contains("open registration limits"), "{refused}");
+    assert_eq!(
+        redirect(&save(&[("lift_open_limits", "on")]).await),
+        format!("/clients/{}/overview", client.id)
+    );
+    let stored = stored_client(&harness.database, client.id.as_str()).await;
+    assert_eq!(stored.registration_policy, RegistrationPolicy::Standard);
+    assert!(stored.grant_types.contains(&GrantType::RefreshToken));
+}

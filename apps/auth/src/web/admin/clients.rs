@@ -21,7 +21,7 @@ use chrono::Utc;
 use sourceorigin_common::{
     ClientId,
     admin::ClientDetail,
-    clients::{ClientKind, ClientRegistration, ClientStatus},
+    clients::{ClientKind, ClientRegistration, ClientStatus, RegistrationPolicy},
 };
 use sourceorigin_ui::{
     AdminClientRow, Change, ClientChanges, ClientDraft, ClientPage, ClientRow, Crumb,
@@ -110,6 +110,7 @@ pub(super) async fn detail(cx: &Cx) -> Result<Response> {
     let shown = ClientPage {
         client: row,
         trusted: client.trusted,
+        open: client.registration_policy == RegistrationPolicy::Open,
         resources: &client.resources,
         owner: client
             .owner_id
@@ -186,8 +187,13 @@ pub(super) async fn edit(cx: &Cx, form: Option<Form<OperatorDraft>>) -> Result<R
         let reason = Reason::parse(draft.reason.clone())?;
         service
             .update_client(&admin.operator, &id, reason, |stored| {
+                let policy = if draft.lift_open_limits.0 {
+                    RegistrationPolicy::Standard
+                } else {
+                    stored.registration_policy
+                };
                 OperatorSettings::from(draft)
-                    .registration(stored.id.clone(), stored.kind)
+                    .registration(stored.id.clone(), stored.kind, policy)
                     .map_err(Refusal::from)
             })
             .await
@@ -200,6 +206,7 @@ pub(super) async fn edit(cx: &Cx, form: Option<Form<OperatorDraft>>) -> Result<R
     };
     let registration = Registration::Edit {
         name: App::title(&found),
+        open: found.client.registration_policy == RegistrationPolicy::Open,
     };
     Box::pin(App::registration_page(
         cx,
@@ -475,7 +482,11 @@ impl App {
             new.id.trim().parse().map_err(|error| {
                 Refusal::Form(ApiError::bad_request(format!("client ID: {error}")))
             })?;
-        Ok(OperatorSettings::from(new.settings).registration(id, kind)?)
+        Ok(OperatorSettings::from(new.settings).registration(
+            id,
+            kind,
+            RegistrationPolicy::Standard,
+        )?)
     }
 
     /// Answers with the page of `registration`, its form showing `settings`, and

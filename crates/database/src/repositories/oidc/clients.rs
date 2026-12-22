@@ -16,7 +16,7 @@ use sourceorigin_common::{
     admin::{ApprovedOrigin, Client, ClientDetail, ClientResource, SecretLifetime},
     clients::{
         BackchannelLogoutUri, ClientField, ClientKind, ClientOwner, ClientRegistration,
-        RedirectUri, RelatedOrigin,
+        RedirectUri, RegistrationPolicy, RelatedOrigin,
     },
     protocol::oauth::GrantType,
 };
@@ -66,6 +66,8 @@ pub struct StoredOidcClient {
     /// When an operator suspended it. A suspended client stays disabled, and its
     /// owner cannot enable it.
     pub suspended_at: Option<DateTime<Utc>>,
+    /// The limits it is registered under.
+    pub registration_policy: RegistrationPolicy,
 }
 
 /// How many clients an owner manages, and how many it registered recently.
@@ -133,6 +135,10 @@ impl StoredOidcClient {
                         .backchannel_logout_uri
                         .as_ref()
                         .map(BackchannelLogoutUri::as_str),
+            ),
+            (
+                ClientField::RegistrationPolicy,
+                self.registration_policy == registration.registration_policy,
             ),
         ]
         .into_iter()
@@ -215,6 +221,7 @@ impl From<StoredOidcClient> for Client {
             trusted: client.trusted,
             require_pushed_authorization_requests: client.require_pushed_authorization_requests,
             backchannel_logout_uri: client.backchannel_logout_uri,
+            registration_policy: client.registration_policy,
             owner_id: client.owner_id,
             last_used_at: client.last_used_at,
             suspended_at: client.suspended_at,
@@ -300,8 +307,9 @@ impl OidcRepository<'_> {
                     INSERT INTO oidc_clients (
                         id, display_name, client_type, allowed_scopes,
                         grant_types, trusted, owner_id, created_via,
-                        require_pushed_authorization_requests, backchannel_logout_uri
-                    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $12, $13)
+                        require_pushed_authorization_requests, backchannel_logout_uri,
+                        registration_policy
+                    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $12, $13, $14)
                     RETURNING id
                 )
                 INSERT INTO oidc_redirect_uris (client_id, uri, kind, origin)
@@ -323,6 +331,7 @@ impl OidcRepository<'_> {
                     .backchannel_logout_uri
                     .as_ref()
                     .map(BackchannelLogoutUri::as_str),
+                registration.registration_policy.as_str(),
             )
         )?;
         Ok(())
@@ -352,6 +361,7 @@ impl OidcRepository<'_> {
                         trusted = $5,
                         require_pushed_authorization_requests = $9,
                         backchannel_logout_uri = $10,
+                        registration_policy = $11,
                         updated_at = now()
                     WHERE id = $1 AND deleted_at IS NULL
                     RETURNING id
@@ -387,9 +397,54 @@ impl OidcRepository<'_> {
                     .backchannel_logout_uri
                     .as_ref()
                     .map(BackchannelLogoutUri::as_str),
+                registration.registration_policy.as_str(),
             )
         )?;
         Ok(())
+    }
+
+    /// Makes `digest` the SHA-256 digest of live client `id`'s registration
+    /// access token, so the token it replaces stops working.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DatabaseError::NotFound`] for an unknown or deleted client, or
+    /// another [`DatabaseError`] if the query fails.
+    pub async fn set_registration_token(
+        &mut self,
+        id: &ClientId,
+        digest: &[u8; 32],
+    ) -> Result<(), DatabaseError> {
+        run!(
+            self,
+            fetch_one,
+            sqlx::query_scalar!(
+                "UPDATE oidc_clients SET registration_token_digest = $2
+                WHERE id = $1 AND deleted_at IS NULL
+                RETURNING id",
+                id.as_str(),
+                digest.as_slice(),
+            )
+        )?;
+        Ok(())
+    }
+
+    /// The SHA-256 digest of client `id`'s registration access token, or `None`
+    /// if it has none: it did not register itself, was deleted, or is unknown.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DatabaseError`] if the query fails.
+    pub async fn registration_token(&mut self, id: &str) -> Result<Option<Vec<u8>>, DatabaseError> {
+        Ok(run!(
+            self,
+            fetch_optional,
+            sqlx::query_scalar!(
+                "SELECT registration_token_digest FROM oidc_clients WHERE id = $1",
+                id,
+            )
+        )?
+        .flatten())
     }
 
     /// The allowed scopes as stored, a JSON array of strings.
@@ -678,6 +733,7 @@ impl OidcRepository<'_> {
                     c.created_at, c.updated_at,
                     c.owner_id AS "owner_id: UserId", c.last_used_at, c.deleted_at,
                     c.suspended_at,
+                    c.registration_policy AS "registration_policy: RegistrationPolicy",
                     c.allowed_scopes AS "allowed_scopes: JsonArray<String>",
                     (
                         SELECT COALESCE(

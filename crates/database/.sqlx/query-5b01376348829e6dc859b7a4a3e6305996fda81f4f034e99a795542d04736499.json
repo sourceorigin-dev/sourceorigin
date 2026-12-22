@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE oidc_clients SET registration_token_digest = $2\n                WHERE id = $1 AND deleted_at IS NULL\n                RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Bytea"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "5b01376348829e6dc859b7a4a3e6305996fda81f4f034e99a795542d04736499"
+}

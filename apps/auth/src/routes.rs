@@ -126,6 +126,17 @@ pub(crate) mod oidc {
     pub(crate) const TOKEN: &str = "/oauth/token";
     /// Revokes refresh tokens.
     pub(crate) const REVOKE: &str = "/oauth/revoke";
+    /// Where clients register themselves (RFC 7591).
+    pub(crate) const REGISTER: &str = "/oauth/register";
+    /// A registered client's configuration, which it reads, updates and deletes
+    /// with its registration access token (RFC 7592).
+    pub(crate) const REGISTRATION: &str = "/oauth/register/{client_id}";
+
+    /// The path of client `id`'s configuration, [`REGISTRATION`]. Client IDs need
+    /// no escaping in a path segment.
+    pub(crate) fn registration(id: &sourceorigin_common::ClientId) -> String {
+        REGISTRATION.replace("{client_id}", id.as_str())
+    }
     /// Returns claims for a bearer access token.
     pub(crate) const USERINFO: &str = "/oidc/userinfo";
     /// RP-initiated logout, confirmed on [`page::LOGOUT`](super::page::LOGOUT).

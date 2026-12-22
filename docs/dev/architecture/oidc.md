@@ -118,6 +118,25 @@ that client: it gives the request a new secret and ten more minutes, and records
 when it was claimed as when it started, so `prompt=login` and `max_age` count
 from there.
 
+### Dynamic registration
+
+`oidc/registration.rs` serves `/oauth/register` (RFC 7591) and
+`/oauth/register/{client_id}` (RFC 7592), a security class of their own
+(`Endpoint::Registration`) with their own rate budget, that reads no cookie. A
+request's JSON becomes the `ClientSettings` the developer console validates,
+and every change goes through `ClientRegistry`, as the console's do. The
+client's registration access token is a `RegistrationAccessToken` whose SHA-256
+digest is `oidc_clients.registration_token_digest`; `managing` locks the client
+and compares it before each read, update or deletion, and every answer issues a
+new one.
+
+`ClientRegistration::registration_policy` holds open registration's limits.
+`ClientRegistry` checks them (`RegistrationPolicy::check`) on every create,
+update and apply, and `ResourceRegistry` refuses to grant such a client a
+resource (`RegistrationPolicy::admits_resources`), so no path, an operator's
+included, writes a registration that breaks them; only an operator's update that sets
+`RegistrationPolicy::Standard` lifts them.
+
 ## Sign-in and consent
 
 `continue_authorization` decides where the browser goes. Every step that reads a

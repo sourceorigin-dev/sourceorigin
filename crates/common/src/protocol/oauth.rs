@@ -375,6 +375,11 @@ crate::open_str_enum! {
         /// A device authorization expired before the user decided: start a new
         /// one (RFC 8628 §3.5).
         ExpiredToken = "expired_token",
+        /// A registration's redirect URI is invalid (RFC 7591 §3.2.2).
+        InvalidRedirectUri = "invalid_redirect_uri",
+        /// A registration's metadata, other than its redirect URIs, is invalid
+        /// or not supported (RFC 7591 §3.2.2).
+        InvalidClientMetadata = "invalid_client_metadata",
         /// An internal operation failed.
         ServerError = "server_error",
     }

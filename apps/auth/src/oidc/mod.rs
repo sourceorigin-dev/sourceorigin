@@ -16,6 +16,8 @@ mod inline;
 mod logout;
 /// The check of a client's current policy every authorization step runs.
 mod policy;
+/// Dynamic client registration and its management.
+mod registration;
 /// Code exchanges, refreshes and identity claims.
 mod token;
 
@@ -50,7 +52,7 @@ use sourceorigin_common::{
     clients::ClientKind,
     config::Origin,
     protocol::{
-        challenge::AuthScheme,
+        challenge::{AuthScheme, BearerChallenge, BearerCredentials, BearerError},
         claims::{Acr, ProfileClaims},
         jwt::{Algorithm, Claim, TokenType},
         metadata::ServerMetadata,
@@ -100,6 +102,8 @@ pub struct OidcApplication {
     keys: SigningKeys,
     /// Server metadata, served at both well-known discovery paths.
     metadata: PublicDocument,
+    /// Whether clients may register themselves without an initial access token.
+    open_registration: bool,
 }
 
 sourceorigin_common::str_enum! {
@@ -413,6 +417,7 @@ impl OidcApplication {
             digest_keys: config.digest_keys.clone(),
             keys,
             metadata: PublicDocument::new(&Self::metadata(config)?)?,
+            open_registration: config.open_registration,
         })
     }
 
@@ -428,6 +433,7 @@ impl OidcApplication {
             userinfo_endpoint: origin.url(routes::oidc::USERINFO),
             pushed_authorization_request_endpoint: Some(origin.url(routes::oidc::PAR)),
             device_authorization_endpoint: Some(origin.url(routes::oidc::DEVICE_AUTHORIZATION)),
+            registration_endpoint: Some(origin.url(routes::oidc::REGISTER)),
             require_pushed_authorization_requests: false,
             end_session_endpoint: origin.url(routes::oidc::LOGOUT),
             jwks_uri: origin.url(routes::oidc::JWKS),
@@ -474,6 +480,13 @@ impl OidcApplication {
             )
             .route(routes::oidc::TOKEN, post(Self::token))
             .route(routes::oidc::REVOKE, post(Self::revoke))
+            .route(routes::oidc::REGISTER, post(Self::register))
+            .route(
+                routes::oidc::REGISTRATION,
+                get(Self::read_registration)
+                    .put(Self::update_registration)
+                    .delete(Self::delete_registration),
+            )
             .route(
                 routes::oidc::USERINFO,
                 get(Self::userinfo).post(Self::userinfo),
@@ -593,6 +606,28 @@ impl OidcApplication {
             .await?
             .filter(|client| client.enabled)
             .ok_or_else(|| code.reject("client_id is not a registered, enabled client"))
+    }
+
+    /// The bearer token `headers` carry, `what` the endpoint expects (RFC 6750
+    /// §2.1). A missing token is challenged without an error code, and a
+    /// malformed `Authorization` header with `invalid_request` (RFC 6750 §3.1).
+    fn bearer<'h>(headers: &'h HeaderMap, what: &str) -> Result<&'h str, OAuthError> {
+        let bearer = || format!("send {what} as {} credentials", AuthScheme::Bearer);
+        let values = headers.get_all(header::AUTHORIZATION);
+        match BearerCredentials::read(values.iter().map(HeaderValue::as_bytes)) {
+            BearerCredentials::Token(token) => Ok(token),
+            BearerCredentials::Missing => Err(OAuthCode::InvalidToken
+                .reject(bearer())
+                .challenged(Challenge::Bearer(BearerChallenge::default()))),
+            BearerCredentials::Malformed => Err(OAuthCode::InvalidRequest
+                .reject(format!(
+                    "the Authorization header is malformed: {}",
+                    bearer()
+                ))
+                .challenged(Challenge::Bearer(BearerChallenge::error(
+                    BearerError::InvalidRequest,
+                )))),
+        }
     }
 
     /// Decodes HTTP Basic client credentials into an ID and secret.

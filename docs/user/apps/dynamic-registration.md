@@ -1,0 +1,139 @@
+# Letting an app register itself
+
+An app that can't be registered ahead of time, such as a command-line tool, a
+desktop app or an MCP client, can register itself with Origin Auth's
+registration endpoint (RFC 7591), then read, change and delete its registration
+with the token it gets back (RFC 7592).
+
+## Before you start
+
+- Registration without a token works only where Origin Auth's operators turned
+  on open registration. auth.sourceorigin.dev keeps it off. Where it is off,
+  register your app in the [developer console](register-an-app.md) instead.
+- An app that registers itself without a token is public: it has no client
+  secret, and signs in with PKCE.
+- Know your app's redirect URI. It follows the
+  [same rules](app-settings.md) as one typed in the console: HTTPS, or, for a
+  [native app](native-apps.md), HTTP on a loopback IP such as
+  `http://127.0.0.1/callback`, on any port, or its own URL scheme.
+
+The registration endpoint is `/oauth/register`. Discovery advertises it as
+`registration_endpoint`.
+
+## Register your app
+
+Post the app's metadata as JSON:
+
+```sh
+curl https://auth.example/oauth/register \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "client_name": "Notes CLI",
+    "redirect_uris": ["http://127.0.0.1:8080/callback"],
+    "token_endpoint_auth_method": "none"
+  }'
+```
+
+Origin Auth answers `201 Created` with the app's configuration:
+
+```json
+{
+  "client_id": "c_k3v9q2m7x8r4t1w6y5z0",
+  "client_id_issued_at": 1797465600,
+  "registration_access_token": "sorat_…",
+  "registration_client_uri": "https://auth.example/oauth/register/c_k3v9q2m7x8r4t1w6y5z0",
+  "client_name": "Notes CLI",
+  "redirect_uris": ["http://127.0.0.1:8080/callback"],
+  "post_logout_redirect_uris": [],
+  "token_endpoint_auth_method": "none",
+  "grant_types": ["authorization_code"],
+  "response_types": ["code"],
+  "scope": "openid profile email",
+  "require_pushed_authorization_requests": false
+}
+```
+
+Keep `client_id` to sign in, and keep `registration_access_token` and
+`registration_client_uri` to manage the registration. Origin Auth stores only
+the token's digest, so it can't show it again.
+
+Origin Auth reads these fields, and ignores any other, `software_statement`
+included:
+
+| Field | Default | What it sets |
+| --- | --- | --- |
+| `client_name` | the client ID | The name the consent screen shows. |
+| `redirect_uris` | none | Where users come back after signing in. |
+| `post_logout_redirect_uris` | none | Where the browser may go after logout. |
+| `token_endpoint_auth_method` | `client_secret_basic` | `none` for an app without a secret. |
+| `grant_types` | `authorization_code` | The grants the app uses. |
+| `response_types` | `code` | `code` with the authorization code grant, none without. |
+| `scope` | `openid profile email` | The scopes the app may request, space-separated. |
+| `backchannel_logout_uri` | none | Where [logout tokens](back-channel-logout.md) are posted. |
+| `require_pushed_authorization_requests` | `false` | Whether the app must [push](../reference/oidc.md#pushed-authorization-requests) its requests. |
+
+## Limits of open registration
+
+An app that registered itself without a token keeps these limits, on every
+later change too:
+
+- It is public: `token_endpoint_auth_method` is `none`.
+- It uses the authorization code grant alone, so it never gets refresh tokens.
+- It requests only `openid`, `profile` and `email`, and is given access to no API.
+- Users always see the consent screen.
+
+Only an Origin Auth operator or administrator can lift them.
+
+## Read your registration
+
+Send the registration access token to `registration_client_uri`:
+
+```sh
+curl https://auth.example/oauth/register/c_k3v9q2m7x8r4t1w6y5z0 \
+  -H 'Authorization: Bearer sorat_…'
+```
+
+Origin Auth answers `200` with the configuration and a new
+`registration_access_token`. Every answer carries a new token, and the token
+before it stops working, so always keep the last one.
+
+## Change your registration
+
+Send the whole configuration back with `PUT`, with `client_id` as well:
+
+```sh
+curl -X PUT https://auth.example/oauth/register/c_k3v9q2m7x8r4t1w6y5z0 \
+  -H 'Authorization: Bearer sorat_…' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "client_id": "c_k3v9q2m7x8r4t1w6y5z0",
+    "client_name": "Notes",
+    "redirect_uris": ["http://127.0.0.1:8080/callback"],
+    "token_endpoint_auth_method": "none"
+  }'
+```
+
+A field you leave out takes its default. `token_endpoint_auth_method` can't
+change: register a new app instead.
+
+## Delete your registration
+
+```sh
+curl -X DELETE https://auth.example/oauth/register/c_k3v9q2m7x8r4t1w6y5z0 \
+  -H 'Authorization: Bearer sorat_…'
+```
+
+Origin Auth answers `204 No Content`. The app stops working at once, as one
+deleted in the console does, and its client ID is never given out again.
+
+## Troubleshooting
+
+- **`401` with `invalid_token` when registering:** open registration is off.
+  Register the app in the [developer console](register-an-app.md).
+- **`401` with `invalid_token` when managing:** the token is not the app's
+  latest, or the app was deleted. A lost token can't be recovered: ask an
+  operator to delete the app, and register it again.
+- **`invalid_redirect_uri`:** a redirect or post-logout URI breaks the
+  [redirect URI rules](app-settings.md). The description names the URI.
+- **`invalid_client_metadata`:** another field is invalid, or breaks a limit of
+  open registration. The description says which.

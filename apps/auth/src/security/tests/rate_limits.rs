@@ -270,6 +270,8 @@ fn routes_doing_real_work_have_budgets() {
         (oidc::TOKEN, Some(RateCategory::Token)),
         (oidc::PAR, Some(RateCategory::Token)),
         (oidc::USERINFO, Some(RateCategory::UserInfo)),
+        (oidc::REGISTER, Some(RateCategory::Registration)),
+        (oidc::REGISTRATION, Some(RateCategory::Registration)),
         (oidc::LOGOUT, Some(RateCategory::Login)),
         (oidc::AUTHORIZE, Some(RateCategory::Login)),
         (oidc::AUTHORIZE_RESUME, Some(RateCategory::Login)),

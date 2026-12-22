@@ -37,6 +37,7 @@ mod platform;
 mod policy;
 mod protocol;
 mod pushed;
+mod registration;
 mod resources;
 mod sdk_client;
 mod sdk_routes;
@@ -107,6 +108,7 @@ impl Flow {
                 origin: origin.clone(),
                 digest_keys: Arc::new(TokenDigestKeys::new(TokenDigestKey::derive(&[7; 32]), None)),
                 policies: config.oidc.policies.clone(),
+                open_registration: false,
             },
             SigningKeys::new(SigningKeySet::single(
                 Rs256Key::generate("oidc-tests").expect("RSA signing key"),

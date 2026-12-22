@@ -3,7 +3,7 @@ use super::*;
 #[cfg(feature = "server")]
 use chrono::Timelike;
 #[cfg(feature = "server")]
-use oauth::CLIENT_SECRET_PREFIX;
+use oauth::{CLIENT_SECRET_PREFIX, REGISTRATION_TOKEN_PREFIX};
 #[cfg(feature = "server")]
 use sourceorigin_common::protocol::{
     claims::{Audience, AuthenticationClaims, IdTokenClaims, ProfileClaims},
@@ -50,8 +50,8 @@ fn digests_match_vectors() {
     assert!(Digest::constant_time_eq(b"", b""));
 }
 
-/// Client secrets carry their scanner prefix and are stored as the digest of
-/// exactly what clients present.
+/// Client secrets and registration access tokens carry their scanner prefix and
+/// are stored as the digest of exactly what clients present.
 #[cfg(feature = "server")]
 #[test]
 fn client_secret_contract() {
@@ -65,6 +65,11 @@ fn client_secret_contract() {
     );
     assert_eq!(secret.digest(), Digest::sha256(secret.expose().as_bytes()));
     assert_eq!(format!("{secret:?}"), "ClientSecret(REDACTED)");
+    let token = RegistrationAccessToken::generate().expect("token");
+    let (prefix, random) = token.expose().split_at(REGISTRATION_TOKEN_PREFIX.len());
+    assert_eq!(prefix, REGISTRATION_TOKEN_PREFIX);
+    Secret::parse(random).expect("should be accepted");
+    assert_eq!(format!("{token:?}"), "RegistrationAccessToken(REDACTED)");
 }
 
 /// Secrets generated elsewhere are kept exactly as given, and must be as strong

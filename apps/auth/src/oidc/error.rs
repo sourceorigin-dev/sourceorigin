@@ -194,6 +194,8 @@ impl OAuthError {
             | OAuthCode::AuthorizationPending
             | OAuthCode::SlowDown
             | OAuthCode::ExpiredToken
+            | OAuthCode::InvalidRedirectUri
+            | OAuthCode::InvalidClientMetadata
             | OAuthCode::Other(_) => StatusCode::BAD_REQUEST,
         }
     }
