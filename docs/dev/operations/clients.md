@@ -302,9 +302,10 @@ scope, and `false` lets existing mappings grant it again. Supply `--reason`
 on each change.
 
 In **Resources** on the dashboard, open the source and choose **Set the API
-client**. On the target, use **Change delegation** to add a mapping or select
-**Revoke this delegation** to end it. **Set scope sensitivity** changes the
-**Sensitive** flag. Each form needs a reason. Account owners can
+client**. On the target, use **Add a delegation** to add a mapping, and
+**Revoke this delegation** beside one to end it. Beside each scope,
+**Mark sensitive** and **Clear sensitivity** change whether exchange can grant
+it. Each change needs a reason. Account owners can
 [manage delegation in the developer console](../../user/apps/delegation.md).
 
 ## Secrets

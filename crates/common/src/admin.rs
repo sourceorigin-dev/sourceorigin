@@ -431,6 +431,20 @@ pub struct Delegation {
     pub to_scope: ResourceScope,
 }
 
+impl Delegation {
+    /// The permission as one line: `<source identifier> · <from_scope> allows
+    /// <to_scope>`.
+    #[must_use]
+    pub fn summary(&self) -> String {
+        let Self {
+            source,
+            from_scope,
+            to_scope,
+        } = self;
+        format!("{source} · {from_scope} allows {to_scope}")
+    }
+}
+
 /// A resource with its scopes and the clients it admits.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ResourceDetail {

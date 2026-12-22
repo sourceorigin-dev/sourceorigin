@@ -189,7 +189,12 @@ test("the dashboard's pages", async ({ browser }) => {
   const link = admin.getByRole('row').filter({ hasText: api }).getByRole('link');
   await link.click();
   const resource = new URL(admin.url()).pathname;
-  for (const suffix of ['', '/bind', '/delegate', '/sensitivity']) {
+  for (const suffix of [
+    '',
+    '/bind',
+    '/delegations/add',
+    '/scopes/mark-sensitive?scope=notes:read'
+  ]) {
     await openDashboard(admin, resource + suffix);
     await expectAccessible(admin, resource + suffix);
   }

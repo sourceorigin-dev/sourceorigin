@@ -3,7 +3,9 @@
 
 use super::{Action, Change, confirm, data_table, moment};
 use crate::{form::icon_link, icons::Icon, layout::page_head};
-use sourceorigin_common::admin::{Resource, ResourceAccess, ResourceDetail, ScopeDefinition};
+use sourceorigin_common::admin::{
+    Delegation, Resource, ResourceAccess, ResourceDetail, ScopeDefinition,
+};
 use topcoat::{
     Result,
     view::{View, component, view},
@@ -33,14 +35,15 @@ pub struct ResourcePage<'a> {
     pub grant: String,
     /// Where its API client is set.
     pub bind: String,
-    /// Where an incoming permission is added or revoked.
+    /// The page adding a delegation.
     pub delegate: String,
-    /// Where its sensitive scopes are designated.
-    pub sensitivity: String,
     /// The page deleting it.
     pub delete: String,
-    /// Each scope it defines, with the change removing it.
-    pub scopes: Vec<(&'a ScopeDefinition, Action)>,
+    /// Each scope it defines, with the change marking it sensitive, or clearing
+    /// that, and the change removing it.
+    pub scopes: Vec<(&'a ScopeDefinition, Action, Action)>,
+    /// Each delegation it allows, with the change revoking it.
+    pub delegations: Vec<(&'a Delegation, Action)>,
     /// Each client it admits, with the client's page and the change revoking its
     /// access.
     pub access: Vec<(&'a ResourceAccess, String, Action)>,
@@ -120,20 +123,21 @@ pub async fn resource_page<'a>(
         <section class="card" aria-labelledby="scopes-heading">
             <header>
                 <h2 id="scopes-heading">"Scopes " <span class="count">(page.scopes.len().to_string())</span></h2>
-                icon_link(href: page.sensitivity.as_str(), kind: Icon::Pencil, name: "Set scope sensitivity")
                 icon_link(href: page.define.as_str(), kind: Icon::Plus, name: "Define a scope", class: "tip-end")
             </header>
             if page.scopes.is_empty() {
                 <p class="empty">"It defines no scope: a client's tokens for it carry only Origin Auth's own scopes."</p>
             } else {
                 <ul class="list">
-                    for (scope, remove) in &page.scopes {
+                    for (scope, sensitivity, remove) in &page.scopes {
                         <li>
                             <div class="text">
                                 <strong><code>(scope.name.as_str())</code></strong>
                                 <small>(scope.description.as_str())</small>
                                 if scope.sensitive { <small>"Sensitive · excluded from token exchange"</small> }
                             </div>
+                            let marking = if scope.sensitive { Change::ClearSensitivity } else { Change::MarkSensitive };
+                            confirm(action: sensitivity, change: marking, subject: scope.name.as_str())
                             confirm(action: remove, change: Change::RemoveScope, glyph: Icon::Trash, subject: scope.name.as_str())
                         </li>
                     }
@@ -185,7 +189,7 @@ async fn token_exchange<'a>(
             <header>
                 <h2 id="exchange-heading">"Token exchange"</h2>
                 icon_link(href: page.bind.as_str(), kind: Icon::Pencil, name: "Set the API client")
-                icon_link(href: page.delegate.as_str(), kind: Icon::Plus, name: "Change delegation", class: "tip-end")
+                icon_link(href: page.delegate.as_str(), kind: Icon::Plus, name: "Add a delegation", class: "tip-end")
             </header>
             <div class="body">
                 <dl class="facts">
@@ -194,14 +198,18 @@ async fn token_exchange<'a>(
                 </dl>
             </div>
             <ul class="list">
-                for mapping in &page.detail.delegations {
-                    <li><div class="text">
-                        <strong>(mapping.source.as_str())</strong>
-                        <small>(format!("{} allows {}", mapping.from_scope, mapping.to_scope))</small>
-                    </div></li>
+                for (mapping, revoke) in &page.delegations {
+                    let subject = mapping.summary();
+                    <li>
+                        <div class="text">
+                            <strong>(mapping.source.as_str())</strong>
+                            <small>(format!("{} allows {}", mapping.from_scope, mapping.to_scope))</small>
+                        </div>
+                        confirm(action: revoke, change: Change::RevokeDelegation, glyph: Icon::Trash, subject: subject.as_str())
+                    </li>
                 }
             </ul>
-            if page.detail.delegations.is_empty() { <p class="empty">"No incoming delegations."</p> }
+            if page.delegations.is_empty() { <p class="empty">"No incoming delegations."</p> }
         </section>
     })
 }

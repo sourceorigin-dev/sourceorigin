@@ -366,15 +366,13 @@ impl AdminApplication {
             .route(settings::apps)
             .route(settings::history)
             .route(settings::notifications)
-            .route(settings::display_name)
-            .route(users::revoke_sessions)
-            .route(users::revoke_session)
             .route(lists::detail)
             .route(alerts::previous);
         let mut mounted = Vec::new();
         let pages = AdminOperation::ALL
             .iter()
             .filter_map(|operation| Self::page(*operation))
+            .chain(Self::further_changes().map(|(page, _)| page))
             .filter(|&page| {
                 let path = page.path().as_str();
                 let new = !mounted.contains(&path);
@@ -547,7 +545,7 @@ impl AdminApplication {
             Op::RevokeResourceAccess => &resources::revoke,
             Op::BindResource => &resources::bind,
             Op::DelegateResource => &resources::delegate,
-            Op::ScopeSensitivity => &resources::sensitivity,
+            Op::ScopeSensitivity => &resources::mark_sensitive,
             Op::DeleteResource => &resources::delete,
             Op::ListEvents => &lists::events,
             Op::VerifyAuditChain => &audit::verify,
@@ -675,18 +673,26 @@ impl AdminApplication {
     /// auth's handoff page first: the change the page makes, and the account or
     /// client it acts on. `None` for a page naming neither.
     async fn confirming(cx: &Cx) -> Option<Confirming> {
-        let named: [(&'static dyn Route, Change); 3] = [
-            (&users::revoke_sessions, Change::RevokeSessions),
-            (&users::revoke_session, Change::RevokeSession),
-            (&settings::display_name, Change::ChangeDisplayName),
-        ];
         let change = AdminOperation::ALL
             .iter()
             .filter_map(|&operation| Some((Self::page(operation)?, Self::made_by(operation)?)))
-            .chain(named)
+            .chain(Self::further_changes())
             .find(|(page, _)| page.is_current(cx))
             .map(|(_, change)| change);
         Confirming::of(change, Self::target(cx).await)
+    }
+
+    /// The pages making a change that is not an operation's main one, which
+    /// [`Self::page`] and [`Self::made_by`] give, each with its change.
+    fn further_changes() -> impl Iterator<Item = (&'static dyn Route, Change)> {
+        let pages: [(&'static dyn Route, Change); 5] = [
+            (&users::revoke_sessions, Change::RevokeSessions),
+            (&users::revoke_session, Change::RevokeSession),
+            (&settings::display_name, Change::ChangeDisplayName),
+            (&resources::revoke_delegation, Change::RevokeDelegation),
+            (&resources::clear_sensitivity, Change::ClearSensitivity),
+        ];
+        pages.into_iter()
     }
 
     /// The change `operation`'s page makes, as auth's handoff page names it when
@@ -719,8 +725,8 @@ impl AdminApplication {
             Op::GrantResourceAccess => Change::GrantAccess,
             Op::RevokeResourceAccess => Change::RevokeAccess,
             Op::BindResource => Change::BindResource,
-            Op::DelegateResource => Change::DelegateResource,
-            Op::ScopeSensitivity => Change::ScopeSensitivity,
+            Op::DelegateResource => Change::AddDelegation,
+            Op::ScopeSensitivity => Change::MarkSensitive,
             Op::DeleteResource => Change::DeleteResource,
             Op::GrantAdministrator => Change::GrantAdministrator,
             Op::RevokeAdministrator => Change::RevokeAdministrator,
