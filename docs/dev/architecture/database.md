@@ -135,9 +135,11 @@ Important invariants:
   holding each other's. A suspended client is likewise always disabled. Registering a
   client for an account locks the account first, then counts its live clients and
   those it registered that day, deleted ones included, so concurrent
-  registrations cannot exceed the quota, and tombstones stay bounded. Purging
-  an account keeps its tombstones without their owner, but a check constraint
-  refuses it while the account owns a live client: delete those first.
+  registrations cannot exceed the quota, and tombstones stay bounded.
+  `ClientOwner::user_id()` identifies the account for both console and dynamic
+  registrations. The quota counts both by `owner_id`, regardless of `created_via`.
+  Purging an account clears the owner on its tombstones. The database refuses
+  to clear the owner on a live client, so delete those clients first.
 - Refresh families are locked after their account and session, and before their
   client: a rotation locks its family, then share-locks the client, so a
   deletion locks the client's families before the client. A family granted after

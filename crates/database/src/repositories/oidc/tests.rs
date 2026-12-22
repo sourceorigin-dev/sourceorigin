@@ -249,6 +249,15 @@ async fn purging_an_owner_needs_its_live_clients_deleted() {
     };
     assert!(purge().await.is_err(), "a live client keeps its owner");
     oidc.delete_client(&client.id).await.expect("delete");
+    let dynamic = registration(ClientKind::Public, &origin());
+    oidc.create_client(&dynamic, ClientOwner::Registration(Some(owner)))
+        .await
+        .expect("register");
+    assert!(
+        purge().await.is_err(),
+        "a registered client keeps its owner"
+    );
+    oidc.delete_client(&dynamic.id).await.expect("delete");
     purge()
         .await
         .expect("tombstones never block purging their owner");
@@ -278,7 +287,11 @@ async fn clients_record_who_registered_them() {
         (ClientOwner::Operator, CreatedVia::Cli),
         (ClientOwner::Administrator, CreatedVia::Dashboard),
         (ClientOwner::Account(owner), CreatedVia::Account),
-        (ClientOwner::Registration, CreatedVia::Registration),
+        (ClientOwner::Registration(None), CreatedVia::Registration),
+        (
+            ClientOwner::Registration(Some(owner)),
+            CreatedVia::Registration,
+        ),
     ] {
         let client = registration(ClientKind::Public, &origin());
         oidc.create_client(&client, owner).await.expect("create");

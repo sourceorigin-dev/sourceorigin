@@ -220,7 +220,7 @@ impl<'a, 't> ResourceRegistry<'a, 't> {
         identifier: &ResourceIdentifier,
         name: &DisplayName,
     ) -> Result<ResourceId, ResourceRegistryError> {
-        if let ClientOwner::Account(user_id) = owner {
+        if let Some(user_id) = owner.user_id() {
             name.ensure_unreserved()?;
             if let Some(brand) = identifier.reserved_brand() {
                 return Err(ResourceRegistryError::ReservedIdentifier(brand));

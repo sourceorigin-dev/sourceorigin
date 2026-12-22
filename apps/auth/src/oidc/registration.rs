@@ -259,7 +259,7 @@ impl OidcApplication {
         let registration = settings.registration(id, kind, RegistrationPolicy::Open)?;
         let mut tx = app.database.begin().await?;
         let mut clients = ClientRegistry::new(&mut tx, context.client(&registration.id));
-        let secret = (clients.create(ClientOwner::Registration, &registration, None)).await?;
+        let secret = (clients.create(ClientOwner::Registration(None), &registration, None)).await?;
         let token = clients.issue_registration_token(&registration.id).await?;
         let answer = app
             .answer(&mut tx, &registration.id, token.expose(), secret.as_ref())

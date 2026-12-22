@@ -322,7 +322,7 @@ async fn an_administrator_lifts_open_registration_limits() {
     };
     crate::tests::change(&harness.database, async |clients| {
         clients
-            .create(ClientOwner::Registration, &client, None)
+            .create(ClientOwner::Registration(None), &client, None)
             .await
     })
     .await
