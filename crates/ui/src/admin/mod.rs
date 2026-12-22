@@ -1365,7 +1365,7 @@ async fn data_table<'a>(
 ) -> Result<impl View> {
     Ok(view! {
         if filled {
-            <div class="table-wrap">
+            <div class="table-wrap" tabindex="0">
                 <table>
                     <thead>
                         <tr>

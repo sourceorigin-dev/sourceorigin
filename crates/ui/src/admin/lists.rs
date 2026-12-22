@@ -1,4 +1,4 @@
-//! The dashboard's list of invitations, and a new one.
+//! Invitations and registration tokens on the dashboard.
 
 use super::{Action, Badge, Change, badge, confirm, data_table, moment};
 use crate::{clients::copyable, icons::Icon, layout::page_head};
@@ -151,7 +151,7 @@ pub async fn registration_token_list<'a>(
         )
         <section class="card">
             data_table(
-                headings: &["Token", "Owner", "Status", "Expires", "Clients", ""],
+                headings: &["token", "owner", "status", "expires", "clients", ""],
                 empty: "No registration tokens yet.",
                 filled: !rows.is_empty(),
                 for row in rows {
@@ -160,7 +160,11 @@ pub async fn registration_token_list<'a>(
                         <td>(row.token.owner_id.map_or_else(|| "Operator".to_owned(), |id| id.to_string()))</td>
                         <td>(row.token.status(now))</td>
                         <td>moment(at: row.token.expires_at)</td>
-                        <td><code>(row.token.clients.join(", "))</code></td>
+                        <td>
+                            for client in &row.token.clients {
+                                <div><code>(client.as_str())</code></div>
+                            }
+                        </td>
                         <td class="right">
                             if let Some(revoke) = &row.revoke {
                                 confirm(action: revoke, change: Change::RevokeRegistrationToken, glyph: Icon::Trash, subject: row.token.label.as_str())
