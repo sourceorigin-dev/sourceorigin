@@ -206,7 +206,7 @@ impl<'a, 't> ClientRegistry<'a, 't> {
             return Err(ClientRegistryError::Public(registration.id.clone()));
         }
         Self::within_policy(registration, &[])?;
-        if let ClientOwner::Account(user_id) = owner {
+        if let Some(user_id) = owner.user_id() {
             self.reserve(user_id).await?;
         }
         self.tx

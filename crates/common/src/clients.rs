@@ -213,10 +213,10 @@ pub enum ClientOwner {
     Administrator,
     /// The account that registered it, which alone may change it as its owner.
     Account(UserId),
-    /// The client itself, at the registration endpoint (RFC 7591), which manages
-    /// it with its registration access token (RFC 7592) beside operators and
-    /// administrators. No account manages it.
-    Registration,
+    /// The client registers itself (RFC 7591) and manages its registration
+    /// with its registration access token (RFC 7592). The named account,
+    /// if any, can also manage the client.
+    Registration(Option<UserId>),
 }
 
 crate::str_enum! {
@@ -295,7 +295,8 @@ impl ClientOwner {
     #[must_use]
     pub const fn user_id(self) -> Option<UserId> {
         match self {
-            Self::Operator | Self::Administrator | Self::Registration => None,
+            Self::Operator | Self::Administrator => None,
+            Self::Registration(owner) => owner,
             Self::Account(user_id) => Some(user_id),
         }
     }
@@ -307,7 +308,7 @@ impl ClientOwner {
             Self::Operator => CreatedVia::Cli,
             Self::Administrator => CreatedVia::Dashboard,
             Self::Account(_) => CreatedVia::Account,
-            Self::Registration => CreatedVia::Registration,
+            Self::Registration(_) => CreatedVia::Registration,
         }
     }
 }

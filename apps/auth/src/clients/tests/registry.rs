@@ -360,14 +360,17 @@ async fn the_quota_holds_under_concurrent_registrations() {
     let owner = Browser::new_account(&database).await.user_id;
     let attempts = MAX_OWNED_CLIENTS + 4;
     let mut registrations = tokio::task::JoinSet::new();
-    for _ in 0..attempts {
+    for attempt in 0..attempts {
         let database = database.clone();
+        let via = if attempt.is_multiple_of(2) {
+            ClientOwner::Account(owner)
+        } else {
+            ClientOwner::Registration(Some(owner))
+        };
         registrations.spawn(async move {
             let client = registration(ClientKind::Public, "https://quota.example");
             change(&database, async |registry| {
-                registry
-                    .create(ClientOwner::Account(owner), &client, None)
-                    .await
+                registry.create(via, &client, None).await
             })
             .await
             .map(|_| client.id)
@@ -401,7 +404,7 @@ async fn the_quota_holds_under_concurrent_registrations() {
         let client = registration(ClientKind::Public, "https://quota.example");
         let created = change(&database, async |registry| {
             registry
-                .create(ClientOwner::Account(owner), &client, None)
+                .create(ClientOwner::Registration(Some(owner)), &client, None)
                 .await
         })
         .await;
