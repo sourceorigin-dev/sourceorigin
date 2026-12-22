@@ -113,7 +113,8 @@ impl RegistrationRequest {
     ///
     /// # Errors
     /// Fails with `invalid_client_metadata` if `response_types` isn't `["code"]`
-    /// with the authorization code grant and empty without it, or `scope` names a
+    /// with the authorization code grant and empty without it, if a grant is
+    /// unsupported for dynamic registration, or if `scope` names a
     /// scope auth doesn't define.
     fn settings(self, id: &ClientId) -> Result<(ClientKind, ClientSettings), OAuthError> {
         let kind = match self.token_endpoint_auth_method {
@@ -123,6 +124,15 @@ impl RegistrationRequest {
         let grant_types = self
             .grant_types
             .unwrap_or_else(|| vec![GrantType::AuthorizationCode]);
+        if grant_types.iter().any(|grant| {
+            !matches!(
+                grant,
+                GrantType::AuthorizationCode | GrantType::RefreshToken
+            )
+        }) {
+            return Err(OAuthCode::InvalidClientMetadata
+                .reject("grant_types may list only authorization_code and refresh_token"));
+        }
         let codes = grant_types.contains(&GrantType::AuthorizationCode);
         if self
             .response_types

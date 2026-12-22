@@ -394,6 +394,14 @@ async fn initial_access_registration_is_atomic() {
     assert_eq!(send(json!({})).await.status(), StatusCode::BAD_REQUEST);
     let mut confidential = public();
     confidential["token_endpoint_auth_method"] = json!("client_secret_basic");
+    let mut unsupported = confidential.clone();
+    unsupported["grant_types"] = json!(["authorization_code", "client_credentials"]);
+    let refused = send(unsupported).await;
+    assert_eq!(refused.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(
+        json(refused).await["error"],
+        OAuthCode::InvalidClientMetadata.as_str()
+    );
     let (a, b) = tokio::join!(send(confidential.clone()), send(confidential));
     let (created, failed) = if a.status() == StatusCode::CREATED {
         (a, b)
