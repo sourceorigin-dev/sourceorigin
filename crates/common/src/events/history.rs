@@ -146,12 +146,14 @@ impl DomainEvent {
                 email_id: *email_id,
             },
             Self::Grant(GrantEvent::Exchanged {
+                source,
                 source_name,
+                target,
                 target_name,
                 ..
             }) => HistoryEntry::Delegated {
-                source: source_name.clone(),
-                target: target_name.clone(),
+                source: source_name.as_ref().unwrap_or(source).clone(),
+                target: target_name.as_ref().unwrap_or(target).clone(),
             },
             Self::Grant(GrantEvent::ConsentGranted { scopes, .. }) => {
                 HistoryEntry::ConsentGranted {
@@ -374,9 +376,9 @@ pub enum HistoryEntry {
     /// An API acted for this account at another API.
     #[serde(rename = "token.exchanged")]
     Delegated {
-        /// The name of the API that acted.
+        /// The name of the API that acted, or its identifier if none was recorded.
         source: String,
-        /// The name of the API it acted at.
+        /// The name of the API it acted at, or its identifier if none was recorded.
         target: String,
     },
     /// The user approved an application's access.

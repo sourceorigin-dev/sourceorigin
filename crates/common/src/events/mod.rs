@@ -435,12 +435,13 @@ pub enum DomainEvent {
             client_id: ClientId,
             /// The source audience.
             source: String,
-            /// The source API's name at the time.
-            source_name: String,
+            /// The source API's name at the time; `None` in events stored without it.
+            source_name: Option<String>,
             /// The downstream audience.
             target: String,
-            /// The downstream API's name at the time.
-            target_name: String,
+            /// The downstream API's name at the time; `None` in events stored without
+            /// it.
+            target_name: Option<String>,
             /// The actors, most recent first.
             actor: crate::protocol::claims::Actor,
             /// The scopes issued at the target.

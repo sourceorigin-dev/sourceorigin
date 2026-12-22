@@ -328,7 +328,11 @@ impl EventRow<'_> {
                     .map(|a| a.sub.as_str())
                     .collect::<Vec<_>>()
                     .join(", ");
-                Description::new(format!("{source_name} used {target_name} for a user"))
+                let (from, to) = (
+                    source_name.as_ref().unwrap_or(&source),
+                    target_name.as_ref().unwrap_or(&target),
+                );
+                Description::new(format!("{from} used {to} for a user"))
                     .with("Client", client_id)
                     .with("From", source)
                     .with("To", target)
