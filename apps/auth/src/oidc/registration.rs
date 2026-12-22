@@ -6,9 +6,8 @@
 //! brand. The client uses its registration access token to read, replace and
 //! delete its registration. Only a successful `PUT` rotates the token.
 //!
-//! A client registers itself only in open mode
-//! ([`OidcConfig::open_registration`](crate::config::OidcConfig::open_registration)),
-//! under [`RegistrationPolicy::Open`]: no initial access token is accepted.
+//! Initial access tokens grant standard registration. Without one, the
+//! operator must have enabled open registration and its limits apply.
 
 use super::{Challenge, OAuthCode, OAuthError, OidcApplication, Reject};
 use crate::{
@@ -20,7 +19,7 @@ use crate::{
 use axum::{
     Json,
     extract::{Path, State, rejection::JsonRejection},
-    http::{HeaderMap, StatusCode},
+    http::{HeaderMap, StatusCode, header},
 };
 use serde::{Deserialize, Serialize};
 use sourceorigin_common::{
@@ -230,6 +229,9 @@ impl From<ClientRegistryError> for OAuthError {
             ClientRegistryError::Unknown(_) | ClientRegistryError::Deleted(_) => {
                 OidcApplication::refused_token(error)
             }
+            ClientRegistryError::QuotaExceeded | ClientRegistryError::DailyLimitExceeded => {
+                OAuthCode::InvalidClientMetadata.reject(error.to_string())
+            }
             ClientRegistryError::Database(error) => error.into(),
             ClientRegistryError::Crypto(error) => error.into(),
             error => OAuthCode::ServerError.reject_with("the registration failed", error),
@@ -238,29 +240,54 @@ impl From<ClientRegistryError> for OAuthError {
 }
 
 impl OidcApplication {
-    /// Registers a public client under [`RegistrationPolicy::Open`] (RFC 7591 §3)
-    /// and answers `201 Created` with its configuration and registration access
-    /// token. Without open registration, every request is refused with a Bearer
-    /// challenge.
+    /// Registers a client (RFC 7591 §3) and returns its configuration and
+    /// registration access token. A supplied initial access token must be valid.
+    /// Registration locks its owner, if any, and spends one use on success.
+    /// Only open registration accepts requests without a token.
     pub(super) async fn register(
         State(app): State<Self>,
         context: RequestContext,
         headers: HeaderMap,
         body: Result<Json<RegistrationRequest>, JsonRejection>,
     ) -> Result<(StatusCode, Json<RegisteredClient>), OAuthError> {
-        if !app.open_registration {
-            Self::bearer(&headers, "an initial access token")?;
-            return Err(Self::refused_token("initial access tokens are not issued"));
-        }
+        let mut tx = app.database.begin().await?;
+        let invalid = || Self::refused_token("the initial access token is not usable");
+        let (initial, owner, policy) =
+            if app.open_registration && !headers.contains_key(header::AUTHORIZATION) {
+                (None, None, RegistrationPolicy::Open)
+            } else {
+                let bearer = Self::bearer(&headers, "an initial access token")?;
+                let digest = Digest::sha256(bearer.as_bytes());
+                let (id, owner) = tx
+                    .oidc()
+                    .initial_token(digest.as_bytes())
+                    .await?
+                    .ok_or_else(invalid)?;
+                if let Some(user) = owner {
+                    tx.users()
+                        .find_active_by_id_for_update(user)
+                        .await?
+                        .ok_or_else(invalid)?;
+                }
+                (Some(id), owner, RegistrationPolicy::Standard)
+            };
         let request = RegistrationRequest::read(body)?;
         let random = Secret::generate()?;
         let id = ClientId::generated(random.as_bytes());
         let (kind, settings) = request.settings(&id)?;
-        let registration = settings.registration(id, kind, RegistrationPolicy::Open)?;
-        let mut tx = app.database.begin().await?;
+        let registration = settings.registration(id, kind, policy)?;
         let mut clients = ClientRegistry::new(&mut tx, context.client(&registration.id));
-        let secret = (clients.create(ClientOwner::Registration(None), &registration, None)).await?;
+        let secret =
+            (clients.create(ClientOwner::Registration(owner), &registration, None)).await?;
         let token = clients.issue_registration_token(&registration.id).await?;
+        if let Some(initial) = initial
+            && !tx
+                .oidc()
+                .consume_initial_token(initial, &registration.id)
+                .await?
+        {
+            return Err(invalid());
+        }
         let answer = app
             .answer(&mut tx, &registration.id, token.expose(), secret.as_ref())
             .await?;

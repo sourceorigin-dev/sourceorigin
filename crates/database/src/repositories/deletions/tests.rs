@@ -143,6 +143,8 @@ async fn purge_leaves_nothing_that_references_or_identifies_the_account() {
     sqlx::raw_sql(&format!(
         "INSERT INTO oidc_clients (id, display_name, allowed_scopes, owner_id)
         VALUES ('{client}', 'Purge test', '[]', '{user}');
+        INSERT INTO registration_tokens (id, owner_id, secret_digest, label, expires_at)
+        VALUES (uuidv7(), '{user}', sha256(uuid_send('{user}')), 'Purge', now() + interval '1 day');
         INSERT INTO resources (id, identifier, display_name, owner_id)
         VALUES (uuidv7(), 'https://{client}.example/api', 'Purge test', '{user}');
         UPDATE handles SET project_owner_id = '{user}', project_id = uuidv7(), reservation_id = uuidv7()

@@ -285,8 +285,7 @@ async fn open_registration_keeps_its_limits() {
     grant().await.expect("granted once lifted");
 }
 
-/// Without open mode, registering needs an initial access token, and none is
-/// accepted: either way the request is challenged at 401.
+/// Closed registration challenges missing and unknown credentials.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn closed_registration_is_challenged() {
@@ -361,4 +360,64 @@ async fn invalid_metadata_names_its_rfc_7591_code() {
         assert_eq!(status, StatusCode::BAD_REQUEST, "{metadata}");
         assert_eq!(body["error"], code.as_str(), "{metadata}: {body}");
     }
+}
+
+/// Only one concurrent registration spends the last use. Invalid metadata
+/// leaves it available and an invalid token cannot fall back to open mode.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn initial_access_registration_is_atomic() {
+    let registrar = Registrar::new(true).await;
+    let database = &registrar.app.database;
+    let owner = Browser::new_account(database).await.user_id;
+    let id = TokenId::new();
+    let token = format!(
+        "pqit_{id}.{}",
+        Secret::generate().expect("secret").encoded()
+    );
+    let digest = Digest::sha256(token.as_bytes());
+    database
+        .oidc()
+        .create_initial_token(id, Some(owner), digest.as_bytes(), "Notes", 3600, Some(1))
+        .await
+        .expect("issue");
+    let send = async |metadata: Value| {
+        registrar
+            .send(
+                Method::POST,
+                routes::oidc::REGISTER,
+                Some(&token),
+                Some(Body::from(metadata.to_string())),
+            )
+            .await
+    };
+    assert_eq!(send(json!({})).await.status(), StatusCode::BAD_REQUEST);
+    let mut confidential = public();
+    confidential["token_endpoint_auth_method"] = json!("client_secret_basic");
+    let (a, b) = tokio::join!(send(confidential.clone()), send(confidential));
+    let (created, failed) = if a.status() == StatusCode::CREATED {
+        (a, b)
+    } else {
+        (b, a)
+    };
+    assert_eq!(created.status(), StatusCode::CREATED);
+    assert_eq!(failed.status(), StatusCode::UNAUTHORIZED);
+    let body = json(created).await;
+    assert!(body["client_secret"].is_string());
+    let tokens = database
+        .oidc()
+        .initial_tokens(Some(owner))
+        .await
+        .expect("tokens");
+    assert_eq!(tokens[0].remaining_uses, Some(0));
+    assert_eq!(tokens[0].clients, [body["client_id"].as_str().expect("id")]);
+    let clients = database
+        .oidc()
+        .list_owned_clients(owner)
+        .await
+        .expect("clients");
+    assert_eq!(clients.len(), 1);
+    assert_eq!(clients[0].id.as_str(), tokens[0].clients[0]);
+    assert_eq!(clients[0].registration_policy, RegistrationPolicy::Standard);
+    assert_eq!(send(public()).await.status(), StatusCode::UNAUTHORIZED);
 }

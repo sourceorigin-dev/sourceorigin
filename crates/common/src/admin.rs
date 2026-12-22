@@ -1601,3 +1601,24 @@ crate::str_enum! {
         Unknown = "unknown",
     } else Unknown
 }
+
+/// An initial access token and the clients it registered, without the secret.
+#[derive(Clone, Debug, Serialize)]
+pub struct RegistrationToken {
+    /// Identifies the token for revocation.
+    pub id: TokenId,
+    /// The account that manages the token and its clients, or none for an operator.
+    pub owner_id: Option<UserId>,
+    /// The name its creator gave it.
+    pub label: String,
+    /// Registrations left, or none for unlimited use.
+    pub remaining_uses: Option<i32>,
+    /// When it was issued.
+    pub created_at: DateTime<Utc>,
+    /// When it stops working.
+    pub expires_at: DateTime<Utc>,
+    /// When it was revoked, if ever.
+    pub revoked_at: Option<DateTime<Utc>>,
+    /// Client IDs in registration order, including deleted clients.
+    pub clients: Vec<String>,
+}

@@ -131,6 +131,12 @@ checks the digest under the client lock. `GET` returns the verified token
 from the request. Axum handles `HEAD` through the same handler and removes
 the body. A successful `PUT` rotates the token and `DELETE` clears its digest.
 
+The SHA-256 digest of the entire initial access token identifies a row in
+`registration_tokens`. Registration locks its active owner, if any, before
+checking the console quotas. The same transaction conditionally spends one
+use, checks expiry and revocation again, and links the client to its token.
+If another request spent the last use, the new client rolls back too.
+
 `ClientRegistration::registration_policy` holds open registration's limits.
 `ClientRegistry` checks them (`RegistrationPolicy::check`) on every create,
 update and apply, and `ResourceRegistry` refuses to grant such a client a

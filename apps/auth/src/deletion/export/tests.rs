@@ -138,6 +138,7 @@ fn serializes_every_section_in_its_documented_shape() {
             created_at: at,
             revoked_at: None,
         }],
+        registration_tokens: vec![],
         clients: vec![Client {
             view: OwnedClientView {
                 id: client.clone(),
@@ -241,7 +242,7 @@ fn serializes_every_section_in_its_documented_shape() {
         serde_json::to_value(&records).expect("export"),
         json!({
             "format": "sourceorigin.account-export",
-            "version": 11,
+            "version": 12,
             "exported_at": time,
             "profile": {
                 "id": user,
@@ -316,6 +317,7 @@ fn serializes_every_section_in_its_documented_shape() {
                 "created_at": time,
                 "revoked_at": null,
             }],
+            "registration_tokens": [],
             "clients": [{
                 "id": "notes",
                 "display_name": "Notes",

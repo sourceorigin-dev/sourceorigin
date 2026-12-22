@@ -1011,6 +1011,7 @@ pub(crate) struct LogoutClient {
 }
 /// Client registrations, secrets and the origins of public clients.
 mod clients;
+mod initial_tokens;
 pub use clients::{OwnedClientCounts, StoredClientSecret, StoredOidcClient};
 /// Device authorizations and their polls.
 mod device;

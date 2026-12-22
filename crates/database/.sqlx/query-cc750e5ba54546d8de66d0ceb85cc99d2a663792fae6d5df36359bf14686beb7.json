@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id AS \"id: TokenId\", owner_id AS \"owner_id: UserId\"\n            FROM registration_tokens WHERE secret_digest = $1 AND revoked_at IS NULL\n            AND expires_at > clock_timestamp() AND remaining_uses IS DISTINCT FROM 0",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: TokenId",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "owner_id: UserId",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bytea"
+      ]
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "cc750e5ba54546d8de66d0ceb85cc99d2a663792fae6d5df36359bf14686beb7"
+}

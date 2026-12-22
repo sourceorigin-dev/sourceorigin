@@ -72,6 +72,8 @@ sourceorigin_common::str_enum! {
         OidcClientSecrets = "oidc_client_secrets",
         /// OIDC clients.
         OidcClients = "oidc_clients",
+        /// Initial access tokens for dynamic registration.
+        RegistrationTokens = "registration_tokens",
         /// The scopes accounts approved for clients.
         OidcConsents = "oidc_consents",
         /// The scopes trusted clients received without asking.
@@ -152,6 +154,7 @@ impl Table {
             Self::OidcConsents | Self::OidcImplicitGrants => Holds::Exported("consents"),
             Self::RefreshTokenFamilies => Holds::Exported("grants"),
             Self::OidcClients => Holds::Exported("clients"),
+            Self::RegistrationTokens => Holds::Exported("registration_tokens"),
             Self::OidcRedirectUris => Holds::Exported("clients/*/redirect_uris"),
             Self::ClientWebauthnOrigins => Holds::Exported("clients/*/related_origins"),
             Self::Resources => Holds::Exported("resources"),
