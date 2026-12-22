@@ -96,6 +96,10 @@ sourceorigin_common::str_enum! {
         RequestLimits = "request_limits",
         /// Handles administrators reserved.
         ReservedHandles = "reserved_handles",
+        /// The SCIM User each account is at each SCIM target.
+        ScimResources = "scim_resources",
+        /// Apps auth pushes accounts to over SCIM.
+        ScimTargets = "scim_targets",
         /// Browser sessions.
         Sessions = "sessions",
         /// Token signing keys.
@@ -192,13 +196,19 @@ impl Table {
             Self::ReservedHandles => Holds::Withheld(
                 "handles administrators reserved, maybe for a person, tied to no account",
             ),
+            Self::ScimResources => Holds::Withheld(
+                "copies of the profile and address released to apps that take \
+                accounts over SCIM, deleted once the app deletes its user",
+            ),
             Self::Invitations => Holds::Withheld(
                 "addresses administrators invited, tied to no account, deleted once the \
                 invitation expires or a day after it is redeemed",
             ),
-            Self::Alerts | Self::AuditAnchor | Self::AuditCheckpoints | Self::SigningKeys => {
-                Holds::Nothing
-            }
+            Self::Alerts
+            | Self::AuditAnchor
+            | Self::AuditCheckpoints
+            | Self::SigningKeys
+            | Self::ScimTargets => Holds::Nothing,
         }
     }
 }

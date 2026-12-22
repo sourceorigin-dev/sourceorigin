@@ -59,6 +59,8 @@ mod recovery;
 mod resources;
 /// Every HTTP path the service serves.
 mod routes;
+/// Outbound SCIM 2.0 provisioning: pushing accounts to the apps they use.
+mod scim;
 /// Shared browser-session extraction and HTTP trust policy.
 mod security;
 /// Built-in liveness and readiness.
@@ -75,7 +77,7 @@ mod web;
 
 pub(crate) use admin::{
     AdminError, AdminService, AnnouncementDraft, AnnouncementRecipients, GracePeriod,
-    HandleProblem, InviteExpiry, Letter, Operator, Reason, UserRef,
+    HandleProblem, InviteExpiry, Letter, Operator, Reason, ScimSettings, UserRef,
 };
 use audit::AuditApplication;
 pub(crate) use audit::{AuditError, AuditKeys};

@@ -332,7 +332,13 @@ impl DomainEvent {
                 | ClientEvent::Suspended { .. }
                 | ClientEvent::SuspensionLifted { .. }
                 | ClientEvent::Deleted { .. }
-                | ClientEvent::SecretRotated { .. },
+                | ClientEvent::SecretRotated { .. }
+                | ClientEvent::ScimTargetSet { .. }
+                | ClientEvent::ScimTargetEnabled { .. }
+                | ClientEvent::ScimTargetDisabled { .. }
+                | ClientEvent::ScimTargetPaused { .. }
+                | ClientEvent::ScimTargetRemoved { .. }
+                | ClientEvent::ScimSyncRequested { .. },
             )
             | Self::RelatedOrigin(
                 RelatedOriginEvent::Approved { .. } | RelatedOriginEvent::Removed { .. },

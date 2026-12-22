@@ -165,6 +165,63 @@ may span 5 domains at most, across every client, as browsers honour no more. On 
 dashboard, open the client and select **Add approved origin** under **Passkey
 sign-in**. See [passkey sign-in on your own pages](../../user/apps/passkey-sign-in.md).
 
+## Push accounts to an app over SCIM
+
+Have auth create, update and deactivate an app's users at its SCIM 2.0
+endpoint, for every account that approved the app. [Receiving accounts over
+SCIM](../../user/apps/scim-provisioning.md) says what the app receives.
+
+1. Put the bearer token the app's endpoint accepts in a file, or have it ready
+   to paste.
+2. Set the target:
+
+   ```sh
+   auth-service scim set grafana --url https://grafana.example/api/scim/v2 \
+     --token-file - --deprovision deactivate --reason "Grafana provisioning"
+   ```
+
+   `--token-file -` reads the token from standard input. Auth first looks a
+   user up at the endpoint with the token, and refuses a URL or token that
+   doesn't work. It seals the token under the key-encryption key, and never
+   shows it again. `--deprovision delete` deletes the users of accounts that
+   may no longer use the app, rather than deactivate them.
+3. Push the accounts that approved the app before:
+
+   ```sh
+   auth-service scim sync grafana --reason "First sync"
+   ```
+
+   It prints how many accounts it queued. Each is a delivery on the `scim`
+   channel: `auth-service deliveries list --channel scim` lists them.
+
+Only the terminal sets a target, since only it takes the token. Setting it again
+replaces the URL, the token and `--deprovision`; a new URL also forgets which of
+the app's users are which accounts, so sync again to adopt them.
+
+`auth-service scim show grafana` prints the target, never its token: its URL,
+whether it is enabled, how many accounts the app holds a user for, and its last
+success and error. On the dashboard, the client's page shows the same in its
+**SCIM provisioning** card, with **Sync**, **Enable**, **Disable** and
+**Remove** buttons.
+
+### Pause, resume and remove a target
+
+```sh
+auth-service scim disable grafana --reason "Grafana maintenance"
+auth-service scim enable grafana --reason "Maintenance over"
+auth-service scim sync grafana --reason "Push what changed meanwhile"
+auth-service scim remove grafana --reason "Grafana retired"
+```
+
+A disabled target receives nothing. The changes made meanwhile are dropped, so
+sync once it is enabled again. Auth disables a target itself, recording
+`scim_target_paused`, when its endpoint answers `401` or `403`: set it again
+with a working token, or enable it once the app accepts the token again.
+
+Removing a target asks for confirmation. Auth forgets the URL, the token and
+which users are which accounts. The app keeps its users. Deleting the client
+removes its target too.
+
 ## Settings
 
 - **Kind.** Clients are public by default, and authenticate with PKCE alone

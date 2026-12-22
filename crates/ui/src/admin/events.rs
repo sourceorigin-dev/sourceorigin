@@ -472,6 +472,28 @@ impl EventRow<'_> {
                 previous_expire_at,
             }) => Description::new(format!("Client {client_id} got a new secret"))
                 .at("Earlier secrets work until", previous_expire_at),
+            DomainEvent::Client(ClientEvent::ScimTargetSet {
+                client_id,
+                deprovision,
+            }) => Description::new(format!("Client {client_id}'s SCIM provisioning set"))
+                .with("Deprovisioning", deprovision)
+                .at_a_glance(),
+            DomainEvent::Client(ClientEvent::ScimTargetEnabled { client_id }) => {
+                Description::new(format!("Client {client_id}'s SCIM provisioning enabled"))
+            }
+            DomainEvent::Client(ClientEvent::ScimTargetDisabled { client_id }) => {
+                Description::new(format!("Client {client_id}'s SCIM provisioning disabled"))
+            }
+            DomainEvent::Client(ClientEvent::ScimTargetPaused { client_id }) => Description::new(
+                format!("Client {client_id}'s SCIM provisioning paused: its token was refused"),
+            )
+            .at_a_glance(),
+            DomainEvent::Client(ClientEvent::ScimTargetRemoved { client_id }) => {
+                Description::new(format!("Client {client_id}'s SCIM provisioning removed"))
+            }
+            DomainEvent::Client(ClientEvent::ScimSyncRequested { client_id }) => Description::new(
+                format!("Client {client_id}'s accounts queued for SCIM sync"),
+            ),
             DomainEvent::Resource(ResourceEvent::Registered { resource_id }) => {
                 Description::new("Resource registered")
                     .with("Resource", resource_id)

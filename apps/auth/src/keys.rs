@@ -9,12 +9,12 @@
 
 use crate::{
     AdminError, KeyEncryptionKeys, Operator, Reason, jobs::Shutdown, oidc::ACCESS_TOKEN_SECONDS,
-    oidc::PublicDocument, security::SESSION_LIFETIME_DAYS,
+    oidc::PublicDocument, scim::ScimToken, security::SESSION_LIFETIME_DAYS,
 };
 use chrono::{DateTime, TimeDelta, Utc};
 use parking_lot::RwLock;
 use sourceorigin_common::{
-    ErrorChain,
+    ClientId, ErrorChain,
     events::{DomainEvent, EventContext, JobName, SigningKeyChange, SigningKeyEvent},
     protocol::jwt::KeyId,
 };
@@ -72,6 +72,18 @@ pub(crate) enum KeyError {
         /// Why.
         #[source]
         source: CryptoError,
+    },
+    /// A SCIM target's stored token cannot be opened, e.g. because it was sealed
+    /// with a key-encryption key that is neither current nor accepted.
+    #[error(
+        "the SCIM token of client {client} cannot be opened; set it again with `auth-service scim set`"
+    )]
+    ScimToken {
+        /// The target's client.
+        client: ClientId,
+        /// Why.
+        #[source]
+        source: Box<CryptoError>,
     },
     /// A stored private key is not the private half of the public key stored
     /// with it.
@@ -230,10 +242,11 @@ impl KeyStore {
         .await
     }
 
-    /// Seals every stored private key again under the current key-encryption
-    /// key, after a change of key, and returns their IDs. Once every key that
-    /// may seal one, on every replica, is the current one, the accepted key
-    /// opens none of them and can be removed.
+    /// Seals every stored private key, and every SCIM target's token, again
+    /// under the current key-encryption key, after a change of key, and returns
+    /// the signing keys' IDs. Once every key that may seal one, on every
+    /// replica, is the current one, the accepted key opens none of them and can
+    /// be removed.
     ///
     /// # Errors
     /// Refuses, changing nothing, when a stored key opens under neither key or
@@ -678,6 +691,17 @@ impl<'t, 'c> Change<'t, 'c> {
             self.tx.signing_keys().rewrap(&key.id, &sealed).await?;
             self.record(&key.id, SigningKeyChange::Rewrapped).await?;
             rewrapped.push(key.id);
+        }
+        for stored in self.tx.scim().sealed_tokens().await? {
+            let client = stored.client_id;
+            let token = ScimToken::open(&self.store.kek, &client, &stored.sealed_token).map_err(
+                |source| KeyError::ScimToken {
+                    client: client.clone(),
+                    source: Box::new(source),
+                },
+            )?;
+            let sealed = token.seal(&self.store.kek, &client)?;
+            self.tx.scim().reseal(&client, &sealed).await?;
         }
         Ok(rewrapped)
     }

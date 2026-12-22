@@ -50,7 +50,8 @@ pub use announcements::{
 pub use audit::audit_page;
 pub use clients::{
     AdminClientRow, ClientChanges, ClientPage, NewClientForm, OperatorDraft, Registration,
-    client_created, client_list, client_page, client_registration, client_secrets,
+    ScimChanges, ScimSection, client_created, client_list, client_page, client_registration,
+    client_secrets,
 };
 pub use deliveries::{DeliveryRow, delivery_list};
 pub use events::{EventRow, event_list, event_page, event_rows};
@@ -781,6 +782,36 @@ changes! {
         description: "It stops working at once: its refresh tokens are revoked, its secrets and the consents users gave it are removed, and the devices signed in to it with a code are signed out. Its ID can never be registered again. This cannot be undone.",
         button: "Delete for good",
         label: "Delete",
+        reason: Some(REASON),
+        danger: true,
+    },
+    /// Pushing every account of a client's SCIM target again.
+    SyncScim {
+        title: "Sync this client's SCIM users",
+        description: "Every account that consented to the client, or that its app holds a user for, is pushed again, bringing the app's users up to date.",
+        button: "Sync",
+        reason: Some(REASON),
+    },
+    /// Enabling a disabled or paused SCIM target.
+    EnableScim {
+        title: "Enable SCIM provisioning",
+        description: "Changes to accounts are pushed to the app again. Sync afterwards to push what changed meanwhile.",
+        button: "Enable",
+        reason: Some(REASON),
+    },
+    /// Disabling a SCIM target.
+    DisableScim {
+        title: "Disable SCIM provisioning",
+        description: "Nothing is pushed to the app until provisioning is enabled again. Its users stay as they are.",
+        button: "Disable",
+        reason: Some(REASON),
+        danger: true,
+    },
+    /// Removing a SCIM target.
+    RemoveScim {
+        title: "Remove SCIM provisioning",
+        description: "Origin Auth forgets the app's SCIM endpoint, its token and which of its users are which accounts. The app keeps its users. Only the CLI sets it again.",
+        button: "Remove",
         reason: Some(REASON),
         danger: true,
     },

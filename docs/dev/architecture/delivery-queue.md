@@ -4,9 +4,9 @@ This page explains how auth sends messages to other systems without slowing a
 request: the queue's guarantees, the life of a delivery, its channels, and how
 to add one.
 
-Auth sends messages to other systems through a PostgreSQL queue. Four channels
-exist: back-channel logout tokens, email, announcements and invitations (see
-[Channels](#channels)). Other
+Auth sends messages to other systems through a PostgreSQL queue. Five channels
+exist: back-channel logout tokens, email, announcements, invitations and SCIM
+provisioning (see [Channels](#channels)). Other
 kinds, such as audit witness checkpoints, would join them as channels of their
 own. Request handlers never send them inline. A slow or unreachable
 receiver must not slow a login, and a message must survive a restart.
@@ -25,9 +25,9 @@ page.
 - **Self-contained.** A delivery copies everything a send needs when it is
   created: the destination, and facts about the recipient such as `client_id`,
   `sub` and `sid`. Purging an account, deleting its sessions or changing a client
-  afterwards does not change or lose a pending delivery. Email and announcements
-  are the exception, on purpose: see [Email](#email) and
-  [Announcements](#announcements).
+  afterwards does not change or lose a pending delivery. Email, announcements
+  and SCIM are the exception, on purpose: see [Email](#email),
+  [Announcements](#announcements) and [SCIM](#scim).
 - **At least once, with possible duplicates.** A worker that stops after sending
   but before recording the outcome lets its lease expire, and another worker sends
   the delivery again. Every attempt carries the same delivery ID, which receivers
@@ -36,6 +36,8 @@ page.
   mid-send, and stalls another past its lease, to check this end to end.
 - **Unordered.** Each delivery is sent on its own, so a failed one never holds
   back another. Receivers must not rely on the order deliveries arrive in.
+  [SCIM](#scim) deliveries push what is true when they are sent, so their order
+  doesn't matter either.
 - **Never secret.** Payloads are stored as they are, so they never hold a
   plaintext secret. `last_error` holds a status code or an error kind, never a
   response body.
@@ -198,6 +200,60 @@ the link's token again from the ID, as a recovery link's is, so the token is
 stored nowhere. An invitation redeemed, revoked or expired meanwhile is skipped:
 the delivery succeeds without a send. `MAX_AGE` is three days.
 
+## SCIM
+
+The `scim` channel (`deliveries/scim.rs` in the database crate and in
+auth-service, with the SCIM client in auth-service's `scim/`) keeps each app's
+users, at its SCIM 2.0 endpoint, in step with the accounts that approved it.
+An operator sets a client's target, `scim_targets`: its base URL, its bearer
+token sealed under the [key-encryption key](keys.md#storage), with associated
+data naming the client, and whether accounts the app may no longer have are
+deactivated or deleted. `keys rewrap` seals the tokens again with the signing
+keys.
+
+A delivery stores only the client's ID and the account's `sub`, as its
+recipient and its `destination`, and no payload. The fan-out queues one when:
+
+- a consent for the client is granted or revoked (`GrantEvent`);
+- the account's handle, display name or primary verified address changes, or it
+  is disabled, enabled, scheduled for deletion, restored or purged: one per
+  target whose app it approved or holds a user of;
+- an operator syncs a target (`ScimSyncRequested`): one per such account.
+
+`ScimSender` works out when it sends what the app should hold (`Desired`):
+the active User the account's consent releases, the same User inactive, or none,
+for a purged account or a target that deletes. It reads the account, its
+consents for the client, of any audience, whose scopes it joins, and the User
+the app last acknowledged, `scim_resources`. A delivery sent late, twice or out
+of order therefore pushes what is true now. Its attributes follow the scopes as
+ID token claims do (`ScimUser::for_grant`).
+
+Each send takes a transaction-scoped advisory lock on the client and the
+account, with `pg_try_advisory_xact_lock`, and holds it across its requests. A
+send that finds it taken retries later (`another attempt in progress`), so two
+replicas never create one account twice. The transaction writes only at its
+end, so the audit sealer isn't held back.
+
+`ScimEndpoint::reconcile` then brings the app's User in step:
+
+- an account it holds no User of is looked up by `externalId` first, then
+  created with `POST`, or adopted with `PUT`. A `409` is looked up again and
+  adopted;
+- a User it holds is changed with a `PATCH` of the attributes that differ
+  (`ScimPatch::between`), or deleted;
+- a `404` creates the User again while the account may use the app, and is
+  forgotten otherwise.
+
+It stores the User the app acknowledged, with the app's `id`, or forgets it.
+Responses are read up to 64 KiB, as JSON. A `401` or `403` pauses the target
+and records `ScimTargetPaused` as the `scim_provisioning` job. A disabled or
+removed target makes its deliveries succeed without a send. `MAX_AGE` is three
+days.
+
+`scim_resources` has no foreign key to `users`, so a purge keeps the account's
+row, and its delivery, until the app deleted its User. Its `pushed` column holds
+what the app was sent, which is what the account released to it.
+
 ## Operations
 
 ```sh
@@ -262,5 +318,6 @@ interval rather than their sum. A failed count is logged and records nothing.
   see [Announcements](#announcements).
 - **`invitation`**: invitations' links, mailed to the addresses they invite, sent
   over SMTP; see [Invitations](#invitations).
+- **`scim`**: accounts pushed to apps' SCIM 2.0 endpoints; see [SCIM](#scim).
 
 To add a channel, see [adding a delivery channel](../extending/delivery-channel.md).

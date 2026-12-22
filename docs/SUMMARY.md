@@ -43,6 +43,7 @@
 - [Naming accounts from their IDs](user/apps/account-lookup.md)
 - [Step-up authentication](user/apps/step-up.md)
 - [Back-channel logout](user/apps/back-channel-logout.md)
+- [Receiving accounts over SCIM](user/apps/scim-provisioning.md)
 - [Passkey sign-in on your own pages](user/apps/passkey-sign-in.md)
 - [Developing on your machine](user/apps/local-development.md)
 - [Deploying with piqueld](user/apps/deploying-with-piqueld.md)

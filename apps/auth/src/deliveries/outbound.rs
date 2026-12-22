@@ -119,15 +119,32 @@ impl OutboundClient {
         accept: &str,
         limit: usize,
     ) -> Result<Vec<u8>, DeliveryError> {
+        self.read(
+            Method::GET,
+            destination,
+            |request| request.header(ACCEPT, accept),
+            limit,
+        )
+        .await
+    }
+
+    /// Sends a `method` request to `destination`, configured by `request`, as
+    /// [`Self::send`] sends, and returns at most `limit` bytes of its successful
+    /// response's body: an answer the caller needs, such as the ID a SCIM app
+    /// gave the user it created.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::get`].
+    pub(crate) async fn read(
+        &self,
+        method: Method,
+        destination: &str,
+        request: impl FnOnce(RequestBuilder) -> RequestBuilder,
+        limit: usize,
+    ) -> Result<Vec<u8>, DeliveryError> {
         let cause = Level::DEBUG;
-        let mut response = self
-            .request(
-                Method::GET,
-                destination,
-                |request| request.header(ACCEPT, accept),
-                cause,
-            )
-            .await?;
+        let mut response = self.request(method, destination, request, cause).await?;
         let mut body = Vec::new();
         while body.len() < limit
             && let Some(chunk) = response

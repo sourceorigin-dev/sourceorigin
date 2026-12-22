@@ -96,6 +96,9 @@ pub enum JobName {
     /// The sealer of the audit chain, which records the alert of a checkpoint it
     /// refuses to sign over events that no longer match.
     AuditSealer,
+    /// The SCIM delivery workers, which pause a target whose app refuses its
+    /// token.
+    ScimProvisioning,
 }
 
 /// Where a request came from. Both fields are personal data.

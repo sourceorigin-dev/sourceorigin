@@ -57,6 +57,12 @@ impl AdminOperation {
                     .await
                     .map(drop),
             ],
+            Self::ViewScimTarget => vec![
+                service
+                    .scim_target(operator, &client.parse().expect("client ID"))
+                    .await
+                    .map(drop),
+            ],
             Self::ListResources => vec![service.list_resources(operator).await.map(drop)],
             Self::ViewResource => vec![
                 service
@@ -153,6 +159,11 @@ impl AdminOperation {
             | Self::UnsuspendClient
             | Self::DeleteClient
             | Self::RotateClientSecret
+            | Self::SetScimTarget
+            | Self::EnableScimTarget
+            | Self::DisableScimTarget
+            | Self::RemoveScimTarget
+            | Self::SyncScimTarget
             | Self::CreateResource
             | Self::RenameResource
             | Self::DefineResourceScope

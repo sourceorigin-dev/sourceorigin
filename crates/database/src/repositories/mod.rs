@@ -145,6 +145,8 @@ repositories! {
     announcements: AnnouncementRepository;
     /// An account's records its data export reads in full, ended ones included.
     exports: ExportRepository;
+    /// SCIM targets, and the SCIM User each account is at each of them.
+    scim: ScimRepository;
 }
 
 /// How decoding some of a stored value's strings alone fails, which tells whether
@@ -530,6 +532,7 @@ pub(crate) mod pictures;
 pub(crate) mod recoveries;
 /// APIs registered as resources, their scopes and the clients they admit.
 pub(crate) mod resources;
+pub(crate) mod scim;
 /// Signup invitations and shared request budgets.
 pub(crate) mod security;
 /// Browser sessions, cookie digests and passkey confirmations.

@@ -8,7 +8,7 @@ revoking and changing them are in [signing keys](../operations/signing-keys.md).
 | Key | Where it lives | Protects | Changes |
 | --- | --- | --- | --- |
 | Signing keys | `signing_keys`, sealed under the key-encryption key | ID, access and logout tokens | rotate every 90 days by themselves |
-| Key-encryption keys | `AUTH_KEY_ENCRYPTION_KEY`, and `AUTH_KEY_ENCRYPTION_KEY_ACCEPTED` during a change | the signing keys' private keys at rest | by hand, in two deploys and a `keys rewrap` |
+| Key-encryption keys | `AUTH_KEY_ENCRYPTION_KEY`, and `AUTH_KEY_ENCRYPTION_KEY_ACCEPTED` during a change | the signing keys' private keys and the SCIM targets' tokens at rest | by hand, in two deploys and a `keys rewrap` |
 | Token digest keys | `AUTH_TOKEN_DIGEST_KEY`, and `AUTH_TOKEN_DIGEST_KEY_ACCEPTED` during a change | stored opaque tokens and device user codes, the links of emails (verification, recovery, invitation, unsubscribe and sign-out), and the noise of each app's Insights | by hand, in two deploys |
 | Audit key | `AUTH_AUDIT_KEY_PROVIDER` | the audit chain's checkpoints | by hand |
 
@@ -42,7 +42,9 @@ key, and, during a change, an accepted one, which only opens them.
 `KeyStore::rewrap`, behind `keys rewrap` and the dashboard's **Rewrap**, opens
 every key that still has a private key and seals it again under the current
 key, bound to its public key, recording `rewrapped` for each, in one
-transaction: a key that opens under neither changes nothing. A `rewrapped` event
+transaction: a key that opens under neither changes nothing. The same
+transaction seals every [SCIM target's](delivery-queue.md#scim) token again, bound
+to its client's ID. A `rewrapped` event
 is payload version 2 of `SigningKeyEvent::Changed`, which releases before it read as
 unknown.
 

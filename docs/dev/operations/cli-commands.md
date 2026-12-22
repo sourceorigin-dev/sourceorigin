@@ -32,6 +32,7 @@ Commands:
 - [`auth-service invite`](#auth-service-invite): Create, list, resend and revoke signup invitations.
 - [`auth-service client`](#auth-service-client): Register, inspect and change OIDC clients. Changes apply to the next request.
 - [`auth-service resource`](#auth-service-resource): Register, inspect and change the APIs access tokens are issued for, their scopes and the clients they admit. Changes apply to the next request.
+- [`auth-service scim`](#auth-service-scim): Set, inspect, enable, disable, remove and sync where a client's accounts are pushed over SCIM 2.0.
 - [`auth-service audit`](#auth-service-audit): Page through, verify and prune the audit history.
 - [`auth-service admin`](#auth-service-admin): Grant, revoke or list administrators.
 - [`auth-service handle`](#auth-service-handle): Check accounts against the handle rules, and change their handles.
@@ -85,7 +86,7 @@ Commands:
 - [`auth-service keys list`](#auth-service-keys-list): List signing keys with their state and dates, oldest first.
 - [`auth-service keys rotate`](#auth-service-keys-rotate): Publish a new signing key, which signs after 24 hours, or keep the one already waiting, refusing it if it can't be opened. Prints its ID.
 - [`auth-service keys revoke`](#auth-service-keys-revoke): Delete a signing key at once, e.g. a compromised one. When it was the active key, the `next` and `retiring` keys go with it, since their private keys were stored alongside, and a new one signs at once. Apps verifying with the SDKs keep accepting it for up to 90 minutes.
-- [`auth-service keys rewrap`](#auth-service-keys-rewrap): Seal every stored signing key again under `AUTH_KEY_ENCRYPTION_KEY`, after a change of key-encryption key, so `AUTH_KEY_ENCRYPTION_KEY_ACCEPTED` can be removed. Refuses, changing nothing, if a key opens under neither.
+- [`auth-service keys rewrap`](#auth-service-keys-rewrap): Seal every stored signing key and SCIM token again under `AUTH_KEY_ENCRYPTION_KEY`, after a change of key-encryption key, so `AUTH_KEY_ENCRYPTION_KEY_ACCEPTED` can be removed. Refuses, changing nothing, if a key or token opens under neither.
 - [`auth-service keys digest-usage`](#auth-service-keys-digest-usage): Count stored token digests per token digest key, to tell when `AUTH_TOKEN_DIGEST_KEY_ACCEPTED` can be removed.
 - [`auth-service keys audit`](#auth-service-keys-audit): Print the verifier key of the audit key `AUTH_AUDIT_KEY_PROVIDER` names, for `AUTH_PUBLIC_BASE_URL`'s host, to commit to docs/dev/security/audit-key.pub.
 
@@ -139,7 +140,7 @@ Options:
 
 ## `auth-service keys rewrap`
 
-Seal every stored signing key again under `AUTH_KEY_ENCRYPTION_KEY`, after a change of key-encryption key, so `AUTH_KEY_ENCRYPTION_KEY_ACCEPTED` can be removed. Refuses, changing nothing, if a key opens under neither.
+Seal every stored signing key and SCIM token again under `AUTH_KEY_ENCRYPTION_KEY`, after a change of key-encryption key, so `AUTH_KEY_ENCRYPTION_KEY_ACCEPTED` can be removed. Refuses, changing nothing, if a key or token opens under neither.
 
 ```text
 auth-service keys rewrap [OPTIONS] --reason <REASON>
@@ -978,6 +979,139 @@ Options:
 - `--operator <NAME>`: Who runs the command, as its events record them, such as your handle. Defaults to `AUTH_OPERATOR`, then `$USER`; administrative commands need one.
 - `--json`: Print the result as JSON for scripts, and every message, prompt and failure as one JSON object per line on standard error, among the service's log lines: read only the lines that start with `{`. A result has the shape of the view the admin dashboard shows, where it has one.
 
+## `auth-service scim`
+
+Set, inspect, enable, disable, remove and sync where a client's accounts are pushed over SCIM 2.0.
+
+```text
+auth-service scim [OPTIONS] <COMMAND>
+```
+
+Options:
+
+- `--operator <NAME>`: Who runs the command, as its events record them, such as your handle. Defaults to `AUTH_OPERATOR`, then `$USER`; administrative commands need one.
+- `--json`: Print the result as JSON for scripts, and every message, prompt and failure as one JSON object per line on standard error, among the service's log lines: read only the lines that start with `{`. A result has the shape of the view the admin dashboard shows, where it has one.
+
+Commands:
+
+- [`auth-service scim show`](#auth-service-scim-show): Show a client's SCIM target: its base URL, what it does with accounts the app may no longer have, whether it is enabled, how its last request went, and how many accounts the app holds a user for. Never its token.
+- [`auth-service scim set`](#auth-service-scim-set): Set where a client's accounts are pushed, replacing any target it had, once the app answers a lookup by `externalId` with the token. Then run `scim sync` to push the accounts that already hold a consent.
+- [`auth-service scim enable`](#auth-service-scim-enable): Enable a disabled target, or one paused after its app refused its token. Then run `scim sync` to push what changed meanwhile.
+- [`auth-service scim disable`](#auth-service-scim-disable): Disable a target: nothing is pushed to it until it is enabled again.
+- [`auth-service scim remove`](#auth-service-scim-remove): Remove a target, with what auth knows of the accounts it pushed. The app keeps its users; setting the target again later adopts them.
+- [`auth-service scim sync`](#auth-service-scim-sync): Push every account holding a consent for the client, or pushed to it before, again: after setting or enabling the target, or to repair drift.
+
+## `auth-service scim show`
+
+Show a client's SCIM target: its base URL, what it does with accounts the app may no longer have, whether it is enabled, how its last request went, and how many accounts the app holds a user for. Never its token.
+
+```text
+auth-service scim show [OPTIONS] <CLIENT>
+```
+
+Arguments:
+
+- `<CLIENT>`: The client's ID.
+
+Options:
+
+- `--operator <NAME>`: Who runs the command, as its events record them, such as your handle. Defaults to `AUTH_OPERATOR`, then `$USER`; administrative commands need one.
+- `--json`: Print the result as JSON for scripts, and every message, prompt and failure as one JSON object per line on standard error, among the service's log lines: read only the lines that start with `{`. A result has the shape of the view the admin dashboard shows, where it has one.
+
+## `auth-service scim set`
+
+Set where a client's accounts are pushed, replacing any target it had, once the app answers a lookup by `externalId` with the token. Then run `scim sync` to push the accounts that already hold a consent.
+
+```text
+auth-service scim set [OPTIONS] --url <URL> --token-file <TOKEN_FILE> --reason <REASON> <CLIENT>
+```
+
+Arguments:
+
+- `<CLIENT>`: The client's ID.
+
+Options:
+
+- `--url <URL>`: The app's SCIM base URL, which `/Users` follows, e.g. `https://grafana.example/api/scim/v2`. Required.
+- `--token-file <TOKEN_FILE>`: A file holding the bearer token the app takes, or `-` for standard input. Sealed under the key-encryption key, it is never shown again. Required.
+- `--deprovision <DEPROVISION>`: What becomes of an account the app may no longer have: `deactivate` keeps its user with `active` false, `delete` deletes it. Default: `deactivate`.
+- `--reason <REASON>`: Why, recorded with the change: 1 to 500 characters. Required.
+- `--operator <NAME>`: Who runs the command, as its events record them, such as your handle. Defaults to `AUTH_OPERATOR`, then `$USER`; administrative commands need one.
+- `--json`: Print the result as JSON for scripts, and every message, prompt and failure as one JSON object per line on standard error, among the service's log lines: read only the lines that start with `{`. A result has the shape of the view the admin dashboard shows, where it has one.
+
+## `auth-service scim enable`
+
+Enable a disabled target, or one paused after its app refused its token. Then run `scim sync` to push what changed meanwhile.
+
+```text
+auth-service scim enable [OPTIONS] --reason <REASON> <CLIENT>
+```
+
+Arguments:
+
+- `<CLIENT>`: The client's ID.
+
+Options:
+
+- `--reason <REASON>`: Why, recorded with the change: 1 to 500 characters. Required.
+- `--operator <NAME>`: Who runs the command, as its events record them, such as your handle. Defaults to `AUTH_OPERATOR`, then `$USER`; administrative commands need one.
+- `--json`: Print the result as JSON for scripts, and every message, prompt and failure as one JSON object per line on standard error, among the service's log lines: read only the lines that start with `{`. A result has the shape of the view the admin dashboard shows, where it has one.
+
+## `auth-service scim disable`
+
+Disable a target: nothing is pushed to it until it is enabled again.
+
+```text
+auth-service scim disable [OPTIONS] --reason <REASON> <CLIENT>
+```
+
+Arguments:
+
+- `<CLIENT>`: The client's ID.
+
+Options:
+
+- `--reason <REASON>`: Why, recorded with the change: 1 to 500 characters. Required.
+- `--operator <NAME>`: Who runs the command, as its events record them, such as your handle. Defaults to `AUTH_OPERATOR`, then `$USER`; administrative commands need one.
+- `--json`: Print the result as JSON for scripts, and every message, prompt and failure as one JSON object per line on standard error, among the service's log lines: read only the lines that start with `{`. A result has the shape of the view the admin dashboard shows, where it has one.
+
+## `auth-service scim remove`
+
+Remove a target, with what auth knows of the accounts it pushed. The app keeps its users; setting the target again later adopts them.
+
+```text
+auth-service scim remove [OPTIONS] --reason <REASON> <CLIENT>
+```
+
+Arguments:
+
+- `<CLIENT>`: The client's ID.
+
+Options:
+
+- `--reason <REASON>`: Why, recorded with the change: 1 to 500 characters. Required.
+- `--yes`: Do not ask for confirmation. Required when standard input is not a terminal.
+- `--operator <NAME>`: Who runs the command, as its events record them, such as your handle. Defaults to `AUTH_OPERATOR`, then `$USER`; administrative commands need one.
+- `--json`: Print the result as JSON for scripts, and every message, prompt and failure as one JSON object per line on standard error, among the service's log lines: read only the lines that start with `{`. A result has the shape of the view the admin dashboard shows, where it has one.
+
+## `auth-service scim sync`
+
+Push every account holding a consent for the client, or pushed to it before, again: after setting or enabling the target, or to repair drift.
+
+```text
+auth-service scim sync [OPTIONS] --reason <REASON> <CLIENT>
+```
+
+Arguments:
+
+- `<CLIENT>`: The client's ID.
+
+Options:
+
+- `--reason <REASON>`: Why, recorded with the change: 1 to 500 characters. Required.
+- `--operator <NAME>`: Who runs the command, as its events record them, such as your handle. Defaults to `AUTH_OPERATOR`, then `$USER`; administrative commands need one.
+- `--json`: Print the result as JSON for scripts, and every message, prompt and failure as one JSON object per line on standard error, among the service's log lines: read only the lines that start with `{`. A result has the shape of the view the admin dashboard shows, where it has one.
+
 ## `auth-service audit`
 
 Page through, verify and prune the audit history.
@@ -1284,7 +1418,7 @@ auth-service deliveries list [OPTIONS]
 Options:
 
 - `--status <STATUS>`: Only deliveries with this status: pending, succeeded, failed or cancelled.
-- `--channel <CHANNEL>`: Only deliveries on this channel: `backchannel_logout`, `email`, `announcement` or `invitation`.
+- `--channel <CHANNEL>`: Only deliveries on this channel: `backchannel_logout`, `email`, `announcement`, `invitation` or `scim`.
 - `--limit <LIMIT>`: The most deliveries to list. Default: `100`.
 - `--operator <NAME>`: Who runs the command, as its events record them, such as your handle. Defaults to `AUTH_OPERATOR`, then `$USER`; administrative commands need one.
 - `--json`: Print the result as JSON for scripts, and every message, prompt and failure as one JSON object per line on standard error, among the service's log lines: read only the lines that start with `{`. A result has the shape of the view the admin dashboard shows, where it has one.
