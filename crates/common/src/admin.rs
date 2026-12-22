@@ -522,14 +522,14 @@ pub struct OutgoingDelegation {
 
 impl OutgoingDelegation {
     /// The permission as one line: `<target identifier> · <from_scope> allows
-    /// <to_scope>`, then `· Waiting for your answer` until it is accepted.
+    /// <to_scope>`, then `· Waiting for an answer` until it is accepted.
     #[must_use]
     pub fn summary(&self) -> String {
         let line = self.offer.summary();
         if self.accepted {
             line
         } else {
-            format!("{line} · Waiting for your answer")
+            format!("{line} · Waiting for an answer")
         }
     }
 }

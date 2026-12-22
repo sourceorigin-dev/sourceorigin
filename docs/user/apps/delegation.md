@@ -27,7 +27,7 @@ manage that client. Keep its secret on the server.
    **Scope to grant here**, such as `statements:review`. Both scopes must
    already exist on their respective APIs. Select **Allow delegation**.
 5. On the first API's page, find the offer under **Other APIs it may call**,
-   marked **Waiting for your answer**, and select **Accept**. When one account
+   marked **Waiting for an answer**, and select **Accept**. When one account
    manages both APIs, the delegation counts at once and needs no answer.
 
    ![Reviews API's Other APIs it may call: Statements API offers statements:review for reviews:submit, waiting for an answer, with Accept and Decline delegation](../../images/apps/delegation-offer.png)
