@@ -126,9 +126,10 @@ from there.
 request's JSON becomes the `ClientSettings` the developer console validates,
 and every change goes through `ClientRegistry`, as the console's do. The
 client's registration access token is a `RegistrationAccessToken` whose SHA-256
-digest is `oidc_clients.registration_token_digest`; `managing` locks the client
-and compares it before each read, update or deletion, and every answer issues a
-new one.
+digest is stored in `oidc_clients.registration_token_digest`. Origin Auth
+checks the digest under the client lock. `GET` returns the verified token
+from the request. Axum handles `HEAD` through the same handler and removes
+the body. A successful `PUT` rotates the token and `DELETE` clears its digest.
 
 `ClientRegistration::registration_policy` holds open registration's limits.
 `ClientRegistry` checks them (`RegistrationPolicy::check`) on every create,

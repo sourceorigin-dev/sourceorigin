@@ -3,8 +3,8 @@
 //! [`ClientSettings`] the developer console validates, so a self-registered
 //! client keeps the rules an account's do: auth chooses its ID, it is never
 //! trusted, its scopes are auth's standard ones and its name carries no reserved
-//! brand. Its registration access token then reads, replaces and deletes it, and
-//! every answer carries a new one, which replaces the one before.
+//! brand. The client uses its registration access token to read, replace and
+//! delete its registration. Only a successful `PUT` rotates the token.
 //!
 //! A client registers itself only in open mode
 //! ([`OidcConfig::open_registration`](crate::config::OidcConfig::open_registration)),
@@ -68,9 +68,9 @@ pub(crate) struct RegistrationRequest {
 }
 
 /// A client's configuration as the registration endpoint and its management
-/// answer it (RFC 7591 §3.2.1, RFC 7592 §3), with a new registration access
-/// token.
-#[derive(Debug, Serialize)]
+/// answer it (RFC 7591 §3.2.1, RFC 7592 §3), with its current registration
+/// access token.
+#[derive(Serialize)]
 pub(crate) struct RegisteredClient {
     /// Its ID.
     client_id: ClientId,
@@ -83,7 +83,7 @@ pub(crate) struct RegisteredClient {
     /// `0`, meaning the secret never expires, alongside `client_secret`.
     #[serde(skip_serializing_if = "Option::is_none")]
     client_secret_expires_at: Option<u8>,
-    /// What manages the registration from now on, until the next answer.
+    /// The token for managing the registration until the next successful `PUT`.
     registration_access_token: String,
     /// Where it is managed.
     registration_client_uri: Url,
@@ -175,18 +175,13 @@ impl RegistrationRequest {
 impl RegisteredClient {
     /// `client`'s configuration, managed with `token` at `uri` from now on, with
     /// a confidential client's first `secret`.
-    fn new(
-        client: StoredOidcClient,
-        token: &RegistrationAccessToken,
-        uri: Url,
-        secret: Option<&ClientSecret>,
-    ) -> Self {
+    fn new(client: StoredOidcClient, token: &str, uri: Url, secret: Option<&ClientSecret>) -> Self {
         let codes = client.grant_types.contains(&GrantType::AuthorizationCode);
         Self {
             client_id_issued_at: client.created_at.timestamp(),
             client_secret: secret.map(|secret| secret.expose().to_owned()),
             client_secret_expires_at: secret.map(|_| 0),
-            registration_access_token: token.expose().to_owned(),
+            registration_access_token: token.to_owned(),
             registration_client_uri: uri,
             client_name: client.display_name,
             redirect_uris: client.redirect_uris,
@@ -267,23 +262,21 @@ impl OidcApplication {
         let secret = (clients.create(ClientOwner::Registration, &registration, None)).await?;
         let token = clients.issue_registration_token(&registration.id).await?;
         let answer = app
-            .answer(&mut tx, &registration.id, &token, secret.as_ref())
+            .answer(&mut tx, &registration.id, token.expose(), secret.as_ref())
             .await?;
         tx.commit().await?;
         Ok((StatusCode::CREATED, Json(answer)))
     }
 
-    /// Answers client `id`'s configuration (RFC 7592 §2.1).
+    /// Locks client `id` and returns its configuration with the verified registration
+    /// access token (RFC 7592 §2.1). Invalid credentials receive a Bearer challenge.
     pub(super) async fn read_registration(
         State(app): State<Self>,
-        context: RequestContext,
         headers: HeaderMap,
         Path(id): Path<String>,
     ) -> Result<Json<RegisteredClient>, OAuthError> {
-        let (mut tx, id) = app.managing(&headers, &id).await?;
-        let mut clients = ClientRegistry::new(&mut tx, context.client(&id));
-        let token = clients.issue_registration_token(&id).await?;
-        let answer = app.answer(&mut tx, &id, &token, None).await?;
+        let (mut tx, id, token) = app.managing(&headers, &id).await?;
+        let answer = app.answer(&mut tx, &id, token, None).await?;
         tx.commit().await?;
         Ok(Json(answer))
     }
@@ -298,7 +291,7 @@ impl OidcApplication {
         Path(id): Path<String>,
         body: Result<Json<RegistrationRequest>, JsonRejection>,
     ) -> Result<Json<RegisteredClient>, OAuthError> {
-        let (mut tx, id) = app.managing(&headers, &id).await?;
+        let (mut tx, id, _) = app.managing(&headers, &id).await?;
         let mut request = RegistrationRequest::read(body)?;
         if request.client_id.take().as_deref() != Some(id.as_str()) {
             return Err(OAuthCode::InvalidRequest.reject("client_id must be the client's own"));
@@ -314,7 +307,7 @@ impl OidcApplication {
         }))
         .await?;
         let token = clients.issue_registration_token(&id).await?;
-        let answer = app.answer(&mut tx, &id, &token, None).await?;
+        let answer = app.answer(&mut tx, &id, token.expose(), None).await?;
         tx.commit().await?;
         Ok(Json(answer))
     }
@@ -329,7 +322,8 @@ impl OidcApplication {
         headers: HeaderMap,
         Path(id): Path<String>,
     ) -> Result<StatusCode, OAuthError> {
-        let (id, presented) = Self::presented(&headers, &id)?;
+        let (id, token) = Self::presented(&headers, &id)?;
+        let presented = RegistrationAccessToken::digest_presented(token);
         Self::matches(
             app.database.oidc().registration_token(id.as_str()).await?,
             &presented,
@@ -345,25 +339,28 @@ impl OidcApplication {
         Ok(StatusCode::NO_CONTENT)
     }
 
-    /// Opens a transaction in which client `id` is locked, once the request's
-    /// registration access token is the one it has.
-    async fn managing(
+    /// Locks the client and returns the transaction, client ID and verified token.
+    async fn managing<'h>(
         &self,
-        headers: &HeaderMap,
+        headers: &'h HeaderMap,
         id: &str,
-    ) -> Result<(DatabaseTransaction<'_>, ClientId), OAuthError> {
-        let (id, presented) = Self::presented(headers, id)?;
+    ) -> Result<(DatabaseTransaction<'_>, ClientId, &'h str), OAuthError> {
+        let (id, token) = Self::presented(headers, id)?;
         let mut tx = self.database.begin().await?;
-        Self::verify(&mut tx, &id, &presented).await?;
-        Ok((tx, id))
+        Self::verify(
+            &mut tx,
+            &id,
+            &RegistrationAccessToken::digest_presented(token),
+        )
+        .await?;
+        Ok((tx, id, token))
     }
 
-    /// The client `id` names, and the digest of the registration access token
-    /// `headers` carry.
-    fn presented(headers: &HeaderMap, id: &str) -> Result<(ClientId, Digest), OAuthError> {
-        let presented = Self::bearer(headers, "the registration access token")?;
-        let id = id.parse().map_err(Self::refused_token)?;
-        Ok((id, RegistrationAccessToken::digest_presented(presented)))
+    /// Parses the client ID from the path and reads the unverified Bearer token
+    /// from `headers`. Invalid input receives a Bearer challenge.
+    fn presented<'h>(headers: &'h HeaderMap, id: &str) -> Result<(ClientId, &'h str), OAuthError> {
+        let token = Self::bearer(headers, "the registration access token")?;
+        Ok((id.parse().map_err(Self::refused_token)?, token))
     }
 
     /// Locks client `id` in `tx`, then checks that `presented` is its registration
@@ -408,7 +405,7 @@ impl OidcApplication {
         &self,
         tx: &mut DatabaseTransaction<'_>,
         id: &ClientId,
-        token: &RegistrationAccessToken,
+        token: &str,
         secret: Option<&ClientSecret>,
     ) -> Result<RegisteredClient, OAuthError> {
         let client = tx

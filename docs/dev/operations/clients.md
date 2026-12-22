@@ -325,6 +325,6 @@ On the dashboard, open the client's **Settings**, select
 **Lift open registration limits**, give a reason, and select **Save changes**.
 
 The client manages its own registration with its registration access token,
-which starts with `sorat_`. Auth stores only its SHA-256 digest, and replaces it
-on every read and update. You manage such a client as any other: disabling,
-suspending or deleting it works whatever its token.
+which starts with `sorat_`. Origin Auth stores only its SHA-256 digest.
+Reads leave the token unchanged. A successful `PUT` replaces it.
+You can disable, suspend or delete the client without its token.

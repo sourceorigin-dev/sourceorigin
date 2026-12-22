@@ -101,8 +101,7 @@ fn public() -> Value {
 
 /// In open mode, a public client registers itself with an ID auth chooses, is
 /// advertised in discovery, and then reads, replaces and deletes its
-/// registration. Every answer carries a new registration access token, and the
-/// one before it stops working.
+/// registration. Reads keep the registration access token. An update replaces it.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn clients_register_and_manage_themselves() {
@@ -138,14 +137,12 @@ async fn clients_register_and_manage_themselves() {
         CreatedVia::Registration
     );
 
-    let (status, _) = registrar.manage(Method::HEAD, &registered, None).await;
-    assert_eq!(status, StatusCode::METHOD_NOT_ALLOWED);
+    let (status, body) = registrar.manage(Method::HEAD, &registered, None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body, Value::Null);
     let (status, read) = registrar.manage(Method::GET, &registered, None).await;
     assert_eq!(status, StatusCode::OK, "{read}");
-    assert_eq!(read["client_name"], "Notes CLI");
-    let (status, refused) = registrar.manage(Method::GET, &registered, None).await;
-    assert_eq!(status, StatusCode::UNAUTHORIZED);
-    assert_eq!(refused["error"], OAuthCode::InvalidToken.as_str());
+    assert_eq!(read, registered);
 
     let mut renamed = public();
     renamed["client_id"] = json!(id);
@@ -153,7 +150,10 @@ async fn clients_register_and_manage_themselves() {
     let (status, updated) = registrar.manage(Method::PUT, &read, Some(&renamed)).await;
     assert_eq!(status, StatusCode::OK, "{updated}");
     assert_eq!(updated["client_name"], "Notes");
-    let (status, _) = registrar.manage(Method::GET, &read, None).await;
+    let (status, refused) = registrar.manage(Method::GET, &registered, None).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert_eq!(refused["error"], OAuthCode::InvalidToken.as_str());
+    let (status, _) = registrar.manage(Method::HEAD, &registered, None).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
 
     let (status, _) = registrar.manage(Method::DELETE, &updated, None).await;

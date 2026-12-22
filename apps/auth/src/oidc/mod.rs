@@ -42,7 +42,7 @@ use axum::{
     Router,
     body::Bytes,
     extract::State,
-    http::{HeaderMap, HeaderValue, StatusCode, header},
+    http::{HeaderMap, HeaderValue, header},
     response::{IntoResponse, Response},
     routing::{get, post},
 };
@@ -484,12 +484,6 @@ impl OidcApplication {
             .route(
                 routes::oidc::REGISTRATION,
                 get(Self::read_registration)
-                    .head(async || {
-                        (
-                            StatusCode::METHOD_NOT_ALLOWED,
-                            [(header::ALLOW, "GET, PUT, DELETE")],
-                        )
-                    })
                     .put(Self::update_registration)
                     .delete(Self::delete_registration),
             )
