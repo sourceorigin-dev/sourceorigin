@@ -83,6 +83,7 @@ impl AccountService {
         change: impl AsyncFnOnce(&mut ResourceRegistry<'_, '_>) -> Result<T, ResourceRegistryError>,
     ) -> Result<T, AccountError> {
         let mut tx = self.database.begin().await?;
+        tx.oidc().share_client_deletions().await?;
         owner.lock_confirmed(&mut tx).await?;
         let value = change(&mut ResourceRegistry::new(&mut tx, owner.context()))
             .await

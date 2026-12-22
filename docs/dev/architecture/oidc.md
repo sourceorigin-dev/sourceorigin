@@ -280,9 +280,10 @@ authenticated client and checks the issuing client. For a user token,
 consent generation and any refresh family. A token uses the user's explicit
 grant when it covers the scopes. Otherwise a trusted client's token uses a
 separate implicit grant, in `oidc_implicit_grants`, which cannot satisfy an
-explicit consent check. It counts only while the client is trusted, so
-untrusting a client suspends its tokens and trusting it again restores those
-still unexpired. Losing access to the API ends it. `oidc_grants` is the view over both. Approving a device code leaves an
+explicit consent check. It ends when the client stops being trusted or loses
+access to the API, and its access tokens stay inactive even if that returns.
+Refresh grants last through a loss of trust, but can't be used until the client
+is trusted again or the user approves it. `oidc_grants` is the view over both. Approving a device code leaves an
 implicit grant and its generation intact.
 Deleting a consent and granting it again gives it a new UUID generation.
 

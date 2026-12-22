@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO oidc_implicit_grants (user_id, client_id, resource_id, scopes)\n                SELECT $1, c.id, r.id, $4\n                FROM oidc_clients c\n                JOIN client_resource_access a ON a.client_id = c.id\n                JOIN resources r ON r.id = a.resource_id\n                WHERE c.id = $2 AND c.trusted AND r.identifier = $3\n                ON CONFLICT (user_id, client_id, resource_id) DO UPDATE SET scopes = (\n                    SELECT jsonb_agg(DISTINCT value)\n                    FROM jsonb_array_elements(oidc_implicit_grants.scopes || EXCLUDED.scopes)\n                )",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "cbe1bdd54331d5f38b2715c827070edcbabf16e24ce641560d9aac52ddbd868f"
+}

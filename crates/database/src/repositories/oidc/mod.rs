@@ -634,9 +634,9 @@ impl OidcRepository<'_> {
         )
     }
 
-    /// The generation of an approved resource grant: the user's explicit approval
-    /// when it covers `scopes`, which outlasts the app's trust. A trusted app
-    /// without one gets an implicit grant on first use.
+    /// The generation of the grant that covers `scopes`: the user's explicit
+    /// approval if it does, which outlasts the app's trust, or else a trusted app's
+    /// implicit one, made on first use. `None` without either.
     ///
     /// # Errors
     /// Returns a database error if the query fails.
@@ -646,56 +646,55 @@ impl OidcRepository<'_> {
         client: &ClientId,
         audience: &str,
         scopes: &[String],
-        trusted: bool,
     ) -> Result<Option<TokenId>, DatabaseError> {
-        let explicit = self
-            .covering_grant(user, client, audience, scopes, false)
-            .await?;
-        if explicit.is_some() || !trusted {
-            return Ok(explicit);
+        let covering = self.covering_grant(user, client, audience, scopes).await?;
+        if covering.is_some() {
+            return Ok(covering);
         }
         run!(
             self,
             execute,
             sqlx::query!(
                 "INSERT INTO oidc_implicit_grants (user_id, client_id, resource_id, scopes)
-                SELECT $1, $2, r.id, $4
-                FROM resources r JOIN client_resource_access a ON a.resource_id = r.id
-                WHERE r.identifier = $3 AND a.client_id = $2
+                SELECT $1, c.id, r.id, $4
+                FROM oidc_clients c
+                JOIN client_resource_access a ON a.client_id = c.id
+                JOIN resources r ON r.id = a.resource_id
+                WHERE c.id = $2 AND c.trusted AND r.identifier = $3
                 ON CONFLICT (user_id, client_id, resource_id) DO UPDATE SET scopes = (
                     SELECT jsonb_agg(DISTINCT value)
                     FROM jsonb_array_elements(oidc_implicit_grants.scopes || EXCLUDED.scopes)
-                ) WHERE NOT oidc_implicit_grants.scopes @> EXCLUDED.scopes",
+                )",
                 user.as_uuid(),
                 client.as_str(),
                 audience,
                 Json(scopes) as _,
             )
         )?;
-        self.covering_grant(user, client, audience, scopes, true)
-            .await
+        self.covering_grant(user, client, audience, scopes).await
     }
 
-    /// The generation of the implicit or explicit grant that covers `scopes`.
+    /// The generation of the usable grant that covers `scopes`, an explicit one
+    /// first.
     async fn covering_grant(
         &mut self,
         user: UserId,
         client: &ClientId,
         audience: &str,
         scopes: &[String],
-        implicit: bool,
     ) -> Result<Option<TokenId>, DatabaseError> {
         run!(
             self,
             fetch_optional,
             sqlx::query_scalar!(
-                r#"SELECT generation AS "generation!: TokenId" FROM oidc_grants
-            WHERE user_id = $1 AND client_id = $2 AND audience = $3
-                AND implicit = $4 AND scopes @> $5"#,
+                r#"SELECT g.generation AS "generation!: TokenId"
+                FROM oidc_grants g JOIN oidc_clients c ON c.id = g.client_id
+                WHERE g.user_id = $1 AND g.client_id = $2 AND g.audience = $3
+                    AND g.scopes @> $4 AND (NOT g.implicit OR c.trusted)
+                ORDER BY g.implicit LIMIT 1"#,
                 user.as_uuid(),
                 client.as_str(),
                 audience,
-                implicit,
                 Json(scopes) as _
             )
         )

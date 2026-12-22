@@ -42,7 +42,7 @@ impl GrantRef {
         }
         let generation = tx
             .oidc()
-            .grant_generation(user, &client.id, audience, scopes, client.trusted)
+            .grant_generation(user, &client.id, audience, scopes)
             .await?
             .ok_or_else(|| OAuthCode::InvalidGrant.reject(super::CONSENT_WITHDRAWN))?;
         Ok(Some(Self {

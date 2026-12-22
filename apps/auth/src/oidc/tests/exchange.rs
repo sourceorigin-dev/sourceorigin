@@ -450,7 +450,7 @@ async fn exchange_requires_a_current_user_access_token() {
 
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
-async fn untrusting_an_app_suspends_only_its_implicit_grants() {
+async fn untrusting_an_app_ends_only_its_implicit_grants() {
     let app = Flow::new(false, true).await;
     let source = Api::new(&app).await;
     let scopes = "openid offline_access notes:read";
@@ -484,6 +484,7 @@ async fn untrusting_an_app_suspends_only_its_implicit_grants() {
     assert_eq!(offline().await, [false]);
     approve(&["offline_access"]).await;
     trust(true).await;
+    assert_eq!(source.inspect(&app, &implicit).await["active"], false);
     let explicit = app.tokens_for(source.uri.as_str(), scopes).await;
     trust(false).await;
     assert_eq!(source.inspect(&app, &explicit).await["active"], true);

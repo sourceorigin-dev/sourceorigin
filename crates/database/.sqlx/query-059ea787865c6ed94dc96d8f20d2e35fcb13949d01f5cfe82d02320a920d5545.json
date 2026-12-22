@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT g.generation AS \"generation!: TokenId\"\n                FROM oidc_grants g JOIN oidc_clients c ON c.id = g.client_id\n                WHERE g.user_id = $1 AND g.client_id = $2 AND g.audience = $3\n                    AND g.scopes @> $4 AND (NOT g.implicit OR c.trusted)\n                ORDER BY g.implicit LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "generation!: TokenId",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Jsonb"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "059ea787865c6ed94dc96d8f20d2e35fcb13949d01f5cfe82d02320a920d5545"
+}

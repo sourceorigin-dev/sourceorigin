@@ -247,7 +247,8 @@ pub(crate) enum ResourceRegistryError {
 }
 
 impl<'a, 't> ResourceRegistry<'a, 't> {
-    /// Changes resources in `tx`, recording each change as made in `context`.
+    /// Changes resources in `tx`, recording each change as made in `context`. The
+    /// caller share-locks client deletions before anything else in `tx`.
     #[must_use]
     pub(crate) const fn new(tx: &'a mut DatabaseTransaction<'t>, context: EventContext) -> Self {
         Self { tx, context }

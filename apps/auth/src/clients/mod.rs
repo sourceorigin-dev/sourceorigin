@@ -504,11 +504,12 @@ impl<'a, 't> ClientRegistry<'a, 't> {
     }
 
     /// Locks what deleting `clients` changes before the clients themselves: client
-    /// deletions, the accounts signed in to them on a device, the resources they
-    /// authenticate as, then their refresh families, each in ID order. Returns the
-    /// accounts, which no device approval adds to until the transaction ends. A
-    /// transaction that locks any of these before deleting a client takes them in
-    /// this order.
+    /// deletions, then the accounts signed in to them on a device, in ID order,
+    /// then the clients' refresh families. Returns the accounts, which no device
+    /// approval adds to until the transaction ends. A transaction that locks an
+    /// account or a session before deleting a client takes
+    /// [`OidcRepository::lock_client_deletions`](sourceorigin_database::OidcRepository::lock_client_deletions),
+    /// then these accounts, before it.
     ///
     /// # Errors
     /// Fails if the database fails.
@@ -518,7 +519,6 @@ impl<'a, 't> ClientRegistry<'a, 't> {
     ) -> Result<Vec<UserId>, ClientRegistryError> {
         self.tx.oidc().lock_client_deletions().await?;
         let devices = self.tx.sessions().lock_device_accounts(clients).await?;
-        self.tx.resources().lock_bound(clients).await?;
         self.tx.tokens().lock_client_families(clients).await?;
         Ok(devices)
     }

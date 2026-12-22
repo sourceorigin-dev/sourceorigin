@@ -60,6 +60,7 @@ impl AdminService {
         change: impl AsyncFnOnce(&mut ResourceRegistry<'_, '_>) -> Result<T, ResourceRegistryError>,
     ) -> Result<T, AdminError> {
         let mut tx = self.database.begin().await?;
+        tx.oidc().share_client_deletions().await?;
         let context = operator.context(&reason);
         let value = change(&mut ResourceRegistry::new(&mut tx, context)).await?;
         Self::finish(tx, operator, &reason, None, Vec::new()).await?;
