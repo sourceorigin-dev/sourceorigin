@@ -872,7 +872,7 @@ impl OidcRepository<'_> {
     /// the account. A trusted client the user only signed in to holds nothing
     /// that outlives its access tokens, so it is not listed; one that used an
     /// API for the user is listed while it stays trusted. A refresh grant for an
-    /// API is listed only while a grant it can refresh under remains.
+    /// API is listed only while the client is trusted or a consent covers it.
     ///
     /// # Errors
     ///
@@ -891,15 +891,15 @@ impl OidcRepository<'_> {
                     SELECT f.client_id, f.audience, f.scopes, TRUE
                     FROM refresh_token_families f
                     JOIN sessions session ON session.id = f.session_id
+                    JOIN oidc_clients c ON c.id = f.client_id
                     WHERE f.user_id = $1
                     AND f.revoked_at IS NULL
                     AND session.revoked_at IS NULL
                     AND session.expires_at > now()
-                    AND (f.audience = f.client_id OR EXISTS (
-                        SELECT FROM oidc_grants g JOIN oidc_clients c ON c.id = g.client_id
+                    AND (f.audience = f.client_id OR c.trusted OR EXISTS (
+                        SELECT FROM oidc_consents g
                         WHERE g.user_id = f.user_id AND g.client_id = f.client_id
                             AND g.audience = f.audience AND g.scopes @> f.scopes
-                            AND (NOT g.implicit OR c.trusted)
                     ))
                 )
                 SELECT

@@ -4,7 +4,7 @@ use super::{
     ClientId, DatabaseError, Delegation, RepositoryExecutor, ResourceId, ResourceIdentifier,
     ResourceRepository, ResourceScope,
 };
-use sourceorigin_common::protocol::oauth::Scopes;
+use sourceorigin_common::{UserId, protocol::oauth::Scopes};
 
 /// The target API's non-sensitive mappings for a single source API.
 pub struct DelegationPolicy(Vec<Mapping>);
@@ -66,6 +66,25 @@ impl ResourceRepository<'_> {
             sqlx::query_scalar!(
                 "SELECT id FROM resources WHERE client_id = ANY($1) ORDER BY id FOR UPDATE",
                 &clients as &[&str],
+            )
+        )?;
+        Ok(())
+    }
+
+    /// Locks the resources `owner` manages until the transaction ends, in ID order,
+    /// before a purge changes families and clients, as [`Self::lock_bound`] does.
+    ///
+    /// # Errors
+    /// Returns [`DatabaseError::OutsideTransaction`] outside a transaction, or
+    /// another [`DatabaseError`] if the query fails.
+    pub async fn lock_owned(&mut self, owner: UserId) -> Result<(), DatabaseError> {
+        self.executor.require_transaction()?;
+        run!(
+            self,
+            fetch_all,
+            sqlx::query_scalar!(
+                "SELECT id FROM resources WHERE owner_id = $1 ORDER BY id FOR UPDATE",
+                owner.as_uuid(),
             )
         )?;
         Ok(())
