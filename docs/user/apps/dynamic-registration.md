@@ -55,7 +55,7 @@ Origin Auth answers `201 Created` with the app's configuration:
 
 Keep `client_id` to sign in, and keep `registration_access_token` and
 `registration_client_uri` to manage the registration. Origin Auth stores only
-the token's digest, so it can't show it again.
+the token's digest, so it can't recover a lost token.
 
 Origin Auth reads these fields, and ignores any other, `software_statement`
 included:
@@ -93,9 +93,9 @@ curl https://auth.example/oauth/register/c_k3v9q2m7x8r4t1w6y5z0 \
   -H 'Authorization: Bearer sorat_…'
 ```
 
-Origin Auth answers `200` with the configuration and a new
-`registration_access_token`. Every answer carries a new token, and the token
-before it stops working, so always keep the last one.
+Origin Auth returns `200 OK` with the configuration and the same
+`registration_access_token` you sent. To check the token without downloading
+the configuration, use `HEAD` instead of `GET`. Neither request changes the token.
 
 ## Change your registration
 
@@ -112,6 +112,9 @@ curl -X PUT https://auth.example/oauth/register/c_k3v9q2m7x8r4t1w6y5z0 \
     "token_endpoint_auth_method": "none"
   }'
 ```
+
+Save the new `registration_access_token` from the response. A successful
+`PUT` immediately invalidates the previous token.
 
 A field you leave out takes its default. `token_endpoint_auth_method` can't
 change: register a new app instead.

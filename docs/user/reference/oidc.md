@@ -72,12 +72,14 @@ tricked into approving a code shown on another's device.
 A client registers itself by posting its metadata as JSON to `/oauth/register`
 (RFC 7591), and reads, replaces and deletes its registration at the
 `registration_client_uri` it gets back, with its `registration_access_token`
-as a Bearer token (RFC 7592). Every answer carries a new registration access
-token, which replaces the one before. Without an initial access token, a
-client registers only where operators turned on open registration, and keeps
-open registration's limits: see
-[letting an app register itself](../apps/dynamic-registration.md). Software
-statements are ignored. Discovery advertises `registration_endpoint`.
+as a Bearer token (RFC 7592). `GET` returns the same token. `HEAD` checks it
+and returns no body. A successful `PUT` replaces the token and `DELETE`
+invalidates it.
+
+A client without an initial access token can register only where operators
+allow [open registration](../apps/dynamic-registration.md#limits-of-open-registration).
+Its limits apply to later updates too. Origin Auth ignores software statements.
+Discovery advertises `registration_endpoint`.
 
 ## Errors
 

@@ -79,7 +79,7 @@ impl AdminService {
     pub(crate) async fn apply_client(
         &self,
         operator: &Operator,
-        registration: &ClientRegistration,
+        registration: ClientRegistration,
         secret: Option<ClientSecret>,
         grace: GracePeriod,
         reason: Reason,

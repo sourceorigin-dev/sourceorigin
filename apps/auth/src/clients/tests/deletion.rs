@@ -154,9 +154,7 @@ async fn deleted_clients_stay_deleted() {
     let secret = Some(ClientSecret::generate().expect("secret"));
     assert!(matches!(
         change(database, async |registry| {
-            registry
-                .apply(&reused, secret, GracePeriod::default())
-                .await
+            registry.apply(reused, secret, GracePeriod::default()).await
         })
         .await,
         Err(ClientRegistryError::Deleted(_))
