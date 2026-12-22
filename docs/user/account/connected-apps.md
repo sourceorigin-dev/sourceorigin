@@ -24,9 +24,9 @@ the site it sends you back to, and lists what the app will receive:
 
 An app that works with another service says so next: **will use** the service's
 name **as you**, with what the app may do there, such as **Read your notes**,
-and the service's address. The service's owner wrote those descriptions. Below
-them, each line starting **With** names a permission that other services can
-request for you through it.
+and the service's address. The service's owner wrote those descriptions. If that
+service can pass your access on, another card says it **can also use other APIs
+as you**, naming each one and what it allows there.
 
 An app never sees your passkeys, and can't change your account. An app that
 another Origin Account registered is marked **Unverified app, registered by**
