@@ -12,7 +12,9 @@ use crate::{
     resources::{InvalidResourceInput, NewResource as Registered, ResourceEdit},
 };
 use serde::{Deserialize, Serialize};
-use sourceorigin_common::{ClientId, ResourceId};
+use sourceorigin_common::{
+    ClientId, ResourceId, admin::Delegation, protocol::resource::ResourceScope,
+};
 use sourceorigin_ui::{AdminResourceRow, Change, Crumb, Query, ResourcePage, Target};
 use topcoat::{
     Result,
@@ -71,6 +73,14 @@ struct ScopeQuery {
 
 impl Query for ScopeQuery {}
 
+/// The query of [`mark_sensitive`] and [`clear_sensitivity`]: the scope whose
+/// sensitivity changes.
+#[query_params(error = bad_request)]
+struct SensitivityQuery {
+    /// The scope, as defined.
+    scope: ResourceScope,
+}
+
 /// The query of [`revoke`]: the client whose access ends.
 #[query_params(error = bad_request)]
 #[derive(Serialize)]
@@ -80,6 +90,17 @@ struct ClientQuery {
 }
 
 impl Query for ClientQuery {}
+
+/// The query of [`revoke_delegation`]: the delegation to remove.
+#[query_params(error = bad_request)]
+#[derive(Serialize)]
+struct DelegationQuery {
+    /// The delegation, as the resource's page lists it.
+    #[serde(flatten)]
+    mapping: Delegation,
+}
+
+impl Query for DelegationQuery {}
 
 /// `/resources`: every resource, each linking its page.
 #[route(GET "/resources")]
@@ -162,8 +183,17 @@ pub(super) async fn detail(cx: &Cx) -> Result<Response> {
             let query = ScopeQuery {
                 scope: scope.name.clone(),
             };
-            let page = href!(remove_scope, Resource(id)).resolve(cx);
-            Ok((scope, action(query.on(&page)?)))
+            let sensitivity = if scope.sensitive {
+                href!(clear_sensitivity, Resource(id)).resolve(cx)
+            } else {
+                href!(mark_sensitive, Resource(id)).resolve(cx)
+            };
+            let remove = href!(remove_scope, Resource(id)).resolve(cx);
+            Ok((
+                scope,
+                action(query.on(&sensitivity)?),
+                action(query.on(&remove)?),
+            ))
         })
         .collect::<Result<_>>()?;
     let access = found
@@ -178,14 +208,28 @@ pub(super) async fn detail(cx: &Cx) -> Result<Response> {
             Ok((access, client, action(query.on(&page)?)))
         })
         .collect::<Result<_>>()?;
+    let delegations = found
+        .delegations
+        .iter()
+        .map(|mapping| {
+            let query = DelegationQuery {
+                mapping: mapping.clone(),
+            };
+            let page = href!(revoke_delegation, Resource(id)).resolve(cx);
+            Ok((mapping, action(query.on(&page)?)))
+        })
+        .collect::<Result<_>>()?;
     let shown = ResourcePage {
         detail: &found,
         owner: (found.resource.owner_id).map(|owner| App::account(cx, owner)),
         rename: href!(rename, Resource(id)).resolve(cx),
         define: href!(define_scope, Resource(id)).resolve(cx),
         grant: href!(grant, Resource(id)).resolve(cx),
+        bind: href!(bind, Resource(id)).resolve(cx),
+        delegate: href!(delegate, Resource(id)).resolve(cx),
         delete: href!(delete, Resource(id)).resolve(cx),
         scopes,
+        delegations,
         access,
     };
     let page = view! { cx => sourceorigin_ui::resource_page(page: &shown) };
@@ -377,6 +421,9 @@ impl App {
             | ResourceEdit::PutScope(..)
             | ResourceEdit::RemoveScope(_)
             | ResourceEdit::Grant(..)
+            | ResourceEdit::Delegate { .. }
+            | ResourceEdit::Sensitivity(..)
+            | ResourceEdit::Bind(_)
             | ResourceEdit::Revoke(_) => back.clone(),
         };
         let resource = id.to_string();
@@ -394,4 +441,116 @@ impl App {
         })
         .await
     }
+
+    /// The page of `change`, which marks the scope the query names `sensitive`, or
+    /// clears the mark.
+    async fn sensitivity_change(
+        cx: &Cx,
+        form: Option<Form<ReasonForm>>,
+        change: Change,
+        sensitive: bool,
+    ) -> Result<Response> {
+        let scope = &query_params::<SensitivityQuery>(cx)?.scope;
+        let edit = ResourceEdit::Sensitivity(scope.clone(), sensitive);
+        Self::resource_reason_change(cx, form, change, Some(scope.as_str()), edit).await
+    }
+}
+
+/// The API's client ID, empty to unbind.
+#[derive(Clone, Deserialize)]
+struct Binding {
+    /// The client the owner manages.
+    client: String,
+}
+
+/// Changes which client represents this API.
+#[route([GET, POST] "/resources/{resource}/bind")]
+pub(super) async fn bind(cx: &Cx, form: Option<Form<Administered<Binding>>>) -> Result<Response> {
+    let (back, refused) = App::edit_resource(cx, form, |binding: Binding| {
+        ResourceEdit::bind(&binding.client)
+    })
+    .await?;
+    let (client, reason) = refused.as_ref().map_or(("", ""), |refused| {
+        (refused.form.change.client.as_str(), refused.reason())
+    });
+    let (refusal, target) = (refused.as_deref(), App::target(cx).await);
+    let page = view! { cx =>
+        sourceorigin_ui::dashboard_change(
+            change: Change::BindResource, target: target, back: back.as_str(), refusal: refusal, reason: reason,
+            <label>"API client ID"
+                <input name="client" maxlength="64" autocomplete="off" value=(client) autofocus="">
+            </label>
+        )
+    };
+    App::render(cx, StatusCode::OK, Change::BindResource.title(), page).await
+}
+
+/// The form adding a delegation to the API on the page.
+#[derive(Clone, Deserialize, Default)]
+struct NewDelegation {
+    /// The source API's identifier.
+    source: String,
+    /// The required scope on the incoming token.
+    from_scope: String,
+    /// The scope issued for this API.
+    to_scope: String,
+}
+
+/// `/resources/{resource}/delegations/add`: adds an incoming delegation.
+#[route([GET, POST] "/resources/{resource}/delegations/add")]
+pub(super) async fn delegate(
+    cx: &Cx,
+    form: Option<Form<Administered<NewDelegation>>>,
+) -> Result<Response> {
+    let (back, refused) = App::edit_resource(cx, form, |d: NewDelegation| {
+        ResourceEdit::delegate(&d.source, &d.from_scope, &d.to_scope, false)
+    })
+    .await?;
+    let empty = NewDelegation::default();
+    let (d, reason) = refused.as_ref().map_or((&empty, ""), |refused| {
+        (&refused.form.change, refused.reason())
+    });
+    let (refusal, target) = (refused.as_deref(), App::target(cx).await);
+    let page = view! { cx =>
+        sourceorigin_ui::dashboard_change(
+            change: Change::AddDelegation, target: target, back: back.as_str(), refusal: refusal, reason: reason,
+            <label>"Source API identifier"
+                <input name="source" type="url" required="" maxlength="255" value=(d.source.as_str()) autofocus="">
+            </label>
+            <label>"Required source scope"
+                <input name="from_scope" required="" maxlength="64" value=(d.from_scope.as_str())>
+            </label>
+            <label>"Scope to grant here"
+                <input name="to_scope" required="" maxlength="64" value=(d.to_scope.as_str())>
+            </label>
+        )
+    };
+    App::render(cx, StatusCode::OK, Change::AddDelegation.title(), page).await
+}
+
+/// `/resources/{resource}/delegations/revoke?source=…&from_scope=…&to_scope=…`:
+/// removes one incoming delegation.
+#[route([GET, POST] "/resources/{resource}/delegations/revoke")]
+pub(super) async fn revoke_delegation(cx: &Cx, form: Option<Form<ReasonForm>>) -> Result<Response> {
+    let mapping = query_params::<DelegationQuery>(cx)?.mapping.clone();
+    let subject = mapping.summary();
+    let edit = ResourceEdit::Delegate {
+        mapping,
+        revoke: true,
+    };
+    App::resource_reason_change(cx, form, Change::RevokeDelegation, Some(&subject), edit).await
+}
+
+/// `/resources/{resource}/scopes/mark-sensitive?scope=…`: excludes the scope from
+/// token exchange.
+#[route([GET, POST] "/resources/{resource}/scopes/mark-sensitive")]
+pub(super) async fn mark_sensitive(cx: &Cx, form: Option<Form<ReasonForm>>) -> Result<Response> {
+    App::sensitivity_change(cx, form, Change::MarkSensitive, true).await
+}
+
+/// `/resources/{resource}/scopes/clear-sensitivity?scope=…`: lets token exchange
+/// grant the scope again.
+#[route([GET, POST] "/resources/{resource}/scopes/clear-sensitivity")]
+pub(super) async fn clear_sensitivity(cx: &Cx, form: Option<Form<ReasonForm>>) -> Result<Response> {
+    App::sensitivity_change(cx, form, Change::ClearSensitivity, false).await
 }

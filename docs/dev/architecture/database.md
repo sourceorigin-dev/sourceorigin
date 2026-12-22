@@ -128,8 +128,7 @@ Important invariants:
   and the device accounts it locked stay all there are. An owner deleting their
   app in the console, and a purge, lock the device accounts before the owner's
   account or the purged one's sessions and families: a sign-in from that
-  account's browser to a device account locks it before the browser's session,
-  and a device account's change to its resource locks it before families. The
+  account's browser to a device account locks it before the browser's session. The
   console locks the owner's account after them, and a purge locks the purged one
   before them, out of ID order; the advisory lock keeps two deletions from
   holding each other's. A suspended client is likewise always disabled. Registering a
@@ -148,6 +147,10 @@ Important invariants:
   locks several families (a deletion's, a logout's, an account-wide, an app
   removal's or a code-replay revocation) locks them in ID order, so two never
   wait for each other's families.
+- A change to an API locks its resource before families and clients, while
+  deleting a client or an account locks them first. So every such change
+  share-locks `LockKey::ClientDeletion` before anything else, the account
+  included, and never runs during a deletion.
 - Removing an app from an account's settings, under the account lock, revokes
   the app's refresh families of the account, then deletes its consents, as a
   client's deletion orders them, then expires its outstanding codes. Code

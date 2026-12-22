@@ -45,7 +45,7 @@ pub enum LockKey {
     /// [`OidcRepository::lock_client_deletions`](crate::OidcRepository::lock_client_deletions),
     /// so two deletions never lock each other's device accounts, and share-locked by
     /// [`OidcRepository::share_client_deletions`](crate::OidcRepository::share_client_deletions),
-    /// so no device signs in during one.
+    /// so no device signs in and no API changes during one.
     ClientDeletion = 10,
     /// The job runner panic test; no release takes it.
     #[cfg(any(test, feature = "test-util"))]

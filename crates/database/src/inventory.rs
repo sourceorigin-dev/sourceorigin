@@ -74,6 +74,8 @@ sourceorigin_common::str_enum! {
         OidcClients = "oidc_clients",
         /// The scopes accounts approved for clients.
         OidcConsents = "oidc_consents",
+        /// The scopes trusted clients received without asking.
+        OidcImplicitGrants = "oidc_implicit_grants",
         /// Clients' redirect URIs.
         OidcRedirectUris = "oidc_redirect_uris",
         /// The clients each session signed in to.
@@ -90,6 +92,8 @@ sourceorigin_common::str_enum! {
         RefreshTokens = "refresh_tokens",
         /// The scopes each resource defines.
         ResourceScopes = "resource_scopes",
+        /// Incoming scope mappings for a resource.
+        ResourceDelegations = "resource_delegations",
         /// APIs registered as resources.
         Resources = "resources",
         /// Rate limit counters.
@@ -145,12 +149,13 @@ impl Table {
             Self::Sessions => Holds::Exported("sessions"),
             Self::OidcSessionClients => Holds::Exported("sessions/*/clients"),
             Self::KnownDevices => Holds::Exported("known_devices"),
-            Self::OidcConsents => Holds::Exported("consents"),
+            Self::OidcConsents | Self::OidcImplicitGrants => Holds::Exported("consents"),
             Self::RefreshTokenFamilies => Holds::Exported("grants"),
             Self::OidcClients => Holds::Exported("clients"),
             Self::OidcRedirectUris => Holds::Exported("clients/*/redirect_uris"),
             Self::ClientWebauthnOrigins => Holds::Exported("clients/*/related_origins"),
             Self::Resources => Holds::Exported("resources"),
+            Self::ResourceDelegations => Holds::Exported("resources/*/delegations"),
             Self::ResourceScopes => Holds::Exported("resources/*/scopes"),
             Self::ClientResourceAccess => Holds::Exported("resources/*/access"),
             Self::AccountRecoveries => Holds::Exported("recoveries"),

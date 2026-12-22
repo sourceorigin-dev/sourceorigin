@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT r.id AS \"id: ResourceId\", r.identifier, r.display_name,\n            r.owner_id AS \"owner_id: UserId\", r.created_at, r.updated_at FROM resources r WHERE r.id = $1 FOR UPDATE",
+  "query": "SELECT r.id AS \"id: ResourceId\", r.identifier, r.display_name, r.client_id AS \"client_id: ClientId\",\n            r.owner_id AS \"owner_id: UserId\", r.created_at, r.updated_at FROM resources r WHERE r.id = $1 FOR UPDATE",
   "describe": {
     "columns": [
       {
@@ -20,16 +20,21 @@
       },
       {
         "ordinal": 3,
+        "name": "client_id: ClientId",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
         "name": "owner_id: UserId",
         "type_info": "Uuid"
       },
       {
-        "ordinal": 4,
+        "ordinal": 5,
         "name": "created_at",
         "type_info": "Timestamptz"
       },
       {
-        "ordinal": 5,
+        "ordinal": 6,
         "name": "updated_at",
         "type_info": "Timestamptz"
       }
@@ -44,9 +49,10 @@
       false,
       false,
       true,
+      true,
       false,
       false
     ]
   },
-  "hash": "6f801994ef31ac116a2ca523dc96a6d73447e442a94640d2b94cb3545a3abae4"
+  "hash": "c9a6d41f81060c5d19c1caf1eed3a4c72486c23507efcee3a1058885384be9fe"
 }

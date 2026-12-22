@@ -412,11 +412,13 @@ report!(UserDetail, self, out, {
     self.known_devices[..].human(out)?;
     out.section("Consents")?;
     out.table(
-        ["CLIENT", "SCOPES"],
+        ["CLIENT", "AUDIENCE", "GIVEN BY", "SCOPES"],
         "No consents.",
         self.consents.iter().map(|consent| {
             [
                 Cell::new(&consent.client_id),
+                Cell::new(&consent.audience),
+                Cell::new(if consent.implicit { "trust" } else { "user" }),
                 Cell::new(consent.scopes.join(" ")),
             ]
         }),

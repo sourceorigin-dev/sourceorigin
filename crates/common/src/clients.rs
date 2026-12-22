@@ -112,15 +112,17 @@ impl ClientKind {
     ///
     /// # Errors
     /// Fails if there are none, or if a public client is given
-    /// [`GrantType::ClientCredentials`]: it has no credentials of its own to
-    /// present, so anyone knowing its ID would get its tokens.
+    /// [`GrantType::ClientCredentials`] or [`GrantType::TokenExchange`].
     pub fn grant_types(
         self,
         grants: impl IntoIterator<Item = GrantType>,
     ) -> Result<GrantTypes, InvalidGrantTypes> {
         let grants = GrantTypes::new(grants)?;
         match self {
-            Self::Public if grants.contains(&GrantType::ClientCredentials) => {
+            Self::Public
+                if grants.contains(&GrantType::ClientCredentials)
+                    || grants.contains(&GrantType::TokenExchange) =>
+            {
                 Err(InvalidGrantTypes::Confidential)
             }
             Self::Public | Self::Confidential => Ok(grants),
@@ -196,7 +198,7 @@ pub enum InvalidGrantTypes {
     Count(#[from] InvalidCount),
     /// A public client was given the client credentials grant.
     #[error(
-        "only an app with a backend, which keeps a secret, may use the client_credentials grant"
+        "only an app with a backend, which keeps a secret, may use the client_credentials grant or token exchange"
     )]
     Confidential,
 }

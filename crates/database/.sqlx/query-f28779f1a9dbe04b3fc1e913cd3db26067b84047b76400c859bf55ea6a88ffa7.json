@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH revoked AS (\n                    DELETE FROM oidc_consents\n                    WHERE user_id = $1 AND ($2::TEXT IS NULL OR client_id = $2)\n                    RETURNING client_id\n                ),\n                implicit AS (\n                    DELETE FROM oidc_implicit_grants\n                    WHERE user_id = $1 AND ($2::TEXT IS NULL OR client_id = $2)\n                    RETURNING client_id\n                )\n                SELECT client_id AS \"client_id!: ClientId\"\n                FROM (SELECT * FROM revoked UNION SELECT * FROM implicit) ended\n                ORDER BY 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "client_id!: ClientId",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "f28779f1a9dbe04b3fc1e913cd3db26067b84047b76400c859bf55ea6a88ffa7"
+}

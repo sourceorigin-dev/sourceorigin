@@ -10,9 +10,9 @@
 
 use sourceorigin_common::{
     ClientId, InvalidClientId, ResourceId, UserId,
-    admin::Resource,
+    admin::{Delegation, Resource},
     clients::{
-        ClientOwner, DisplayName, InvalidDisplayName, InvalidScopeDescription,
+        ClientKind, ClientOwner, DisplayName, InvalidDisplayName, InvalidScopeDescription,
         OpenRegistrationLimit, ReservedDisplayName, ScopeDescription,
     },
     events::{DomainEvent, EventContext, ResourceEvent},
@@ -56,6 +56,17 @@ pub(crate) enum ResourceEdit {
     Grant(ClientId, Vec<ResourceScope>),
     /// End a client's access to it.
     Revoke(ClientId),
+    /// Set or clear the confidential client that represents this API.
+    Bind(Option<ClientId>),
+    /// Include or exclude a scope from exchange.
+    Sensitivity(ResourceScope, bool),
+    /// Add or revoke an incoming scope mapping.
+    Delegate {
+        /// The incoming permission.
+        mapping: Delegation,
+        /// Whether to remove it.
+        revoke: bool,
+    },
     /// Delete it for good.
     Delete,
 }
@@ -137,6 +148,31 @@ impl ResourceEdit {
         Ok(Self::Grant(client.trim().parse()?, scopes))
     }
 
+    /// The API's confidential client, or no client for a blank field.
+    pub(crate) fn bind(client: &str) -> Result<Self, InvalidResourceInput> {
+        let client = client.trim();
+        Ok(Self::Bind(
+            (!client.is_empty()).then(|| client.parse()).transpose()?,
+        ))
+    }
+
+    /// The mapping the target owner authorizes or revokes.
+    pub(crate) fn delegate(
+        source: &str,
+        from: &str,
+        to: &str,
+        revoke: bool,
+    ) -> Result<Self, InvalidResourceInput> {
+        Ok(Self::Delegate {
+            mapping: Delegation {
+                source: source.trim().parse()?,
+                from_scope: from.trim().parse()?,
+                to_scope: to.trim().parse()?,
+            },
+            revoke,
+        })
+    }
+
     /// Ending the access of the client `client`.
     ///
     /// # Errors
@@ -193,13 +229,26 @@ pub(crate) enum ResourceRegistryError {
         #[source]
         limit: OpenRegistrationLimit,
     },
+    /// Only a confidential client of the same owner may represent this resource.
+    #[error("use a confidential client managed by this API’s owner")]
+    InvalidBinding,
+    /// No resource has the delegation's source identifier.
+    #[error("no API is registered at {0}")]
+    UnknownSource(ResourceIdentifier),
+    /// Delegation requires a different API.
+    #[error("choose a different source API")]
+    SameResource,
+    /// The delegation to end does not exist.
+    #[error("there is no such delegation")]
+    UnknownDelegation,
     /// The database failed.
     #[error("resource database operation failed")]
     Database(#[from] DatabaseError),
 }
 
 impl<'a, 't> ResourceRegistry<'a, 't> {
-    /// Changes resources in `tx`, recording each change as made in `context`.
+    /// Changes resources in `tx`, recording each change as made in `context`. The
+    /// caller share-locks client deletions before anything else in `tx`.
     #[must_use]
     pub(crate) const fn new(tx: &'a mut DatabaseTransaction<'t>, context: EventContext) -> Self {
         Self { tx, context }
@@ -274,12 +323,117 @@ impl<'a, 't> ResourceRegistry<'a, 't> {
             ResourceEdit::RemoveScope(name) => Some(self.remove_scope(id, &name).await?),
             ResourceEdit::Grant(client, scopes) => Some(self.grant(&client, id, &scopes).await?),
             ResourceEdit::Revoke(client) => Some(self.revoke(&client, id).await?),
+            ResourceEdit::Bind(client) => self.bind(id, client.as_ref()).await?,
+            ResourceEdit::Sensitivity(scope, sensitive) => {
+                self.locked(id).await?;
+                if !self
+                    .tx
+                    .resources()
+                    .sensitivity(id, &scope, sensitive)
+                    .await?
+                {
+                    return Err(ResourceRegistryError::UnknownScope(scope.to_string()));
+                }
+                Some(DomainEvent::Resource(ResourceEvent::Sensitivity {
+                    resource_id: id,
+                    scope,
+                    sensitive,
+                }))
+            }
+            ResourceEdit::Delegate { mapping, revoke } => {
+                self.delegate(id, mapping, revoke).await?
+            }
             ResourceEdit::Delete => Some(self.delete(id).await?),
         };
         if let Some(event) = event {
             self.tx.record(&self.context, None, event).await?;
         }
         Ok(())
+    }
+
+    /// Sets or clears the API's client. Locks the resource for update and takes
+    /// a shared lock on a new client. Rejects a client unless it is confidential
+    /// and has the same owner.
+    async fn bind(
+        &mut self,
+        id: ResourceId,
+        client: Option<&ClientId>,
+    ) -> Result<Option<DomainEvent>, ResourceRegistryError> {
+        let resource = self.locked(id).await?;
+        if resource.client_id.as_ref() == client {
+            return Ok(None);
+        }
+        if let Some(client) = client {
+            let registered = self.tx.oidc().share_client(client).await?;
+            if !registered.is_some_and(|c| {
+                c.kind == ClientKind::Confidential
+                    && c.owner_id == resource.owner_id
+                    && c.deleted_at.is_none()
+            }) {
+                return Err(ResourceRegistryError::InvalidBinding);
+            }
+        }
+        self.tx.resources().bind(id, client).await?;
+        Ok(Some(DomainEvent::Resource(ResourceEvent::Binding {
+            resource_id: id,
+            client_id: client.cloned(),
+        })))
+    }
+
+    /// Changes a target's incoming policy under both API locks in ID order, and
+    /// answers the event to record: none for a delegation it already has.
+    ///
+    /// # Errors
+    /// Fails if an API or a scope does not exist, both APIs are the same, the
+    /// delegation to revoke does not exist, or the database fails.
+    async fn delegate(
+        &mut self,
+        id: ResourceId,
+        mapping: Delegation,
+        revoke: bool,
+    ) -> Result<Option<DomainEvent>, ResourceRegistryError> {
+        let source = self
+            .tx
+            .resources()
+            .find_by_identifier(mapping.source.as_str())
+            .await?
+            .ok_or_else(|| ResourceRegistryError::UnknownSource(mapping.source.clone()))?
+            .id;
+        if source == id {
+            return Err(ResourceRegistryError::SameResource);
+        }
+        let mut ids = [source, id];
+        ids.sort_by_key(|key| key.as_uuid());
+        for key in ids {
+            self.locked(key).await?;
+        }
+        for (resource, name) in [(source, &mapping.from_scope), (id, &mapping.to_scope)] {
+            if !self
+                .tx
+                .resources()
+                .scopes(resource)
+                .await?
+                .iter()
+                .any(|scope| scope.name == name.as_str())
+            {
+                return Err(ResourceRegistryError::UnknownScope(name.to_string()));
+            }
+        }
+        let changed = self
+            .tx
+            .resources()
+            .delegate(source, id, &mapping, revoke)
+            .await?;
+        if revoke && !changed {
+            return Err(ResourceRegistryError::UnknownDelegation);
+        }
+        Ok(
+            changed.then_some(DomainEvent::Resource(ResourceEvent::Delegation {
+                resource_id: id,
+                mapping,
+                revoked: revoke,
+            })),
+        )
     }
 
     /// Renames the resource `id`, and answers the event to record: none for a

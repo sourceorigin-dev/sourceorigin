@@ -150,6 +150,27 @@ impl AdminOperation {
             Self::RevokeResourceAccess => {
                 &["resource", "revoke", "notes", AN_API, "--reason", "Retired"]
             }
+            Self::BindResource => &["resource", "bind", AN_API, "notes", "--reason", "Access"],
+            Self::DelegateResource => &[
+                "resource",
+                "delegate",
+                AN_API,
+                "notes:read",
+                "https://files.example/",
+                "files:read",
+                "--reason",
+                "Access",
+            ],
+            Self::ScopeSensitivity => &[
+                "resource",
+                "scope",
+                "sensitivity",
+                AN_API,
+                "notes:read",
+                "true",
+                "--reason",
+                "Access",
+            ],
             Self::DeleteResource => &["resource", "delete", AN_API, "--reason", "Retired", "--yes"],
             Self::ApproveRelatedOrigin => &[
                 "client",

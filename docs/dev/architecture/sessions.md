@@ -223,7 +223,7 @@ can skip the event. Its callers:
   when it has no cookie and is the app's: its own passkey sign-in, or a device
   it signed in with a code (`src/oidc/logout.rs`). Token revocation ends a
   device's session the same way when the app revokes its refresh token
-  (`src/oidc/token.rs`).
+  (`src/oidc/token/mod.rs`).
 - Removing an app's access (`src/grants`), which ends the sessions of the
   devices that signed in to it with a code, and expires the device codes
   approved for it that no device collected yet. Deleting the app

@@ -339,6 +339,7 @@ impl OidcRepository<'_> {
 
     /// Replaces a client's registration and redirect URIs. Its kind, owner, enabled
     /// state, secrets and audiences stay: `ClientRegistry` refuses to change a kind.
+    /// One that is not trusted loses its implicit grants.
     ///
     /// # Errors
     ///
@@ -382,6 +383,10 @@ impl OidcRepository<'_> {
                     AND NOT EXISTS (
                         SELECT 1 FROM desired d WHERE d.uri = r.uri AND d.kind = r.kind
                     )
+                ),
+                untrusted AS (
+                    DELETE FROM oidc_implicit_grants g USING client
+                    WHERE g.client_id = client.id AND NOT $5
                 )
                 SELECT id FROM client",
                 registration.id.as_str(),
@@ -509,6 +514,10 @@ impl OidcRepository<'_> {
                 ),
                 consents AS (
                     DELETE FROM oidc_consents c USING client WHERE c.client_id = client.id
+                ),
+                bindings AS (
+                    UPDATE resources SET client_id = NULL FROM client
+                    WHERE resources.client_id = client.id
                 ),
                 access AS (
                     DELETE FROM client_resource_access a USING client
@@ -967,7 +976,8 @@ impl OidcRepository<'_> {
 
     /// Share-locks client deletions until the transaction ends, so none runs
     /// meanwhile. A device's approval takes it before the account, so no device
-    /// signs in to a client while its deletion ends the client's devices.
+    /// signs in to a client while its deletion ends the client's devices, and so
+    /// does a change to an API, which locks its rows in another order.
     ///
     /// # Errors
     ///

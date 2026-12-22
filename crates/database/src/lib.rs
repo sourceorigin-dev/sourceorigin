@@ -68,6 +68,7 @@ pub use repositories::{
     passkeys::{CeremonyKind, ConsumedCeremony, InsertCeremony, InsertPasskey, StoredPasskey},
     pictures::StoredPicture,
     recoveries::{InsertRecovery, StoredRecovery},
+    resources::DelegationPolicy,
     security::{InsertInvitation, InvitationKey, OpenInvitation},
     sessions::{
         InsertSession, LAST_SEEN_INTERVAL, SessionAuthentication, SessionScope, StoredSession,

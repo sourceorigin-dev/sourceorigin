@@ -379,6 +379,10 @@ fn only_the_authorization_code_grant_needs_a_redirect_uri() {
 /// and a client of either kind needs at least one grant.
 #[test]
 fn only_confidential_clients_take_the_client_credentials_grant() {
+    assert_eq!(
+        ClientKind::Public.grant_types([GrantType::TokenExchange]),
+        Err(InvalidGrantTypes::Confidential)
+    );
     let own = [GrantType::AuthorizationCode, GrantType::ClientCredentials];
     assert_eq!(
         ClientKind::Public.grant_types(own),

@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT client_id AS \"client_id!\", audience AS \"audience!\", implicit AS \"implicit!\",\n                    scopes AS \"scopes!: JsonArray<String>\"\n                FROM oidc_grants\n                WHERE user_id = $1\n                ORDER BY client_id, audience, implicit",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "client_id!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "audience!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "implicit!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 3,
+        "name": "scopes!: JsonArray<String>",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "7614c426ab6909ac898c07044e2558f965c349a5c7bb5610aa5ddf8165881d9d"
+}

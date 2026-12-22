@@ -20,7 +20,10 @@
   gap: 0.5rem;
 }
 /* A mark beside a card's title keeps to the title, outside the heading, and
-   what acts on the card keeps to the far end. */
+   what acts on the card keeps to the far end, however many controls it has. */
+.card > header > :is(h2, h3):not(:has(+ .info)) {
+  margin-right: auto;
+}
 .card > header > .info {
   margin: 0 auto 0 -0.25rem;
 }

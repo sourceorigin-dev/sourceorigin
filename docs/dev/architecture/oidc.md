@@ -14,7 +14,7 @@ revocation, userinfo and logout work. Read it before changing anything under
 | `oidc/inline.rs` | Completing a pushed request from a passkey sign-in on an app's own page |
 | `oidc/policy.rs` | `ClientPolicy`, the check of the client's current registration |
 | `oidc/device.rs` | The device authorization grant: its endpoint, the user's decision and the device's polls |
-| `oidc/token.rs` | The token, revocation and userinfo endpoints |
+| `oidc/token/mod.rs` | The token, revocation and userinfo endpoints |
 | `oidc/logout.rs` | RP-initiated logout, validated when its page asks to confirm it and again when the user confirms |
 | `oidc/hint.rs` | `id_token_hint`, read alike by authorization and logout |
 | `web/auth/` | The sign-in, consent, device and logout pages the flow sends the browser to |
@@ -91,7 +91,7 @@ anything is consumed.
 
 Nothing references a resource by key from a grant. `ResourceRepository`
 therefore ends the grants itself, in the statement that removes what they rely
-on: revoking a client's access revokes its families for the resource, and
+on: revoking a client's access ends its families and consents for the resource, and
 deleting a resource revokes every family and deletes every consent for it, as
 purging its owner does. `ResourceRegistry` (`apps/auth/src/resources`)
 is the one place that changes resources, for the console, the dashboard and the
@@ -206,7 +206,7 @@ short of it, or an account with a recovery that can still be undone.
 
 ## The token endpoint
 
-`/oauth/token` (`token.rs`) first authenticates the client
+`/oauth/token` (`token/mod.rs`) first authenticates the client
 (`authenticate_client`). A public client sends its ID alone. A confidential one
 sends HTTP Basic credentials, compared in constant time with the digests of
 every active secret, so the previous secrets work during a rotation's grace
@@ -214,7 +214,7 @@ period.
 
 Only then does it parse `grant_type` and read the grant's own parameters, each
 grant into a type of its own (`CodeExchange`, `Refresh`, `DeviceRedemption`,
-`ClientCredentials`), so a failed authentication answers before a bad grant. A
+`ClientCredentials`, `Exchange`), so a failed authentication answers before a bad grant. A
 parameter the grant needs and the request lacks is `invalid_request`. The
 handler matches `GrantType` exhaustively, so a grant the metadata advertises
 can't go unhandled.
@@ -251,7 +251,7 @@ and which tokens it carried.
 
 ### Client credentials
 
-`client_credentials` (`token.rs`) issues a confidential client a token for
+`client_credentials` (`token/mod.rs`) issues a confidential client a token for
 itself: for the resource it names, which it must always name, since any
 resource's owner may admit a client and so change which would be its only
 one. It gets the scopes of it the
@@ -270,6 +270,38 @@ token uses the claims as they are, with the client's ID as `sub` (RFC 9068
 Only a confidential client may be registered with the grant:
 `ClientKind::grant_types` refuses it for a public one, and a `CHECK` on
 `oidc_clients` holds it for every writer.
+
+### Delegated access
+
+`oidc/token/exchange.rs` shares `inspect` between exchange and introspection.
+It verifies the signed `at+jwt`, requires exactly one audience bound to the
+authenticated client and checks the issuing client. For a user token,
+`active_grant` checks the account, session, original client, resource access,
+consent generation and any refresh family. A token uses the user's explicit
+grant when it covers the scopes. Otherwise a trusted client's token uses a
+separate implicit grant, in `oidc_implicit_grants`, which cannot satisfy an
+explicit consent check. It ends when the client stops being trusted or loses
+access to the API, and its access tokens stay inactive even if that returns.
+Refresh grants last through a loss of trust, but can't be used until the client
+is trusted again or the user approves it. `oidc_grants` is the view over both. Approving a device code leaves an
+implicit grant and its generation intact.
+Deleting a consent and granting it again gives it a new UUID generation.
+
+`resources.client_id` identifies the API. A row in `client_resource_access`
+only allows direct requests. The target owner edits `resource_delegations`
+through `ResourceRegistry`. Both scope keys cascade on deletion.
+`DelegationPolicy::permitted` maps only scopes on this token, excluding
+sensitive targets. Exchange rejects an empty result or any requested addition.
+The SQL function `delegated_scopes` gives consent and Connected apps the same
+reach: each scope a granted scope can become in up to three exchanges, following
+only APIs whose bound client is enabled and has the grant type.
+
+The new token keeps the original `GrantRef` and authentication, prepends the
+client to `act` and expires when the subject token or its session expires,
+whichever comes first. Introspection and further exchanges refuse it once any
+client in its `act` chain is disabled. Up to three actors
+can appear. `GrantEvent::Exchanged` records each hop in the user's history.
+See the [protocol reference](../../user/reference/oidc.md#token-exchange).
 
 ### Refresh families
 
@@ -411,7 +443,8 @@ refresh token it sends if that token is its own, and records `GrantEvent::Revoke
 client with a code, it ends that session too, as a `RelyingPartyLogout`, so the
 device leaves the user's devices list. It locks the account first, as a refresh
 does. It answers `200` whatever the token, so it reveals nothing.
-Access tokens cannot be revoked; they expire within five minutes.
+Local validation accepts access tokens until expiry, within five minutes.
+Exchange and introspection check revocation immediately.
 
 `/oidc/userinfo` reads `Authorization` with `BearerCredentials`, as the Rust
 SDK's `BearerLayer` does, verifies the bearer access token against the current

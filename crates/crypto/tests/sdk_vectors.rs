@@ -271,7 +271,7 @@ impl Vectors {
         newer["grant_types_supported"]
             .as_array_mut()
             .expect("grant types")
-            .push(json!("urn:ietf:params:oauth:grant-type:token-exchange"));
+            .push(json!("urn:example:grant-type:future"));
         newer["acr_values_supported"] = json!(["phrh", "phr", "urn:sourceorigin:acr:social"]);
         self.case(
             "discovery/unknown-values.json",
@@ -340,6 +340,7 @@ impl Vectors {
             issuer: ISSUER.into(),
             authorization_endpoint: url("/oauth/authorize"),
             token_endpoint: url("/oauth/token"),
+            introspection_endpoint: Some(url("/oauth/introspect")),
             revocation_endpoint: url("/oauth/revoke"),
             userinfo_endpoint: url("/oidc/userinfo"),
             pushed_authorization_request_endpoint: Some(url("/oauth/par")),
@@ -378,6 +379,7 @@ impl Vectors {
                 Claim::Methods,
                 Claim::AuthenticationClass,
                 Claim::Session,
+                Claim::Actor,
             ],
             acr_values_supported: Acr::ALL.into(),
             claims_parameter_supported: false,

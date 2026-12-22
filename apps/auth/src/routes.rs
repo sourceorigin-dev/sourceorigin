@@ -137,6 +137,8 @@ pub(crate) mod oidc {
     pub(crate) fn registration(id: &sourceorigin_common::ClientId) -> String {
         REGISTRATION.replace("{client_id}", id.as_str())
     }
+    /// Access token introspection for registered APIs.
+    pub(crate) const INTROSPECT: &str = "/oauth/introspect";
     /// Returns claims for a bearer access token.
     pub(crate) const USERINFO: &str = "/oidc/userinfo";
     /// RP-initiated logout, confirmed on [`page::LOGOUT`](super::page::LOGOUT).

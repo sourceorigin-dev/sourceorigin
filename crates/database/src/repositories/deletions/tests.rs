@@ -160,6 +160,10 @@ async fn purge_leaves_nothing_that_references_or_identifies_the_account() {
         VALUES (uuidv7(), '{user}', 'github', 'https://github.com', '{client}');
         INSERT INTO oidc_consents (user_id, client_id, audience, scopes)
         VALUES ('{user}', '{client}', 'test', '[]');
+        INSERT INTO client_resource_access (client_id, resource_id, scopes)
+        SELECT '{client}', id, '[]' FROM resources WHERE owner_id = '{user}';
+        INSERT INTO oidc_implicit_grants (user_id, client_id, resource_id, scopes)
+        SELECT '{user}', '{client}', id, '[]' FROM resources WHERE owner_id = '{user}';
         INSERT INTO administrators (user_id) VALUES ('{user}');
         INSERT INTO notification_preferences (user_id, category, email)
         VALUES ('{user}', 'announcements', FALSE);

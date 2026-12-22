@@ -206,3 +206,54 @@ async fn access_changes_wait_for_a_token_being_issued() {
         change.await.expect("change").expect("changed");
     }
 }
+
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn only_the_owners_confidential_client_can_represent_an_api() {
+    let database = Replicas::database().await;
+    let service = AccountService::new(database.clone());
+    let browser = Browser::new_account(&database).await;
+    let owner = browser.owner(&database).await;
+    let id = service
+        .create_resource(&owner, &new("Notes API"))
+        .await
+        .expect("register");
+    let api = service
+        .owned_resource(owner, &id.to_string())
+        .await
+        .expect("API");
+    let other = Browser::new_account(&database).await;
+    for (account, kind) in [
+        (&browser, ClientKind::Public),
+        (&other, ClientKind::Confidential),
+    ] {
+        let client = account
+            .register_app(&database, kind, "https://notes.example")
+            .await;
+        let result = service
+            .edit_resource(&api, ResourceEdit::Bind(Some(client)))
+            .await;
+        assert!(matches!(
+            result,
+            Err(AccountError::Resource(OwnedResourceError::Registry(
+                ResourceRegistryError::InvalidBinding
+            )))
+        ));
+    }
+    let own = browser
+        .register_app(&database, ClientKind::Confidential, "https://notes.example")
+        .await;
+    for binding in [Some(own), None] {
+        service
+            .edit_resource(&api, ResourceEdit::Bind(binding.clone()))
+            .await
+            .expect("update binding");
+        let detail = database
+            .resources()
+            .detail(id)
+            .await
+            .expect("detail")
+            .expect("resource");
+        assert_eq!(detail.resource.client_id, binding);
+    }
+}

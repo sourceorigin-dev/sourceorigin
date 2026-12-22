@@ -159,6 +159,9 @@ impl AdminOperation {
             | Self::RemoveResourceScope
             | Self::GrantResourceAccess
             | Self::RevokeResourceAccess
+            | Self::BindResource
+            | Self::DelegateResource
+            | Self::ScopeSensitivity
             | Self::DeleteResource
             | Self::ApproveRelatedOrigin
             | Self::RemoveRelatedOrigin

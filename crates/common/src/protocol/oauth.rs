@@ -19,6 +19,8 @@ crate::str_enum! {
         /// A confidential client's own credentials, for a token that acts for no
         /// user (RFC 6749 §4.4).
         ClientCredentials = "client_credentials",
+        /// Exchange a user's token for a delegated access token (RFC 8693).
+        TokenExchange = "urn:ietf:params:oauth:grant-type:token-exchange",
     }
 }
 
@@ -277,6 +279,13 @@ impl Scopes {
     }
 }
 
+impl FromIterator<super::resource::ResourceScope> for Scopes {
+    /// Collects registered scopes, which already satisfy the wire syntax.
+    fn from_iter<I: IntoIterator<Item = super::resource::ResourceScope>>(iter: I) -> Self {
+        Self(iter.into_iter().map(String::from).collect())
+    }
+}
+
 impl FromStr for Scopes {
     type Err = InvalidScope;
     /// Parses a space-separated list. Repeated whitespace is tolerated, as auth always
@@ -473,6 +482,23 @@ pub struct ErrorResponse {
     pub error_description: Option<ErrorDescription>,
 }
 
+crate::str_enum! {
+    /// OAuth token type identifiers (RFC 8693 §3). Origin Auth only exchanges access tokens.
+    pub enum ExchangeTokenType {
+        /// An access token.
+        Access = "urn:ietf:params:oauth:token-type:access_token",
+        /// A refresh token.
+        Refresh = "urn:ietf:params:oauth:token-type:refresh_token",
+        /// An `OpenID` Connect ID token.
+        Id = "urn:ietf:params:oauth:token-type:id_token",
+    }
+}
+
+super::sdk_constants! {
+    /// The input and output token type for delegated access (RFC 8693).
+    pub const ACCESS_TOKEN_TYPE: &str = ExchangeTokenType::Access.as_str();
+}
+
 /// The token endpoint's success response (RFC 6749 §5.1), omitting the tokens the
 /// grant did not issue.
 #[derive(Serialize, Deserialize)]
@@ -480,6 +506,9 @@ pub struct ErrorResponse {
 pub struct TokenResponse {
     /// Short-lived signed bearer token for the resource audience.
     pub access_token: String,
+    /// The issued token type on an exchange (RFC 8693 §2.2).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub issued_token_type: Option<ExchangeTokenType>,
     /// The access token's HTTP authentication scheme: auth sends `Bearer`, which
     /// clients compare without regard to case.
     pub token_type: String,

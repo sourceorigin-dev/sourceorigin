@@ -83,6 +83,7 @@ impl AccountService {
         change: impl AsyncFnOnce(&mut ResourceRegistry<'_, '_>) -> Result<T, ResourceRegistryError>,
     ) -> Result<T, AccountError> {
         let mut tx = self.database.begin().await?;
+        tx.oidc().share_client_deletions().await?;
         owner.lock_confirmed(&mut tx).await?;
         let value = change(&mut ResourceRegistry::new(&mut tx, owner.context()))
             .await
@@ -145,15 +146,18 @@ impl From<ResourceRegistryError> for ApiError {
     fn from(error: ResourceRegistryError) -> Self {
         let message = error.to_string();
         match error {
-            ResourceRegistryError::Unknown | ResourceRegistryError::NoAccess(_) => {
-                Self::not_found(message)
-            }
+            ResourceRegistryError::Unknown
+            | ResourceRegistryError::NoAccess(_)
+            | ResourceRegistryError::UnknownDelegation => Self::not_found(message),
             ResourceRegistryError::Exists { .. }
             | ResourceRegistryError::QuotaExceeded
             | ResourceRegistryError::TooManyScopes => Self::conflict(message),
-            ResourceRegistryError::ReservedName(_)
+            ResourceRegistryError::InvalidBinding
+            | ResourceRegistryError::SameResource
+            | ResourceRegistryError::ReservedName(_)
             | ResourceRegistryError::ReservedIdentifier(_)
             | ResourceRegistryError::UnknownScope(_)
+            | ResourceRegistryError::UnknownSource(_)
             | ResourceRegistryError::UnknownClient(_)
             | ResourceRegistryError::Policy { .. } => Self::bad_request(message),
             ResourceRegistryError::Database(error) => error.into(),

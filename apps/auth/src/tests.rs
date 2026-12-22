@@ -613,6 +613,7 @@ pub(crate) async fn change_resources<T>(
     change: impl AsyncFnOnce(&mut ResourceRegistry<'_, '_>) -> Result<T, ResourceRegistryError>,
 ) -> Result<T, ResourceRegistryError> {
     let mut tx = database.begin().await?;
+    tx.oidc().share_client_deletions().await?;
     let context = operator().context(&reason());
     let value = change(&mut ResourceRegistry::new(&mut tx, context)).await?;
     tx.commit().await?;

@@ -8,7 +8,7 @@ use crate::resources::ResourceEdit;
 use clap::Subcommand;
 use sourceorigin_common::{
     ClientId,
-    admin::{Resource, ResourceDetail},
+    admin::{Delegation, Resource, ResourceDetail},
     clients::{DisplayName, ScopeDescription},
     protocol::resource::{ResourceIdentifier, ResourceScope},
 };
@@ -78,6 +78,37 @@ pub(super) enum ResourceCommand {
         #[command(flatten)]
         why: Why,
     },
+    /// Set the confidential client that represents this API, or clear it.
+    Bind {
+        /// The API's identifier.
+        identifier: ResourceIdentifier,
+        /// A confidential client managed by the same owner.
+        #[arg(required_unless_present = "clear")]
+        client: Option<ClientId>,
+        /// Remove the binding so this API can no longer exchange or introspect tokens.
+        #[arg(long, conflicts_with = "client")]
+        clear: bool,
+        /// Why.
+        #[command(flatten)]
+        why: Why,
+    },
+    /// Allow a source API to act for users at a target API, or revoke that mapping.
+    Delegate {
+        /// The API receiving the original token.
+        from: ResourceIdentifier,
+        /// The required scope on that token.
+        from_scope: ResourceScope,
+        /// The API accepting delegated access.
+        to: ResourceIdentifier,
+        /// The scope delegated there.
+        to_scope: ResourceScope,
+        /// Remove this permission.
+        #[arg(long)]
+        revoke: bool,
+        /// Why.
+        #[command(flatten)]
+        why: Why,
+    },
     /// End a client's access to a resource, with its refresh tokens for it.
     Revoke {
         /// The client's ID.
@@ -107,6 +138,19 @@ pub(super) enum ScopeCommand {
         #[command(flatten)]
         why: Why,
     },
+    /// Exclude a sensitive scope from token exchange, or allow mappings to it again.
+    Sensitivity {
+        /// The resource's identifier.
+        identifier: ResourceIdentifier,
+        /// The scope, as defined.
+        scope: ResourceScope,
+        /// Whether exchange must exclude this scope.
+        #[arg(action = clap::ArgAction::Set)]
+        sensitive: bool,
+        /// Why.
+        #[command(flatten)]
+        why: Why,
+    },
     /// Remove a scope from a resource, and from what every client may request of
     /// it. A refresh token that holds it is refused at its next use.
     Remove {
@@ -120,16 +164,51 @@ pub(super) enum ScopeCommand {
     },
 }
 
+impl ScopeCommand {
+    /// The resource, edit, reason and success message for a scope command.
+    fn edit(self) -> (ResourceIdentifier, ResourceEdit, Why, &'static str) {
+        match self {
+            Self::Add {
+                identifier,
+                scope,
+                description,
+                why,
+            } => (
+                identifier,
+                ResourceEdit::PutScope(scope, description),
+                why,
+                "Defined the scope of",
+            ),
+            Self::Remove {
+                identifier,
+                scope,
+                why,
+            } => (
+                identifier,
+                ResourceEdit::RemoveScope(scope),
+                why,
+                "Removed the scope from",
+            ),
+            Self::Sensitivity {
+                identifier,
+                scope,
+                sensitive,
+                why,
+            } => (
+                identifier,
+                ResourceEdit::Sensitivity(scope, sensitive),
+                why,
+                "Updated scope sensitivity for",
+            ),
+        }
+    }
+}
+
 impl ResourceCommand {
     /// Runs this command as the operator at this terminal. Each change commits
     /// with its event before anything is printed.
     pub(super) async fn run(self, console: &Console) -> Result<(), CliError> {
-        let Console {
-            service,
-            operator,
-            out,
-            ..
-        } = console;
+        let (service, operator, out) = (&console.service, &console.operator, &console.out);
         let (identifier, edit, why, done) = match self {
             Self::Create {
                 identifier,
@@ -168,27 +247,7 @@ impl ResourceCommand {
                 name,
                 why,
             } => (identifier, ResourceEdit::Rename(name), why, "Renamed"),
-            Self::Scope(ScopeCommand::Add {
-                identifier,
-                scope,
-                description,
-                why,
-            }) => (
-                identifier,
-                ResourceEdit::PutScope(scope, description),
-                why,
-                "Defined the scope of",
-            ),
-            Self::Scope(ScopeCommand::Remove {
-                identifier,
-                scope,
-                why,
-            }) => (
-                identifier,
-                ResourceEdit::RemoveScope(scope),
-                why,
-                "Removed the scope from",
-            ),
+            Self::Scope(change) => change.edit(),
             Self::Grant {
                 client,
                 identifier,
@@ -200,6 +259,33 @@ impl ResourceCommand {
                 why,
                 "Granted the client access to",
             ),
+            Self::Bind {
+                identifier,
+                client,
+                why,
+                ..
+            } => (
+                identifier,
+                ResourceEdit::Bind(client),
+                why,
+                "Updated API client for",
+            ),
+            Self::Delegate {
+                from,
+                from_scope,
+                to,
+                to_scope,
+                revoke,
+                why,
+            } => {
+                let mapping = Delegation {
+                    source: from,
+                    from_scope,
+                    to_scope,
+                };
+                let edit = ResourceEdit::Delegate { mapping, revoke };
+                (to, edit, why, "Updated delegation for")
+            }
             Self::Revoke {
                 client,
                 identifier,
@@ -243,16 +329,36 @@ report!(ResourceDetail, self, out, {
     out.fields(&[
         ("ID", Cell::new(resource.id)),
         ("Owner", Cell::owner(resource.owner_id)),
+        (
+            "API client",
+            resource.client_id.as_ref().map(ClientId::as_str).into(),
+        ),
         ("Registered", resource.created_at.into()),
         ("Changed", resource.updated_at.into()),
     ])?;
     out.section("Scopes")?;
     out.table(
-        ["SCOPE", "DESCRIPTION"],
+        ["SCOPE", "DESCRIPTION", "SENSITIVE"],
         "No scopes.",
-        self.scopes
-            .iter()
-            .map(|scope| [Cell::new(&scope.name), Cell::new(&scope.description)]),
+        self.scopes.iter().map(|scope| {
+            [
+                Cell::new(&scope.name),
+                Cell::new(&scope.description),
+                scope.sensitive.into(),
+            ]
+        }),
+    )?;
+    out.section("Incoming delegations")?;
+    out.table(
+        ["SOURCE", "FROM SCOPE", "TO SCOPE"],
+        "No delegations.",
+        self.delegations.iter().map(|mapping| {
+            [
+                Cell::new(&mapping.source),
+                Cell::new(&mapping.from_scope),
+                Cell::new(&mapping.to_scope),
+            ]
+        }),
     )?;
     out.section("Clients with access")?;
     out.table(

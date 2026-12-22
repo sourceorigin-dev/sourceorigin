@@ -828,6 +828,42 @@ changes! {
         reason: Some(REASON),
         danger: true,
     },
+    /// Set the API client.
+    BindResource {
+        title: "Set the API client",
+        description: "Use a confidential client of the same owner for introspection and token exchange. Clear the field to remove the binding.",
+        button: "Save changes",
+        reason: Some(REASON),
+    },
+    /// Letting another API act for users at this one.
+    AddDelegation {
+        title: "Add a delegation",
+        description: "Let another API act for users here. Its tokens carrying the first scope can be exchanged for ones carrying the second.",
+        button: "Allow delegation",
+        reason: Some(REASON),
+    },
+    /// Ending another API's delegation at this one.
+    RevokeDelegation {
+        title: "Revoke this delegation",
+        description: "That API can't exchange its tokens for this scope any more. Tokens already issued work until they expire, within five minutes.",
+        button: "Revoke",
+        reason: Some(REASON),
+        danger: true,
+    },
+    /// Excluding a scope from token exchange.
+    MarkSensitive {
+        title: "Mark this scope sensitive",
+        description: "Token exchange never grants a sensitive scope, even when a delegation maps to it.",
+        button: "Mark sensitive",
+        reason: Some(REASON),
+    },
+    /// Letting token exchange grant a scope again.
+    ClearSensitivity {
+        title: "Clear this scope's sensitivity",
+        description: "Token exchange can grant this scope again. Delegations that map to it count at once.",
+        button: "Clear sensitivity",
+        reason: Some(REASON),
+    },
     /// Deleting a resource for good.
     DeleteResource {
         title: "Delete this resource",

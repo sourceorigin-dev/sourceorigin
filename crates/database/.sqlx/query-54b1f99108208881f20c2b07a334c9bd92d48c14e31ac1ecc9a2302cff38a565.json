@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO oidc_consents (user_id, client_id, audience, scopes)\n                VALUES ($1, $2, $3, $4)\n                ON CONFLICT (user_id, client_id, audience) DO UPDATE SET scopes = (\n                    SELECT jsonb_agg(DISTINCT value)\n                    FROM jsonb_array_elements(oidc_consents.scopes || EXCLUDED.scopes)\n                ) WHERE NOT oidc_consents.scopes @> EXCLUDED.scopes",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "54b1f99108208881f20c2b07a334c9bd92d48c14e31ac1ecc9a2302cff38a565"
+}
