@@ -39,9 +39,8 @@ same time as Origin itself.
 | [The council review](review.md) | What three reviewers found in this plan, what was decided about each finding, and what is still unanswered |
 | [The original notes](notes.md) | piquel's notes that started the discussion, unchanged |
 
-Issues are written with their repository: origin#54 is in
-`sourceorigin-dev/origin`, sourceorigin#68 in this repository, and piqueld#340
-in `sourceorigin-dev/piqueld`.
+Linear tracks Origin and SourceOrigin in ORI, and piqueld, infrastructure
+and Standard in PQD. Earlier entries retain their GitHub issue numbers.
 
 ## How to read a status
 
@@ -71,7 +70,7 @@ Every item carries one of these:
 | Authority key | One node key for every hosted repository, mounted as a piqueld secret. Rotation and recovery are still to design | Decided in part | [origin](origin.md#authority-keys) |
 | Before keeping history | Ignore rules, record times, principal IDs, repository identity and a store version | Decided | [origin](origin.md#before-keeping-history) |
 | Origin's roadmap | Four milestones in `sourceorigin-dev/origin`, with epics as parent issues: v0.1 the prototype merged, v0.2 hostable, v0.3 daily use, v1.0 the rest | Decided | [roadmap](roadmap.md#origins-milestones) |
-| The open pull requests | Nothing in the stack has to change for hosting. piquel reviews and merges it from the bottom | Decided | [roadmap](roadmap.md#origin) |
+| Origin libraries | Test against a pinned revision, then publish the Rust libraries alongside a matching CLI release | Proposed | [roadmap](roadmap.md#distributing-origin-to-the-other-projects) |
 | Finding repositories | The hosted `RepoCatalog` makes live lookups through a private piqueld link to the platform API and reuses open stores by ID | Decided | [origin](origin.md#catalog-access) |
 | Projects | Top-level projects give repositories stable `<project>/<repo>` URLs. Set membership per repository initially | Decided | [platform](platform.md#projects) |
 | Project homepage | Read `project.toml` on the default repository's `meta` target. Fall back to the README and offer setup to maintainers | Decided | [projects](projects.md) |
@@ -86,7 +85,7 @@ Every item carries one of these:
 | Organizations | An owner that isn't a person: a name, administrators, a roster and billing. No teams at first. Moving a project to an org changes zero URLs | Decided, far away | [later](later.md#organizations) |
 | Repositories | Private when created, public by the owner's choice, three per account unless an administrator changes it. A public one can be cloned without an account | Decided | [platform](platform.md#projects) |
 | Colocated mode | Try the native workspace adapter first | On hold | [origin](origin.md#colocated-mode) |
-| Encrypted remotes | The client has no TLS, which blocks a hosted node. Fixed in v0.2 | Decided | [origin](origin.md#operations) |
+| Encrypted remotes | The CLI and SDK support HTTPS | Decided | [origin](origin.md#operations) |
 | Backups | Recover every acknowledged push and landing from a stopped-node backup and an independent archive. Prove it after losing the primary volume | Decided | [platform](platform.md#hosting-and-backups) |
 | Git mirror | A one-way Origin-to-git mirror, built before the web UI, for Nix, Cargo and as the fallback. It continues the existing git history | Decided | [origin](origin.md#the-git-mirror) |
 | CI | No automatic CI at first. Checks are run by hand, after review. A worker in a sandbox comes later | Decided | [origin](origin.md#ci) |
@@ -111,24 +110,22 @@ Every item carries one of these:
 
 ## What comes next
 
-Build the platform API and database foundation, global name reservations
-and token exchange in parallel. The project and repository catalog
-follows the foundation and reservations. See
-[work that can start now](roadmap.md#work-that-can-start-now).
+Build the project and repository catalog and connect it to Origin Host.
+Prove the first round trip on a disposable repository while recovery and
+agent work proceed in parallel. See the [roadmap](roadmap.md#work-that-can-start-now).
 
 Writing SourceOrigin's own milestone 0 as issues in its v0.2 milestone was
 offered and declined for now.
 
 ## Open questions
 
-- How to allocate reserved names and release failed [name claims](platform.md#names).
+- How to handle project renames and transfers across [name claims](platform.md#names).
 - The wire format for [remote discovery](origin.md#remote-addresses) and
   the file format for [portable metadata](origin.md#portable-metadata).
 - The [triage protocol and storage interface](triage.md#who-owns-triage),
   expiry extensions and [stacks with several authors](triage.md#stacks-and-limits).
 - Whether to [coordinate releases](later.md#project-releases) across repositories.
-- Which [encoding details](origin.md#before-keeping-history) need to be
-  settled before committing the final test vectors.
+- When to enable new revision encodings after [upgrading readers](roadmap.md#distributing-origin-to-the-other-projects).
 - Everything under [still to answer](review.md#still-to-answer) in the council
   review.
 - How `policy.toml` stays readable once principals are IDs. See

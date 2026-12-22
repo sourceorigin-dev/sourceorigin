@@ -22,14 +22,108 @@ The web UI is not what gates the move. Things that only speak git do:
 | Notifications | The platform's notification system | 4 |
 | Issues | Linear, which piquel is moving all development to. A Linear integration is planned | Not this plan's |
 
-## Where things stand on 12 December 2026
+## Where things stand on 23 December 2026
+
+The next test is a disposable repository hosted by SourceOrigin. The
+platform API, name reservations and embeddable Origin server are on
+`main`. GitHub stays authoritative until the recovery and agent drills pass
+and the Git mirror can supply a repair build.
+
+```mermaid
+flowchart TD
+    A["Merged · Platform API and reserved names"] --> C["Next · Project and repository catalog"]
+    B["Merged · Origin server library and HTTPS"] --> H["Next · Origin Host"]
+    C --> H
+    H --> D["Clone, push, land and fetch on a disposable host"]
+    D --> R["Lose the primary and recover acknowledged work"]
+    P["Independent archive and piqueld restore"] --> R
+    W["Standard and T3 Code workspaces"] --> T["Run two agents without Git"]
+    R --> M["Milestone 1 · Origin hosts its own source"]
+    I["CLI device sign-in, server OIDC and health checks"] --> M
+    T --> M
+    G["Prove the Git mirror and repair path"] --> M
+    M --> L["Milestone 2 · Deploy accepted snapshots with piqueld"]
+```
+
+### Progress by project
+
+- **Origin.** Six of the seven December efforts landed. The server now
+  accepts a host catalog and authenticator ([#239](https://github.com/sourceorigin-dev/origin/pull/239)).
+  HTTPS (#236), nested ignores (#237), checkout fixes (#242, #246, #249)
+  and forward verification (#238) landed. The [history format](origin.md#before-keeping-history)
+  landed across #240, #241 and #250. The [merge stack](https://github.com/sourceorigin-dev/origin/pull/244)
+  is open. Its [revision extension](https://github.com/sourceorigin-dev/origin/pull/265)
+  needs a reader upgrade plan before writers use it.
+- **SourceOrigin.** [#963](https://github.com/sourceorigin-dev/sourceorigin/pull/963)
+  added the platform schema, authenticated account lookup, OpenAPI and
+  TypeScript types. The catalog tables and `apps/origin-host` still need building.
+  The [deployment split](https://github.com/sourceorigin-dev/sourceorigin/pull/953)
+  remains open.
+- **Origin Auth.** Project name reservation, confirmation and release
+  (#964, #982) and delegated token exchange (#965, #983, #984) landed.
+  Native redirects and dynamic registration also landed (#978, #979).
+  Origin's current `login` uses an existing token. Device sign-in in the CLI
+  and OpenID Connect validation in the stock server remain open.
+- **Standard.** [#246](https://github.com/sourceorigin-dev/standard/pull/246)
+  lets callers supply changed paths. It landed after the 0.2.0 release.
+  [#247](https://github.com/sourceorigin-dev/standard/pull/247) is open.
+  Its filesystem walk misses tracked files that now match ignore rules.
+- **T3 Code fork.** The workspace adapter and evaluation cases are local
+  work. The initial probe exercised creation, listing, stacking, draft
+  preservation and removal. Repeat the [full rehearsal](#agent-workflow-rehearsal)
+  with the current Origin CLI.
+- **piqueld.** #1094, #1095 and #1097–1099 separated checkout and webhook
+  handling from Git and GitHub, and pinned builds to the selected revision.
+  Building an Origin acceptance ([PQD-180](https://linear.app/sourceorigin/issue/PQD-180))
+  and deploying on landing ([PQD-181](https://linear.app/sourceorigin/issue/PQD-181))
+  remain in review and in progress respectively. Only the Git and GitHub
+  adapters have landed. Backup repositories
+  ([#723](https://github.com/sourceorigin-dev/piqueld/pull/723)) are in progress.
+  Scheduled backups, restore and restore drills remain open (PQD-80, PQD-85, PQD-88).
+
+### Work that can start now
+
+1. Build the [catalog](platform.md#the-first-catalog). Reserve a project
+   name, save the pending project, confirm the reservation and activate the
+   project. Expose repository lookup and provisioning over a private piqueld
+   link. Retry after an interrupted creation.
+2. Embed Origin in `apps/origin-host`. Provision the store once, confirm
+   its genesis against the catalog and serve it by project and repository.
+   Reuse open stores by stable ID. Try a second checkout after a restart.
+3. In parallel, wire up [sign-in](origin.md#principals), health checks and
+   [CI by area](repository.md#ci-by-area). Start the [independent archive](origin.md#continuous-backup)
+   and the piqueld restore work now. The recovery drill must include both
+   pushed, unlanded work and landings made after the last backup.
+
+### Distributing Origin to the other projects
+
+**Proposed.** Test the libraries from a pinned commit while building the
+catalog. Publish a matching GitHub tag, CLI binaries and crates.io libraries
+from one tested commit for Origin 0.1.0. Keep the software version separate from the store
+layout and the record encoding. Check that the release reads existing
+vectors and that older readers reject unsupported records cleanly.
+
+The names [origin-core](https://crates.io/crates/origin-core) and
+[origin-platform](https://crates.io/crates/origin-platform) are taken.
+Use the `sourceorigin-` prefix and keep short Rust imports through
+[Cargo dependency aliases](https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html#renaming-dependencies-in-cargotoml). Test the packaged libraries from a
+separate consumer before publishing.
+
+- SourceOrigin can embed the server and supply its catalog and credentials.
+- piqueld needs to materialize the snapshot of one exact acceptance. Verify
+  that advancing the target mid-build leaves the selected files unchanged.
+- Standard needs a read-only workspace inventory, changed paths relative
+  to a base and per-file recoverability. Share Origin's implementation
+  without recording a draft. The T3 Code fork can keep using the CLI.
+
+## Where things stood on 12 December 2026
 
 Origin's `main` now includes clone, push, fetch and remote landing, plus the
 first permissions work through origin#140. Clones can start at the tips
 (origin#224). That matters for [recovery](platform.md#hosting-and-backups).
 The next experiment is the [agent workflow rehearsal](#agent-workflow-rehearsal).
 
-### Work that can start now
+### Work proposed on 12 December
 
 **Decided.** Start three implementation efforts in parallel while GitHub
 remains authoritative.
@@ -223,26 +317,17 @@ admin API, is closed as superseded by origin#53: see
 
 ## What Origin needs first
 
-**Proposed.** Work on the tools can start on disposable repositories while
-Origin's stack lands. The permanent move depends on the following work.
+The prototype stack, HTTPS, the embeddable server and the
+[history prerequisites](origin.md#before-keeping-history) have landed.
+Milestone 1 still needs the following work.
 
-Before keeping permanent history, finish the stack, including origin#19 and
-origin#39, and implement the [five format and snapshot changes](origin.md#before-keeping-history).
-
-origin#79, rotating and recovering authority keys, was on this list and is
-not needed here: a recovery key can be added later by a landing on `policy`.
-
-To host the first repository, which is milestone 1:
-
-1. origin#33 TLS in the client.
-2. origin#45 OpenID Connect and origin#46 `origin login`, with sourceorigin#68
-   on the other side.
-3. origin#54 health endpoints, which piqueld's health check needs.
-4. origin#53 extracts `origin-server` with async `RepoCatalog` and
-   `Authenticator` and two-segment routes for `apps/origin-host`.
-5. origin#57 `origin verify` and origin#85 replay after a restore, with
-   piqueld's backups and the [independent archive](origin.md#continuous-backup).
-6. origin#58 the git mirror, origin#61 the agent skills and the
+1. Server OpenID Connect ([ORI-236](https://linear.app/sourceorigin/issue/ORI-236))
+   and CLI device sign-in ([ORI-237](https://linear.app/sourceorigin/issue/ORI-237)).
+2. Health endpoints ([ORI-245](https://linear.app/sourceorigin/issue/ORI-245)).
+3. [Verification](https://linear.app/sourceorigin/issue/ORI-248) and replay
+   after a restore, with piqueld's backups and the [independent archive](origin.md#continuous-backup).
+4. The [Git mirror](https://linear.app/sourceorigin/issue/ORI-249),
+   [agent skills](https://linear.app/sourceorigin/issue/ORI-252) and the
    [T3 Code workspace adapter](platform.md#t3-code).
 
 origin#51, repositories that start closed, was on this list. It now comes
@@ -301,7 +386,7 @@ The later stages have no assigned version.
 ### Milestone 0: groundwork
 
 Nothing here depends on Origin being ready. It started on 25 November 2026,
-while piquel merges Origin's stack.
+while Origin's prototype stack was still open.
 
 - **Sign-in for Origin.** Device sign-in (sourceorigin#68), APIs as resources
   with their own scopes (sourceorigin#71), the client credentials grant
@@ -316,11 +401,9 @@ while piquel merges Origin's stack.
   waits for milestone 1, see
   [piqueld applications](repository.md#piqueld-applications).
 - **CI by area,** sourceorigin#776. See
-  [CI by area](repository.md#ci-by-area). It waits for the platform's first
-  service.
+  [CI by area](repository.md#ci-by-area). The platform API is now in place.
 - Settle the [format and snapshot details](origin.md#before-keeping-history).
-  The decisions are recorded. Origin implements them before keeping
-  permanent history.
+  The initial encoding and test vectors have landed.
   Key rotation stays deferred.
 
 ### Agent workflow rehearsal

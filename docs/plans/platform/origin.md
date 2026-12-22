@@ -3,7 +3,8 @@
 SourceOrigin hosts Origin by importing Origin's server library (`origin-server`,
 Apache-2.0) into its own server binary (`apps/origin-host`) and plugging in
 the platform catalog, Origin Auth and `sourceorigin-telemetry`. Stock
-`origin serve` uses that library with local config and generic OpenID Connect. This
+`origin serve` uses that library with local config and static tokens.
+Generic OpenID Connect is planned. This
 page lists what Origin must gain or change for both to work, and the reasoning
 behind each item.
 
@@ -33,7 +34,7 @@ assumed:
 
 It also showed two gaps:
 
-- **The client has no TLS.** See [operations](#operations).
+- **The client lacked TLS.** HTTPS has since landed. See [operations](#operations).
 - **Repositories can't be created over the API.** See
   [finding repositories](#finding-repositories).
 
@@ -97,9 +98,9 @@ Tracked in origin#45 (the authenticator) and origin#46 (`origin login`).
 
 **Decided.** A principal in a record is an opaque, stable ID, never a name.
 
-The problem: Origin's principals are names today (`user:<name>`), and they are
-written into immutable records. Origin Auth handles can change. Once real
-history exists this can't be fixed, so it is settled before then.
+Origin Auth handles can change. Origin now generates a stable local ID
+and can adopt an unshared stack under the authenticated principal
+([#241](https://github.com/sourceorigin-dev/origin/pull/241)).
 
 - For OpenID Connect, the ID is the token's `sub` claim.
 - **One issuer per repository.** `policy.toml` names the identity provider its
@@ -119,10 +120,9 @@ history exists this can't be fixed, so it is settled before then.
 - **Signing in sets the identity.** `origin login` sets who authors revisions
   for that remote. A public repository can be cloned without an account, so
   work may start before anyone signs in.
-- **History made before signing in** is authored by the local ID, and a
-  revision's author must be the caller, so it can't be pushed as it is. It is
-  re-authored once, before the first push, which is only allowed while nothing
-  has been shared.
+- **History made before signing in** uses the local ID. Login copies an
+  unshared stack under the authenticated ID with new change IDs. Original
+  drafts stay private and recoverable.
 - Deleting an account becomes possible. Purging an Origin Account cuts the
   link between history and the person. A name written into immutable records
   could never be removed, since Origin has no way to erase history.
@@ -590,9 +590,11 @@ visible when the change lands. Tracked in origin#87.
 
 ## Before keeping history
 
-**Decided.** The first permanent repository needs the five changes below.
-Only adding [times](#times-on-records) changes the binary fields of existing
-records. A store migration can change how a record is found on disk.
+The five prerequisites below landed in [#237](https://github.com/sourceorigin-dev/origin/pull/237),
+[#240](https://github.com/sourceorigin-dev/origin/pull/240),
+[#241](https://github.com/sourceorigin-dev/origin/pull/241) and
+[#250](https://github.com/sourceorigin-dev/origin/pull/250).
+A store migration can change how a record is found on disk.
 Changing its encoded bytes changes its ID and every reference to it.
 
 | Issue | What to settle before the first snapshot or landing |
@@ -621,29 +623,22 @@ Changing its encoded bytes changes its ID and every reference to it.
   Keep the canonical record encoding independent of the layout. Old signed
   records must remain readable and verifiable with their original IDs.
 
-**Proposed** for origin#44. Use lowercase hex for subject escapes. Keep
-the issuer fixed for the repository's lifetime. Keep agent and task
-details out of principal IDs.
+Subject escapes use lowercase hex. The repository fixes its identity
+provider in the founding policy. Agent and task details stay out of IDs.
 
-**Open before freezing the encoding.** The
-[Origin hosting plan](https://github.com/sourceorigin-dev/origin/pull/232)
-also flags [algorithm identifiers](https://github.com/sourceorigin-dev/origin/issues/228).
-Decide whether the first encoding includes them before fixing the final
-test vectors. A layout migration cannot change the bytes of signed history.
+Origin writes an algorithm byte before binary public keys and signatures.
+It assigns `01` to Ed25519 and rejects unknown tags. The
+[canonical vectors](https://github.com/sourceorigin-dev/origin/blob/main/crates/origin-shared/src/object/vectors.txt)
+cover the initial encoding. Check extensions against these vectors.
 
 ## Ignore files
 
-**Decided.** Origin snapshots every file except `.origin` and `.git`. The
-first command in a real project would record `target/`, `node_modules/` and
-local env files, permanently. Origin gains ignore files and reads `.gitignore`
-too. This was always a priority of piquel's and had slipped; it blocks moving
-any real repository. Tracked in origin#76, in Origin's v0.1.
+Origin reads nested `.gitignore` and `.originignore` files. A new pattern
+can exclude untracked build output while files in the base remain tracked.
 
 ## Times on records
 
-**Decided.** No record says when it was made. Every revision, statement and
-acceptance gets a time. This changes the record encoding, so it goes in before
-real history exists. Tracked in origin#77, in Origin's v0.1.
+Revisions, statements and signed acceptances carry timestamps.
 
 **Decided** shape:
 
@@ -669,20 +664,14 @@ real history exists. Tracked in origin#77, in Origin's v0.1.
 
 ## A repository's identity
 
-**Decided.** An acceptance names no repository, and a target's ID is the hash
-of its name. Two repositories created for the same admin on one node start
-with identical first acceptances. Tracked in origin#78.
-
-Why it matters: say piquel creates `piquel/origin` and `piquel/piqueld`. Both
-begin with the same policy, signed by the same node key, so their histories
-begin with the very same record. If a mistake in the registry, or a restore
-into the wrong directory, ever serves one under the other's name, a fresh
-clone, the git mirror and piqueld's build all receive the wrong code. Every
-signature on it is valid, so nothing can notice.
+The first policy acceptance identifies the repository. This lets a client
+detect a restore into the wrong directory even when the same node signs
+both repositories' histories.
 
 **Decided** shape:
 
-- The first policy of a repository holds a random ID, in `policy.toml`. Its
+- The first policy of a repository holds a random 32-byte
+  `repository_seed` in `policy.toml`. Its
   first acceptance is then unique, and that acceptance's ID is the
   repository's identity. No record gains a field.
 - A clone remembers that ID beside the remote's URL, and refuses a remote
@@ -713,12 +702,11 @@ two records, streamed file by file. Tracked in origin#81.
 
 **Decided.** Mostly for the server:
 
-- **TLS for remotes.** The client is built without TLS, so the CLI can't reach
-  a hosted node over HTTPS. This blocks hosting. The server can leave TLS to
-  the proxy in front of it. Tracked in origin#33.
-- A format version with migrations. This also applies to local repositories.
-  Packs, operation log segments and the index each have a version already; the
-  repository as a whole has none. Tracked in origin#56.
+- **TLS for remotes.** The CLI and SDK support HTTPS. The proxy in front
+  of the server can terminate TLS.
+- **Store layout.** Origin writes version 1 and refuses unversioned
+  prototypes and unknown versions. The first migration can wait for a
+  second supported layout.
 - A command that verifies a repository. This also applies to local
   repositories. Tracked in origin#57.
 - Health endpoints and telemetry. Tracked in origin#54 and origin#55. Because
