@@ -84,6 +84,11 @@ later change too:
 
 Only an Origin Auth operator or administrator can lift them.
 
+While these limits apply, Origin Auth deletes the registration after 30 days
+without issuing the app a token. The 30 days start at registration if the app
+has never signed anyone in. Reading or editing the registration doesn’t extend
+its lifetime. If it expires, register again to get a new client ID.
+
 ## Read your registration
 
 Send the registration access token to `registration_client_uri`:

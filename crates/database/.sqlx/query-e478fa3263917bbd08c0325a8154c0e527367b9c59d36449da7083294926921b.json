@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id AS \"id: ClientId\" FROM oidc_clients\n                WHERE deleted_at IS NULL AND created_via = 'registration'\n                AND registration_policy = 'open' AND owner_id IS NULL\n                AND coalesce(last_used_at, created_at) <= $1\n                ORDER BY coalesce(last_used_at, created_at), id LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: ClientId",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "e478fa3263917bbd08c0325a8154c0e527367b9c59d36449da7083294926921b"
+}

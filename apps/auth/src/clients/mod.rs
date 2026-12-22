@@ -10,12 +10,13 @@
 //! Nothing is cached: every request reads the registration it needs from the
 //! database, so a change applies to the next request on every replica.
 
+use chrono::{DateTime, Utc};
 use sourceorigin_common::{
     ClientId, UserId,
     admin::ClientResource,
     clients::{
         ClientField, ClientKind, ClientOwner, ClientRegistration, OpenRegistrationLimit,
-        RelatedOrigin,
+        RegistrationPolicy, RelatedOrigin,
     },
     events::{
         Actor, ClientEvent, DomainEvent, EventContext, RelatedOriginEvent, RequestOrigin,
@@ -479,6 +480,43 @@ impl<'a, 't> ClientRegistry<'a, 't> {
     pub(crate) async fn delete(&mut self, id: &ClientId) -> Result<(), ClientRegistryError> {
         let devices = self.lock_for_deletion(std::slice::from_ref(id)).await?;
         self.locked(id).await?;
+        self.delete_locked(id, devices).await
+    }
+
+    /// Deletes one ownerless open registration unused since `before`. Takes the
+    /// locks in [`Self::lock_for_deletion`] and locks the client. Returns `false`
+    /// if none is due or the selected client is no longer eligible.
+    ///
+    /// # Errors
+    /// Fails if the database fails.
+    pub(crate) async fn delete_idle(
+        &mut self,
+        before: DateTime<Utc>,
+    ) -> Result<bool, ClientRegistryError> {
+        let Some(id) = self.tx.oidc().idle_open_client(before).await? else {
+            return Ok(false);
+        };
+        let devices = self.lock_for_deletion(std::slice::from_ref(&id)).await?;
+        let client = match self.locked(&id).await {
+            Err(ClientRegistryError::Deleted(_)) => return Ok(false),
+            client => client?,
+        };
+        if client.registration_policy != RegistrationPolicy::Open
+            || client.last_used_at.unwrap_or(client.created_at) > before
+        {
+            return Ok(false);
+        }
+        self.delete_locked(&id, devices).await?;
+        Ok(true)
+    }
+
+    /// Deletes locked client `id` and revokes its device sessions for the locked
+    /// accounts in `devices`. Fails if the client is missing or the database fails.
+    async fn delete_locked(
+        &mut self,
+        id: &ClientId,
+        devices: Vec<UserId>,
+    ) -> Result<(), ClientRegistryError> {
         self.tx
             .oidc()
             .delete_client(id)

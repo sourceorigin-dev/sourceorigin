@@ -264,6 +264,13 @@ ones after 30.
 It also deletes the records accounts no longer use, such as passkeys revoked
 over 90 days ago; [what auth stores](account-deletion.md#what-auth-stores-and-for-how-long)
 lists them.
+
+Cleanup also deletes ownerless dynamic registrations still under the open
+policy after 30 days without token issuance. It counts from `last_used_at`
+or, before the first grant, `created_at`. An authorization code exchange
+records use in the grant transaction. Cleanup checks the policy and timestamp
+again under the client lock, then uses the usual client deletion path.
+
 One pass that runs out of its minute is no problem, since the next picks up
 what it leaves, so only the third in a row on one replica raises the
 `cleanup_behind` alert. The passes after it only mark it seen, so it is raised

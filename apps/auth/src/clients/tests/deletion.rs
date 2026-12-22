@@ -452,3 +452,51 @@ async fn console_deletion_and_an_account_switch_never_deadlock() {
         "{deleted:?}"
     );
 }
+
+/// A token grant extends the lifetime of an open registration. Applying open
+/// limits to an operator's client does not make it eligible for cleanup.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn cleanup_expires_only_idle_open_registrations() {
+    use sourceorigin_common::{
+        clients::{AllowedScopes, GrantTypes},
+        protocol::oauth::{GrantType, Scope},
+    };
+    let database = crate::admin::tests::Harness::isolated().await.database;
+    let mut oidc = database.oidc();
+    let open = || ClientRegistration {
+        allowed_scopes: AllowedScopes::new([Scope::OpenId]).expect("scope"),
+        grant_types: GrantTypes::new([GrantType::AuthorizationCode]).expect("grant"),
+        registration_policy: RegistrationPolicy::Open,
+        ..registration(ClientKind::Public, "https://idle.example")
+    };
+    let active = open();
+    let idle = open();
+    let operator = open();
+    for (client, owner) in [
+        (&active, ClientOwner::Registration(None)),
+        (&idle, ClientOwner::Registration(None)),
+        (&operator, ClientOwner::Operator),
+    ] {
+        oidc.create_client(client, owner).await.expect("create");
+    }
+    let before = Utc::now();
+    oidc.touch_client(&active.id).await.expect("issued");
+    let clean = async |cutoff| {
+        change(&database, async |clients| clients.delete_idle(cutoff).await)
+            .await
+            .expect("cleanup")
+    };
+    assert!(clean(before).await);
+    assert!(!clean(before).await);
+    assert!(
+        oidc.find_client(idle.id.as_str())
+            .await
+            .expect("find")
+            .expect("client")
+            .deleted_at
+            .is_some()
+    );
+    assert!(clean(Utc::now()).await);
+    assert!(!clean(Utc::now()).await);
+}

@@ -342,7 +342,7 @@ async fn cleanup_that_keeps_failing_raises_its_alert() {
     let cleanup = Cleanup::new();
     let current = async || current_alert(&database, AlertKind::CleanupFailing).await;
     for pass in 1..=Cleanup::FAILING_AFTER {
-        let failed = Err(DatabaseError::NotFound);
+        let failed = Err(DatabaseError::NotFound.into());
         assert!(cleanup.ended(&mut lock, failed).await.is_err());
         let raised = (pass == Cleanup::FAILING_AFTER).then_some(Alert::CleanupFailing {});
         assert_eq!(current().await, raised, "after pass {pass}");

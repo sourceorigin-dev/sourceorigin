@@ -376,3 +376,8 @@ The client manages its own registration with its registration access token,
 which starts with `sorat_`. Origin Auth stores only its SHA-256 digest.
 Reads leave the token unchanged. A successful `PUT` replaces it.
 You can disable, suspend or delete the client without its token.
+
+Cleanup deletes an openly registered client after 30 days without a token
+grant. It counts from registration until the first grant. Lifting the limits
+stops expiry. Setting an operator-created client’s policy to `open` does not
+enrol it in cleanup.
