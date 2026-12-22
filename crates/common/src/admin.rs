@@ -1622,11 +1622,31 @@ pub struct RegistrationToken {
     pub expires_at: DateTime<Utc>,
     /// When it was revoked, if ever.
     pub revoked_at: Option<DateTime<Utc>>,
-    /// Client IDs in registration order, including deleted clients.
-    pub clients: Vec<String>,
-    /// Current names in registration order. Deleted clients have an empty name.
-    #[serde(skip)]
-    pub client_names: Vec<String>,
+    /// Clients in registration order, including deleted clients.
+    pub clients: Vec<TokenClient>,
+}
+
+/// A client registered with an initial access token.
+#[derive(Clone, Debug, Deserialize)]
+pub struct TokenClient {
+    /// The ID that links to this client's page.
+    pub id: ClientId,
+    /// Current display name, empty after deletion.
+    pub name: String,
+}
+
+impl Serialize for TokenClient {
+    /// The CLI and account export list client IDs.
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.id.serialize(serializer)
+    }
+}
+
+impl std::fmt::Display for TokenClient {
+    /// Prints the client ID in the CLI table.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.id.as_str())
+    }
 }
 
 /// Whether an initial access token can register another client.

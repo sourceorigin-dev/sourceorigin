@@ -24,10 +24,13 @@ test('admin dashboard', async ({ browser }) => {
   await dialog.getByRole('button', { name: 'Revoke', exact: true }).click();
   await expect(admin.getByText('Revoked', { exact: true })).toBeVisible();
 
-  await registerDesktop(admin);
+  const id = await registerDesktop(admin);
   await openDashboard(admin, '/registration-tokens');
   const notes = admin.getByRole('row').filter({ hasText: 'Notes installer' });
   await expect(notes.getByRole('link', { name: `@${username}`, exact: true })).toBeVisible();
-  await expect(notes.getByText('Notes desktop', { exact: true })).toBeVisible();
+  await expect(notes.getByRole('link', { name: 'Notes desktop', exact: true })).toHaveAttribute(
+    'href',
+    `/clients/${id}/overview`
+  );
   await shoot(admin, 'admin/registration-tokens');
 });

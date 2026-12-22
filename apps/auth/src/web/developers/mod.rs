@@ -341,7 +341,10 @@ impl AccountPage for Tokens {
     ) -> Result<Response, Failure> {
         let tokens = web.account.registration_tokens(reader.owner()).await?;
         let page = view! { cx =>
-            sourceorigin_ui::registration_tokens(page: developers::TOKENS, tokens: &tokens, state: &state)
+            sourceorigin_ui::registration_tokens(
+                page: developers::TOKENS, tokens: &tokens, state: &state,
+                client_page: |id| developers::of(APP, id),
+            )
         };
         web.console_page(
             cx,

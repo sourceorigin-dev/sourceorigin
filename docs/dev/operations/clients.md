@@ -350,9 +350,10 @@ it, revokes its refresh tokens and removes its secrets and consents.
 ### Initial access tokens
 
 On the dashboard, open **Registration tokens** to see each token, its owner,
-expiry, remaining uses and registered clients. Each client appears under its
-current name or as **Deleted client**. Select the owner's handle to
-open their account. **Operator** means the token has no account owner.
+expiry, remaining uses and registered clients. Select a client's name to
+open its overview. You can still open a deleted client's overview by
+selecting **Deleted client**. Select the owner's handle to open their
+account. **Operator** means the token has no account owner.
 Only **Active** tokens can register clients. **Used up** means the last
 allowed registration succeeded.
 

@@ -33,10 +33,10 @@ Select **Create token** and confirm with your passkey. Copy the `pqit_`
 token now. Give it only to the app that needs it. Anyone with it can register
 apps under your account.
 
-The same page lists the apps registered with each token by their current
-names. An app you delete appears as **Deleted app**. To stop further
-registrations, select **Revoke** and confirm with your passkey. This leaves
-those apps and their separate management tokens working.
+The same page lists the apps registered with each token. Select an app's
+name to open its overview. An app you delete appears as **Deleted app**.
+To stop further registrations, select **Revoke** and confirm with your
+passkey. This leaves those apps and their separate management tokens working.
 
 ## Register your app
 

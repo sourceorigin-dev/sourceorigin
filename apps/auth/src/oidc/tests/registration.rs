@@ -414,15 +414,15 @@ async fn initial_access_registration_is_atomic() {
         .await
         .expect("tokens");
     assert_eq!(tokens[0].remaining_uses, Some(0));
-    assert_eq!(tokens[0].clients, [body["client_id"].as_str().expect("id")]);
-    assert_eq!(tokens[0].client_names, ["Notes CLI"]);
+    assert_eq!(json!(tokens[0].clients), json!([body["client_id"]]));
+    assert_eq!(tokens[0].clients[0].name, "Notes CLI");
     let clients = database
         .oidc()
         .list_owned_clients(owner)
         .await
         .expect("clients");
     assert_eq!(clients.len(), 1);
-    assert_eq!(clients[0].id.as_str(), tokens[0].clients[0]);
+    assert_eq!(clients[0].id, tokens[0].clients[0].id);
     assert_eq!(clients[0].registration_policy, RegistrationPolicy::Standard);
     assert_eq!(send(public()).await.status(), StatusCode::UNAUTHORIZED);
 

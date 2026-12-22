@@ -1,10 +1,13 @@
 //! Initial access tokens, including those issued by accounts.
 
-use super::{AdminApplication as App, ReasonForm, ReasonPage};
+use super::{
+    AdminApplication as App, ReasonForm, ReasonPage,
+    clients::{self, Client},
+};
 use crate::{Reason, admin::NewRegistrationToken};
 use chrono::Utc;
 use serde::Deserialize;
-use sourceorigin_common::TokenId;
+use sourceorigin_common::{ClientId, TokenId};
 use sourceorigin_ui::{Change, RegistrationTokenRow, Revealed, Target};
 use topcoat::{
     Result,
@@ -48,8 +51,9 @@ pub(super) async fn list(cx: &Cx) -> Result<Response> {
         })
         .collect();
     let creating = href!(create).resolve(cx);
+    let client_page = |id: &ClientId| href!(clients::detail, Client(id.clone())).resolve(cx);
     let page = view! {cx =>
-        sourceorigin_ui::registration_token_list(rows: &rows, create: creating.as_str(), now: now)
+        sourceorigin_ui::registration_token_list(rows: &rows, create: creating.as_str(), client_page: &client_page, now: now)
     };
     App::render(cx, StatusCode::OK, "Registration tokens", page).await
 }

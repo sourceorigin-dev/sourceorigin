@@ -16,8 +16,8 @@ export function handle(name = 'alice'): string {
   return `${name}-docs${Date.now().toString(36)}`;
 }
 
-/** Register Notes desktop and leave its installer token with one use left. */
-export async function registerDesktop(page: Page): Promise<void> {
+/** Register Notes desktop, leave its installer token with one use left and return the client ID. */
+export async function registerDesktop(page: Page): Promise<string> {
   await page.goto('/developers/tokens');
   await page.getByLabel('Label', { exact: true }).fill('Notes installer');
   await page.getByLabel('Maximum registrations').fill('2');
@@ -32,8 +32,13 @@ export async function registerDesktop(page: Page): Promise<void> {
     }
   });
   expect(response.status()).toBe(201);
+  const { client_id: id } = (await response.json()) as { client_id: string };
   await page.getByRole('link', { name: 'I saved it' }).click();
-  await expect(page.getByText('Notes desktop', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Notes desktop', exact: true })).toHaveAttribute(
+    'href',
+    `/developers/clients/${id}`
+  );
+  return id;
 }
 
 /** The deployment's ClickHouse, which `just docs screenshots` names, and its owner's password. */

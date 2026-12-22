@@ -21,6 +21,7 @@ use crate::{
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sourceorigin_common::{
+    ClientId,
     admin::AuthorizationStepKind,
     clients::{ClientKind, ClientStatus},
     protocol::oauth::Scope,
@@ -903,6 +904,8 @@ pub async fn registration_tokens<'a>(
     page: &'a str,
     /// The account's tokens.
     tokens: &'a [sourceorigin_common::admin::RegistrationToken],
+    /// The app overview for a registered client.
+    client_page: fn(&'a ClientId) -> String,
     /// What a creation returned or the refused form held.
     state: &'a TokenState,
 ) -> Result<impl View> {
@@ -950,12 +953,16 @@ pub async fn registration_tokens<'a>(
                                 registration_token_status(token: token, now: now)
                                 " · Expires " time(at: token.expires_at, precision: Precision::Minute)
                             </small>
-                            if !token.client_names.is_empty() {
+                            if !token.clients.is_empty() {
                                 <small>
                                     "Registered apps "
-                                    for (index, name) in token.client_names.iter().enumerate() {
+                                    for (index, client) in token.clients.iter().enumerate() {
                                         if index > 0 { ", " }
-                                        <bdi>(if name.is_empty() { "Deleted app" } else { name.as_str() })</bdi>
+                                        if client.name.is_empty() {
+                                            "Deleted app"
+                                        } else {
+                                            <a href=(client_page(&client.id))><bdi>(client.name.as_str())</bdi></a>
+                                        }
                                     }
                                 </small>
                             }

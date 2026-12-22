@@ -7,7 +7,10 @@ use crate::{
     layout::page_head,
 };
 use chrono::{DateTime, Utc};
-use sourceorigin_common::admin::{Invitation, InvitationSent, InvitationState};
+use sourceorigin_common::{
+    ClientId,
+    admin::{Invitation, InvitationSent, InvitationState},
+};
 use topcoat::{
     Result,
     view::{View, component, view},
@@ -146,6 +149,8 @@ pub async fn registration_token_list<'a>(
     rows: &'a [RegistrationTokenRow<'a>],
     /// Where to issue an operator token.
     create: &'a str,
+    /// The dashboard overview for each registered client.
+    client_page: &'a (dyn Fn(&'a ClientId) -> String + Sync),
     /// The time used to show expiry.
     now: DateTime<Utc>,
 ) -> Result<impl View> {
@@ -179,9 +184,13 @@ pub async fn registration_token_list<'a>(
                         <td>registration_token_status(token: row.token, now: now)</td>
                         <td>moment(at: row.token.expires_at)</td>
                         <td>
-                            for name in &row.token.client_names {
-                                <div><bdi>(if name.is_empty() { "Deleted client" } else { name.as_str() })</bdi></div>
-                            }
+                            <div class="stack tight">
+                                for client in &row.token.clients {
+                                    <a href=(client_page(&client.id))>
+                                        <bdi>(if client.name.is_empty() { "Deleted client" } else { client.name.as_str() })</bdi>
+                                    </a>
+                                }
+                            </div>
                         </td>
                         <td class="right">
                             if let Some(revoke) = &row.revoke {
