@@ -254,6 +254,23 @@ downloaded or retained identical bytes.
 The encoding of retention obligations, CLI, checkout and pin lifetimes,
 and scope of redaction also remain open.
 
+### Local retention after a push
+
+**Default.** Locally authored work remains required locally after a
+successful push until the user explicitly releases it.
+
+**Opt-in storage saving.** Origin may release the local obligation for
+exactly the work the remote confirms it has [durably published](#publishing-a-change).
+Staging, transmitting bytes, submitting to triage or receiving an uncertain
+result releases nothing. If the reply is lost, keep the work required
+until the original request ID resolves to a committed success receipt.
+
+Under either policy, preserve every independent requirement. A workspace,
+an offline pin or an unpushed edit may still need the same object. Only
+bytes no longer required by any root become eligible for eviction.
+Releasing an obligation does not delete the bytes. Persist the decision
+so a [rebuild](#rebuilding-the-store) recovers it without SQLite.
+
 ### Expiry and redaction
 
 When an attachment expires, record the release of that one reference.

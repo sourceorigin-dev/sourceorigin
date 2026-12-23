@@ -147,6 +147,17 @@ verify that eviction preserves required content. Remove a required object
 and confirm that verification reports damage and blocks writes. Restore
 an older backup and confirm redacted content stays inaccessible.
 
+**Phase 3 push checks.** Exercise both [local retention policies](recovery.md#local-retention-after-a-push).
+Push revision A, lose its reply and create revision B locally while the
+outcome is uncertain. Keep both revisions required until reconciliation.
+Recover A's committed receipt after the remote advances again. By default,
+keep A until explicitly released. With storage saving enabled, only A's
+local obligation may be released. Keep B and all objects still required by
+B, another workspace or a pin. Verify that release alone deletes nothing.
+Repeat the [phase 2 rebuild](recovery.md#rebuilding-the-store) before and
+after reconciliation and check the same obligations. A staged upload that
+never commits must release nothing under either policy.
+
 Settle the local format before 0.1.0. A migration cannot infer publication
 times, queue authority or results never recorded. Origin assumes durable
 tip updates. Proving [hosted PostgreSQL durability](recovery.md#hosted-storage)

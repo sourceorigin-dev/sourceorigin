@@ -94,6 +94,7 @@ Every item carries one of these:
 | Landing | Publish at most one successor per target and predecessor, including genesis. Hash the unsigned acceptance and store its detached signature in the committed transaction | Decided | [recovery](recovery.md#publishing-a-landing) |
 | Durability | Store required objects twice before advancing hosted `HEAD`. Every acknowledged PostgreSQL `HEAD` update must survive primary loss | Required before cutover. Infrastructure design and implementation deferred | [recovery](recovery.md#hosted-storage) |
 | Completeness | Rebuild each instance's retention obligations from repository and workspace roots with scoped exceptions. Missing required bytes are damage | Decided | [recovery](recovery.md#what-each-instance-must-retain) |
+| Local work after a push | By default, keep locally authored work until explicitly released. An opt-in policy can release the exact work confirmed durable on the remote, subject to all other retention obligations | Decided | [recovery](recovery.md#local-retention-after-a-push) |
 | Git mirror | A one-way Origin-to-git mirror, built before the web UI, for Nix, Cargo and as the fallback. It continues the existing git history | Decided | [origin](origin.md#the-git-mirror) |
 | CI | No automatic CI at first. Checks are run by hand, after review. A worker in a sandbox comes later | Decided | [origin](origin.md#ci) |
 | Deploys | piqueld builds from Origin, told by a webhook. Deploys are recorded as statements. Environments stay in piqueld | Decided | [origin](origin.md#deploys) |
