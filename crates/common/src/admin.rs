@@ -1623,6 +1623,7 @@ pub struct RegistrationToken {
     /// When it was revoked, if ever.
     pub revoked_at: Option<DateTime<Utc>>,
     /// Clients in registration order, including deleted clients.
+    #[serde(serialize_with = "RegistrationToken::client_ids")]
     pub clients: Vec<TokenClient>,
 }
 
@@ -1633,13 +1634,6 @@ pub struct TokenClient {
     pub id: ClientId,
     /// Current display name, empty after deletion.
     pub name: String,
-}
-
-impl Serialize for TokenClient {
-    /// The CLI and account export list client IDs.
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        self.id.serialize(serializer)
-    }
 }
 
 impl std::fmt::Display for TokenClient {
@@ -1663,6 +1657,14 @@ pub enum RegistrationTokenState {
 }
 
 impl RegistrationToken {
+    /// Writes the client IDs to the account export and CLI output.
+    fn client_ids<S: serde::Serializer>(
+        clients: &[TokenClient],
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        serializer.collect_seq(clients.iter().map(|client| &client.id))
+    }
+
     /// The token's state at `now`. Revocation takes precedence over expiry.
     #[must_use]
     pub fn state(&self, now: DateTime<Utc>) -> RegistrationTokenState {

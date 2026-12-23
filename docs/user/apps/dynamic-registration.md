@@ -31,7 +31,8 @@ limit blank for unlimited uses. For one installation, keep the default of one.
 
 Select **Create token** and confirm with your passkey. Copy the `pqit_`
 token now. Give it only to the app that needs it. Anyone with it can register
-apps under your account.
+apps under your account. The separate `sorat_` token the app receives after
+registration manages only that app.
 
 The same page lists the apps registered with each token. Select an app's
 name to open its overview. An app you delete appears as **Deleted app**.
@@ -126,11 +127,6 @@ curl https://auth.example/oauth/register/c_k3v9q2m7x8r4t1w6y5z0 \
 Origin Auth returns `200 OK` with the configuration and the same
 `registration_access_token` you sent. To check the token without downloading
 the configuration, use `HEAD` instead of `GET`. Neither request changes the token.
-
-Older versions of Origin Auth replace the token on every read. If a rollout
-or rollback can send requests to those versions, use `GET` and save the token
-it returns. Wait until all replicas have the fix before using `HEAD`, since
-its response has no body to carry a replacement.
 
 ## Change your registration
 

@@ -11,7 +11,7 @@ use sourceorigin_common::{
     events::{DomainEvent, RegistrationTokenEvent},
     is_valid_name,
 };
-use sourceorigin_crypto::{Digest, Secret};
+use sourceorigin_crypto::InitialAccessToken;
 use sourceorigin_database::{DatabaseError, DatabaseTransaction};
 
 /// Why a registration token could not be issued.
@@ -91,10 +91,10 @@ impl NewRegistrationToken {
         self,
         tx: &mut DatabaseTransaction<'_>,
         owner: Option<UserId>,
-    ) -> Result<(String, DomainEvent), AdminError> {
+    ) -> Result<(InitialAccessToken, DomainEvent), AdminError> {
         let token_id = TokenId::new();
-        let token = format!("pqit_{token_id}.{}", Secret::generate()?.encoded());
-        let digest = Digest::sha256(token.as_bytes());
+        let token = InitialAccessToken::generate(token_id)?;
+        let digest = token.digest();
         tx.oidc()
             .create_initial_token(
                 token_id,
@@ -132,7 +132,7 @@ impl AdminService {
         owner: Option<UserId>,
         new: NewRegistrationToken,
         reason: Reason,
-    ) -> Result<String, AdminError> {
+    ) -> Result<InitialAccessToken, AdminError> {
         let mut tx = self.database.begin().await?;
         if let Some(user) = owner {
             if operator.session().is_some() {
@@ -202,7 +202,7 @@ impl AccountService {
         &self,
         owner: &Owner,
         new: NewRegistrationToken,
-    ) -> Result<String, AccountError> {
+    ) -> Result<InitialAccessToken, AccountError> {
         let mut tx = self.database.begin().await?;
         owner.lock_confirmed(&mut tx).await?;
         let subject = Some(owner.user());

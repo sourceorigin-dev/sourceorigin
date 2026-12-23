@@ -359,8 +359,9 @@ allowed registration succeeded.
 
 ![Registration tokens with their owners and status](../../images/admin/registration-tokens.png)
 
-**Create token** issues an operator token. Enter a label, lifetime and a
-reason. Save the token when it appears. **Revoke** on a row stops
+**Create token** issues an operator token. Enter a label, lifetime, maximum
+number of registrations and a reason. Leave the maximum blank for unlimited
+uses. Save the token when it appears. **Revoke** on a row stops
 new registrations once you give a reason. Existing clients keep working.
 
 ![Creating a registration token on the dashboard](../../images/admin/registration-token.png)

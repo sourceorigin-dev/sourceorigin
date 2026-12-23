@@ -76,7 +76,9 @@ pub(super) async fn create(cx: &Cx, form: Option<Form<Create>>) -> Result<Respon
     })
     .await?;
     let refused = match result {
-        Some(Ok(token)) => return App::reveal(cx, admin, href!(create).resolve(cx), token),
+        Some(Ok(token)) => {
+            return App::reveal(cx, admin, href!(create).resolve(cx), token.expose());
+        }
         Some(Err(refused)) => Some(refused),
         None => None,
     };

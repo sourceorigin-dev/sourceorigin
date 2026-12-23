@@ -79,7 +79,7 @@ impl RegistrationTokenCommand {
                 let token = service
                     .create_registration_token(operator, resolve(owner).await?, new, reason)
                     .await?;
-                out.single("token", token)?;
+                out.single("token", token.expose())?;
             }
             Self::Revoke { id, why } => {
                 service
