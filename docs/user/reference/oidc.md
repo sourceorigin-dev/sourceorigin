@@ -179,8 +179,9 @@ clients bypass consent. A remembered consent doesn't skip the page for a public
 client's private-use scheme, HTTP loopback port 80 or a loopback port it didn't
 register, which any app on the device may claim (RFC 8252 §8.6). The consent page names
 the host, or private-use scheme, the app sends the browser back to and the
-signed-in account, which can switch to another, and labels an app an account
-registered as unverified, with its owner's handle. For an API, it names the API
+signed-in account, which can switch to another. It labels apps under open
+registration limits and apps registered by accounts as unverified. For the
+latter, it also shows the owner's handle. For an API, it names the API
 and its identifier, and describes each of its scopes as the API's owner did.
 Users see the apps they consented to, or whose refresh
 grants still work, and remove an app's access, in

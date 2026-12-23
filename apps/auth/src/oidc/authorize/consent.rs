@@ -46,7 +46,7 @@ impl AuthorizationDecision {
 pub(crate) struct ConsentRequest {
     /// The request.
     pub(crate) request: StoredAuthorizationRequest,
-    /// Whether the app is subject to open registration limits.
+    /// The app's current registration policy.
     pub(crate) registration_policy: RegistrationPolicy,
     /// The handle of the account that registered the client, if any.
     pub(crate) registered_by: Option<Handle>,

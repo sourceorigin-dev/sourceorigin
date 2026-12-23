@@ -26,7 +26,10 @@ use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use serde::Serialize;
 use sourceorigin_common::{
     ClientId, PasskeyId,
-    clients::{ClientKind, ClientOwner, ClientRegistration},
+    clients::{
+        AllowedScopes, ClientKind, ClientOwner, ClientRegistration, GrantTypes, RegistrationPolicy,
+    },
+    protocol::oauth::{GrantType, Scope},
 };
 use sourceorigin_database::InsertPasskey;
 use sourceorigin_ui::{DeviceChange, Section};
@@ -289,10 +292,6 @@ async fn consent_page_decides_from_its_own_form() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn consent_warns_about_open_registrations() {
-    use sourceorigin_common::{
-        clients::{AllowedScopes, GrantTypes, RegistrationPolicy},
-        protocol::oauth::{GrantType, Scope},
-    };
     let database = Replicas::database().await;
     let client = ClientRegistration {
         allowed_scopes: AllowedScopes::new([Scope::OpenId, Scope::Profile]).expect("scopes"),
@@ -312,8 +311,8 @@ async fn consent_warns_about_open_registrations() {
     };
     let page = harness.consent_page().await;
     let html = html(harness.follow(&page).await).await;
-    assert!(html.contains("Unverified app"));
-    assert!(!html.contains("registered by @"));
+    assert!(html.contains("Unverified app"), "{html}");
+    assert!(!html.contains("registered by @"), "{html}");
 }
 
 /// An app an account registered says so on its consent page: where it sends the
