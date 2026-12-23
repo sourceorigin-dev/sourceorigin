@@ -250,9 +250,32 @@ Possession grants no access. Check the caller's permissions for the
 requested path and workspace even when another workspace has already
 downloaded or retained identical bytes.
 
-**Open.** How much remote content must a new local edit preserve?
-The encoding of retention obligations, CLI, checkout and pin lifetimes,
-and scope of redaction also remain open.
+### Local edits and active workspaces
+
+**Decided.** When recording a local edit, retain enough to inspect and
+recover the change offline. Keep the revision and its metadata, the trees
+needed to represent and inspect the change, and its locally authored
+dependencies. Keep each changed file's original and resulting contents
+where they exist. An addition has only a result and a deletion only an
+original.
+
+These requirements apply even when Origin reuses cached bytes. For
+example, restoring an older version of a file can record a revision
+without writing a new blob. The restored bytes become required when
+the edit is recorded and follow the [post-push policy](#local-retention-after-a-push).
+
+Each active workspace independently retains all materialized content
+and the bases it needs for its lifetime. Releasing a revision leaves
+that workspace requirement intact. Continue to enforce
+[file permissions](#downloads-and-access) and [redactions](#expiry-and-redaction).
+
+Do not automatically download the whole repository for an edit. Unchanged,
+remotely recoverable content outside all live requirements stays eligible
+for eviction. Explicit offline pins can retain more.
+
+**Open.** When does a replaced checkout lose its protection, and how
+long do explicit pins last? The CLI and encoding of retention obligations
+remain unspecified.
 
 ### Local retention after a push
 

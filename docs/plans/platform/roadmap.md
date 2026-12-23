@@ -115,11 +115,13 @@ checks its results and coordinates the next handoff. Keep the
 [landing publication](recovery.md#publishing-a-landing),
 [full-history access](origin.md#full-repository-history),
 [private event cursors](origin.md#events-and-cursors),
-[offline recovery for consumers](origin.md#consumer-progress) and
-[retention obligations](recovery.md#what-each-instance-must-retain)
-are settled. We still need to decide [how much remote content a local
-edit must retain](recovery.md#downloads-and-access), cursor lifetime
-and event ID encoding.
+[offline recovery for consumers](origin.md#consumer-progress),
+[retention obligations](recovery.md#what-each-instance-must-retain) and
+[local edit protection](recovery.md#local-edits-and-active-workspaces)
+are settled. Product questions remain about replaced checkouts, pin
+lifetimes, [redaction scope](origin.md#erasing-content) and the
+[cursor lifetime](origin.md#consumer-progress). Event ID encoding remains
+a protocol decision.
 
 | Phase | Work | What to verify |
 | --- | --- | --- |
@@ -146,6 +148,15 @@ without moving `HEAD`, then repeat with explicit offline retention and
 verify that eviction preserves required content. Remove a required object
 and confirm that verification reports damage and blocks writes. Restore
 an older backup and confirm redacted content stays inaccessible.
+
+**Phase 2 offline edit check.** In a partial clone, restore a file from
+an older version held only in cache. Record the edit without writing a
+new blob or downloading unrelated files. Remove the editing workspace
+so it cannot mask a missing revision requirement. Disconnect, clear the
+cache, delete SQLite and rebuild. Verify the revision and its local
+dependencies, inspect the diff and recover both file versions offline.
+Keep a second workspace active on unrelated paths throughout. Verify
+that its materialized files and needed bases remain available offline.
 
 **Phase 3 push checks.** Exercise both [local retention policies](recovery.md#local-retention-after-a-push).
 Push revision A, lose its reply and create revision B locally while the
