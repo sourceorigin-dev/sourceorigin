@@ -99,7 +99,8 @@ Every item carries one of these:
 | Topcoat | It goes entirely. The pages that stay in Rust move to maud, last. One stylesheet is the source of the look for both kinds of page, and a browser test compares them | Decided | [frontend](frontend.md#topcoat-goes) |
 | Origin Auth's pages | Sign-in, consent and recovery stay in Origin Auth (`rp_id = "auth.sourceorigin.dev"`, step-up redirect for passkey confirmation). Settings on their own hostname, developer console and unified admin dashboard move to SvelteKit | Decided | [frontend](frontend.md#the-account-api) |
 | Between services | Internal calls use private listeners linked through piqueld; `apps/origin-host` serves the data plane (and streamed diffs directly to the browser) while `apps/sourceorigin` serves the control plane | Decided | [platform](platform.md#services) |
-| Private changes | A change can be made private by choice, for sensitive fixes | Decided | [origin](origin.md#private-changes) |
+| Private changes | Authors can limit the audience for sensitive fixes. Full-history readers can inspect past and present private activity | Decided | [origin](origin.md#private-changes) |
+| Full repository history | A repository owner can explicitly grant access to all retained committed activity. Administration, file reads and operator replication are separate | Decided. Proposed name `history.full` | [origin](origin.md#full-repository-history) |
 | Diff performance | Diffs must be as fast as Pierre's diffshub. Origin gains a diff endpoint | Decided | [frontend](frontend.md#what-pierre-provides) |
 | Incremental review | Open a stack at the files that need review. Each file has its own private review position in PostgreSQL | Decided | [platform](platform.md#marking-files-as-reviewed) |
 | Development inbox | Show decisions needed across projects separately from work in progress | Decided | [platform](platform.md#notifications) |
@@ -135,7 +136,6 @@ Earlier references to SourceOrigin v0.2 group milestones 0 and 1.
 - What Origin's authorization system looks like. It is needed before
   accounts open to anyone, and not before the first repository. See
   [authorization](origin.md#authorization).
-- Whether administrators may inspect [committed transaction history](recovery.md#sync-and-local-work).
 - How to batch [publication](recovery.md#publishing-a-landing) while preserving separate results.
 - How to resume [events](origin.md#events-and-cursors) without exposing private activity.
 - How to rotate authority keys and recover after losing every copy.

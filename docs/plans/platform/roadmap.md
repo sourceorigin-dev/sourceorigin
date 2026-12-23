@@ -110,17 +110,17 @@ already has pull requests. Keep its APIs independent of the store layout.
 **Coordination.** The SourceOrigin design thread manages each phase,
 checks its results and coordinates the next handoff. Keep the
 [existing pull requests](#work-that-can-start-now) with their owners.
-[Landing publication](recovery.md#publishing-a-landing) is settled.
-Administrator visibility into committed history, group commit and
-privacy-preserving event cursors remain open.
+[Landing publication](recovery.md#publishing-a-landing) and
+[full-history access](origin.md#full-repository-history) are settled.
+Group commit and privacy-preserving event cursors remain open.
 
 | Phase | Work | What to verify |
 | --- | --- | --- |
 | 0 | Finish the [merge stack](#revision-compatibility) and record performance baselines | Read and write both canonical revision forms. Keep the same datasets for later measurements. |
-| 1 | Define canonical transactions, [acceptance IDs](#acceptance-compatibility) and atomic compare-and-swap of filesystem `HEAD` | `HEAD` points directly to the latest transaction hash. After a crash, readers see either the old or the new committed state. No second authoritative log is needed. |
+| 1 | Define canonical transactions with [activity facts](recovery.md#recording-activity), [acceptance IDs](#acceptance-compatibility) and atomic compare-and-swap of filesystem `HEAD` | `HEAD` points directly to the latest transaction hash. After a crash, readers see either the old or the new committed state. No second authoritative log is needed. |
 | 2 | [Rebuild SQLite](recovery.md#rebuilding-the-store) and separate workspace histories | Publish a draft and review, reject another upload, delete SQLite and reopen. Only the published records return. Navigation leaves `HEAD` unchanged. Repack and repeat. |
 | 3 | Make [publication](recovery.md#publishing-a-change) atomic across the CLI, SDK and server | Interrupt multipart pushes. Run the [signed candidate races and rebuild tests](recovery.md#publication-tests). A failed queue retry leaves the evidence receipt intact. |
-| 4 | Protect [sync and history](recovery.md#sync-and-local-work) and replace public [sequence cursors](origin.md#events-and-cursors) | Compare restricted views with and without hidden writes, including empty pages and wakeups. Recheck access after permission changes. |
+| 4 | Protect [sync and history](recovery.md#sync-and-local-work) and replace public [sequence cursors](origin.md#events-and-cursors) | Test retrospective full-history grants and revocation separately from file access. Compare restricted views with and without hidden writes, including empty pages and wakeups. |
 | 5 | Freeze, test and [publish Origin 0.1.0](#distributing-origin-to-the-other-projects) | Keep the supported fixture, test interrupted upgrades and packaged consumers, then review the release draft. |
 | 6 | Connect the hosted adapters and run the [loss drill](recovery.md#cutover-tests) | Recover through the protected tip, extend both signed chains, pass the agent rehearsal and prove the Git repair path before switching authority. |
 

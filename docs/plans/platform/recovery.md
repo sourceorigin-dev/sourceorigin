@@ -28,6 +28,25 @@ original results. Later, include redactions. Replay applies recorded
 outcomes. It never signs again, merges again or reevaluates old policy
 decisions. Use the original acceptance bytes and detached signatures.
 
+### Recording activity
+
+**Decided, 24 December 2026.** Capture enough facts at publication to
+explain each committed operation in [repository history](origin.md#full-repository-history)
+and historical diffs. Record the operation ID, publication time, action,
+affected records and outcome. Distinguish the authenticated initiator
+from the executor when known. Use stable principal IDs and
+[resolve display names](origin.md#display-names) when presenting history.
+Leave unknown attribution explicit.
+
+Link related operations when the cause is known. For example, a maintainer
+requests a landing, a reviewer supplies the missing approval and a queue
+worker lands the change. Preserve who requested it, who approved it, what
+triggered the retry and which worker executed it. Keep those facts per
+operation even if several operations share a durable write.
+
+Derive history from committed outcomes. Failed attempts and diagnostics
+belong in operational logs. Keep credentials out of history.
+
 ## Publishing a change
 
 Origin separates immutable object storage from reading and atomically
@@ -174,10 +193,10 @@ sequence gaps or other clues about hidden activity. Enforce current access
 even for questions about the past. Reserve exact transaction history
 transfer for trusted backup, migration and restore.
 
-**Open.** Whether administrators may inspect committed transaction
-history is still under discussion. This grants no access to staging
-or unpublished candidates. The [event cursor](origin.md#events-and-cursors)
-design also remains open.
+The [full-history grant](origin.md#full-repository-history) permits
+queries on the authority. It does not expand what clone, fetch, push
+or event subscriptions disclose. The [event cursor](origin.md#events-and-cursors)
+design remains open.
 
 Checkout and undo have lightweight, independent histories per workspace.
 Navigation never advances repository `HEAD`. Local snapshots stay local

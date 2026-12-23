@@ -84,8 +84,12 @@ it can be checked.
 page is an editor: it changes `policy.toml` and lands the change on the
 `policy` target, where it is ordered, reviewed and audited like code.
 
-What Origin's own authorization looks like is still open. See
-[authorization](origin.md#authorization).
+Include the [full-history warning](origin.md#full-repository-history)
+in the permissions and private-change documentation. Show it in the
+dashboard before an owner grants full history and when a contributor
+chooses a private audience. Make clear that a future grant can expose
+earlier private activity and reviews to someone outside that audience.
+The broader [authorization design](origin.md#authorization) remains open.
 
 ## Services
 
@@ -177,8 +181,8 @@ writes made after the last backup, including unlanded work.
 - Its volume is backed up each night with the application's other volumes.
 - Nothing depends on restoring it. The restore drill leaves it out, and a
   restore of PostgreSQL or of the node never waits for it.
-- Losing it loses charts and traces. The audit history is in PostgreSQL, and
-  landed code and its records are in Origin.
+- Losing it loses charts and traces. Platform audit history lives in
+  PostgreSQL. Origin retains [committed repository activity](recovery.md#recording-activity).
 
 ## Notifications
 
@@ -264,8 +268,9 @@ who delegated the work and which task the change belongs to. Give agents and
 people the same operations to review, reorder, abandon and land a stack.
 The [development inbox](#notifications) brings back work that needs attention.
 
-**Open.** How to attribute work while an agent uses its operator's sign-in.
-The identity in the revision alone cannot distinguish the two.
+Record [initiator and executor](recovery.md#recording-activity) separately
+when known. **Open.** How to distinguish an agent using its operator's
+sign-in when only one identity is available.
 
 ## Product ideas
 

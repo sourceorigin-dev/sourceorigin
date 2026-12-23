@@ -203,6 +203,30 @@ What is settled is where it lives. See
 [permissions](platform.md#permissions): the platform does not build a second
 permission system.
 
+### Full repository history
+
+**Decided, 24 December 2026.** Start with one capability for inspecting
+all committed repository activity. The proposed name is `history.full`.
+The repository owner grants it explicitly. Ordinary repository
+administration and file read access do not confer it.
+
+> **Warning.** Anyone granted full history can inspect private changes,
+> their participants, reviews and related metadata, even if the change
+> never named them. This includes retained activity from **before the
+> grant**. File contents still require separate read permission.
+
+Run history queries and historical diffs on the repository authority.
+Check the current grant on each request, including subsequent pages.
+Revocation ends access through this capability even to older activity.
+Apply current path permissions to file contents and diff hunks. Honor
+retention and redactions throughout.
+
+Return [committed facts](recovery.md#recording-activity) through the
+history API. Keep ordinary sync unchanged. The grant provides no access
+to credentials, unpublished candidates, raw storage or transaction-chain
+exports. Trusted operator replication requires separate authorization.
+Defer a narrower, filtered history capability.
+
 ## Authority keys
 
 **Decided.**
@@ -549,10 +573,15 @@ Tracked in origin#71.
 
 ## Private changes
 
-**Decided.** A change can be made private, by choice. Its revisions,
-description and statements are then visible only to the people it names, such
-as its author and a group of maintainers. piquel wanted this already: it lets
-a sensitive fix be written, reviewed and checked before the problem is public.
+**Decided.** In the ordinary workflow, only people named on a private
+change can see its revisions, description and statements. Its author
+and selected maintainers can write, review and check a sensitive fix
+before it becomes public.
+
+**Confidentiality exception.** [Full-history readers](#full-repository-history)
+can inspect its committed activity and reviews even if they were never
+named and received the grant later. Explain this before someone makes a
+change private.
 
 It is never automatic. A rule that hid every revision touching a hidden path
 was proposed and **dropped**: a change in which someone touched a hidden file

@@ -201,6 +201,15 @@ with a target and two acceptances when Origin export is available.
   has a successful receipt and queue processing resumes on restart.
 - Compare event pages and cursors for readers with restricted access
   before and after a hidden write. Neither may reveal the write.
+- Publish a private change and review. An administrator outside the
+  audience must need an explicit [full-history grant](origin.md#full-repository-history)
+  to inspect that activity. Grant it later and verify the earlier review
+  and actors appear in history. Restricted files and diff hunks stay
+  hidden. Sync, events and replication rights stay unchanged. Revoke
+  the grant between pages and verify the next request loses that access.
+- Rebuild the index and check that a queued landing still identifies
+  its initiator, executor and triggering approval. Verify redactions
+  and retention still apply to full-history readers.
 - Rebuild the [browsing and discovery index](platform.md#data-lives-in-origin)
   from scratch. Interrupt a consumer before notification and verify it
   catches up from committed transactions on restart.
