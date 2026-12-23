@@ -195,8 +195,10 @@ with a target and two acceptances when Origin export is available.
   then retry and check there is just one genesis.
 - Run the integration tests with each new Origin release before upgrading.
 - Run the [recovery drill](recovery.md#cutover-tests). Race two conditional
-  updates of the same hosted tip. Drop the winner's reply and retry after
-  another publication. Confirm that the original receipt survives.
+  updates of the same hosted tip. Lose the response to a successful
+  [group commit](recovery.md#adaptive-group-commit) and retry each request
+  after another publication. Confirm every original receipt survives
+  and no operation runs twice.
 - Fail a queue retry after evidence publication. Verify the evidence still
   has a successful receipt and queue processing resumes on restart.
 - Compare event pages and cursors for readers with restricted access

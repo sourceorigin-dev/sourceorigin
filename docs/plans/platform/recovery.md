@@ -10,9 +10,10 @@ pass.
 
 Each repository instance has one mutable `HEAD`. Its value is the hash of
 the latest immutable, canonically encoded `Transaction` object. Following
-predecessor hashes reaches the first transaction. This chain is the
-publication history. It needs no separate log, sequence numbers, segments
-or stored metadata trees.
+predecessor hashes reaches the first transaction. The chain orders
+committed operations. One [publication](#adaptive-group-commit) can
+add several transactions to the chain. It needs no separate log,
+sequence numbers, segments or stored metadata trees.
 
 | Value | What it identifies |
 | --- | --- |
@@ -61,13 +62,12 @@ comparing and swapping `HEAD`. Local repositories use a filesystem
    and other relevant preconditions. If an unrelated write advanced
    `HEAD`, retry internally against the new predecessor. Report an actual
    conflict if a condition the caller relied on changed.
-3. Build the transaction with the outcome and receipt. Make every new
-   required object, including the transaction itself, durable at both
-   hosted destinations before attempting publication.
-4. Atomically replace the expected `HEAD` with the transaction hash. This
-   publishes the entire agreed set at once. A failed comparison publishes
-   nothing from that attempt. Reconcile against committed history before
-   retrying an uncertain outcome.
+3. Build one transaction for the complete push, including its outcome
+   and receipt. It may [publish alongside other operations](#adaptive-group-commit).
+4. Make all required objects and transactions durable at both hosted
+   destinations. Atomically replace the expected `HEAD` with the last
+   transaction hash. A failed comparison publishes nothing from that
+   attempt.
 5. Confirm success only after durable publication. A retry of the same
    request returns the original result, even if later writes have advanced
    `HEAD`. Never reuse a receipt for different input. If the result cannot
@@ -75,6 +75,43 @@ comparing and swapping `HEAD`. Local repositories use a filesystem
 
 [Pending triage](triage.md#storage-and-admission) stays separate and
 best effort. Admission follows the full publication protocol.
+
+## Adaptive group commit
+
+**Decided, 24 December 2026.** Keep one immutable `Transaction` per
+logical operation. Share the cost of publication when work accumulates.
+
+1. When the publisher is idle, start the first ready operation immediately.
+   Never wait on a batching timer. While that publication is in flight,
+   prepare more work concurrently.
+2. Take a bounded group of ready operations for the next publication.
+   Start from the committed tip. Validate each operation in order against
+   the state produced by earlier accepted operations, including changes
+   to policy, evidence and heads. Exclude rejected operations and
+   reevaluate their dependents without the rejected effects.
+3. Link the accepted transactions in order, starting at the old tip.
+   Each keeps its own effects, attribution, causal links and retry receipt.
+   Make every transaction and dependency durable before publication.
+   A shared metadata pack is optional and has no authority over membership.
+4. Compare and swap `HEAD` once from the old tip to the last transaction.
+   Readers see the old state or the complete new state. They never see
+   an intermediate tip, including while the index catches up.
+5. If the swap outcome is uncertain, reconcile each request against its
+   committed receipt before retrying. Later publications may already have
+   moved `HEAD` again. Return each operation's original result.
+
+For example, if the first operation withdraws an approval, a later
+landing in the same group must account for that withdrawal. An unrelated
+push can still publish. Keep one acceptance per landed stack step and
+leave any waiting remainder in the queue.
+
+Use measurements to set group limits and how many ready steps to land
+from the front of a stack. Defer speculative pipelining.
+
+**Open for audit.** If one swap moves `HEAD` from A to C through B,
+replay can reconstruct the state after B, but readers never saw B as
+the tip. The same chain could result from two separate swaps. How to
+encode which transactions became visible together remains open.
 
 ## Publishing a landing
 
@@ -110,10 +147,6 @@ Signature verification alone cannot establish publication. All repository
 interfaces must check committed membership and current access, even for
 a caller who already knows an object's hash.
 
-**Open.** Group commit may share a durable write while retaining each
-operation, its preconditions and its result. Benchmark it before settling
-batch size or how much of a ready queue prefix to publish.
-
 ### Publication tests
 
 1. Race two distinct signed successors for one predecessor. Repeat with
@@ -127,6 +160,11 @@ batch size or how much of a ready queue prefix to publish.
 3. Drop the reply after a successful swap. Advance the repository, then
    retry with the original request ID. Return the exact committed result
    without signing again or advancing the target twice.
+4. Hold one publication in flight while several operations become ready.
+   Include a policy change, an operation it disallows, a dependent and an
+   independent push. Verify the next group against that order. Crash on
+   either side of the swap and rebuild. Readers must see none or all of
+   the accepted operations, with a separate receipt for each.
 
 ## Hosted storage
 
@@ -164,7 +202,8 @@ trusted tip cannot be established, keep writes disabled.
 Packs are a physical optimization. Pack metadata separately from bulk file
 content and include object kinds in pack indexes so recovery can fetch
 metadata in parallel. Object locations must be discoverable without
-SQLite. Repacking, batching and compression preserve all logical IDs.
+SQLite. Repacking, physical write batching and compression preserve
+all logical IDs.
 
 1. Start at trusted `HEAD`. Follow and verify predecessor links backward,
    then replay forward into an empty SQLite index. Ignore unreachable
