@@ -268,7 +268,7 @@ resumable provisioning and [publication](recovery.md#publishing-a-change).
 | Resolve a repository | Given project and repository slugs, return the stable catalog ID, hosting state and pinned genesis ID. The host opens the local store and checks the identity. |
 | List repositories | Page through catalog entries. Origin applies the caller's read permissions before returning names. |
 | List pending creations | Return resumable work for this host with the repository ID as the provisioning key and the first administrator. |
-| Complete creation | Match the creating row by repository ID, pin signed genesis, set the initial durable `HEAD` and activate atomically. A retry verifies the original completion without resetting the current tip. |
+| Complete creation | Match the creating row by repository ID, pin the verified policy genesis ID, set the initial durable `HEAD` and activate atomically. A retry verifies the original completion without resetting the current tip. |
 | Read or advance `HEAD` | On the private host link only, read the current transaction hash or atomically replace an expected hash for the same writable repository. Recheck hosting state at publication. |
 
 Use the existing private listener with service authentication. Repository
@@ -340,7 +340,7 @@ without first checking out that target.
    with state `creating`.
 2. Have `apps/origin-host` initialize the store once for that reservation.
    On retry, resume unfinished work or verify the existing result. Never
-   create a second genesis for the same reservation.
+   publish a second genesis for the same reservation.
 3. Store the initial transaction and its dependencies at both destinations.
    Atomically pin the [first policy acceptance ID](#a-repositorys-identity),
    install the initial `HEAD` and mark the row `active` in PostgreSQL.
@@ -643,12 +643,14 @@ both repositories' histories.
 
 **Decided** shape:
 
-- The first policy of a repository holds a random 32-byte
-  `repository_seed` in `policy.toml`. Its
-  first acceptance is then unique, and that acceptance's ID is the
-  repository's identity. No record gains a field.
-- A clone remembers that ID beside the remote's URL, and refuses a remote
-  whose first acceptance is another.
+- The first policy holds a random 32-byte `repository_seed` in
+  `policy.toml`. Pin the ID of the first **published** policy acceptance.
+  Compute it from the unsigned canonical acceptance bytes and verify
+  the [detached signature](recovery.md#publishing-a-landing) under the
+  founding policy.
+- A clone, including a shallow clone, remembers that ID beside the
+  remote's URL and refuses a different genesis. A missing or invalid
+  signature fails verification even when the acceptance ID matches.
 - The registry's entry carries it too, so the node can check that the
   directory it opens is the repository it was asked for.
 

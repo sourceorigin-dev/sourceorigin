@@ -88,6 +88,7 @@ Every item carries one of these:
 | Colocated mode | Try the native workspace adapter first | On hold | [origin](origin.md#colocated-mode) |
 | Encrypted remotes | The CLI and SDK support HTTPS | Decided | [origin](origin.md#operations) |
 | Publication | Each instance has one private `HEAD` pointing directly to an immutable transaction. Ordinary sync transfers authorized records | Decided | [recovery](recovery.md#what-makes-a-write-visible) |
+| Landing | Publish at most one successor per target and predecessor, including genesis. Hash the unsigned acceptance and store its detached signature in the committed transaction | Decided | [recovery](recovery.md#publishing-a-landing) |
 | Durability | Store required objects twice before advancing hosted `HEAD`. Every acknowledged PostgreSQL `HEAD` update must survive primary loss | Required before cutover. Infrastructure design and implementation deferred | [recovery](recovery.md#hosted-storage) |
 | Git mirror | A one-way Origin-to-git mirror, built before the web UI, for Nix, Cargo and as the fallback. It continues the existing git history | Decided | [origin](origin.md#the-git-mirror) |
 | CI | No automatic CI at first. Checks are run by hand, after review. A worker in a sandbox comes later | Decided | [origin](origin.md#ci) |
@@ -134,7 +135,8 @@ Earlier references to SourceOrigin v0.2 group milestones 0 and 1.
 - What Origin's authorization system looks like. It is needed before
   accounts open to anyone, and not before the first repository. See
   [authorization](origin.md#authorization).
-- How to reserve signing decisions and batch [publication](recovery.md#publishing-a-change).
+- Whether administrators may inspect [committed transaction history](recovery.md#sync-and-local-work).
+- How to batch [publication](recovery.md#publishing-a-landing) while preserving separate results.
 - How to resume [events](origin.md#events-and-cursors) without exposing private activity.
 - How to rotate authority keys and recover after losing every copy.
   See [authority keys](origin.md#authority-keys).

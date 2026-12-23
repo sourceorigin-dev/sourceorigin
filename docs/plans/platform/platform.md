@@ -46,7 +46,7 @@ and creation and update times.
 | Table | What a row holds |
 | --- | --- |
 | Projects | Globally unique slug, display name, optional description, owning Origin Account ID, visibility, creation state, name reservation ID and an optional default repository in this project |
-| Repositories | Project ID, slug unique in that project, first administrator for provisioning, hosting state and the pinned signed genesis ID and current private `HEAD` once provisioned |
+| Repositories | Project ID, slug unique in that project, first administrator for provisioning, hosting state and, once provisioned, the pinned [policy genesis ID](origin.md#a-repositorys-identity) and current private `HEAD` |
 
 Use the catalog ID for references from integrations, notifications and
 review progress. A rename or transfer changes neither that ID nor the

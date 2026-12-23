@@ -110,16 +110,16 @@ already has pull requests. Keep its APIs independent of the store layout.
 **Coordination.** The SourceOrigin design thread manages each phase,
 checks its results and coordinates the next handoff. Keep the
 [existing pull requests](#work-that-can-start-now) with their owners.
-The recovery discussion will settle signing reservations first, then
-group commit, then privacy-preserving event cursors. Each mechanism
-remains open until that discussion reports an agreed decision.
+[Landing publication](recovery.md#publishing-a-landing) is settled.
+Administrator visibility into committed history, group commit and
+privacy-preserving event cursors remain open.
 
 | Phase | Work | What to verify |
 | --- | --- | --- |
 | 0 | Finish the [merge stack](#revision-compatibility) and record performance baselines | Read and write both canonical revision forms. Keep the same datasets for later measurements. |
-| 1 | Define canonical transactions and atomic compare-and-swap of filesystem `HEAD` | `HEAD` points directly to the latest transaction hash. After a crash, readers see either the old or the new committed state. No second authoritative log is needed. |
+| 1 | Define canonical transactions, [acceptance IDs](#acceptance-compatibility) and atomic compare-and-swap of filesystem `HEAD` | `HEAD` points directly to the latest transaction hash. After a crash, readers see either the old or the new committed state. No second authoritative log is needed. |
 | 2 | [Rebuild SQLite](recovery.md#rebuilding-the-store) and separate workspace histories | Publish a draft and review, reject another upload, delete SQLite and reopen. Only the published records return. Navigation leaves `HEAD` unchanged. Repack and repeat. |
-| 3 | Make [publication](recovery.md#publishing-a-change) atomic across the CLI, SDK and server | Interrupt multipart pushes and signing. Recover the original receipt after a lost reply. A failed queue retry leaves the evidence receipt intact. |
+| 3 | Make [publication](recovery.md#publishing-a-change) atomic across the CLI, SDK and server | Interrupt multipart pushes. Run the [signed candidate races and rebuild tests](recovery.md#publication-tests). A failed queue retry leaves the evidence receipt intact. |
 | 4 | Protect [sync and history](recovery.md#sync-and-local-work) and replace public [sequence cursors](origin.md#events-and-cursors) | Compare restricted views with and without hidden writes, including empty pages and wakeups. Recheck access after permission changes. |
 | 5 | Freeze, test and [publish Origin 0.1.0](#distributing-origin-to-the-other-projects) | Keep the supported fixture, test interrupted upgrades and packaged consumers, then review the release draft. |
 | 6 | Connect the hosted adapters and run the [loss drill](recovery.md#cutover-tests) | Recover through the protected tip, extend both signed chains, pass the agent rehearsal and prove the Git repair path before switching authority. |
@@ -172,6 +172,36 @@ with a final review of the actual GitHub draft before publishing any crate.
    the draft and resume only after matching any published packages to the
    candidate. Never replace a published version.
 
+### Acceptance compatibility
+
+**Before the 0.1.0 freeze.** In Origin `c182ca0f`, the canonical
+`Acceptance` record contains the body and signature. Hashing the
+[unsigned acceptance](recovery.md#publishing-a-landing) changes the
+prototype acceptance IDs, including [policy genesis](origin.md#a-repositorys-identity).
+Regenerate the candidate history and pins together. Never silently replace
+a saved identity on mismatch. The change propagates through predecessor
+and policy references, promotions, revision bases and statements that
+name an acceptance. Records whose encoded bytes stay identical keep
+their IDs.
+
+Keep the existing PR owners. Check these interactions on the integrated
+candidate before publishing.
+
+- **Merge stack (#265–266).** Preserve both revision forms. Refresh
+  affected fixtures and pin vectors for unsigned acceptance bytes, IDs,
+  detached signatures and the enclosing private transaction separately.
+- **Layout guard (#278) and workspaces (#279).** Refresh the supported
+  store fixture before freezing it. Exercise full and shallow clone pins,
+  catalog identity checks and read-only workspace base resolution.
+- **SDK and export (#280).** Carry the detached signature alongside the
+  acceptance in authorized transfers. Update pack readers, CLI, SDK and
+  OpenAPI together. Verify the signature and target membership. Export
+  the exact pinned tree after a later landing and reject a signed loser.
+  No client needs the authority's transaction to verify the acceptance.
+- **Packaging (#277 and #276).** Run the [publication tests](recovery.md#publication-tests)
+  and exercise the final fixtures with the packaged consumers. Keep the
+  released fixtures immutable from 0.1.0 onward.
+
 ### Revision compatibility
 
 **Finding on 23 December.** [Origin #265](https://github.com/sourceorigin-dev/origin/pull/265)
@@ -200,7 +230,8 @@ Keep the store layout, record encoding and software versions separate.
 **Compatibility from 0.1.0 onward.** Every later client must be able to
 read earlier history, including output from 0.1.0. A newer client may
 migrate an older store layout. Migrations must resume after interruption
-and preserve signed bytes and IDs. Keep 0.1.0 fixtures in release checks.
+and preserve canonical bytes, IDs and detached signatures. Keep 0.1.0
+fixtures in release checks.
 
 Reserve format changes for minor releases (`0.x.0`). Patch releases
 preserve compatibility. An old client that encounters a recognized newer

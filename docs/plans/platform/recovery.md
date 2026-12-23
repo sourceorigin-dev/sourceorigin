@@ -16,9 +16,9 @@ or stored metadata trees.
 
 | Value | What it identifies |
 | --- | --- |
-| First signed policy acceptance | The [repository identity](origin.md#a-repositorys-identity) pinned across clones and restores |
+| First published policy acceptance ID | The [repository identity](origin.md#a-repositorys-identity) pinned across clones and restores |
 | Revision or statement ID | One portable record, independent of how each instance learned about it |
-| Signed acceptance ID | One landing step in a particular target's chain |
+| Acceptance ID | Hash of the unsigned canonical acceptance bytes for one landing step |
 | Repository `HEAD` | The latest committed transaction on this instance, across all targets and changes |
 
 A transaction records the previous hash and the facts that took effect
@@ -26,7 +26,7 @@ together. These include published record IDs and publication times, target
 advances, queue changes with submitter, scope and expiry, request IDs and
 original results. Later, include redactions. Replay applies recorded
 outcomes. It never signs again, merges again or reevaluates old policy
-decisions. Use the original signed bytes.
+decisions. Use the original acceptance bytes and detached signatures.
 
 ## Publishing a change
 
@@ -54,19 +54,60 @@ comparing and swapping `HEAD`. Local repositories use a filesystem
    `HEAD`. Never reuse a receipt for different input. If the result cannot
    be confirmed, say so and keep the request ID for reconciliation.
 
-**Landing.** Persist a recoverable decision for the chosen successor
-before signing. A restart must never sign a competing successor for the
-same target predecessor. Preserve one signed acceptance per landing step.
+[Pending triage](triage.md#storage-and-admission) stays separate and
+best effort. Admission follows the full publication protocol.
+
+## Publishing a landing
+
+**Decided, 24 December 2026.** A repository may publish **at most one
+successor for each target and predecessor**. An absent predecessor means
+genesis, so the same rule applies to the first acceptance of each target.
+Competing candidates may be signed internally. Only a landing effect on
+the committed `HEAD` chain may advance a target or supply a signature.
+
+1. Encode the canonical acceptance without a signature. Hash those bytes
+   for the immutable acceptance ID. Sign the canonical acceptance so a
+   client can verify it independently of the private transaction.
+2. Record the acceptance ID and exact detached signature together in the
+   private landing transaction. Include the target advance, queue outcome
+   and original receipt. Keep one acceptance per landed stack step and
+   preserve any waiting remainder.
+3. Make the acceptance, transaction and all required dependencies durable.
+   Publish once by comparing and swapping `HEAD`. There is no signing
+   reservation or second publication. After a lost race, check the
+   committed predecessor again. Never publish a competing successor by
+   simply retrying against the new repository tip.
+4. Give authorized clients the committed acceptance and detached signature.
+   Keep the private transaction out of the portable response. Rebuild
+   SQLite's acceptance-to-signature lookup solely from committed effects.
+   Replay requires no signer and preserves the exact signature and receipt.
+
 Resume queue work from committed state. A failed queue retry cannot undo
 or turn an acknowledged evidence submission into a failure.
 
-**Open details.** Decide how to reserve a signing decision and recover
-across each interruption. Group commit may share a durable write while
-retaining each operation, its preconditions and its result. Benchmark it
-before settling batch size or how much of a ready queue prefix to publish.
+**Accepted trade-off.** Someone with raw read access to staging or object
+storage could recover a valid signature for an unpublished candidate.
+Signature verification alone cannot establish publication. All repository
+interfaces must check committed membership and current access, even for
+a caller who already knows an object's hash.
 
-[Pending triage](triage.md#storage-and-admission) stays separate and
-best effort. Admission follows the full publication protocol.
+**Open.** Group commit may share a durable write while retaining each
+operation, its preconditions and its result. Benchmark it before settling
+batch size or how much of a ready queue prefix to publish.
+
+### Publication tests
+
+1. Race two distinct signed successors for one predecessor. Repeat with
+   two genesis candidates on the same target. Require one published
+   winner in each race. Separately, crash after durable staging but
+   before the swap and verify that the previous tip still stands.
+2. Delete SQLite and rebuild without a signing key. Compare the winner's
+   bytes, signature, chain and receipt. Confirm the losing and interrupted
+   candidates' signatures and unpublished objects remain inaccessible by
+   hash, sync, events, export and history, both before and after the rebuild.
+3. Drop the reply after a successful swap. Advance the repository, then
+   retry with the original request ID. Return the exact committed result
+   without signing again or advancing the target twice.
 
 ## Hosted storage
 
@@ -132,6 +173,11 @@ sync, events and history queries must reveal no private transaction IDs,
 sequence gaps or other clues about hidden activity. Enforce current access
 even for questions about the past. Reserve exact transaction history
 transfer for trusted backup, migration and restore.
+
+**Open.** Whether administrators may inspect committed transaction
+history is still under discussion. This grants no access to staging
+or unpublished candidates. The [event cursor](origin.md#events-and-cursors)
+design also remains open.
 
 Checkout and undo have lightweight, independent histories per workspace.
 Navigation never advances repository `HEAD`. Local snapshots stay local
