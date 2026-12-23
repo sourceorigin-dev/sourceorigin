@@ -343,6 +343,7 @@ impl AccountPage for Tokens {
         let page = view! { cx =>
             sourceorigin_ui::registration_tokens(
                 page: developers::TOKENS, tokens: &tokens, state: &state,
+                confirmed: reader.is_recent(), now: chrono::Utc::now(),
                 client_page: |id| developers::of(APP, id),
             )
         };

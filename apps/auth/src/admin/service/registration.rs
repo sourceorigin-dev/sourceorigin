@@ -18,19 +18,19 @@ use sourceorigin_database::{DatabaseError, DatabaseTransaction};
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum InvalidRegistrationToken {
     /// The label breaks the name rules.
-    #[error("use a label of 1 to 80 characters without control characters")]
+    #[error("Use a label of 1 to 80 characters without control characters")]
     Label,
     /// The lifetime is malformed or out of range.
-    #[error("the lifetime {0}")]
+    #[error("The lifetime {0}")]
     Lifetime(#[from] crate::admin::InvalidLifetime),
     /// The lifetime cannot be stored in seconds.
-    #[error("the lifetime is too long")]
+    #[error("The lifetime is too long")]
     Seconds(#[from] std::num::TryFromIntError),
     /// The limit cannot be read as a whole number.
-    #[error("enter a whole number of registrations or leave the limit blank")]
+    #[error("Enter a whole number of registrations or leave the limit blank")]
     Uses(#[from] std::num::ParseIntError),
     /// The limit allows no registrations.
-    #[error("enter at least one registration or leave the limit blank")]
+    #[error("Enter at least one registration or leave the limit blank")]
     Empty,
     /// Only the CLI may issue a token for a named account.
     #[error("the dashboard only creates operator tokens")]

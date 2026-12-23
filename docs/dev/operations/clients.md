@@ -372,7 +372,7 @@ in its console and count against its limits. Omit `--uses` for unlimited
 registrations until expiry. The longest lifetime is 90 days.
 
 ```sh
-auth-service registration-token create --owner alice --label "Notes" --expires 7d --uses 1
+auth-service registration-token create --owner alice --label "Notes" --expires 7d --uses 1 --reason "Provision Notes"
 auth-service registration-token list --owner alice
 auth-service registration-token revoke "$id" --reason "Installer retired"
 ```

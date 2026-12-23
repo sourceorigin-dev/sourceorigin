@@ -884,6 +884,12 @@ async fn registration_tokens_belong_to_the_confirmed_owner() {
     let token = value_after(&revealed, r#"<code id="registration-token">"#);
     assert!(token.starts_with("pqit_"));
     let listed = html(owner.visit(&replicas.b, page).await).await;
+    assert!(!listed.contains("data-passkey-confirm"));
+    assert!(
+        html(social.visit(&replicas.b, page).await)
+            .await
+            .contains("data-passkey-confirm")
+    );
     assert!(listed.contains("<strong>Calendar provisioning</strong>") && !listed.contains(token));
     assert!(
         !html(other.visit(&replicas.a, page).await)

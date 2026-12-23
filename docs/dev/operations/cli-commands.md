@@ -481,7 +481,7 @@ Options:
 Print a new initial access token once.
 
 ```text
-auth-service registration-token create [OPTIONS] --label <LABEL> --expires <EXPIRES>
+auth-service registration-token create [OPTIONS] --label <LABEL> --expires <EXPIRES> --reason <REASON>
 ```
 
 Options:
@@ -490,7 +490,7 @@ Options:
 - `--expires <EXPIRES>`: How long it works, e.g. 24h or 7d, up to 90 days. Required.
 - `--uses <USES>`: Maximum registrations. Leave out for unlimited use.
 - `--owner <OWNER>`: The account that will manage the token and its clients. Omit for an operator token.
-- `--reason <REASON>`: Why, recorded with the change and shown in the account owner's history if the token has an owner. Use 1 to 500 characters. Default: `Issue a registration token`.
+- `--reason <REASON>`: Why, recorded with the change and shown to the owner in their history: 1 to 500 characters. Required.
 - `--operator <NAME>`: Who runs the command, as its events record them, such as your handle. Defaults to `AUTH_OPERATOR`, then `$USER`; administrative commands need one.
 - `--json`: Print the result as JSON for scripts, and every message, prompt and failure as one JSON object per line on standard error, among the service's log lines: read only the lines that start with `{`. A result has the shape of the view the admin dashboard shows, where it has one.
 
@@ -504,7 +504,7 @@ auth-service registration-token revoke [OPTIONS] --reason <REASON> <ID>
 
 Arguments:
 
-- `<ID>`: The ID from registration-token list.
+- `<ID>`: The ID from `registration-token list`.
 
 Options:
 

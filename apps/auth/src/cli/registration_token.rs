@@ -5,7 +5,7 @@ use super::{
     output::{Cell, Joined, report},
 };
 use crate::{
-    Reason, UserRef,
+    UserRef,
     admin::{NewRegistrationToken, RegistrationExpiry},
 };
 use clap::Subcommand;
@@ -34,14 +34,13 @@ pub(super) enum RegistrationTokenCommand {
         /// The account that will manage the token and its clients. Omit for an operator token.
         #[arg(long)]
         owner: Option<UserRef>,
-        /// Why, recorded with the change and shown in the account owner's
-        /// history if the token has an owner. Use 1 to 500 characters.
-        #[arg(long, default_value = "Issue a registration token")]
-        reason: Reason,
+        /// Why.
+        #[command(flatten)]
+        why: WhyOwnerSees,
     },
     /// Stop new registrations without changing existing clients.
     Revoke {
-        /// The ID from registration-token list.
+        /// The ID from `registration-token list`.
         id: TokenId,
         /// Why.
         #[command(flatten)]
@@ -73,11 +72,11 @@ impl RegistrationTokenCommand {
                 expires,
                 uses,
                 owner,
-                reason,
+                why,
             } => {
                 let new = NewRegistrationToken::new(label, expires, uses)?;
                 let token = service
-                    .create_registration_token(operator, resolve(owner).await?, new, reason)
+                    .create_registration_token(operator, resolve(owner).await?, new, why.reason)
                     .await?;
                 out.single("token", token.expose())?;
             }

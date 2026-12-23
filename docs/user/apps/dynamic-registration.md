@@ -29,7 +29,7 @@ limit blank for unlimited uses. For one installation, keep the default of one.
 
 ![Registration token settings in the developer console](../../images/apps/registration-tokens.png)
 
-Select **Create token** and confirm with your passkey. Copy the `pqit_`
+Select **Create token** and confirm with your passkey if asked. Copy the `pqit_`
 token now. Give it only to the app that needs it. Anyone with it can register
 apps under your account. The separate `sorat_` token the app receives after
 registration manages only that app.
@@ -37,7 +37,7 @@ registration manages only that app.
 The same page lists the apps registered with each token. Select an app's
 name to open its overview. An app you delete appears as **Deleted app**.
 To stop further registrations, select **Revoke** and confirm with your
-passkey. This leaves those apps and their separate management tokens working.
+passkey if asked. Existing apps and their management tokens keep working.
 
 ## Register your app
 

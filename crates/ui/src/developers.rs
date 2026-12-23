@@ -902,6 +902,10 @@ pub async fn token_created<'a>(
 pub async fn registration_tokens<'a>(
     /// The page receiving the forms.
     page: &'a str,
+    /// Whether the account recently confirmed with a passkey.
+    confirmed: bool,
+    /// When to check each token's expiry.
+    now: DateTime<Utc>,
     /// The account's tokens.
     tokens: &'a [sourceorigin_common::admin::RegistrationToken],
     /// The app overview for a registered client.
@@ -909,7 +913,6 @@ pub async fn registration_tokens<'a>(
     /// What a creation returned or the refused form held.
     state: &'a TokenState,
 ) -> Result<impl View> {
-    let now = Utc::now();
     let (label, expires, uses) = match &state.draft {
         Some(TokenChange::Create {
             label,
@@ -933,7 +936,7 @@ pub async fn registration_tokens<'a>(
                         action: page,
                         change: TokenChange::Create { label: String::new(), expires: String::new(), uses: String::new() },
                         label: "Create token",
-                        confirm: true,
+                        confirm: !confirmed,
                         token_fields(label: label, expires: expires, uses: uses)
                     )
                 </div>
@@ -974,7 +977,7 @@ pub async fn registration_tokens<'a>(
                                 label: (Icon::Trash, "Revoke"),
                                 class: "icon-button danger tip-end",
                                 aria_label: Some(format!("Revoke {}", token.label)),
-                                confirm: true,
+                                confirm: !confirmed,
                             )
                         }
                     </li>

@@ -1609,7 +1609,7 @@ pub struct RegistrationToken {
     pub id: TokenId,
     /// The account that manages the token and its clients, or none for an operator.
     pub owner_id: Option<UserId>,
-    /// The owner's current handle, when available, for display in the dashboard.
+    /// The owner's current handle, if any.
     #[serde(skip)]
     pub owner_handle: Option<Handle>,
     /// The name its creator gave it.
@@ -1637,7 +1637,7 @@ pub struct TokenClient {
 }
 
 impl std::fmt::Display for TokenClient {
-    /// Prints the client ID in the CLI table.
+    /// Writes the client ID.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(self.id.as_str())
     }
@@ -1665,7 +1665,7 @@ impl RegistrationToken {
         serializer.collect_seq(clients.iter().map(|client| &client.id))
     }
 
-    /// The token's state at `now`. Revocation takes precedence over expiry.
+    /// The token's state at `now`, in order of precedence: revoked, expired, exhausted, active.
     #[must_use]
     pub fn state(&self, now: DateTime<Utc>) -> RegistrationTokenState {
         if self.revoked_at.is_some() {

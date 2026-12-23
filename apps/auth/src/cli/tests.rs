@@ -56,6 +56,8 @@ impl AdminOperation {
                 "Notes",
                 "--expires",
                 "7d",
+                "--reason",
+                "Provision Notes",
             ],
             Self::RevokeRegistrationToken => {
                 &["registration-token", "revoke", AN_ID, "--reason", "Retired"]
