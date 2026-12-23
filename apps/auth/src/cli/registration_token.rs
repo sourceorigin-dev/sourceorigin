@@ -1,7 +1,7 @@
 //! Initial access tokens for dynamic client registration.
 
 use super::{
-    CliError, Console, WhyOwnerSees,
+    CliError, Console, Why,
     output::{Cell, Joined, report},
 };
 use crate::{
@@ -31,20 +31,22 @@ pub(super) enum RegistrationTokenCommand {
         /// Maximum registrations. Leave out for unlimited use.
         #[arg(long, value_parser = clap::value_parser!(i32).range(1..))]
         uses: Option<i32>,
-        /// The account that will manage the token and its clients. Omit for an operator token.
+        /// The account that will manage the token and its clients and see the
+        /// reason in its history. Omit for an operator token.
         #[arg(long)]
         owner: Option<UserRef>,
         /// Why.
         #[command(flatten)]
-        why: WhyOwnerSees,
+        why: Why,
     },
-    /// Stop new registrations without changing existing clients.
+    /// Stop new registrations without changing existing clients. If an account
+    /// owns the token, its history shows the reason.
     Revoke {
         /// The ID from `registration-token list`.
         id: TokenId,
         /// Why.
         #[command(flatten)]
-        why: WhyOwnerSees,
+        why: Why,
     },
 }
 
