@@ -186,13 +186,12 @@ with a target and two acceptances when Origin export is available.
   including concurrent name claims, retries after a lost confirmation
   and changes to the default repository's audience. Keep a few end-to-end
   tests against Origin Auth, including a token for the wrong API audience.
-- Once origin#53 lands, run provisioning against the real Origin library.
+- After publication, run provisioning against the released Origin library.
   Race two attempts to finish the same creation.
 - Exercise the shared protocol against both `origin serve` and
   `apps/origin-host`. Interrupt creation between catalog and disk writes,
   then retry and check there is just one genesis.
-- A nightly run against the tip of Origin's `main`, to catch API changes
-  early.
+- Run the integration tests with each new Origin release before upgrading.
 - Run the [recovery drill](platform.md#hosting-and-backups) with pushes
   and landings after the last backup.
 - Rebuild the [browsing and discovery index](platform.md#data-lives-in-origin)

@@ -100,7 +100,7 @@ tasks there.
 
 ## Individual releases
 
-**Decided in outline.** An [individual release](origin.md#releases-and-channels)
+**Decided in outline.** An [individual release](origin.md#releases)
 uses an acceptance on a release target. Statements on that acceptance
 describe the version, build results, published artifacts and digests,
 registry locations, compatibility information and release notes.

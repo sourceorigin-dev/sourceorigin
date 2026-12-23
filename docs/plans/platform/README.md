@@ -91,7 +91,7 @@ Every item carries one of these:
 | CI | No automatic CI at first. Checks are run by hand, after review. A worker in a sandbox comes later | Decided | [origin](origin.md#ci) |
 | Deploys | piqueld builds from Origin, told by a webhook. Deploys are recorded as statements. Environments stay in piqueld | Decided | [origin](origin.md#deploys) |
 | Hidden paths | Only folders can be hidden, each with a nonce. Built once the mirror is no longer needed | Decided | [origin](origin.md#hidden-paths) |
-| Release channels | Nightly and stable map to targets for the CLI and the SDKs. The hosted service uses feature flags on one version | Deferred | [origin](origin.md#releases-and-channels) |
+| Origin compatibility | Every later client reads history from 0.1.0 onward. Only minor releases may change formats. Older clients ask the user to update when they encounter a newer format | Decided | [roadmap](roadmap.md#revision-compatibility) |
 | Frontend framework | SvelteKit, chosen by an experiment against React with TanStack Start. The product renders on a server | Decided | [frontend](frontend.md#the-experiment) |
 | Topcoat | It goes entirely. The pages that stay in Rust move to maud, last. One stylesheet is the source of the look for both kinds of page, and a browser test compares them | Decided | [frontend](frontend.md#topcoat-goes) |
 | Origin Auth's pages | Sign-in, consent and recovery stay in Origin Auth (`rp_id = "auth.sourceorigin.dev"`, step-up redirect for passkey confirmation). Settings on their own hostname, developer console and unified admin dashboard move to SvelteKit | Decided | [frontend](frontend.md#the-account-api) |
@@ -124,7 +124,6 @@ Earlier references to SourceOrigin v0.2 group milestones 0 and 1.
 - The [triage protocol and storage interface](triage.md#who-owns-triage),
   expiry extensions and [stacks with several authors](triage.md#stacks-and-limits).
 - Whether to [coordinate releases](later.md#project-releases) across repositories.
-- When to enable new revision encodings after [upgrading readers](roadmap.md#revision-compatibility).
 - Everything under [still to answer](review.md#still-to-answer) in the council
   review.
 - How `policy.toml` stays readable once principals are IDs. See

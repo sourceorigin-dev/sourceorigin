@@ -480,7 +480,7 @@ in the fork. Reconsider origin#59 only if the
 - Accounts are by invitation only for now. Until Origin's
   [authorization system](#authorization) lands, only invited accounts exist,
   and a repository is as closed as the policy its owner writes.
-- The macOS run of `origin-platform`'s conformance tests is by hand on a Mac.
+- Run the `origin-os` conformance tests by hand on a Mac.
   `origin ci run` still issues a statement, so a manual run leaves evidence.
 - **Deferred:** `origin ci worker`. When it comes, it runs in a sandbox with
   no access to a person's files or credentials. A check runs the candidate's
@@ -513,21 +513,17 @@ does, and people could land on production by accident. The policy rule it
 needed, a target that accepts landings only from another target, was
 origin#70 and is closed.
 
-## Releases and channels
+## Releases
 
-[Origin's first release](roadmap.md#distributing-origin-to-the-other-projects)
-precedes downstream integration. The following channel design is deferred.
+**Decided.** [Publish Origin](roadmap.md#distributing-origin-to-the-other-projects)
+as one sequence of numbered releases. Each release follows the
+[compatibility policy](roadmap.md#revision-compatibility). SourceOrigin
+rolls out features per account and versions its public APIs and SDKs.
 
-- A release needs no new model. It is an acceptance on a release target, plus
-  statements that link artifact digests from registries.
-  [Coordinating releases](later.md#project-releases) across repositories
-  is deferred for design.
-- piquel wants users to choose between a less stable nightly version and a
-  stable release, as T3 Code does.
-- For the Origin CLI and SDKs, nightly builds would come from `main`
-  and stable builds from a release target.
-- SourceOrigin rolls features out per account on a continuously deployed
-  service. Its public APIs and SDKs have their own versions.
+When Origin hosts releases, an acceptance on a release target identifies
+the source. Statements link artifact digests from registries.
+[Coordinating releases](later.md#project-releases) across repositories
+is deferred for design.
 
 ## Hidden paths
 

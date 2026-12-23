@@ -54,7 +54,7 @@ these illustrative directives could render an installation command, the
 latest release, visible repositories and recent activity.
 
 ```md
-::install{package="origin" channel="stable"}
+::install{package="origin-src"}
 ::latest-release
 ::repositories
 ::activity{limit=5}
@@ -197,7 +197,6 @@ that nothing is missed when this page becomes issues.
 | Idea | Status | Where |
 | --- | --- | --- |
 | Project pages, status and settings | Decided in shape | [projects](projects.md) |
-| Release channels: nightly and stable for the CLI and the SDKs, feature flags for the hosted service | Deferred | [origin](origin.md#releases-and-channels) |
 | Private changes, for sensitive fixes | Decided, to design. origin#87 | [origin](origin.md#private-changes) |
 | Hidden folders, once the git mirror is no longer needed | Decided. origin#71 | [origin](origin.md#hidden-paths) |
 | Rotating and recovering authority keys, and a key per repository | Open. origin#79 and origin#72 | [origin](origin.md#authority-keys) |

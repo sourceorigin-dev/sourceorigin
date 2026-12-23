@@ -103,18 +103,23 @@ name is `origin-src`, its domain is `origin-src.dev` and the executable is
 one tested commit. Hold downstream dependencies until the crates are
 published. Do not use interim Git or local path dependencies across projects.
 
-**Proposed package names.** Keep `origin-src` as the CLI package so
+**Package names.** Set `homepage` to `https://origin-src.dev` on every
+published Origin crate. Keep `origin-src` as the CLI package so
 `cargo install origin-src` installs `origin`. The CI plugin already uses
 its library. Rename `origin-core` to `origin-repo` for repository storage,
 policy and landing, and `origin-platform` to `origin-os` for filesystem
 and process operations. Keep `origin-shared`, `origin-client`,
-`origin-server` and `origin-ci`. Extract `origin-workspace` for local
-tools. Recheck availability before publication. The names
+`origin-server` and `origin-ci`. Include `origin-merge` from the merge
+stack and extract `origin-workspace` for local tools. Discover publishable
+packages from Cargo metadata and recheck availability before publication.
+The names
 [origin-core](https://crates.io/crates/origin-core),
 [origin-platform](https://crates.io/crates/origin-platform) and
 [origin-cli](https://crates.io/crates/origin-cli) are already in use.
 
-**Proposed release flow.** Reuse Standard's release helpers and follow
+**Release flow.** Extract reusable workspace version management and AI
+release notes from piqueld into Standard. Use the published helpers in
+Origin. Follow
 [piqueld's release process](https://github.com/sourceorigin-dev/piqueld/blob/main/docs/dev/releasing.md)
 with a final review of the actual GitHub draft before publishing any crate.
 
@@ -124,14 +129,14 @@ with a final review of the actual GitHub draft before publishing any crate.
    run compatibility checks and build the CLI archives and checksums.
 3. Create a draft GitHub Release with those files and AI highlights above
    the full changelog. For the first release, summarize shipped features
-   and limitations. Later releases start at the last published stable tag.
+   and limitations. Later releases start at the last published release tag.
    Always retain explicit breaking changes and upgrade instructions, even
    if generation fails. Preserve the maintainer's edits on retries.
 4. After the maintainer reviews the draft, a single publish action verifies
    the commit, version and artifacts, publishes crates in dependency order
    and then publishes the reviewed GitHub release. On partial failure, keep
    the draft and resume only after matching any published packages to the
-   candidate. Never replace a published version. Defer nightlies.
+   candidate. Never replace a published version.
 
 ### Revision compatibility
 
@@ -141,14 +146,30 @@ Origin's `main` at `c182ca0f` writes an eight-byte timestamp there.
 The PR's decoder rejects the checked-in revision fixture as an unknown
 recipe tag (`08`). Its snapshot compatibility test covers the older base.
 
-**Proposed before 0.1.0.** Rebase the stack onto the timestamped format.
+**Merge order on 23 December.** Start with #244, then #255 and #257
+through #264. The encoding change in #265 precedes the first writer in
+[#266](https://github.com/sourceorigin-dev/origin/pull/266). Finish the
+stack through [#275](https://github.com/sourceorigin-dev/origin/pull/275)
+before preparing 0.1.0.
+
+**Decided before 0.1.0.** Rebase the stack onto the timestamped format.
 Keep every byte through the timestamp unchanged. End snapshot-only
 revisions there. Append a version tag and recipe only for revisions with
 operations. Lock down both cases with canonical vectors, check rejection
-of unknown tags and test push, fetch, landing and restore with both kinds.
-Ship readers for both forms in the first release. Never strip a recipe to
-serve an old reader because doing so changes the revision ID. Keep the
-store layout, record encoding and software versions separate.
+of unknown tags and test clone, push, fetch, landing and restore with
+both kinds. Ship readers for both forms in the first release. Never strip
+a recipe to serve an old reader because doing so changes the revision ID.
+Keep the store layout, record encoding and software versions separate.
+
+**Compatibility from 0.1.0 onward.** Every later client must be able to
+read earlier history, including output from 0.1.0. A newer client may
+migrate an older store layout. Migrations must resume after interruption
+and preserve signed bytes and IDs. Keep 0.1.0 fixtures in release checks.
+
+Reserve format changes for minor releases (`0.x.0`). Patch releases
+preserve compatibility. An old client that encounters a recognized newer
+format it cannot read must stop and tell the user to update Origin.
+Distinguish that case from damaged data. Defer protocol negotiation.
 
 ### After publication
 

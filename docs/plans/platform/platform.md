@@ -324,7 +324,7 @@ files a person looked at.
 
 ### Releases
 
-**Decided.** See [releases and channels](origin.md#releases-and-channels).
+**Decided.** See [releases](origin.md#releases).
 
 ### A public part of a private repository
 
