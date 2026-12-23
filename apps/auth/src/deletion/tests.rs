@@ -438,6 +438,20 @@ async fn exports_hold_every_category_and_no_secret() {
         Err(AccountError::Owner(SessionError::StepUpRequired { .. }))
     ));
 
+    let token = TokenId::new();
+    fixture
+        .database
+        .oidc()
+        .create_initial_token(
+            token,
+            Some(browser.user_id),
+            &token.as_uuid().as_bytes().repeat(2),
+            "Notes",
+            3600,
+            None,
+        )
+        .await
+        .expect("registration token");
     let digest = fixture.seed(&browser).await;
     let owner = browser.owner(&fixture.database).await;
     let export = fixture.account.export(&owner).await.expect("export");
@@ -469,6 +483,7 @@ async fn exports_hold_every_category_and_no_secret() {
         ("consents", 1),
         ("grants", 1),
         ("clients", 2),
+        ("registration_tokens", 1),
         ("recoveries", 1),
     ] {
         assert_eq!(count(category), expected, "{category}");

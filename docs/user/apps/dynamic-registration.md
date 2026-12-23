@@ -8,8 +8,8 @@ with the token it gets back (RFC 7592).
 ## Before you start
 
 - Registration without a token works only where Origin Auth's operators turned
-  on open registration. auth.sourceorigin.dev keeps it off. Where it is off,
-  register your app in the [developer console](register-an-app.md) instead.
+  on open registration. Otherwise, use an initial access token or
+  [register your app in the console](register-an-app.md).
 - An app that registers itself without a token is public: it has no client
   secret, and signs in with PKCE.
 - Know your app's redirect URI. It follows the
@@ -22,7 +22,14 @@ The registration endpoint is `/oauth/register`. Discovery advertises it as
 
 ## Register your app
 
-Post the app's metadata as JSON:
+If you have an initial access token, add
+`-H "Authorization: Bearer $INITIAL_ACCESS_TOKEN"` to the request below.
+Each successful registration spends one use. The app belongs to the account
+that issued the token and counts toward its limits. An operator can also
+issue a token without an account. A confidential app can ask for
+`client_secret_basic` and must save the `client_secret` from this response.
+
+For open registration, post the app's metadata without a token:
 
 ```sh
 curl https://auth.example/oauth/register \
@@ -66,9 +73,9 @@ included:
 | `redirect_uris` | none | Where users come back after signing in. |
 | `post_logout_redirect_uris` | none | Where the browser may go after logout. |
 | `token_endpoint_auth_method` | `client_secret_basic` | `none` for an app without a secret. |
-| `grant_types` | `authorization_code` | The grants the app uses. |
+| `grant_types` | `authorization_code` | You can add `authorization_code` and `refresh_token`. An update can keep or remove grants already enabled elsewhere. |
 | `response_types` | `code` | `code` with the authorization code grant, none without. |
-| `scope` | `openid profile email` | The scopes the app may request, space-separated. |
+| `scope` | `openid profile email` for public apps, `openid profile email offline_access` for confidential apps | The scopes the app may request, space-separated. |
 | `backchannel_logout_uri` | none | Where [logout tokens](back-channel-logout.md) are posted. |
 | `require_pushed_authorization_requests` | `false` | Whether the app must [push](../reference/oidc.md#pushed-authorization-requests) its requests. |
 
@@ -136,7 +143,8 @@ deleted in the console does, and its client ID is never given out again.
 
 ## Troubleshooting
 
-- **`401` with `invalid_token` when registering:** open registration is off.
+- **`401` with `invalid_token` when registering:** you need
+  a valid initial access token. A supplied token must work even in open mode.
   Register the app in the [developer console](register-an-app.md).
 - **`401` with `invalid_token` when managing:** the token is not the app's
   latest, or the app was deleted. A lost token can't be recovered: ask an

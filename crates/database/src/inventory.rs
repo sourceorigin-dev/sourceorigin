@@ -90,6 +90,8 @@ sourceorigin_common::str_enum! {
         RefreshTokenFamilies = "refresh_token_families",
         /// Digests of refresh tokens.
         RefreshTokens = "refresh_tokens",
+        /// Initial access tokens for dynamic registration.
+        RegistrationTokens = "registration_tokens",
         /// The scopes each resource defines.
         ResourceScopes = "resource_scopes",
         /// Incoming scope mappings for a resource.
@@ -152,6 +154,7 @@ impl Table {
             Self::OidcConsents | Self::OidcImplicitGrants => Holds::Exported("consents"),
             Self::RefreshTokenFamilies => Holds::Exported("grants"),
             Self::OidcClients => Holds::Exported("clients"),
+            Self::RegistrationTokens => Holds::Exported("registration_tokens"),
             Self::OidcRedirectUris => Holds::Exported("clients/*/redirect_uris"),
             Self::ClientWebauthnOrigins => Holds::Exported("clients/*/related_origins"),
             Self::Resources => Holds::Exported("resources"),

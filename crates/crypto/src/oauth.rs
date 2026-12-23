@@ -15,7 +15,7 @@ pub(crate) const REGISTRATION_TOKEN_PREFIX: &str = "sorat_";
 /// random value cannot be guessed, so slowing each guess down adds nothing but
 /// latency to every request. The secret is zeroized when dropped.
 macro_rules! prefixed_secret {
-    ($(#[$meta:meta])* $name:ident, $prefix:expr) => {
+    ($(#[$meta:meta])* $name:ident $(($id:ident: $ty:ty))?, $prefix:expr) => {
         $(#[$meta])*
         pub struct $name(SecretString);
 
@@ -24,10 +24,11 @@ macro_rules! prefixed_secret {
             ///
             /// # Errors
             /// Preserves failures from the random source.
-            pub fn generate() -> Result<Self, CryptoError> {
+            pub fn generate($($id: $ty)?) -> Result<Self, CryptoError> {
+                let prefix = $prefix;
                 let encoded = Zeroizing::new(Secret::generate()?.encoded());
-                let mut secret = String::with_capacity($prefix.len() + encoded.len());
-                secret.push_str($prefix);
+                let mut secret = String::with_capacity(prefix.len() + encoded.len());
+                secret.push_str(prefix);
                 secret.push_str(&encoded);
                 Ok(Self(secret.into()))
             }
@@ -68,6 +69,13 @@ prefixed_secret!(
     /// (RFC 7592 §1.1): `sorat_` followed by 256 random bits in unpadded base64url.
     RegistrationAccessToken,
     REGISTRATION_TOKEN_PREFIX
+);
+
+prefixed_secret!(
+    /// An initial access token (RFC 7591 §1.2) that authorizes registration.
+    /// The prefix identifies the token to revoke if it leaks.
+    InitialAccessToken(id: sourceorigin_common::TokenId),
+    &format!("pqit_{id}.")
 );
 
 impl ClientSecret {

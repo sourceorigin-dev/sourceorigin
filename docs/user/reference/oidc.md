@@ -77,6 +77,10 @@ as a Bearer token (RFC 7592). `GET` returns the same token. `HEAD` checks it
 and returns no body. A successful `PUT` replaces the token and `DELETE`
 invalidates it.
 
+With an initial access token, `grant_types` can include `authorization_code`
+and `refresh_token`. Send the initial access token as a Bearer credential
+only when registering. Use the registration access token to manage the client.
+
 A client without an initial access token can register only where operators
 allow [open registration](../apps/dynamic-registration.md#limits-of-open-registration).
 Its limits apply to later updates too. Origin Auth ignores software statements.
