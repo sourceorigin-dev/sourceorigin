@@ -139,8 +139,8 @@ Earlier references to SourceOrigin v0.2 group milestones 0 and 1.
   accounts open to anyone, and not before the first repository. See
   [authorization](origin.md#authorization).
 - How to record [publication boundaries](recovery.md#adaptive-group-commit) for audit.
-- What [offline event replay](origin.md#consumer-progress) guarantees,
-  how long events remain available and how to encode event IDs.
+- How long [event cursors](origin.md#consumer-progress) remain valid
+  and how to encode event IDs.
 - How to rotate authority keys and recover after losing every copy.
   See [authority keys](origin.md#authority-keys).
 - How private changes work. See [private changes](origin.md#private-changes).

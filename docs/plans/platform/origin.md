@@ -762,19 +762,26 @@ queries separately.
 
 ### Consumer progress
 
-Process a page before saving its continuation token, even when the page
-is empty. Tolerate redelivery if a consumer stops after acting but before
-saving progress. A new token alone says nothing about whether work
-occurred. Several check requests can concern one record, so its ID alone
-cannot identify an event.
+**Decided, 24 December 2026.** A valid cursor resumes at the precise
+next position in committed order. Process each page before saving its
+continuation token, even for an empty page. Tolerate redelivery if a
+consumer stops after acting but before saving progress. A fresh token
+alone says nothing about whether work occurred.
 
-On cursor expiry or a change in effective access, reconcile against the
-current visible state and resume with the current permissions. For example,
-a returning CI worker checks visible pending requests. Reconciliation
-cannot establish which transient events occurred while it was offline.
+Cursors can expire. After expiry or a change in effective access,
+reconcile against the state the caller can currently see, then resume
+incremental notifications. For example, a returning CI worker checks
+which requests are still pending. A check requested and satisfied while
+the worker was offline may no longer need any action.
 
-**Open.** The offline replay guarantee, retention duration and event ID
-encoding remain undecided. Consumers cannot assume permanent replay.
+Origin does not guarantee indefinite replay of every notification.
+Retain committed repository history independently of cursor expiry,
+subject to retention and redaction rules. [Historical inspection](#full-repository-history)
+can show the recorded approval or check result without reproducing
+every transient request that led to it.
+
+**Open.** Cursor lifetime and event ID encoding. Several check requests
+can concern one record, so its ID alone cannot identify an event.
 
 ## Continuous backup
 

@@ -211,6 +211,11 @@ with a target and two acceptances when Origin export is available.
 - Change access during a long poll. Check that the response respects
   current permissions and the consumer reconciles visible state. Repeat
   reconciliation after cursor expiry.
+- Let a cursor expire while one check completes and another stays pending.
+  Verify that the worker finds current work without needing the original
+  notifications. Publish a new request during reconciliation and check
+  that it reaches the worker. Confirm the retained result is still
+  available to authorized history readers.
 - Publish a private change and review. An administrator outside the
   audience must need an explicit [full-history grant](origin.md#full-repository-history)
   to inspect that activity. Grant it later and verify the earlier review
