@@ -413,7 +413,9 @@ impl OidcApplication {
             refresh_token: tokens.refresh_token.is_some(),
         }
         .record();
-        if let Err(error) = app.database.oidc().touch_client(&client.id).await {
+        if grant != GrantType::AuthorizationCode
+            && let Err(error) = app.database.oidc().touch_client(&client.id).await
+        {
             ApiError::log_error(&error);
         }
         Ok(([(header::PRAGMA, "no-cache")], Json(tokens)))
@@ -505,6 +507,7 @@ impl OidcApplication {
             .await?
             .filter(|session| session.user_id == user.id)
             .ok_or_else(|| OAuthCode::InvalidGrant.reject(SESSION_ENDED))?;
+        tx.oidc().touch_client(client_id).await?;
         let policy = ClientPolicy::share(&mut tx, client_id).await?;
         policy
             .allows_code(&code)

@@ -2,7 +2,8 @@
 //! workers every replica runs (see `crate::deliveries`).
 
 use crate::{
-    AuditKeys, AuthConfig, KeyStore, SigningKeys, StartupError,
+    AuditKeys, AuthConfig, ClientRegistry, ClientRegistryError, KeyStore, SigningKeys,
+    StartupError,
     alerts::Alerts,
     audit::{Sealer, Verifier},
     deletion::{DeletionError, Deletions},
@@ -277,7 +278,7 @@ sourceorigin_telemetry::signal! {
         pub(crate) duration_ms: u64,
         /// Whether it stopped at its time budget with rows left to clean.
         pub(crate) overran: bool,
-        /// Whether a batch failed, ending it with what earlier ones changed.
+        /// Whether a batch failed before the pass finished.
         pub(crate) failed: bool,
     }
 }
@@ -296,11 +297,9 @@ sourceorigin_telemetry::signal! {
     }
 }
 
-/// Drains expired authentication state, event personal data and finished
-/// deliveries past their retention, in bounded batches until a pass finds nothing
-/// or a one-minute budget runs out.
-/// Short pauses between batches keep cleanup from monopolizing the database under
-/// heavy churn.
+/// Drains expired authentication state, old event data and deliveries, and
+/// ownerless open registrations idle for 30 days. A pass ends when nothing
+/// remains due or its one-minute budget runs out.
 struct Cleanup {
     /// Maximum time spent draining one pass.
     budget: Duration,
@@ -342,16 +341,14 @@ impl Cleanup {
         &self,
         connection: &mut ExclusiveConnection,
         shutdown: &Shutdown,
-    ) -> Result<Option<bool>, DatabaseError> {
+    ) -> Result<Option<bool>, ClientRegistryError> {
         let started = Instant::now();
         let deadline = started + self.budget;
         let mut total = 0;
         let ended = async {
-            let mut changed = Self::batch(connection).await?;
-            while changed > 0 {
-                total += changed;
+            while Self::batch(connection, &mut total).await? {
                 if Instant::now() >= deadline {
-                    tracing::warn!("expired authentication state cleanup is falling behind");
+                    tracing::warn!("scheduled cleanup is falling behind");
                     return Ok(Some(true));
                 }
                 if shutdown
@@ -361,7 +358,6 @@ impl Cleanup {
                 {
                     return Ok(None);
                 }
-                changed = Self::batch(connection).await?;
             }
             Ok(Some(false))
         }
@@ -385,8 +381,8 @@ impl Cleanup {
     async fn ended(
         &self,
         connection: &mut ExclusiveConnection,
-        drained: Result<Option<bool>, DatabaseError>,
-    ) -> Result<(), DatabaseError> {
+        drained: Result<Option<bool>, ClientRegistryError>,
+    ) -> Result<(), ClientRegistryError> {
         let behind = match drained {
             Ok(Some(behind)) => behind,
             Ok(None) => return Ok(()),
@@ -422,12 +418,26 @@ impl Cleanup {
         Ok(())
     }
 
-    /// Runs one batch and returns how many rows it deleted.
-    async fn batch(connection: &mut ExclusiveConnection) -> Result<u64, DatabaseError> {
-        connection
+    /// Adds completed purges and committed client deletions to `total` and
+    /// returns whether the batch changed anything. If client cleanup fails,
+    /// the completed purge still counts toward `total`.
+    async fn batch(
+        connection: &mut ExclusiveConnection,
+        total: &mut u64,
+    ) -> Result<bool, ClientRegistryError> {
+        let changed = connection
             .maintenance()
             .purge_expired_auth_state(Self::BATCH_SIZE)
-            .await
+            .await?;
+        *total += changed;
+        let mut tx = connection.begin().await?;
+        let mut clients = ClientRegistry::new(&mut tx, EventContext::system(JobName::Cleanup));
+        let deleted = clients
+            .delete_idle(Utc::now() - chrono::Duration::days(30))
+            .await?;
+        tx.commit().await?;
+        *total += u64::from(deleted);
+        Ok(changed > 0 || deleted)
     }
 }
 
@@ -435,7 +445,7 @@ impl ExclusiveJob for Cleanup {
     const NAME: &'static str = "cleanup";
     const LOCK: LockKey = LockKey::Cleanup;
     const EVERY: Duration = Duration::from_mins(5);
-    type Error = DatabaseError;
+    type Error = ClientRegistryError;
 
     /// Stops after the current batch once shutdown is requested. Raises and
     /// clears its alerts as [`Self::ended`] says.
@@ -443,7 +453,7 @@ impl ExclusiveJob for Cleanup {
         &self,
         connection: &mut ExclusiveConnection,
         shutdown: &Shutdown,
-    ) -> Result<(), DatabaseError> {
+    ) -> Result<(), ClientRegistryError> {
         let drained = self.drain(connection, shutdown).await;
         self.ended(connection, drained).await
     }

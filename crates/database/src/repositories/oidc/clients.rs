@@ -596,8 +596,33 @@ impl OidcRepository<'_> {
         )
     }
 
-    /// Records that a token was issued to the client, at most once an hour so
-    /// frequent grants do not write the row each time.
+    /// Returns the ID of the ownerless open registration idle the longest,
+    /// if its last use was on or before `before`.
+    /// A client that has never received a token counts from registration.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DatabaseError`] if the query fails or the ID is invalid.
+    pub async fn idle_open_client(
+        &mut self,
+        before: DateTime<Utc>,
+    ) -> Result<Option<ClientId>, DatabaseError> {
+        run!(
+            self,
+            fetch_optional,
+            sqlx::query_scalar!(
+                r#"SELECT id AS "id: ClientId" FROM oidc_clients
+                WHERE deleted_at IS NULL AND created_via = 'registration'
+                AND registration_policy = 'open' AND owner_id IS NULL
+                AND coalesce(last_used_at, created_at) <= $1
+                ORDER BY coalesce(last_used_at, created_at), id LIMIT 1"#,
+                before,
+            )
+        )
+    }
+
+    /// Records every token issuance for ownerless dynamic registrations
+    /// and at most one per hour for other clients.
     ///
     /// # Errors
     ///
@@ -608,9 +633,10 @@ impl OidcRepository<'_> {
             execute,
             sqlx::query!(
                 "UPDATE oidc_clients
-                SET last_used_at = now()
+                SET last_used_at = greatest(last_used_at, clock_timestamp())
                 WHERE id = $1
-                AND (last_used_at IS NULL OR last_used_at < now() - interval '1 hour')",
+                AND ((created_via = 'registration' AND owner_id IS NULL)
+                    OR last_used_at IS NULL OR last_used_at < now() - interval '1 hour')",
                 id.as_str(),
             )
         )?;
