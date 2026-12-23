@@ -171,7 +171,7 @@ pub(crate) mod dashboard {
     pub(crate) const SEARCH: &str = "/search";
     /// Every path the dashboard serves is one of these, or under one: the admin
     /// listener mounts the pages on them, and nowhere else.
-    pub(crate) const PREFIXES: [&str; 20] = [
+    pub(crate) const PREFIXES: [&str; 21] = [
         "/",
         "/analytics",
         SIGN_IN,
@@ -181,6 +181,7 @@ pub(crate) mod dashboard {
         "/assets",
         "/users",
         "/invitations",
+        "/registration-tokens",
         "/handles",
         "/clients",
         "/resources",
@@ -265,6 +266,8 @@ pub(crate) mod page {
         pub(crate) const HOME: &str = "/developers";
         /// Registering an app.
         pub(crate) const NEW: &str = "/developers/new";
+        /// Initial access tokens for registering apps.
+        pub(crate) const TOKENS: &str = "/developers/tokens";
         /// An app's overview: what its `OpenID` Connect library needs.
         pub(crate) const APP: &str = "/developers/clients/{id}";
         /// How an app is used: how far its sign-ins get, and its tokens.
@@ -287,7 +290,7 @@ pub(crate) mod page {
 
     /// Every server-rendered page's route, which the security layer classifies as
     /// pages.
-    pub(crate) const ALL: [&str; 30] = [
+    pub(crate) const ALL: [&str; 31] = [
         LOGIN,
         REGISTER,
         CONSENT,
@@ -308,6 +311,7 @@ pub(crate) mod page {
         settings::DATA,
         developers::HOME,
         developers::NEW,
+        developers::TOKENS,
         developers::APP,
         developers::APP_INSIGHTS,
         developers::APP_SETTINGS,

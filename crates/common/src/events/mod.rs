@@ -475,6 +475,21 @@ pub enum DomainEvent {
             reason: CodeRedemptionFailure,
         },
     }),
+    /// Initial access tokens for dynamic registration.
+    RegistrationToken(RegistrationTokenEvent {
+        /// A token was issued.
+        #[serde(rename = "registration_token_created")]
+        Created {
+            /// The token's public ID.
+            token_id: TokenId,
+        },
+        /// A token was revoked. Its clients remain registered.
+        #[serde(rename = "registration_token_revoked")]
+        Revoked {
+            /// The token's public ID.
+            token_id: TokenId,
+        },
+    }),
     /// Signup invitations.
     Invitation(InvitationEvent {
         /// A signup invitation was created. A mailed one is then
@@ -922,6 +937,7 @@ impl DomainEvent {
             | Self::Identity(_)
             | Self::Email(_)
             | Self::Grant(_)
+            | Self::RegistrationToken(_)
             | Self::Invitation(_)
             | Self::Administrator(_)
             | Self::Profile(_)
@@ -1147,6 +1163,15 @@ impl GrantEvent {
             | Self::Revoked { client_id, .. }
             | Self::CodeReplayed { client_id }
             | Self::CodeRedemptionFailed { client_id, .. } => Columns::client(client_id),
+        }
+    }
+}
+
+impl RegistrationTokenEvent {
+    /// Token operations concern neither a client nor a session.
+    const fn columns(&self) -> Columns<'_> {
+        match self {
+            Self::Created { .. } | Self::Revoked { .. } => Columns::NONE,
         }
     }
 }

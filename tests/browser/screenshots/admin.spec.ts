@@ -1,13 +1,36 @@
-import { test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { administrator, needsDashboard, openDashboard } from '../helpers';
-import { handle, shoot } from './docs';
+import { handle, registerDesktop, shoot } from './docs';
 
 needsDashboard();
 
 /** The admin dashboard, as an administrator sees it. */
 test('admin dashboard', async ({ browser }) => {
-  const admin = await administrator(browser, handle('sam'));
+  const username = handle('sam');
+  const admin = await administrator(browser, username);
   // Signing in to the dashboard asks for the passkey on auth's handoff page.
   await openDashboard(admin, '');
   await shoot(admin, 'admin/overview');
+  await openDashboard(admin, '/registration-tokens/new');
+  await expect(admin.getByRole('heading', { name: 'Create a registration token' })).toBeVisible();
+  await shoot(admin, 'admin/registration-token');
+  await admin.getByLabel('Label', { exact: true }).fill('Mail desktop');
+  await admin.getByLabel('Reason').fill('Register a workstation');
+  await admin.getByRole('button', { name: 'Create token' }).click();
+  await admin.getByRole('link', { name: 'I saved it' }).click();
+  await admin.getByRole('button', { name: /Revoke.*Mail desktop/ }).click();
+  const dialog = admin.getByRole('dialog');
+  await dialog.getByLabel('Reason').fill('Installation cancelled');
+  await dialog.getByRole('button', { name: 'Revoke', exact: true }).click();
+  await expect(admin.getByText('Revoked', { exact: true })).toBeVisible();
+
+  const id = await registerDesktop(admin);
+  await openDashboard(admin, '/registration-tokens');
+  const notes = admin.getByRole('row').filter({ hasText: 'Notes installer' });
+  await expect(notes.getByRole('link', { name: `@${username}`, exact: true })).toBeVisible();
+  await expect(notes.getByRole('link', { name: 'Notes desktop', exact: true })).toHaveAttribute(
+    'href',
+    `/clients/${id}/overview`
+  );
+  await shoot(admin, 'admin/registration-tokens');
 });

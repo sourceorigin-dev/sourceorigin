@@ -12,7 +12,10 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sourceorigin_common::{
     ClientId, MAX_NAME_CHARS,
-    admin::{AuthorizationStepKind, ClientDetail, SecretLifetime},
+    admin::{
+        AuthorizationStepKind, ClientDetail, RegistrationToken, RegistrationTokenState,
+        SecretLifetime,
+    },
     clients::{ClientField, ClientKind, ClientStatus},
     protocol::oauth::{GrantType, Scope},
 };
@@ -121,7 +124,7 @@ impl Revealed {
     }
 
     /// The secret.
-    fn expose(&self) -> &str {
+    pub(crate) fn expose(&self) -> &str {
         &self.0
     }
 }
@@ -448,6 +451,32 @@ const fn grant_description(grant: GrantType) -> (&'static str, &'static str) {
             "Your backend gets tokens for itself, with its secret and no user, for the APIs that gave it access. Only for an app with a backend.",
         ),
     }
+}
+
+/// A registration token's status badge and, while active, its remaining uses.
+#[component]
+pub(crate) async fn registration_token_status<'a>(
+    /// The token to describe.
+    token: &'a RegistrationToken,
+    /// The time at which to check expiry.
+    now: DateTime<Utc>,
+) -> Result<impl View> {
+    Ok(view! {
+        match token.state(now) {
+            RegistrationTokenState::Active => {
+                <span class="badge ok">"Active"</span>
+                " "
+                match token.remaining_uses {
+                    Some(1) => "1 use left",
+                    Some(n) => (format!("{n} uses left")),
+                    None => "Unlimited uses",
+                }
+            },
+            RegistrationTokenState::Exhausted => <span class="badge warning">"Used up"</span>,
+            RegistrationTokenState::Expired => <span class="badge neutral">"Expired"</span>,
+            RegistrationTokenState::Revoked => <span class="badge danger">"Revoked"</span>,
+        }
+    })
 }
 
 /// A client's kind, then a warning when it does not sign users in, as badges.

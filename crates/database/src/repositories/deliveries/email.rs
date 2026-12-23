@@ -129,6 +129,7 @@ impl EmailMessage {
                 | EmailEvent::Removed { .. },
             )
             | DomainEvent::Grant(_)
+            | DomainEvent::RegistrationToken(_)
             | DomainEvent::Invitation(_)
             | DomainEvent::Administrator(_)
             | DomainEvent::Profile(_)
@@ -171,6 +172,7 @@ impl EmailMessage {
             | DomainEvent::Identity(_)
             | DomainEvent::Email(EmailEvent::Added { .. } | EmailEvent::Verified { .. })
             | DomainEvent::Grant(_)
+            | DomainEvent::RegistrationToken(_)
             | DomainEvent::Invitation(_)
             | DomainEvent::Administrator(_)
             | DomainEvent::Profile(_)
@@ -197,6 +199,7 @@ impl EmailMessage {
             | DomainEvent::Identity(_)
             | DomainEvent::Email(_)
             | DomainEvent::Grant(_)
+            | DomainEvent::RegistrationToken(_)
             | DomainEvent::Invitation(_)
             | DomainEvent::Administrator(_)
             | DomainEvent::Profile(_)

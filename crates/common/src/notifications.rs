@@ -306,6 +306,7 @@ impl DomainEvent {
             | Self::Administrator(
                 AdministratorEvent::Granted {} | AdministratorEvent::Revoked {},
             )
+            | Self::RegistrationToken(_)
             | Self::Invitation(
                 InvitationEvent::Created { .. }
                 | InvitationEvent::Mailed { .. }

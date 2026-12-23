@@ -110,6 +110,7 @@ test("auth's pages, signed in", async ({ browser }) => {
     '/developers',
     '/developers/new',
     '/developers/resources',
+    '/developers/tokens',
     '/device'
   ]) {
     await page.goto(path);
@@ -170,6 +171,8 @@ test("the dashboard's pages", async ({ browser }) => {
     '/alerts/previous',
     // The forms of changes no account or client page offers.
     '/invitations/new',
+    '/registration-tokens',
+    '/registration-tokens/new',
     '/announcements/new',
     '/clients/new',
     '/resources/new',

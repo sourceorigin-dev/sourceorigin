@@ -34,6 +34,12 @@ operations! {
         /// Send one account a message: it lands in the account's inbox, and is
         /// emailed to its primary verified address.
         MessageUser,
+        /// List initial access tokens for dynamic registration.
+        ListRegistrationTokens,
+        /// Create an initial access token.
+        CreateRegistrationToken,
+        /// Stop further registrations with a token.
+        RevokeRegistrationToken,
         /// List invitations.
         ListInvitations,
         /// Create a signup link, mailed to an address or shown to pass on.

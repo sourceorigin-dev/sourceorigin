@@ -347,6 +347,42 @@ it, revokes its refresh tokens and removes its secrets and consents.
 
 ## Clients that register themselves
 
+### Initial access tokens
+
+On the dashboard, open **Registration tokens** to see each token, its owner,
+expiry, remaining uses and registered clients. Select a client's name to
+open its overview. You can still open a deleted client's overview by
+selecting **Deleted client**. Select the owner's handle to open their
+account. **Operator** means the token has no account owner.
+Only **Active** tokens can register clients. **Used up** means the last
+allowed registration succeeded.
+
+![Registration tokens with their owners and status](../../images/admin/registration-tokens.png)
+
+**Create token** issues an operator token. Enter a label, lifetime, maximum
+number of registrations and a reason. Leave the maximum blank for unlimited
+uses. Save the token when it appears. **Revoke** on a row stops
+new registrations once you give a reason. Existing clients keep working.
+
+![Creating a registration token on the dashboard](../../images/admin/registration-token.png)
+
+Use the CLI to assign a token to an account. Leave out `--owner` to issue
+an operator token whose clients have no owner. An account's clients appear
+in its console and count against its limits. Omit `--uses` for unlimited
+registrations until expiry. The longest lifetime is 90 days.
+
+```sh
+auth-service registration-token create --owner alice --label "Notes" --expires 7d --uses 1 --reason "Provision Notes"
+auth-service registration-token list --owner alice
+auth-service registration-token revoke "$id" --reason "Installer retired"
+```
+
+Only creation shows the `pqit_` token. Pass it privately to the app that
+will register. Expired, exhausted and revoked tokens remain in the list.
+Purging an account deletes its tokens.
+
+### Open registration
+
 With `AUTH_OPEN_REGISTRATION=true`, any app may register itself at
 `/oauth/register`, without a token: see
 [letting an app register itself](../../user/apps/dynamic-registration.md). It is

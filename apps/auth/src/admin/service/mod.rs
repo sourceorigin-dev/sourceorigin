@@ -2,6 +2,9 @@
 
 /// Invitations and administrator rights: who may join, and who administers.
 mod access;
+/// Initial access tokens for dynamic client registration.
+mod registration;
+pub(crate) use registration::{InvalidRegistrationToken, NewRegistrationToken};
 /// Accounts: finding, viewing, disabling and deleting them, their sessions and
 /// their handles.
 mod accounts;

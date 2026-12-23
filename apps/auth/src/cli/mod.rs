@@ -36,6 +36,8 @@ mod output;
 /// The generated command reference.
 #[cfg(test)]
 mod reference;
+/// Initial access tokens for dynamic registration.
+mod registration_token;
 /// Registering, inspecting and changing the APIs registered as resources.
 mod resource;
 /// Serving the public and admin listeners.
@@ -70,6 +72,7 @@ use handle::HandleCommand;
 use invite::InviteCommand;
 use keys::KeysCommand;
 use output::Output;
+use registration_token::RegistrationTokenCommand;
 use resource::{ResourceCommand, ScopeCommand};
 use sourceorigin_common::ErrorChain;
 use sourceorigin_database::{Database, EventRecorded, PoolSampled};
@@ -136,6 +139,9 @@ enum Administration {
     /// Create, list, resend and revoke signup invitations.
     #[command(subcommand)]
     Invite(InviteCommand),
+    /// Create, list and revoke initial access tokens for dynamic registration.
+    #[command(subcommand)]
+    RegistrationToken(RegistrationTokenCommand),
     /// Register, inspect and change OIDC clients. Changes apply to the next request.
     #[command(subcommand)]
     Client(Box<ClientCommand>),
@@ -264,6 +270,11 @@ impl Administration {
                 } => Op::PurgeUser,
                 UserCommand::Restore { .. } => Op::RestoreUser,
             },
+            Self::RegistrationToken(command) => match command {
+                RegistrationTokenCommand::List { .. } => Op::ListRegistrationTokens,
+                RegistrationTokenCommand::Create { .. } => Op::CreateRegistrationToken,
+                RegistrationTokenCommand::Revoke { .. } => Op::RevokeRegistrationToken,
+            },
             Self::Invite(command) => match command {
                 InviteCommand::Create { .. } => Op::CreateInvitation,
                 InviteCommand::List => Op::ListInvitations,
@@ -351,6 +362,7 @@ impl Administration {
     async fn dispatch(self, console: &Console) -> Result<(), CliError> {
         match self {
             Self::User(command) => command.run(console).await,
+            Self::RegistrationToken(command) => command.run(console).await,
             Self::Invite(command) => command.run(console).await,
             Self::Client(command) => command.run(console).await,
             Self::Resource(command) => command.run(console).await,

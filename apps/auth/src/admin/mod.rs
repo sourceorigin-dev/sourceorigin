@@ -31,12 +31,12 @@ use operator::AdminSession;
 pub(crate) use operator::{InvalidOperatorName, Operator, OperatorName};
 pub(crate) use overview::{Kinds, Overview, Problem};
 pub(crate) use service::ALERTS_SHOWN;
-pub(crate) use service::AdminService;
+pub(crate) use service::{AdminService, NewRegistrationToken};
 pub(crate) use sign_in::{DashboardCookie, DashboardSignIn, SignedInAdmin};
 pub(crate) use traces::{SHOWN, Trace};
 pub(crate) use types::{
     AnnouncementDraft, AnnouncementRecipients, GracePeriod, HandleProblem, InvalidLifetime,
-    InviteExpiry, Letter, Reason, UserRef,
+    InviteExpiry, Letter, Reason, RegistrationExpiry, UserRef,
 };
 
 /// Administrative scenarios over the service, and the harness the shared

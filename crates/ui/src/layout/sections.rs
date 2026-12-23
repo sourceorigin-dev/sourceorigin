@@ -65,6 +65,8 @@ pub struct AccountNav<'a> {
     pub register: &'a str,
     /// The APIs the account registered, in the developer console.
     pub apis: &'a str,
+    /// Where the account issues and revokes registration tokens.
+    pub tokens: &'a str,
     /// The account's apps, in the developer console.
     pub apps: &'a [AppLink<'a>],
     /// The admin dashboard, for an account that administers Origin Auth; a section of
@@ -76,14 +78,15 @@ pub struct AccountNav<'a> {
 
 impl<'a> AccountNav<'a> {
     /// The developer console's items, the one holding `here` current.
-    fn console(&self, here: &str) -> [NavItem<'a>; 2] {
+    fn console(&self, here: &str) -> [NavItem<'a>; 3] {
+        let tokens = self.section == Section::Developers && here == self.tokens;
         let apis = self.section == Section::Developers && here.starts_with(self.apis);
         [
             NavItem {
                 icon: Icon::Client,
                 label: "Your apps",
                 href: self.developers,
-                current: self.section == Section::Developers && !apis,
+                current: self.section == Section::Developers && !apis && !tokens,
                 warning: false,
                 count: None,
             },
@@ -92,6 +95,14 @@ impl<'a> AccountNav<'a> {
                 label: "Your APIs",
                 href: self.apis,
                 current: apis,
+                warning: false,
+                count: None,
+            },
+            NavItem {
+                icon: Icon::Key,
+                label: "Registration tokens",
+                href: self.tokens,
+                current: tokens,
                 warning: false,
                 count: None,
             },
@@ -130,6 +141,14 @@ impl<'a> AccountNav<'a> {
             trail: Section::Developers.label().into(),
             terms: "resources apis access tokens audience scopes".into(),
             href: self.apis.into(),
+        });
+        found.push(Destination {
+            group: Group::Pages,
+            icon: Icon::Key,
+            title: "Registration tokens".into(),
+            trail: Section::Developers.label().into(),
+            terms: "dynamic registration initial access tokens".into(),
+            href: self.tokens.into(),
         });
         found.push(Destination::spot(
             "Your apps",

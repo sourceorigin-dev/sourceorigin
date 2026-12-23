@@ -20,6 +20,25 @@ with the token it gets back (RFC 7592).
 The registration endpoint is `/oauth/register`. Discovery advertises it as
 `registration_endpoint`.
 
+## Create an initial access token
+
+In the [developer console](https://auth.sourceorigin.dev/developers/tokens),
+open **Registration tokens**. Give the token a label, choose how long it
+should work (up to 90 days) and set the number of registrations. Leave the
+limit blank for unlimited uses. For one installation, keep the default of one.
+
+![Registration token settings in the developer console](../../images/apps/registration-tokens.png)
+
+Select **Create token** and confirm with your passkey if asked. Copy the `pqit_`
+token now. Give it only to the app that needs it. Anyone with it can register
+apps under your account. The separate `sorat_` token the app receives after
+registration manages only that app.
+
+The same page lists the apps registered with each token. Select an app's
+name to open its overview. An app you delete appears as **Deleted app**.
+To stop further registrations, select **Revoke** and confirm with your
+passkey if asked. Existing apps and their management tokens keep working.
+
 ## Register your app
 
 If you have an initial access token, add

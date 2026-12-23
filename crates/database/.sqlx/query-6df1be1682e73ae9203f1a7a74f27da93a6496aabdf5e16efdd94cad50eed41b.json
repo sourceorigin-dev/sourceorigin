@@ -1,0 +1,70 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT t.id AS \"id: TokenId\", t.owner_id AS \"owner_id: UserId\",\n                h.handle AS \"owner_handle?: Handle\", t.label,\n                t.created_at, t.expires_at, t.revoked_at, t.remaining_uses,\n                (SELECT COALESCE(jsonb_agg(jsonb_build_object('id', c.id, 'name', c.display_name)\n                         ORDER BY c.created_at, c.id), '[]')\n                 FROM oidc_clients c WHERE c.initial_token_id = t.id) AS \"clients!: JsonArray<TokenClient>\"\n            FROM registration_tokens t\n            LEFT JOIN handles h ON h.user_id = t.owner_id AND h.released_at IS NULL\n            WHERE $1::uuid IS NULL OR t.owner_id = $1\n            ORDER BY t.created_at DESC, t.id DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: TokenId",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "owner_id: UserId",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "owner_handle?: Handle",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "label",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 5,
+        "name": "expires_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 6,
+        "name": "revoked_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 7,
+        "name": "remaining_uses",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 8,
+        "name": "clients!: JsonArray<TokenClient>",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      null
+    ]
+  },
+  "hash": "6df1be1682e73ae9203f1a7a74f27da93a6496aabdf5e16efdd94cad50eed41b"
+}

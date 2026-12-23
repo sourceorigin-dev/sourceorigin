@@ -5,8 +5,8 @@ use super::{
     AccountEvent, Actor, AdministratorEvent, AlertEvent, AuditEvent, ClientEvent, DeliveryEvent,
     DomainEvent, EmailEvent, GrantEvent, GrantRevocation, HandleEvent, IdentityEvent,
     InvitationEvent, MessagingEvent, NotificationPreferenceEvent, PasskeyEvent, ProfileEvent,
-    RecoveryEvent, RelatedOriginEvent, ResourceEvent, RevocationReason, SessionEvent,
-    SigningKeyEvent,
+    RecoveryEvent, RegistrationTokenEvent, RelatedOriginEvent, ResourceEvent, RevocationReason,
+    SessionEvent, SigningKeyEvent,
 };
 use crate::{
     AuthenticationMethod, EmailId, EventId, Handle, PasskeyId, Personal, Provider,
@@ -22,7 +22,7 @@ impl DomainEvent {
     /// left out, since the history shows only a refresh replay's, and every
     /// session's revocation is counted, its expiry included, though the history
     /// hides that one.
-    pub const HISTORY_KINDS: [&'static str; 38] = [
+    pub const HISTORY_KINDS: [&'static str; 40] = [
         "account_created",
         "signed_in",
         "session_revoked",
@@ -54,6 +54,8 @@ impl DomainEvent {
         "recovery_started",
         "recovery_completed",
         "recovery_undone",
+        "registration_token_created",
+        "registration_token_revoked",
         "account_exported",
         "signed_out_everywhere",
         "notification_preference_changed",
@@ -208,6 +210,12 @@ impl DomainEvent {
                 HistoryEntry::CompromiseReported {
                     event_id: *event_id,
                 }
+            }
+            Self::RegistrationToken(RegistrationTokenEvent::Created { .. }) => {
+                HistoryEntry::RegistrationTokenCreated
+            }
+            Self::RegistrationToken(RegistrationTokenEvent::Revoked { .. }) => {
+                HistoryEntry::RegistrationTokenRevoked
             }
             Self::Account(AccountEvent::Exported {}) => HistoryEntry::AccountExported,
             Self::Session(SessionEvent::SignedOutEverywhere { .. }) => {
@@ -453,6 +461,12 @@ pub enum HistoryEntry {
         /// The reported entry.
         event_id: EventId,
     },
+    /// An initial access token was issued for this account.
+    #[serde(rename = "registration_token.created")]
+    RegistrationTokenCreated,
+    /// An initial access token for this account was revoked.
+    #[serde(rename = "registration_token.revoked")]
+    RegistrationTokenRevoked,
     /// The user downloaded their data.
     #[serde(rename = "account.exported")]
     AccountExported,
@@ -527,6 +541,8 @@ impl HistoryEntry {
             | Self::DisplayNameChanged
             | Self::PictureChanged
             | Self::PictureRemoved
+            | Self::RegistrationTokenCreated
+            | Self::RegistrationTokenRevoked
             | Self::AccountExported
             | Self::SignedOutEverywhere
             | Self::NotificationPreferenceChanged(_)
@@ -583,6 +599,8 @@ impl HistoryEntry {
             | Self::Recovered { .. }
             | Self::RecoveryUndone
             | Self::CompromiseReported { .. }
+            | Self::RegistrationTokenCreated
+            | Self::RegistrationTokenRevoked
             | Self::AccountExported
             | Self::SignedOutEverywhere
             | Self::NotificationPreferenceChanged(_)

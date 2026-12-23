@@ -142,6 +142,18 @@ signing key in that copy.
 - `piquelctl env secret sourceorigin --env <env> list` no longer lists the old
   `key-encryption-key`.
 
+## A leaked initial access token
+
+A token starting with `pqit_` lets its holder register apps. Revoke it on the
+dashboard under **Registration tokens** or use
+`auth-service registration-token revoke <id> --reason "Token leaked"`.
+The ID is the part between `pqit_` and the dot. Keep the token itself out
+of the command, logs and incident report.
+
+Revoking the token stops new registrations. Check the clients listed on
+its row and disable any you don't recognize. Issue a replacement only if
+more apps still need to register.
+
 ## A leaked client secret
 
 ### How you notice

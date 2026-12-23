@@ -1,9 +1,16 @@
-//! The dashboard's list of invitations, and a new one.
+//! Invitations and registration tokens on the dashboard.
 
 use super::{Action, Badge, Change, badge, confirm, data_table, moment};
-use crate::{clients::copyable, icons::Icon, layout::page_head};
+use crate::{
+    clients::{copyable, registration_token_status},
+    icons::Icon,
+    layout::page_head,
+};
 use chrono::{DateTime, Utc};
-use sourceorigin_common::admin::{Invitation, InvitationSent, InvitationState};
+use sourceorigin_common::{
+    ClientId,
+    admin::{Invitation, InvitationSent, InvitationState},
+};
 use topcoat::{
     Result,
     view::{View, component, view},
@@ -121,6 +128,78 @@ pub async fn invitation_created<'a>(
                 <p class="help">(said) " Expires " moment(at: expires_at) "."</p>
                 <div class="row"><a class="button secondary" href=(back)>"Done"</a></div>
             </div>
+        </section>
+    })
+}
+
+/// An initial access token and its revocation action when still usable.
+pub struct RegistrationTokenRow<'a> {
+    /// The public record and the clients registered with this token.
+    pub token: &'a sourceorigin_common::admin::RegistrationToken,
+    /// The owner's account page, or none for an operator token.
+    pub owner: Option<String>,
+    /// Where to revoke it.
+    pub revoke: Option<Action>,
+}
+
+/// All initial access tokens and their owners, newest first.
+#[component]
+pub async fn registration_token_list<'a>(
+    /// The tokens and their actions.
+    rows: &'a [RegistrationTokenRow<'a>],
+    /// Where to issue an operator token.
+    create: &'a str,
+    /// The dashboard overview for each registered client.
+    client_page: &'a (dyn Fn(&'a ClientId) -> String + Sync),
+    /// The time used to show expiry.
+    now: DateTime<Utc>,
+) -> Result<impl View> {
+    Ok(view! {
+        page_head(
+            title: "Registration tokens",
+            tip: Some("Initial access tokens let clients register themselves. Revocation leaves existing clients alone."),
+            actions: view! { <a class="button" href=(create)>"Create token"</a> },
+        )
+        <section class="card">
+            data_table(
+                headings: &["token", "owner", "status", "expires", "clients", ""],
+                empty: "No registration tokens yet.",
+                filled: !rows.is_empty(),
+                for row in rows {
+                    <tr>
+                        <td><strong>(row.token.label.as_str())</strong><br><code>(row.token.id.to_string())</code></td>
+                        <td>
+                            if let Some(href) = &row.owner {
+                                <a class="mono" href=(href.as_str())>
+                                    if let Some(handle) = &row.token.owner_handle {
+                                        (format!("@{handle}"))
+                                    } else {
+                                        "Account"
+                                    }
+                                </a>
+                            } else {
+                                "Operator"
+                            }
+                        </td>
+                        <td>registration_token_status(token: row.token, now: now)</td>
+                        <td>moment(at: row.token.expires_at)</td>
+                        <td>
+                            <div class="stack tight">
+                                for client in &row.token.clients {
+                                    <a href=(client_page(&client.id))>
+                                        <bdi>(if client.name.is_empty() { "Deleted client" } else { client.name.as_str() })</bdi>
+                                    </a>
+                                }
+                            </div>
+                        </td>
+                        <td class="right">
+                            if let Some(revoke) = &row.revoke {
+                                confirm(action: revoke, change: Change::RevokeRegistrationToken, glyph: Icon::Trash, subject: row.token.label.as_str())
+                            }
+                        </td>
+                    </tr>
+                }
+            )
         </section>
     })
 }

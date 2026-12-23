@@ -219,7 +219,7 @@ impl WebApplication {
     }
 
     /// Each page's route, the handler showing it and the one submitting its form.
-    fn pages() -> [(&'static str, RouteHandlerFn, RouteHandlerFn); 31] {
+    fn pages() -> [(&'static str, RouteHandlerFn, RouteHandlerFn); 32] {
         use routes::page;
         [
             page!(
@@ -288,6 +288,7 @@ impl WebApplication {
             Self::entry::<settings::AccountData>(),
             Self::entry::<developers::Apps>(),
             Self::entry::<developers::NewApp>(),
+            Self::entry::<developers::Tokens>(),
             Self::entry::<developers::Overview>(),
             Self::entry::<developers::Insights>(),
             Self::entry::<developers::AppSettings>(),

@@ -58,7 +58,10 @@ pub use handles::{
     HandlesPage, ReleasedRow, ReservationRow, ReservedHolder, handle_list, reserved_handle_choice,
 };
 pub use keys::{SigningKeyRow, signing_key_list, signing_key_rotation};
-pub use lists::{InvitationRow, invitation_created, invitation_list};
+pub use lists::{
+    InvitationRow, RegistrationTokenRow, invitation_created, invitation_list,
+    registration_token_list,
+};
 pub use overview::{AdminOverview, Measure, Problem, admin_overview};
 pub use recoveries::{RecoveryKey, RecoveryRow, recovery_list};
 pub use resources::{AdminResourceRow, ResourcePage, resource_list, resource_page};
@@ -163,6 +166,8 @@ pub enum Tab {
     Handles,
     /// The OIDC clients.
     Clients,
+    /// Initial access tokens, with their owners and clients.
+    RegistrationTokens,
     /// The APIs registered as resources.
     Resources,
     /// Domain events.
@@ -192,7 +197,7 @@ impl Tab {
             Self::Resources => Icon::Code,
             Self::Events => Icon::Events,
             Self::Deliveries => Icon::Send,
-            Self::SigningKeys => Icon::Key,
+            Self::RegistrationTokens | Self::SigningKeys => Icon::Key,
             Self::Audit => Icon::Audit,
             Self::Announcements => Icon::Megaphone,
             Self::Alerts => Icon::Warning,
@@ -204,7 +209,7 @@ impl Tab {
         match self {
             Self::Overview | Self::Analytics => TabGroup::Home,
             Self::Users | Self::Invitations | Self::Handles => TabGroup::Accounts,
-            Self::Clients | Self::Resources => TabGroup::Apps,
+            Self::Clients | Self::RegistrationTokens | Self::Resources => TabGroup::Apps,
             Self::Events | Self::Deliveries | Self::Announcements => TabGroup::Activity,
             Self::SigningKeys | Self::Alerts | Self::Audit => TabGroup::Security,
         }
@@ -256,6 +261,7 @@ impl Label for Tab {
             Self::Overview => "Overview",
             Self::Analytics => "Analytics",
             Self::Users => "Users",
+            Self::RegistrationTokens => "Registration tokens",
             Self::Invitations => "Invitations",
             Self::Handles => "Handles",
             Self::Clients => "Clients",
@@ -282,6 +288,7 @@ impl Searchable for Tab {
                 "charts statistics traffic requests latency sign-ins funnel passkeys storage clickhouse"
             }
             Self::Users => "accounts people members search administrators admins rights roles",
+            Self::RegistrationTokens => "initial access dynamic registration clients",
             Self::Invitations => "invites signup links codes",
             Self::Handles => "usernames reserved released trademark",
             Self::Clients => "oidc oauth apps applications relying parties",
@@ -680,6 +687,21 @@ changes! {
         button: "Grant",
         label: title,
         reason: Some(OWNER_REASON),
+    },
+    /// Creating an operator token.
+    CreateRegistrationToken {
+        title: "Create a registration token",
+        description: "Clients registered with this token have no account owner. Keep it private.",
+        button: "Create token",
+        reason: Some(REASON),
+    },
+    /// Revoking an initial access token.
+    RevokeRegistrationToken {
+        title: "Revoke this registration token",
+        description: "No new clients can register with this token. Existing clients keep working.",
+        button: "Revoke",
+        reason: Some(OWNER_REASON),
+        danger: true,
     },
     /// Revoking an invitation.
     RevokeInvitation {
@@ -1343,7 +1365,7 @@ async fn data_table<'a>(
 ) -> Result<impl View> {
     Ok(view! {
         if filled {
-            <div class="table-wrap">
+            <div class="table-wrap" tabindex="0">
                 <table>
                     <thead>
                         <tr>

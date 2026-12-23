@@ -48,6 +48,20 @@ impl AdminOperation {
                 "--body-file",
                 "message.txt",
             ],
+            Self::ListRegistrationTokens => &["registration-token", "list"],
+            Self::CreateRegistrationToken => &[
+                "registration-token",
+                "create",
+                "--label",
+                "Notes",
+                "--expires",
+                "7d",
+                "--reason",
+                "Provision Notes",
+            ],
+            Self::RevokeRegistrationToken => {
+                &["registration-token", "revoke", AN_ID, "--reason", "Retired"]
+            }
             Self::ListInvitations => &["invite", "list"],
             Self::CreateInvitation => &[
                 "invite",

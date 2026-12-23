@@ -849,3 +849,72 @@ async fn insights_say_when_analytics_refuse() {
     let overview = browser.visit(&replicas.a, &developers::of(APP, &id)).await;
     assert_eq!(overview.status(), StatusCode::OK);
 }
+
+/// The developer console shows a new token once to its confirmed owner.
+/// Another account cannot list or revoke it.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn registration_tokens_belong_to_the_confirmed_owner() {
+    let replicas = Replicas::new().await;
+    let database = Replicas::database().await;
+    let owner = Browser::new_account(&database).await;
+    let other = Browser::new_account(&database).await;
+    let social =
+        Browser::sign_in_with(&database, owner.user_id, AuthenticationMethod::Federation).await;
+    let page = developers::TOKENS;
+    let create = async |browser: &Browser| {
+        browser
+            .submit(
+                &replicas.a,
+                page,
+                &[
+                    ("action", "create"),
+                    ("label", "Calendar provisioning"),
+                    ("expires", "90d"),
+                    ("uses", "2"),
+                ],
+                crate::tests::OWN_PAGE,
+            )
+            .await
+    };
+    assert_eq!(create(&social).await.status(), StatusCode::FORBIDDEN);
+    let response = create(&owner).await;
+    assert_unstored(&response);
+    let revealed = html(response).await;
+    let token = value_after(&revealed, r#"<code id="registration-token">"#);
+    assert!(token.starts_with("pqit_"));
+    let listed = html(owner.visit(&replicas.b, page).await).await;
+    assert!(!listed.contains("data-passkey-confirm"));
+    assert!(
+        html(social.visit(&replicas.b, page).await)
+            .await
+            .contains("data-passkey-confirm")
+    );
+    assert!(listed.contains("<strong>Calendar provisioning</strong>") && !listed.contains(token));
+    assert!(
+        !html(other.visit(&replicas.a, page).await)
+            .await
+            .contains("<strong>Calendar provisioning</strong>")
+    );
+    let digest = sourceorigin_crypto::Digest::sha256(token.as_bytes());
+    let lookup = async || {
+        database
+            .oidc()
+            .initial_token(digest.as_bytes())
+            .await
+            .expect("lookup")
+    };
+    let (id, account) = lookup().await.expect("issued");
+    assert_eq!(account, Some(owner.user_id));
+    let revoke = sourceorigin_ui::TokenChange::Revoke { id };
+    assert_eq!(
+        other.post(&replicas, page, &revoke).await.status(),
+        StatusCode::NOT_FOUND
+    );
+    assert!(lookup().await.is_some());
+    assert_eq!(
+        owner.post(&replicas, page, &revoke).await.status(),
+        StatusCode::SEE_OTHER
+    );
+    assert!(lookup().await.is_none());
+}

@@ -11,7 +11,8 @@ use crate::{
     charts::{Bar, Charted, Figure, Hue, Series, bar_chart, compact, figures, line_chart},
     clients::{
         ClientDraft, ClientRow, Connection, FieldError, Grace, Revealed, SecretRow, client_facts,
-        client_form, client_status, copy, secret_panel, secrets_list, step_bar,
+        client_form, client_status, copy, registration_token_status, secret_panel, secrets_list,
+        step_bar,
     },
     form::{Checkbox, Precision, Query, change_form, icon_link, open, time},
     icons::Icon,
@@ -20,6 +21,7 @@ use crate::{
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sourceorigin_common::{
+    ClientId,
     admin::AuthorizationStepKind,
     clients::{ClientKind, ClientStatus},
     protocol::oauth::Scope,
@@ -810,6 +812,178 @@ pub async fn app_secrets<'a>(
                     }
                 )
             </div>
+        </section>
+    })
+}
+
+/// What the account posts to its registration tokens page.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(tag = "action", rename_all = "snake_case")]
+pub enum TokenChange {
+    /// Issues one token.
+    Create {
+        /// How the issuer recognizes this token.
+        #[serde(skip_serializing)]
+        label: String,
+        /// How long it works.
+        #[serde(skip_serializing)]
+        expires: String,
+        /// Maximum registrations, blank for unlimited.
+        #[serde(skip_serializing)]
+        uses: String,
+    },
+    /// Prevents any new registrations with the token.
+    Revoke {
+        /// The token to revoke.
+        id: sourceorigin_common::TokenId,
+    },
+}
+
+/// Values held only while rendering a response to a token change.
+#[derive(Default, Debug, Serialize, Deserialize)]
+pub struct TokenState {
+    /// The new token, shown once.
+    #[serde(skip)]
+    pub created: Option<Revealed>,
+    /// What a failed creation asked for.
+    #[serde(skip)]
+    pub draft: Option<TokenChange>,
+}
+
+impl Query for TokenState {}
+
+/// The inputs for issuing an initial access token.
+#[component]
+pub async fn token_fields<'a>(
+    /// The initial or resubmitted label.
+    label: &'a str,
+    /// The initial or resubmitted lifetime.
+    expires: &'a str,
+    /// The initial or resubmitted registration limit.
+    uses: &'a str,
+) -> Result<impl View> {
+    Ok(view! {
+        <label>"Label"
+            <input name="label" required="" maxlength="80" autocomplete="off" placeholder="Notes installer" value=(label)>
+        </label>
+        <label>"Valid for"
+            <input name="expires" required="" pattern="[0-9]+[mhd]" value=(expires)>
+            <small>"Use minutes, hours or days, up to 90 days. For example, 30m, 24h or 7d."</small>
+        </label>
+        <label>"Maximum registrations"
+            <input name="uses" type="number" min="1" max="2147483647" value=(uses)>
+            <small>"Leave blank for unlimited registrations until expiry."</small>
+        </label>
+    })
+}
+
+/// The only response that shows a newly issued token.
+#[component]
+pub async fn token_created<'a>(
+    /// The token issued by this change.
+    token: &'a Revealed,
+    /// Where to return after copying the token.
+    back: &'a str,
+) -> Result<impl View> {
+    Ok(view! {
+        <section class="card" aria-labelledby="token-heading" data-replace-url=(back)>
+            <header><h2 id="token-heading" tabindex="-1" autofocus="">"Your registration token"</h2></header>
+            <div class="body">
+                <p class="notice warning" role="alert">"Copy this token now. You won’t see it again. Anyone with it can register apps."</p>
+                crate::clients::copyable(id: "registration-token", label: "registration token", value: token.expose())
+                <div class="row"><a class="button" href=(back)>"I saved it"</a></div>
+            </div>
+        </section>
+    })
+}
+
+/// An account's registration tokens and the apps registered with each one.
+#[component]
+pub async fn registration_tokens<'a>(
+    /// The page receiving the forms.
+    page: &'a str,
+    /// Whether the account recently confirmed with a passkey.
+    confirmed: bool,
+    /// When to check each token's expiry.
+    now: DateTime<Utc>,
+    /// The account's tokens.
+    tokens: &'a [sourceorigin_common::admin::RegistrationToken],
+    /// The app overview for a registered client.
+    client_page: fn(&'a ClientId) -> String,
+    /// What a creation returned or the refused form held.
+    state: &'a TokenState,
+) -> Result<impl View> {
+    let (label, expires, uses) = match &state.draft {
+        Some(TokenChange::Create {
+            label,
+            expires,
+            uses,
+        }) => (label.as_str(), expires.as_str(), uses.as_str()),
+        _ => ("", "7d", "1"),
+    };
+    Ok(view! {
+        page_head(title: "Registration tokens")
+        if let Some(token) = &state.created {
+            token_created(token: token, back: page)
+        } else {
+            <section class="card" aria-labelledby="create-token">
+                <header>
+                    <h2 id="create-token">"Create a token"</h2>
+                    info(text: "Let an app register itself under your account. Each registration counts toward your app limits.")
+                </header>
+                <div class="body">
+                    change_form(
+                        action: page,
+                        change: TokenChange::Create { label: String::new(), expires: String::new(), uses: String::new() },
+                        label: "Create token",
+                        confirm: !confirmed,
+                        token_fields(label: label, expires: expires, uses: uses)
+                    )
+                </div>
+            </section>
+        }
+        <section class="card" aria-labelledby="tokens">
+            <header><h2 id="tokens">"Your tokens"</h2></header>
+            <ul class="list">
+                if tokens.is_empty() {
+                    <li>"No registration tokens yet."</li>
+                }
+                for token in tokens {
+                    <li>
+                        <div class="text">
+                            <strong>(token.label.as_str())</strong>
+                            <small>
+                                registration_token_status(token: token, now: now)
+                                " · Expires " time(at: token.expires_at, precision: Precision::Minute)
+                            </small>
+                            if !token.clients.is_empty() {
+                                <small>
+                                    "Registered apps "
+                                    for (index, client) in token.clients.iter().enumerate() {
+                                        if index > 0 { ", " }
+                                        if client.name.is_empty() {
+                                            "Deleted app"
+                                        } else {
+                                            <a href=(client_page(&client.id))><bdi>(client.name.as_str())</bdi></a>
+                                        }
+                                    }
+                                </small>
+                            }
+                        </div>
+                        if token.active(now) {
+                            change_form(
+                                action: page,
+                                change: TokenChange::Revoke { id: token.id },
+                                label: (Icon::Trash, "Revoke"),
+                                class: "icon-button danger tip-end",
+                                aria_label: Some(format!("Revoke {}", token.label)),
+                                confirm: !confirmed,
+                            )
+                        }
+                    </li>
+                }
+            </ul>
+            <p class="help">"Revoking a token stops new registrations. Apps already registered keep working."</p>
         </section>
     })
 }

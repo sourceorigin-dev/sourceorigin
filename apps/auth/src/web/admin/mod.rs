@@ -33,6 +33,8 @@ mod lists;
 mod origins;
 /// What needs attention, and what the service is doing now.
 mod overview;
+/// Initial access tokens for dynamic registration.
+mod registration;
 /// The APIs registered as resources, their scopes and the clients they admit.
 mod resources;
 /// What a change makes and its page shows once, across the change's redirect.
@@ -463,6 +465,8 @@ impl AdminApplication {
             | Op::AnswerDelegation
             | Op::ScopeSensitivity
             | Op::DeleteResource
+            | Op::CreateRegistrationToken
+            | Op::RevokeRegistrationToken
             | Op::ResendInvitation
             | Op::RevokeInvitation
             | Op::ReleaseHandle
@@ -476,6 +480,7 @@ impl AdminApplication {
             | Op::SendAnnouncement
             | Op::UpdateAlert
             | Op::SearchUsers
+            | Op::ListRegistrationTokens
             | Op::ListInvitations
             | Op::ListClients
             | Op::ListResources
@@ -522,6 +527,9 @@ impl AdminApplication {
             Op::RenameHandle => &settings::handle,
             Op::RecoverAccount => &users::recover,
             Op::UndoRecovery => &users::undo_recovery,
+            Op::ListRegistrationTokens => &registration::list,
+            Op::CreateRegistrationToken => &registration::create,
+            Op::RevokeRegistrationToken => &registration::revoke,
             Op::ListInvitations => &invitations::list,
             Op::CreateInvitation => &invitations::create,
             Op::ResendInvitation => &invitations::resend,
@@ -713,6 +721,8 @@ impl AdminApplication {
             Op::RenameHandle => Change::ChangeHandle,
             Op::RecoverAccount => Change::Recover,
             Op::UndoRecovery => Change::UndoRecovery,
+            Op::CreateRegistrationToken => Change::CreateRegistrationToken,
+            Op::RevokeRegistrationToken => Change::RevokeRegistrationToken,
             Op::CreateInvitation => Change::Invite,
             Op::ResendInvitation => Change::ResendInvitation,
             Op::RevokeInvitation => Change::RevokeInvitation,
@@ -751,6 +761,7 @@ impl AdminApplication {
             Op::UpdateAlert => Change::UpdateAlert,
             Op::SearchUsers
             | Op::ViewUser
+            | Op::ListRegistrationTokens
             | Op::ListInvitations
             | Op::ListClients
             | Op::ViewClient
@@ -1177,7 +1188,7 @@ impl AdminApplication {
     }
 
     /// Each tab's page, in the sidebar's order.
-    fn tabs(cx: &Cx) -> [(DashboardTab, String); 13] {
+    fn tabs(cx: &Cx) -> [(DashboardTab, String); 14] {
         [
             (
                 DashboardTab::Overview,
@@ -1194,6 +1205,10 @@ impl AdminApplication {
             ),
             (DashboardTab::Handles, href!(handles::check).resolve(cx)),
             (DashboardTab::Clients, href!(clients::list).resolve(cx)),
+            (
+                DashboardTab::RegistrationTokens,
+                href!(registration::list).resolve(cx),
+            ),
             (DashboardTab::Resources, href!(resources::list).resolve(cx)),
             (DashboardTab::Events, href!(lists::events).resolve(cx)),
             (

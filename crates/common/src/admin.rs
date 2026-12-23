@@ -1609,6 +1609,9 @@ pub struct RegistrationToken {
     pub id: TokenId,
     /// The account that manages the token and its clients, or none for an operator.
     pub owner_id: Option<UserId>,
+    /// The owner's current handle, if any.
+    #[serde(skip)]
+    pub owner_handle: Option<Handle>,
     /// The name its creator gave it.
     pub label: String,
     /// Registrations left, or none for unlimited use.
@@ -1619,6 +1622,66 @@ pub struct RegistrationToken {
     pub expires_at: DateTime<Utc>,
     /// When it was revoked, if ever.
     pub revoked_at: Option<DateTime<Utc>>,
-    /// Client IDs in registration order, including deleted clients.
-    pub clients: Vec<String>,
+    /// Clients in registration order, including deleted clients.
+    #[serde(serialize_with = "RegistrationToken::client_ids")]
+    pub clients: Vec<TokenClient>,
+}
+
+/// A client registered with an initial access token.
+#[derive(Clone, Debug, Deserialize)]
+pub struct TokenClient {
+    /// The ID that links to this client's page.
+    pub id: ClientId,
+    /// Current display name, empty after deletion.
+    pub name: String,
+}
+
+impl std::fmt::Display for TokenClient {
+    /// Writes the client ID.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.id.as_str())
+    }
+}
+
+/// Whether an initial access token can register another client.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RegistrationTokenState {
+    /// The token can register clients.
+    Active,
+    /// The last allowed registration used the token.
+    Exhausted,
+    /// Its lifetime has ended.
+    Expired,
+    /// Its owner or an operator or administrator revoked it.
+    Revoked,
+}
+
+impl RegistrationToken {
+    /// Writes the client IDs to the account export and CLI output.
+    fn client_ids<S: serde::Serializer>(
+        clients: &[TokenClient],
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        serializer.collect_seq(clients.iter().map(|client| &client.id))
+    }
+
+    /// The token's state at `now`, in order of precedence: revoked, expired, exhausted, active.
+    #[must_use]
+    pub fn state(&self, now: DateTime<Utc>) -> RegistrationTokenState {
+        if self.revoked_at.is_some() {
+            RegistrationTokenState::Revoked
+        } else if self.expires_at <= now {
+            RegistrationTokenState::Expired
+        } else if self.remaining_uses == Some(0) {
+            RegistrationTokenState::Exhausted
+        } else {
+            RegistrationTokenState::Active
+        }
+    }
+
+    /// Whether this token can still register a client at `now`.
+    #[must_use]
+    pub fn active(&self, now: DateTime<Utc>) -> bool {
+        self.state(now) == RegistrationTokenState::Active
+    }
 }
