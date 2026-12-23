@@ -86,9 +86,13 @@ best effort. Admission follows the full publication protocol.
 The platform stores hosted `HEAD` in its PostgreSQL database.
 `apps/origin-host` uses the [private API](origin.md#catalog-access) to
 read and conditionally advance it. Only `apps/sourceorigin` accesses SQL.
-Origin can rely on a successful swap being durable. Before cutover,
-infrastructure must independently protect **each** committed database
-update. Periodic dumps leave a gap between backups.
+Origin assumes that a successful swap is durable.
+
+**Required before cutover.** Every acknowledged hosted PostgreSQL
+`HEAD` update must survive loss of the primary database. Independently
+protect each commit and prove recovery in the [loss drill](#cutover-tests).
+Periodic dumps leave a gap between backups. Infrastructure design and
+implementation are deferred.
 
 A valid older `HEAD` can omit acknowledged work. A bucket can contain
 several valid successors uploaded before failed swaps. Neither listing
@@ -135,21 +139,25 @@ until pushed. A clone can start at the tips and cannot replace a backup.
 
 ## Cutover tests
 
-Use a disposable repository. Record expected results outside the host.
+Use a disposable repository. Record expected IDs and receipts outside
+the host for comparison only. Never use them as recovery inputs.
 
 1. Take a stopped-volume backup. Then push several changes, leave a draft
-   with a review, queue work and land both policy and code changes.
+   with review and CI statements, land policy and code changes and leave
+   part of a stack waiting.
 2. Interrupt multipart uploads, signing and publication. Drop a successful
    reply, advance the repository and retry the original request. Check for
    one result and no duplicate landing. Simulate an unavailable destination
    and verify there is no primary-only success.
-3. Discard the primary volume and SQLite index. Test a missing transaction
-   at the tail, a corrupt dependency and a stale database restore. Each
-   must block writes until the trusted tip and all required data return.
-4. Restore the environment and key, recover the independently protected
-   `HEAD`, and rebuild through that tip. Run `origin verify`. Compare
-   original IDs, bytes, draft files, reviews, signed chains, queue state
-   and receipts. Confirm staged uploads stayed invisible.
+3. Fence the former writer and discard the primary volume and SQLite
+   index. Simulate loss of the primary database. Test a missing tail,
+   wrong identity, a corrupt dependency and a stale but valid database
+   restore. Each must block writes until recovery is verified.
+4. Restore the environment and key on fresh volumes. Recover the
+   independently protected `HEAD` and rebuild through that tip. Run
+   `origin verify`. Compare original IDs, bytes, draft files, reviews,
+   CI statements, signed chains, queue state and receipts. Confirm
+   staged uploads stayed invisible.
 5. Clone, fetch and land again. Verify the new acceptances extend the same
    recovered chains. Repeat with piqueld's scheduled drills (PQD-88).
 

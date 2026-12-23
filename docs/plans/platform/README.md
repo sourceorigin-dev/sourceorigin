@@ -88,7 +88,7 @@ Every item carries one of these:
 | Colocated mode | Try the native workspace adapter first | On hold | [origin](origin.md#colocated-mode) |
 | Encrypted remotes | The CLI and SDK support HTTPS | Decided | [origin](origin.md#operations) |
 | Publication | Each instance has one private `HEAD` pointing directly to an immutable transaction. Ordinary sync transfers authorized records | Decided | [recovery](recovery.md#what-makes-a-write-visible) |
-| Durability | Store required objects twice before advancing hosted `HEAD`. Independently protect every PostgreSQL commit. Prove recovery after primary loss | Decided | [recovery](recovery.md#cutover-tests) |
+| Durability | Store required objects twice before advancing hosted `HEAD`. Every acknowledged PostgreSQL `HEAD` update must survive primary loss | Required before cutover. Infrastructure design and implementation deferred | [recovery](recovery.md#hosted-storage) |
 | Git mirror | A one-way Origin-to-git mirror, built before the web UI, for Nix, Cargo and as the fallback. It continues the existing git history | Decided | [origin](origin.md#the-git-mirror) |
 | CI | No automatic CI at first. Checks are run by hand, after review. A worker in a sandbox comes later | Decided | [origin](origin.md#ci) |
 | Deploys | piqueld builds from Origin, told by a webhook. Deploys are recorded as statements. Environments stay in piqueld | Decided | [origin](origin.md#deploys) |
@@ -112,8 +112,9 @@ Every item carries one of these:
 
 ## What comes next
 
-Publish Origin first, then build the project and repository catalog and
-connect it to Origin Host. See the [roadmap](roadmap.md#work-that-can-start-now).
+The SourceOrigin design thread coordinates [phases 0–6](roadmap.md#release-and-cutover-boundaries).
+Existing pull requests stay with their owners. Publish Origin before
+building the project and repository catalog and connecting it to Origin Host.
 
 SourceOrigin deploys continuously. Its APIs and SDKs have versions.
 Earlier references to SourceOrigin v0.2 group milestones 0 and 1.
@@ -135,7 +136,6 @@ Earlier references to SourceOrigin v0.2 group milestones 0 and 1.
   [authorization](origin.md#authorization).
 - How to reserve signing decisions and batch [publication](recovery.md#publishing-a-change).
 - How to resume [events](origin.md#events-and-cursors) without exposing private activity.
-- How to protect each committed hosted `HEAD` independently of the primary database.
 - How to rotate authority keys and recover after losing every copy.
   See [authority keys](origin.md#authority-keys).
 - How private changes work. See [private changes](origin.md#private-changes).

@@ -31,12 +31,12 @@ the recovery and agent drills pass and the Git mirror can supply a repair build.
 
 ```mermaid
 flowchart TD
-    B["Merged · Origin server library and HTTPS"] --> F["Reconcile the revision format and test packaged APIs"]
-    F --> J["Proposed before 0.1.0 · Local publication, replay and private sync"]
-    J --> V["Review the GitHub draft and publish Origin"]
+    B["Merged · Origin server library and HTTPS"] --> F["Phase 0 · Finish the merge stack"]
+    F --> J["Phases 1–4 · Local publication, replay and private sync"]
+    J --> V["Phase 5 · Test packages, review the draft and publish Origin"]
     A["Merged · Platform API and reserved names"] --> C["Project and repository catalog"]
     V --> C
-    V --> H["Origin Host"]
+    V --> H["Phase 6 · Origin Host"]
     C --> H
     H --> D["Clone, push, land and fetch on a disposable host"]
     D --> R["Lose the primary and recover acknowledged work"]
@@ -107,30 +107,27 @@ already has pull requests. Keep its APIs independent of the store layout.
 
 ### Release and cutover boundaries
 
-**Proposed for Origin 0.1.0.** Settle the durable local format before
-promising to read every released store. A later migration cannot infer
-publication times, queue authority or original results never recorded.
+**Coordination.** The SourceOrigin design thread manages each phase,
+checks its results and coordinates the next handoff. Keep the
+[existing pull requests](#work-that-can-start-now) with their owners.
+The recovery discussion will settle signing reservations first, then
+group commit, then privacy-preserving event cursors. Each mechanism
+remains open until that discussion reports an agreed decision.
 
-1. Preserve the portable [revision encoding](#revision-compatibility).
-   Add canonical transaction fixtures, filesystem `HEAD`, a generic object
-   store and conditional tip updates. Rebuild and catch up from a trusted
-   tip without relying on SQLite or the prototype operation log. For the
-   first test, publish a draft and review locally, reject another upload,
-   delete SQLite and rebuild. The draft and review must return while the
-   rejected upload stays invisible.
-2. Route publication, queue changes and target advances through that
-   boundary. Verify [signing and retries](recovery.md#publishing-a-change)
-   across crashes, including lost replies and interrupted multipart pushes.
-3. Test independent clone and workspace histories. Replace public
-   [sequence cursors](origin.md#events-and-cursors) before freezing the
-   SDK and OpenAPI. Test restricted sync and history queries. Run the
-   packaged consumer tests against the resulting store.
+| Phase | Work | What to verify |
+| --- | --- | --- |
+| 0 | Finish the [merge stack](#revision-compatibility) and record performance baselines | Read and write both canonical revision forms. Keep the same datasets for later measurements. |
+| 1 | Define canonical transactions and atomic compare-and-swap of filesystem `HEAD` | `HEAD` points directly to the latest transaction hash. After a crash, readers see either the old or the new committed state. No second authoritative log is needed. |
+| 2 | [Rebuild SQLite](recovery.md#rebuilding-the-store) and separate workspace histories | Publish a draft and review, reject another upload, delete SQLite and reopen. Only the published records return. Navigation leaves `HEAD` unchanged. Repack and repeat. |
+| 3 | Make [publication](recovery.md#publishing-a-change) atomic across the CLI, SDK and server | Interrupt multipart pushes and signing. Recover the original receipt after a lost reply. A failed queue retry leaves the evidence receipt intact. |
+| 4 | Protect [sync and history](recovery.md#sync-and-local-work) and replace public [sequence cursors](origin.md#events-and-cursors) | Compare restricted views with and without hidden writes, including empty pages and wakeups. Recheck access after permission changes. |
+| 5 | Freeze, test and [publish Origin 0.1.0](#distributing-origin-to-the-other-projects) | Keep the supported fixture, test interrupted upgrades and packaged consumers, then review the release draft. |
+| 6 | Connect the hosted adapters and run the [loss drill](recovery.md#cutover-tests) | Recover through the protected tip, extend both signed chains, pass the agent rehearsal and prove the Git repair path before switching authority. |
 
-**Decided for hosted cutover.** Prepare piqueld backups and independent
-database protection in parallel. After publication, connect the platform
-catalog, hosted tip and independent object store. Prove real network
-performance and [recovery after failure](recovery.md#cutover-tests)
-before switching the source of truth. Keep the Git repair path.
+Settle the local format before 0.1.0. A migration cannot infer publication
+times, queue authority or results never recorded. Origin assumes durable
+tip updates. Proving [hosted PostgreSQL durability](recovery.md#hosted-storage)
+is a phase 6 requirement. Its design and implementation are deferred.
 
 ### Distributing Origin to the other projects
 
