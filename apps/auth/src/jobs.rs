@@ -278,7 +278,7 @@ sourceorigin_telemetry::signal! {
         pub(crate) duration_ms: u64,
         /// Whether it stopped at its time budget with rows left to clean.
         pub(crate) overran: bool,
-        /// Whether a batch failed, ending it with what earlier ones changed.
+        /// Whether a batch failed before the pass finished.
         pub(crate) failed: bool,
     }
 }
@@ -346,9 +346,7 @@ impl Cleanup {
         let deadline = started + self.budget;
         let mut total = 0;
         let ended = async {
-            let mut changed = Self::batch(connection).await?;
-            while changed > 0 {
-                total += changed;
+            while Self::batch(connection, &mut total).await? {
                 if Instant::now() >= deadline {
                     tracing::warn!("scheduled cleanup is falling behind");
                     return Ok(Some(true));
@@ -360,7 +358,6 @@ impl Cleanup {
                 {
                     return Ok(None);
                 }
-                changed = Self::batch(connection).await?;
             }
             Ok(Some(false))
         }
@@ -421,19 +418,26 @@ impl Cleanup {
         Ok(())
     }
 
-    /// Runs one batch and returns how many rows it deleted.
-    async fn batch(connection: &mut ExclusiveConnection) -> Result<u64, ClientRegistryError> {
+    /// Adds completed purges and committed client deletions to `total` and
+    /// returns whether the batch changed anything. If client cleanup fails,
+    /// the completed purge still counts toward `total`.
+    async fn batch(
+        connection: &mut ExclusiveConnection,
+        total: &mut u64,
+    ) -> Result<bool, ClientRegistryError> {
         let changed = connection
             .maintenance()
             .purge_expired_auth_state(Self::BATCH_SIZE)
             .await?;
+        *total += changed;
         let mut tx = connection.begin().await?;
         let mut clients = ClientRegistry::new(&mut tx, EventContext::system(JobName::Cleanup));
         let deleted = clients
             .delete_idle(Utc::now() - chrono::Duration::days(30))
             .await?;
         tx.commit().await?;
-        Ok(changed + u64::from(deleted))
+        *total += u64::from(deleted);
+        Ok(changed > 0 || deleted)
     }
 }
 

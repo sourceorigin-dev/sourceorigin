@@ -470,7 +470,7 @@ async fn cleanup_expires_only_idle_open_registrations() {
         registration_policy: RegistrationPolicy::Open,
         ..registration(ClientKind::Public, "https://idle.example")
     };
-    let active = open();
+    let mut active = open();
     let idle = open();
     let operator = open();
     for (client, owner) in [
@@ -480,8 +480,13 @@ async fn cleanup_expires_only_idle_open_registrations() {
     ] {
         oidc.create_client(client, owner).await.expect("create");
     }
+    oidc.touch_client(&active.id).await.expect("first grant");
+    active.registration_policy = RegistrationPolicy::Standard;
+    oidc.update_client(&active).await.expect("lift limits");
     let before = Utc::now();
-    oidc.touch_client(&active.id).await.expect("issued");
+    oidc.touch_client(&active.id).await.expect("second grant");
+    active.registration_policy = RegistrationPolicy::Open;
+    oidc.update_client(&active).await.expect("restore limits");
     let clean = async |cutoff| {
         change(&database, async |clients| clients.delete_idle(cutoff).await)
             .await

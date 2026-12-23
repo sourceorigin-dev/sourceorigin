@@ -267,9 +267,11 @@ lists them.
 
 Cleanup also deletes ownerless dynamic registrations still under the open
 policy after 30 days without token issuance. It counts from `last_used_at`
-or, before the first grant, `created_at`. An authorization code exchange
-records use in the grant transaction. Cleanup checks the policy and timestamp
-again under the client lock, then uses the usual client deletion path.
+or, before the first grant, `created_at`. Ownerless dynamic registrations
+record every grant, even while an operator has lifted the open limits.
+An authorization code exchange records use in the grant transaction. Cleanup
+checks the policy and timestamp again under the client lock, then uses the
+usual client deletion path.
 
 One pass that runs out of its minute is no problem, since the next picks up
 what it leaves, so only the third in a row on one replica raises the

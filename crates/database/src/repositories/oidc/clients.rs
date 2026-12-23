@@ -621,8 +621,8 @@ impl OidcRepository<'_> {
         )
     }
 
-    /// Records every token issuance for clients with the open registration
-    /// policy and at most one per hour for other clients.
+    /// Records every token issuance for ownerless dynamic registrations
+    /// and at most one per hour for other clients.
     ///
     /// # Errors
     ///
@@ -635,8 +635,8 @@ impl OidcRepository<'_> {
                 "UPDATE oidc_clients
                 SET last_used_at = greatest(last_used_at, clock_timestamp())
                 WHERE id = $1
-                AND (registration_policy = 'open' OR last_used_at IS NULL
-                    OR last_used_at < now() - interval '1 hour')",
+                AND ((created_via = 'registration' AND owner_id IS NULL)
+                    OR last_used_at IS NULL OR last_used_at < now() - interval '1 hour')",
                 id.as_str(),
             )
         )?;
