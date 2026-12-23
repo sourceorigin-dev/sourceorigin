@@ -148,7 +148,7 @@ const reason = ['--reason', 'Browser tests'];
  * Runs `command`, a deployment's CLI named by an environment variable such as
  * `E2E_GRANT_ADMIN`, with `args` appended, and returns what it printed.
  */
-function cli(command: string, ...args: string[]): string {
+export function cli(command: string, ...args: string[]): string {
   const [program, ...given] = command.split(' ');
   return execFileSync(program, [...given, ...args], { encoding: 'utf8' });
 }

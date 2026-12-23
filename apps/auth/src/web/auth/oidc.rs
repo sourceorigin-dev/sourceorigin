@@ -36,6 +36,7 @@ impl WebApplication {
             sourceorigin_ui::consent(
                 client: &consent.request.client_display_name,
                 host: &host,
+                registration_policy: consent.registration_policy,
                 registered_by: consent.registered_by.as_ref().map(Handle::as_str),
                 account: consent.account.as_str(),
                 scopes: &consent.request.scopes,

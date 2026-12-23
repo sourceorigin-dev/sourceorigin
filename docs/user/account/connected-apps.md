@@ -28,10 +28,12 @@ and the service's address. The service's owner wrote those descriptions. If that
 service can pass your access on, another card says it **can also use other APIs
 as you**, naming each one and what it allows there.
 
-An app never sees your passkeys, and can't change your account. An app that
-another Origin Account registered is marked **Unverified app, registered by**
-the handle of whoever registered it: SourceOrigin hasn't checked who runs it, so
-continue only if you trust it.
+An app never sees your passkeys and can't change your account. Origin Auth
+marks apps under [open registration limits](../apps/dynamic-registration.md#limits-of-open-registration)
+as **Unverified app**. Apps registered by an Origin Account also carry this
+warning, along with the account's handle.
+SourceOrigin hasn't checked who runs these apps. Continue only if you trust
+the app.
 
 ![The consent page for an app called Notes, listing what it will receive](../../images/apps/consent.png)
 

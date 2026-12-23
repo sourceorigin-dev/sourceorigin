@@ -106,9 +106,11 @@ later change too:
 - It is public: `token_endpoint_auth_method` is `none`.
 - It uses the authorization code grant alone, so it never gets refresh tokens.
 - It requests only `openid`, `profile` and `email`, and is given access to no API.
-- Users always see the consent screen.
+- Users see **Unverified app** whenever Origin Auth asks them for consent.
 
-Only an Origin Auth operator or administrator can lift them.
+![The consent page warns that Notes is an unverified app without naming an owner](../../images/apps/open-consent.png)
+
+Only an Origin Auth operator or administrator can lift these limits.
 
 While these limits apply, Origin Auth deletes the registration after 30 days
 without issuing the app a token. The 30 days start at registration if the app

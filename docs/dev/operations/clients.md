@@ -389,14 +389,15 @@ With `AUTH_OPEN_REGISTRATION=true`, any app may register itself at
 off by default, and in staging and production. Turn it on only for a client
 that supports nothing but dynamic registration.
 
-A client registered this way follows the rules of
-[clients accounts register](#clients-accounts-register), and has no owner.
-`client show` and the dashboard show its **Registration policy** as `open`:
+An openly registered client has no owner. Origin Auth generates its ID and
+applies the same [name restrictions](#clients-accounts-register) as for
+clients registered in the developer console. `client show` and the dashboard
+show its **Registration policy** as `open`.
 
-- it stays public, untrusted, with the authorization code grant alone;
-- it requests only `openid`, `profile` and `email`, so it never gets refresh
-  tokens;
-- no API can give it access: `resource grant` refuses it.
+- It stays public and untrusted and uses only the authorization code grant.
+- It requests only `openid`, `profile` and `email` and never gets refresh tokens.
+- `resource grant` refuses to grant it access to an API.
+- The consent page marks it **Unverified app**.
 
 These limits hold for every change, your own included. Lift them to change
 anything else. At the terminal:
