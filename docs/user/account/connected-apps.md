@@ -29,9 +29,10 @@ service can pass your access on, another card says it **can also use other APIs
 as you**, naming each one and what it allows there.
 
 An app never sees your passkeys, and can't change your account. An app that
-another Origin Account registered is marked **Unverified app, registered by**
-the handle of whoever registered it: SourceOrigin hasn't checked who runs it, so
-continue only if you trust it.
+registered itself without a token is marked **Unverified app**. When another
+Origin Account registered the app, the warning also names that account by
+its handle. SourceOrigin hasn't checked who runs these apps. Continue only
+if you trust the app.
 
 ![The consent page for an app called Notes, listing what it will receive](../../images/apps/consent.png)
 

@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use sourceorigin_common::{
     Provider,
     admin::GrantedResource,
+    clients::RegistrationPolicy,
     protocol::oauth::{ErrorCode, Scope},
 };
 use topcoat::{
@@ -22,8 +23,8 @@ use topcoat::{
 /// The consent page: what the application named `client`, which sends the browser
 /// back to `host`, asks to receive through `scopes`, and the decision on the
 /// pending `transaction`, posted to `action` as `decision=approve` or
-/// `decision=deny`. An application an account registered, `registered_by` by its
-/// handle, is labelled unverified. The page names the signed-in `account`, and
+/// `decision=deny`. Open registrations and apps an account registered are
+/// labelled unverified. The page names the signed-in `account`, and
 /// offers to switch accounts by posting to `sign_in`, the sign-in page continuing
 /// the transaction. The form posts once: a second decision would find the
 /// authorization already used.
@@ -33,6 +34,8 @@ pub async fn consent<'a>(
     client: &'a str,
     /// Where the browser is sent back to.
     host: &'a str,
+    /// The limits the client is registered under.
+    registration_policy: RegistrationPolicy,
     /// Who registered the application, if known.
     #[default]
     registered_by: Option<&'a str>,
@@ -55,14 +58,8 @@ pub async fn consent<'a>(
             <h1>(format!("Continue to {client}?"))</h1>
             <p class="lead">"You’ll be sent to " <strong>(host)</strong> " after you decide."</p>
         </div>
-        if let Some(owner) = registered_by {
-            <p class="notice warning">
-                icon(kind: Icon::Warning)
-                <span class="text">
-                    (format!("Unverified app, registered by @{owner}"))
-                    <small>"SourceOrigin hasn’t checked who runs it. Continue only if you trust it."</small>
-                </span>
-            </p>
+        if registered_by.is_some() || registration_policy == RegistrationPolicy::Open {
+            unverified(owner: registered_by)
         }
         access(client: client, scopes: scopes, resource: resource)
         <p class="help">
@@ -209,14 +206,8 @@ pub async fn device_approval<'a>(
                 <small>"If someone sent you this code or a link to this page, cancel: continuing would sign them in to your account."</small>
             </span>
         </p>
-        if let Some(owner) = registered_by {
-            <p class="notice warning">
-                icon(kind: Icon::Warning)
-                <span class="text">
-                    (format!("Unverified app, registered by @{owner}"))
-                    <small>"SourceOrigin hasn’t checked who runs it. Continue only if you trust it."</small>
-                </span>
-            </p>
+        if registered_by.is_some() {
+            unverified(owner: registered_by)
         }
         access(client: client, scopes: scopes, resource: resource)
         <p class="help">
@@ -260,6 +251,26 @@ pub async fn device_decided<'a>(
             <h1>(title)</h1>
             <p class="lead">(lead)</p>
         </div>
+    })
+}
+
+/// Warns that SourceOrigin hasn't checked who runs the app.
+#[component]
+async fn unverified<'a>(
+    /// The handle of the account that registered the app, if any.
+    owner: Option<&'a str>,
+) -> Result<impl View> {
+    Ok(view! {
+        <p class="notice warning">
+            icon(kind: Icon::Warning)
+            <span class="text">
+                "Unverified app"
+                if let Some(handle) = owner {
+                    (format!(", registered by @{handle}"))
+                }
+                <small>"SourceOrigin hasn’t checked who runs it. Continue only if you trust it."</small>
+            </span>
+        </p>
     })
 }
 

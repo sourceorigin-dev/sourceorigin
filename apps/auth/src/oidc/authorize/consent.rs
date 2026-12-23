@@ -16,6 +16,7 @@ use serde::Deserialize;
 use sourceorigin_common::{
     Handle, UserId,
     admin::{AuthorizationStepKind, GrantedResource},
+    clients::RegistrationPolicy,
     events::{DomainEvent, GrantEvent},
 };
 use sourceorigin_database::{
@@ -45,8 +46,9 @@ impl AuthorizationDecision {
 pub(crate) struct ConsentRequest {
     /// The request.
     pub(crate) request: StoredAuthorizationRequest,
-    /// The handle of the account that registered the client, which nobody
-    /// verified; `None` for a client operators registered.
+    /// Whether the app is subject to open registration limits.
+    pub(crate) registration_policy: RegistrationPolicy,
+    /// The handle of the account that registered the client, if any.
     pub(crate) registered_by: Option<Handle>,
     /// The handle of the account the browser is signed in to, which would approve.
     pub(crate) account: Handle,
@@ -92,6 +94,7 @@ impl OidcApplication {
         let resource = self.granted(&request.audience, &request.scopes).await?;
         Ok(ConsentRequest {
             request,
+            registration_policy: client.client().registration_policy,
             registered_by,
             account,
             resource,

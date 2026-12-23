@@ -286,6 +286,37 @@ async fn consent_page_decides_from_its_own_form() {
     assert_eq!(replayed.status(), StatusCode::BAD_REQUEST);
 }
 
+/// An open registration has no account to name, but still needs a warning.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn consent_warns_about_open_registrations() {
+    use sourceorigin_common::{
+        clients::{AllowedScopes, GrantTypes, RegistrationPolicy},
+        protocol::oauth::{GrantType, Scope},
+    };
+    let database = Replicas::database().await;
+    let client = ClientRegistration {
+        allowed_scopes: AllowedScopes::new([Scope::OpenId, Scope::Profile]).expect("scopes"),
+        grant_types: GrantTypes::new([GrantType::AuthorizationCode]).expect("grant"),
+        registration_policy: RegistrationPolicy::Open,
+        ..registration(ClientKind::Public, "https://notes.example")
+    };
+    database
+        .oidc()
+        .create_client(&client, ClientOwner::Registration(None))
+        .await
+        .expect("client");
+    let harness = Harness {
+        browser: Browser::new_account(&database).await,
+        replicas: Replicas::new().await,
+        client,
+    };
+    let page = harness.consent_page().await;
+    let html = html(harness.follow(&page).await).await;
+    assert!(html.contains("Unverified app"));
+    assert!(!html.contains("registered by @"));
+}
+
 /// An app an account registered says so on its consent page: where it sends the
 /// browser, who registered it and that nobody verified it, beside the account
 /// signed in, which can switch to another one and come back to the authorization.
