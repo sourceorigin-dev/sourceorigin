@@ -261,9 +261,9 @@ running stock `origin serve` as a black-box binary behind an HTTP registry:
   eliminate variable-segment prefix collisions.
 - **`Authenticator` (async trait):** validates bearer tokens into a `Caller`
   with principal, capabilities and expiry.
-- **`EventSink`** wakes consumers after publication. Read
-  [committed events](#events-and-cursors) on startup, periodically and
-  after a wakeup. A crash before notification leaves the work discoverable.
+- **`EventSink`** wakes the internal event reader after publication.
+  Check for [visible events](#events-and-cursors) on startup, periodically
+  and after a wakeup. Reconcile with current state when resumption fails.
 - **Stock `origin serve`** stays a thin binary in `sourceorigin-dev/origin`
   wiring `origin-server` to local disk, a static file catalog and generic OIDC.
 - **SourceOrigin's `apps/origin-host`** imports `origin-server` and plugs in
@@ -417,8 +417,9 @@ web UI.
   compute the same commit locally.
 - **Authors are IDs.** A commit's author is derived from the principal's ID,
   never from a display name, so deleting an account still unlinks the person.
-- **It reconciles.** On start, and when its cursor has expired, it compares
-  each target's chain with the branch. Events only wake it.
+- **It reconciles.** On startup, cursor expiry or a change in effective
+  access, compare each visible target's chain with the branch. Events
+  prompt the mirror to check for changes.
 - **It is not a backup of the repository.** It holds no changes in progress,
   reviews, check results or signatures.
 - **Hidden paths come later.** Git can't hold an entry whose content is
@@ -725,26 +726,55 @@ two records, streamed file by file. Tracked in origin#81.
 and safe access to the authority key (origin#65). The first host already
 needs independent storage and durable publication.
 
-### Events and cursors
-
-**Decided.** Derive events from committed transactions. Treat wakeups
-as hints. Consumers persist progress after processing a batch, tolerate
-redelivery and reconcile against visible state if a cursor expires.
-Several check requests may concern one record, so its ID alone cannot
-identify an event.
-
-**Open.** Replace the prototype's numeric operation log positions with
-a resume mechanism that respects [current access](recovery.md#sync-and-local-work).
-Neither transaction hashes nor gaps in a global counter can appear in
-the public API. Even polling an unchanged view must hide unrelated
-private activity. A time window with overlapping reads can miss a late
-publication.
-
 ### Object storage
 
 **Decided.** Use provider-independent immutable storage for the second
 copy. The platform owns the atomic tip update separately. See
 [hosted storage](recovery.md#hosted-storage).
+
+## Events and cursors
+
+**Decided, 24 December 2026.** Events are incremental notifications
+derived from committed transactions. A revision, statement, target
+advance or check request can prompt a consumer to act. For example, a
+CI worker checks whether a requested check is still needed before
+starting it. The [history API](#full-repository-history) serves historical
+queries separately.
+
+### Resuming a subscription
+
+1. Return a fresh, randomized, fixed-size opaque continuation token on
+   every event page, including empty polls after no writes or only hidden
+   writes. Use authenticated encryption. Keep the cursor stateless on
+   the server and its operational keys outside the disposable SQLite index.
+2. Bind the token to the repository, caller and filter.
+   Reject tampered tokens and mismatched bindings. A cursor grants no
+   permissions. Check current access on every request and throughout a
+   long poll, including immediately before returning events.
+3. Resume at the exact next position in committed order. If a page ends
+   between two events from one transaction, return the remaining matching,
+   visible events from that transaction first. Keep transaction hashes,
+   internal log positions and generations out of public event and page fields.
+4. Treat an internal wakeup as a reason to check again. If only hidden
+   activity occurred, continue waiting under the same deadline. A caller
+   must learn nothing about that activity from an early response, token
+   length, token equality or pagination metadata.
+
+### Consumer progress
+
+Process a page before saving its continuation token, even when the page
+is empty. Tolerate redelivery if a consumer stops after acting but before
+saving progress. A new token alone says nothing about whether work
+occurred. Several check requests can concern one record, so its ID alone
+cannot identify an event.
+
+On cursor expiry or a change in effective access, reconcile against the
+current visible state and resume with the current permissions. For example,
+a returning CI worker checks visible pending requests. Reconciliation
+cannot establish which transient events occurred while it was offline.
+
+**Open.** The offline replay guarantee, retention duration and event ID
+encoding remain undecided. Consumers cannot assume permanent replay.
 
 ## Continuous backup
 

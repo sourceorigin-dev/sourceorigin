@@ -201,8 +201,16 @@ with a target and two acceptances when Origin export is available.
   and no operation runs twice.
 - Fail a queue retry after evidence publication. Verify the evidence still
   has a successful receipt and queue processing resumes on restart.
-- Compare event pages and cursors for readers with restricted access
-  before and after a hidden write. Neither may reveal the write.
+- Compare idle long polls with polls containing only hidden writes.
+  Both must wait to the deadline and return empty pages with fresh
+  [cursors](origin.md#events-and-cursors) of the same size. Reject an
+  altered cursor or one used with another repository, caller or filter.
+- Split one transaction's events across pages. Rebuild SQLite between
+  reads and resume without skipping an event. Interrupt processing before
+  saving the cursor and verify redelivery causes no duplicate work.
+- Change access during a long poll. Check that the response respects
+  current permissions and the consumer reconciles visible state. Repeat
+  reconciliation after cursor expiry.
 - Publish a private change and review. An administrator outside the
   audience must need an explicit [full-history grant](origin.md#full-repository-history)
   to inspect that activity. Grant it later and verify the earlier review
@@ -214,7 +222,7 @@ with a target and two acceptances when Origin export is available.
   and retention still apply to full-history readers.
 - Rebuild the [browsing and discovery index](platform.md#data-lives-in-origin)
   from scratch. Interrupt a consumer before notification and verify it
-  catches up from committed transactions on restart.
+  resumes on restart or reconciles current visible state if necessary.
 - Tests that `kill -9` the node during pushes and landings.
 
 ## Agent tooling

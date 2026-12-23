@@ -234,8 +234,8 @@ transfer for trusted backup, migration and restore.
 
 The [full-history grant](origin.md#full-repository-history) permits
 queries on the authority. It does not expand what clone, fetch, push
-or event subscriptions disclose. The [event cursor](origin.md#events-and-cursors)
-design remains open.
+or event subscriptions disclose. Keep [event cursor keys](origin.md#resuming-a-subscription)
+outside SQLite so rebuilding the index does not discard them.
 
 Checkout and undo have lightweight, independent histories per workspace.
 Navigation never advances repository `HEAD`. Local snapshots stay local

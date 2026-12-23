@@ -111,10 +111,11 @@ already has pull requests. Keep its APIs independent of the store layout.
 checks its results and coordinates the next handoff. Keep the
 [existing pull requests](#work-that-can-start-now) with their owners.
 [Adaptive group commit](recovery.md#adaptive-group-commit),
-[landing publication](recovery.md#publishing-a-landing) and
-[full-history access](origin.md#full-repository-history) are settled.
-Encoding publication boundaries for audit and designing private event
-cursors remain open.
+[landing publication](recovery.md#publishing-a-landing),
+[full-history access](origin.md#full-repository-history) and
+[private event cursors](origin.md#events-and-cursors) are settled.
+The [offline replay guarantee](origin.md#consumer-progress), retention
+duration, event ID encoding and publication boundaries for audit remain open.
 
 | Phase | Work | What to verify |
 | --- | --- | --- |
@@ -122,7 +123,7 @@ cursors remain open.
 | 1 | Define canonical transactions with [activity facts](recovery.md#recording-activity), [acceptance IDs](#acceptance-compatibility) and atomic compare-and-swap of filesystem `HEAD` | `HEAD` points directly to the latest transaction hash. After a crash, readers see either the old or the new committed state. No second authoritative log is needed. |
 | 2 | [Rebuild SQLite](recovery.md#rebuilding-the-store) and separate workspace histories | Publish a draft and review, reject another upload, delete SQLite and reopen. Only the published records return. Navigation leaves `HEAD` unchanged. Repack and repeat. |
 | 3 | Make [publication](recovery.md#publishing-a-change) atomic across the CLI, SDK and server | Interrupt multipart pushes. Run the [landing and group commit tests](recovery.md#publication-tests). Check ordered validation, atomic visibility and per-operation receipts. A failed queue retry leaves the evidence receipt intact. |
-| 4 | Protect [sync and history](recovery.md#sync-and-local-work) and replace public [sequence cursors](origin.md#events-and-cursors) | Test retrospective full-history grants and revocation separately from file access. Compare restricted views with and without hidden writes, including empty pages and wakeups. |
+| 4 | Protect [sync and history](recovery.md#sync-and-local-work). Replace numeric positions with [opaque cursors](origin.md#events-and-cursors) across the server, SDK, CLI, OpenAPI and CI worker | Test retrospective full-history grants and revocation separately from file access. Verify resumption within a transaction, hidden-only polls and reconciliation after access changes. |
 | 5 | Freeze, test and [publish Origin 0.1.0](#distributing-origin-to-the-other-projects) | Keep the supported fixture, test interrupted upgrades and packaged consumers, then review the release draft. |
 | 6 | Connect the hosted adapters and run the [loss drill](recovery.md#cutover-tests) | Recover through the protected tip, extend both signed chains, pass the agent rehearsal and prove the Git repair path before switching authority. |
 

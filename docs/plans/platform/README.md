@@ -89,6 +89,7 @@ Every item carries one of these:
 | Encrypted remotes | The CLI and SDK support HTTPS | Decided | [origin](origin.md#operations) |
 | Publication | Each instance has one private `HEAD` pointing directly to an immutable transaction. Ordinary sync transfers authorized records | Decided | [recovery](recovery.md#what-makes-a-write-visible) |
 | Adaptive group commit | Start immediately. Publish a bounded group with one atomic `HEAD` update, keeping one transaction and receipt per logical operation | Decided | [recovery](recovery.md#adaptive-group-commit) |
+| Events | Incremental notifications use stateless encrypted cursors. Reconcile visible state on expiry or an access change | Decided | [origin](origin.md#events-and-cursors) |
 | Landing | Publish at most one successor per target and predecessor, including genesis. Hash the unsigned acceptance and store its detached signature in the committed transaction | Decided | [recovery](recovery.md#publishing-a-landing) |
 | Durability | Store required objects twice before advancing hosted `HEAD`. Every acknowledged PostgreSQL `HEAD` update must survive primary loss | Required before cutover. Infrastructure design and implementation deferred | [recovery](recovery.md#hosted-storage) |
 | Git mirror | A one-way Origin-to-git mirror, built before the web UI, for Nix, Cargo and as the fallback. It continues the existing git history | Decided | [origin](origin.md#the-git-mirror) |
@@ -138,7 +139,8 @@ Earlier references to SourceOrigin v0.2 group milestones 0 and 1.
   accounts open to anyone, and not before the first repository. See
   [authorization](origin.md#authorization).
 - How to record [publication boundaries](recovery.md#adaptive-group-commit) for audit.
-- How to resume [events](origin.md#events-and-cursors) without exposing private activity.
+- What [offline event replay](origin.md#consumer-progress) guarantees,
+  how long events remain available and how to encode event IDs.
 - How to rotate authority keys and recover after losing every copy.
   See [authority keys](origin.md#authority-keys).
 - How private changes work. See [private changes](origin.md#private-changes).

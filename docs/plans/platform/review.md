@@ -52,7 +52,7 @@ security were missing.
 | Bootstrapping is circular: piqueld would build from a node it hosts | Decided: the git mirror on GitHub is the fallback | [origin](origin.md#the-git-mirror) |
 | Backups of a live store aren't consistent, and a restore forks every chain | Stop the node to copy it. Recover through the independently protected tip and extend the same chains | [platform](platform.md#hosting-and-backups) |
 | Reviewed marks don't work as statements | Decided: they live in PostgreSQL | [platform](platform.md#marking-files-as-reviewed) |
-| The event cursor planned for replicas can lose events | Derive events from committed transactions. A private resume mechanism remains open | [origin](origin.md#events-and-cursors) |
+| The event cursor planned for replicas can lose events | Resume in committed order with encrypted cursors. Offline replay guarantees remain open | [origin](origin.md#events-and-cursors) |
 | `cargo metadata` can't list every input of a check | Decided: generated Rust inputs, and the rest by hand | [repository](repository.md#ci-by-area) |
 | Porting all of Origin Auth off Topcoat isn't earned | Decided: sign-in stays in Origin Auth, and the rest moves | [below](#the-auth-port-and-the-admin-dashboard) |
 | Server rendering was undecided, though it changes the experiment | Decided: the product renders on a server | [frontend](frontend.md#moving-over) |
