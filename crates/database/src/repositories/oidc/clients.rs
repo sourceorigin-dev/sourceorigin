@@ -434,19 +434,23 @@ impl OidcRepository<'_> {
         Ok(())
     }
 
-    /// The SHA-256 digest of client `id`'s registration access token, or `None`
-    /// if it has none: it did not register itself, was deleted, or is unknown.
+    /// Share-locks client `id` until the transaction ends and returns the digest
+    /// of its registration access token. Returns `None` if the client did not
+    /// register itself, was deleted or is unknown.
     ///
     /// # Errors
     ///
     /// Returns [`DatabaseError`] if the query fails.
-    pub async fn registration_token(&mut self, id: &str) -> Result<Option<Vec<u8>>, DatabaseError> {
+    pub async fn registration_access_digest(
+        &mut self,
+        id: &ClientId,
+    ) -> Result<Option<Vec<u8>>, DatabaseError> {
         Ok(run!(
             self,
             fetch_optional,
             sqlx::query_scalar!(
-                "SELECT registration_token_digest FROM oidc_clients WHERE id = $1",
-                id,
+                "SELECT registration_token_digest FROM oidc_clients WHERE id = $1 FOR SHARE",
+                id.as_str(),
             )
         )?
         .flatten())

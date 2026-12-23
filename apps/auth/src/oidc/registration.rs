@@ -311,14 +311,19 @@ impl OidcApplication {
         Ok((StatusCode::CREATED, Json(answer)))
     }
 
-    /// Locks client `id` and returns its configuration with the verified registration
+    /// Share-locks client `id` and returns its configuration with the verified registration
     /// access token (RFC 7592 §2.1). Invalid credentials receive a Bearer challenge.
     pub(super) async fn read_registration(
         State(app): State<Self>,
         headers: HeaderMap,
         Path(id): Path<String>,
     ) -> Result<Json<RegisteredClient>, OAuthError> {
-        let (mut tx, id, token) = app.managing(&headers, &id).await?;
+        let (id, token) = Self::presented(&headers, &id)?;
+        let mut tx = app.database.begin().await?;
+        Self::matches(
+            tx.oidc().registration_access_digest(&id).await?,
+            &RegistrationAccessToken::digest_presented(token),
+        )?;
         let answer = app.answer(&mut tx, &id, token, None).await?;
         tx.commit().await?;
         Ok(Json(answer))
@@ -334,7 +339,14 @@ impl OidcApplication {
         Path(id): Path<String>,
         body: Result<Json<RegistrationRequest>, JsonRejection>,
     ) -> Result<Json<RegisteredClient>, OAuthError> {
-        let (mut tx, id, _) = app.managing(&headers, &id).await?;
+        let (id, token) = Self::presented(&headers, &id)?;
+        let mut tx = app.database.begin().await?;
+        Self::verify(
+            &mut tx,
+            &id,
+            &RegistrationAccessToken::digest_presented(token),
+        )
+        .await?;
         let mut request = RegistrationRequest::read(body)?;
         if request.client_id.take().as_deref() != Some(id.as_str()) {
             return Err(OAuthCode::InvalidRequest.reject("client_id must be the client's own"));
@@ -368,7 +380,7 @@ impl OidcApplication {
         let (id, token) = Self::presented(&headers, &id)?;
         let presented = RegistrationAccessToken::digest_presented(token);
         Self::matches(
-            app.database.oidc().registration_token(id.as_str()).await?,
+            app.database.oidc().registration_access_digest(&id).await?,
             &presented,
         )?;
         let mut tx = app.database.begin().await?;
@@ -380,23 +392,6 @@ impl OidcApplication {
         (ClientRegistry::new(&mut tx, context.client(&id)).delete(&id)).await?;
         tx.commit().await?;
         Ok(StatusCode::NO_CONTENT)
-    }
-
-    /// Locks the client and returns the transaction, client ID and verified token.
-    async fn managing<'h>(
-        &self,
-        headers: &'h HeaderMap,
-        id: &str,
-    ) -> Result<(DatabaseTransaction<'_>, ClientId, &'h str), OAuthError> {
-        let (id, token) = Self::presented(headers, id)?;
-        let mut tx = self.database.begin().await?;
-        Self::verify(
-            &mut tx,
-            &id,
-            &RegistrationAccessToken::digest_presented(token),
-        )
-        .await?;
-        Ok((tx, id, token))
     }
 
     /// Parses the client ID from the path and reads the unverified Bearer token
@@ -414,7 +409,7 @@ impl OidcApplication {
         presented: &Digest,
     ) -> Result<(), OAuthError> {
         let stored = match tx.oidc().lock_client(id).await {
-            Ok(()) => tx.oidc().registration_token(id.as_str()).await?,
+            Ok(()) => tx.oidc().registration_access_digest(id).await?,
             Err(DatabaseError::NotFound) => None,
             Err(error) => return Err(error.into()),
         };
