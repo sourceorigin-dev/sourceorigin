@@ -32,13 +32,11 @@ outside services can query it.
 - SourceOrigin can discard the entire repository browsing and discovery
   index and rebuild it from Origin. Given the same catalog and access rights,
   a rebuild must find the same repositories, changes and history.
-- PostgreSQL holds only what can't live in a repository:
-  - the registry of projects;
-  - credentials for integrations;
-  - notification rules;
-  - each person's review progress;
-  - the state of deliveries;
-  - caches that can be rebuilt.
+- SourceOrigin's PostgreSQL database holds the
+  [authoritative transaction hash](recovery.md#hosted-storage) for each
+  hosted repository. It also holds the project registry, integration
+  credentials, notification rules, private review progress, delivery
+  state and rebuildable caches.
 
 ### The first catalog
 
@@ -48,7 +46,7 @@ and creation and update times.
 | Table | What a row holds |
 | --- | --- |
 | Projects | Globally unique slug, display name, optional description, owning Origin Account ID, visibility, creation state, name reservation ID and an optional default repository in this project |
-| Repositories | Project ID, slug unique in that project, first administrator for provisioning, hosting state and the signed genesis acceptance ID once the store exists |
+| Repositories | Project ID, slug unique in that project, first administrator for provisioning, hosting state and the pinned signed genesis ID and current private `HEAD` once provisioned |
 
 Use the catalog ID for references from integrations, notifications and
 review progress. A rename or transfer changes neither that ID nor the
@@ -163,35 +161,15 @@ retries too. How to handle a queue-generated rebase remains open.
 
 ## Hosting and backups
 
-**Decided.**
+**Decided.** Use one writable host, two durable object destinations
+and the [platform-owned tip](recovery.md#hosted-storage). Protect every
+committed database update independently. piqueld stops the node to back
+up the volume. Keep those encrypted historical backups and an offline
+copy of the authority key. A live volume copy remains deferred (origin#86).
 
-- One Origin node with a local volume. See
-  [one node first](origin.md#one-node-first).
-- Backups use piqueld's backup features, which are in piqueld's v0.2
-  milestone. See [the roadmap](roadmap.md#piqueld).
-- **The node is stopped to be copied.** A copy of a live store can catch a
-  target's head before the objects it names, and a restore drill passing once
-  says nothing about the next backup. piqueld's `stop` method stops the node,
-  copies the volume and starts it again. A few seconds of downtime at night
-  costs one person nothing.
-- **Recover every acknowledged push and landing.** An
-  [independent archive](origin.md#continuous-backup) keeps unlanded work
-  as well as signed history between nightly backups. A clone can start at
-  the tips (origin#224). The git mirror omits drafts, signatures and the
-  entire `policy` target.
-- **Prove recovery before moving development.** In an isolated test repository,
-  take a backup, then push several changes. Land a policy change and a code
-  change. Leave another change unlanded with a review statement. Record
-  the expected heads and object IDs outside the node and discard its volume.
-  Restore from the backup and archive alone, replay the signed acceptances
-  (origin#85) and run `origin verify`. Check every head, the unlanded files
-  and the review before enabling writes. Clone, fetch and land again. The
-  new acceptance must extend the recovered chain. Repeat this alongside
-  piqueld's scheduled restore drills (PQD-88).
-- **The backup holds the authority key,** because piqueld's backups include
-  secrets. The backup repository must be encrypted.
-- **Deferred:** a consistent copy without stopping. Origin gains a command
-  that reads the heads first and the objects after. Tracked in origin#86.
+Run the [recovery drill](recovery.md#cutover-tests) before moving
+development and alongside piqueld's scheduled drills. Prove recovery of
+writes made after the last backup, including unlanded work.
 
 **Decided** for
 [the analytics database](repository.md#the-analytics-database):

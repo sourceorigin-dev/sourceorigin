@@ -131,10 +131,9 @@ storage interface remain open.
 
 ## Storage and admission
 
-**Decided in outline.** Origin can split a push across packs and write
-snapshots before checking expected heads. Route a submission before the
-first pack. Keep pending objects outside the repository's store, log,
-indexes and permanent archive. Pending work cannot start CI, deployments
+**Decided in outline.** Route a submission before the first pack.
+Keep pending objects outside the repository's object stores, transaction
+history and indexes. Pending work cannot start CI, deployments
 or agent tasks.
 
 1. Store only new objects. Resolve dependencies through a read-only view
@@ -148,11 +147,11 @@ or agent tasks.
    match what the maintainer saw. If anything moved, show the update
    before proceeding. Recheck permissions, authorship and dependencies.
    Record the admitting maintainer separately from the contributor.
-4. Import through Origin's normal validation and archival path. Resume an
-   interrupted import by submission version. Confirm admission only once
-   the primary and independent archive are durable. Reconcile the outcome
-   before removing temporary objects. Later revisions go straight to
-   the admitted change.
+4. Import through [normal publication](recovery.md#publishing-a-change).
+   Resume an interrupted import by submission version. Confirm admission
+   only after the durable tip advances. Reconcile the outcome before
+   removing temporary objects. Later revisions go straight to the
+   admitted change.
 
 **Decided.** Pending storage is best effort initially. The expiry is a
 cleanup deadline. Recovery until that date is not guaranteed. A pending

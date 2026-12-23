@@ -200,7 +200,7 @@ that nothing is missed when this page becomes issues.
 | Private changes, for sensitive fixes | Decided, to design. origin#87 | [origin](origin.md#private-changes) |
 | Hidden folders, once the git mirror is no longer needed | Decided. origin#71 | [origin](origin.md#hidden-paths) |
 | Rotating and recovering authority keys, and a key per repository | Open. origin#79 and origin#72 | [origin](origin.md#authority-keys) |
-| More than one server: a storage boundary, object storage, events that survive a change of server | Deferred. origin#65 | [origin](origin.md#more-than-one-server) |
+| Multiple writable servers and coordination across hosts | Deferred. origin#65 | [origin](origin.md#more-than-one-server) |
 | An automatic CI worker in a sandbox, and other CI systems as statement issuers | Deferred | [origin](origin.md#ci) |
 | Importing a git repository's history | Deferred. origin#82 | [origin](origin.md#the-git-mirror) |
 | Platform-wide request and bandwidth limits, including lower limits for anonymous callers | Decided, deferred | [triage](triage.md#hosted-limits) |

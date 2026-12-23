@@ -32,14 +32,15 @@ the recovery and agent drills pass and the Git mirror can supply a repair build.
 ```mermaid
 flowchart TD
     B["Merged · Origin server library and HTTPS"] --> F["Reconcile the revision format and test packaged APIs"]
-    F --> V["Review the GitHub draft and publish Origin"]
+    F --> J["Proposed before 0.1.0 · Local publication, replay and private sync"]
+    J --> V["Review the GitHub draft and publish Origin"]
     A["Merged · Platform API and reserved names"] --> C["Project and repository catalog"]
     V --> C
     V --> H["Origin Host"]
     C --> H
     H --> D["Clone, push, land and fetch on a disposable host"]
     D --> R["Lose the primary and recover acknowledged work"]
-    P["Independent archive and piqueld restore"] --> R
+    P["Two object copies, protected PostgreSQL HEAD and piqueld restore"] --> R
     V --> W["Standard and T3 Code workspaces"]
     W --> T["Run two agents without Git"]
     V --> E["piqueld snapshot export adapter"]
@@ -58,8 +59,8 @@ flowchart TD
   HTTPS (#236), nested ignores (#237), checkout fixes (#242, #246, #249)
   and forward verification (#238) landed. The [history format](origin.md#before-keeping-history)
   landed across #240, #241 and #250. The [merge stack](https://github.com/sourceorigin-dev/origin/pull/244)
-  is open. Its [revision extension](https://github.com/sourceorigin-dev/origin/pull/265)
-  predates the timestamp change. See [revision compatibility](#revision-compatibility).
+  is open and rebased. Its [revision extension](https://github.com/sourceorigin-dev/origin/pull/265)
+  now preserves the timestamp. See [revision compatibility](#revision-compatibility).
 - **SourceOrigin.** [#963](https://github.com/sourceorigin-dev/sourceorigin/pull/963)
   added the platform schema, authenticated account lookup, OpenAPI and
   TypeScript types. The catalog tables and `apps/origin-host` still need building.
@@ -89,11 +90,47 @@ flowchart TD
 
 ### Work that can start now
 
-Prepare the first Origin release. Work inside Origin on revision
-compatibility, read-only workspace access, snapshot export, sign-in
-and health checks. Recovery design and piqueld's backup work can proceed
-independently. The drill must recover unlanded pushes and landings made
-after the last backup.
+Review the [merge stack](#revision-compatibility). The following work
+already has pull requests. Keep its APIs independent of the store layout.
+
+- [Origin #278](https://github.com/sourceorigin-dev/origin/pull/278)
+  guards layout upgrades. Use that guard for future exclusive migrations.
+- [Origin #279](https://github.com/sourceorigin-dev/origin/pull/279)
+  reads workspace state. Test discovery and navigation without moving
+  repository `HEAD`. [Origin #280](https://github.com/sourceorigin-dev/origin/pull/280)
+  exports an exact signed acceptance without copying private transactions.
+- [Origin #277](https://github.com/sourceorigin-dev/origin/pull/277)
+  covers names and metadata. [Origin #276](https://github.com/sourceorigin-dev/origin/pull/276)
+  prepares releases. [Standard #249](https://github.com/sourceorigin-dev/standard/pull/249)
+  and [#250](https://github.com/sourceorigin-dev/standard/pull/250)
+  cover shared versioning and release notes. Merging tooling publishes nothing.
+
+### Release and cutover boundaries
+
+**Proposed for Origin 0.1.0.** Settle the durable local format before
+promising to read every released store. A later migration cannot infer
+publication times, queue authority or original results never recorded.
+
+1. Preserve the portable [revision encoding](#revision-compatibility).
+   Add canonical transaction fixtures, filesystem `HEAD`, a generic object
+   store and conditional tip updates. Rebuild and catch up from a trusted
+   tip without relying on SQLite or the prototype operation log. For the
+   first test, publish a draft and review locally, reject another upload,
+   delete SQLite and rebuild. The draft and review must return while the
+   rejected upload stays invisible.
+2. Route publication, queue changes and target advances through that
+   boundary. Verify [signing and retries](recovery.md#publishing-a-change)
+   across crashes, including lost replies and interrupted multipart pushes.
+3. Test independent clone and workspace histories. Replace public
+   [sequence cursors](origin.md#events-and-cursors) before freezing the
+   SDK and OpenAPI. Test restricted sync and history queries. Run the
+   packaged consumer tests against the resulting store.
+
+**Decided for hosted cutover.** Prepare piqueld backups and independent
+database protection in parallel. After publication, connect the platform
+catalog, hosted tip and independent object store. Prove real network
+performance and [recovery after failure](recovery.md#cutover-tests)
+before switching the source of truth. Keep the Git repair path.
 
 ### Distributing Origin to the other projects
 
@@ -144,7 +181,9 @@ with a final review of the actual GitHub draft before publishing any crate.
 at `7635941b` reads an optional edit recipe directly after the author.
 Origin's `main` at `c182ca0f` writes an eight-byte timestamp there.
 The PR's decoder rejects the checked-in revision fixture as an unknown
-recipe tag (`08`). Its snapshot compatibility test covers the older base.
+recipe tag (`08`). **Resolved on the branch.** The rebased PR at
+`69039a00` reports the original eight vectors unchanged, two new recipe
+vectors and a passing mixed-history test. It still awaits merge.
 
 **Merge order on 23 December.** Start with #244, then #255 and #257
 through #264. The encoding change in #265 precedes the first writer in
@@ -361,8 +400,9 @@ depends on the first two. Token exchange can ship independently.
 
 ## Origin's milestones
 
-**Decided.** Origin's work is tracked in `sourceorigin-dev/origin` as four
-milestones. Each epic is a parent issue, and its issues are sub-issues.
+The original four milestones below record the GitHub issue groupings.
+They predate the [publication design](recovery.md). The storage boundary
+is now needed with one writer. These groupings do not set package versions.
 
 | Milestone | Epic | Issues |
 | --- | --- | --- |
@@ -396,7 +436,8 @@ Milestone 1 still needs the following work.
    and CLI device sign-in ([ORI-237](https://linear.app/sourceorigin/issue/ORI-237)).
 2. Health endpoints ([ORI-245](https://linear.app/sourceorigin/issue/ORI-245)).
 3. [Verification](https://linear.app/sourceorigin/issue/ORI-248) and replay
-   after a restore, with piqueld's backups and the [independent archive](origin.md#continuous-backup).
+   after a restore, with piqueld's backups, the protected database tip
+   and [independent object storage](recovery.md#hosted-storage).
 4. The [Git mirror](https://linear.app/sourceorigin/issue/ORI-249),
    [agent skills](https://linear.app/sourceorigin/issue/ORI-252) and the
    [T3 Code workspace adapter](platform.md#t3-code).
@@ -513,9 +554,8 @@ must also pass before Origin becomes the source of truth.
 - A repository moves by starting from a snapshot of its git tip. Its earlier
   history stays in git, and the mirror continues it. See
   [the git mirror](origin.md#the-git-mirror).
-- Run the [agent workflow rehearsal](#agent-workflow-rehearsal) and prove
-  recovery of every acknowledged push and landing after loss of the
-  primary volume.
+- Run the [agent workflow rehearsal](#agent-workflow-rehearsal) and
+  [cutover tests](recovery.md#cutover-tests) before moving development.
 - The mirror keeps Nix and Cargo working, and is where a fix goes when the
   node or Origin Auth is broken.
 - Until milestone 2, a repository's policy requires no checks, or piquel

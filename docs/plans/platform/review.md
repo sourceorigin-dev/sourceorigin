@@ -34,7 +34,7 @@ security were missing.
 | "Principals need no format change" only held for Origin Auth | Decided: one issuer per repository, in `policy.toml`, and a total encoding of the subject | [origin](origin.md#principals) |
 | No record carries a time | Decided: every revision, statement and acceptance carries one, in Origin's v0.1 | [origin](origin.md#times-on-records) |
 | A repository's ID never reaches its signed history | Decided: bind an identity into genesis and pin it at clone | [origin](origin.md#a-repositorys-identity) |
-| The single authority key has no rotation or recovery | Open: piquel wants a rotation system; it needs more thought | [origin](origin.md#authority-keys) |
+| The single authority key has no rotation or recovery | Keep an offline recovery copy. Rotation remains open | [origin](origin.md#authority-keys) |
 | Nothing can be erased | Decided: redaction that keeps the ID and drops the content | [origin](origin.md#erasing-content) |
 | The sign-in seam loses a token's scope and expiry, and five-minute tokens stall waiting landings | Decided: the authenticator returns capabilities and expiry, and the queue checks rights again when it lands | [origin](origin.md#sign-in-with-openid-connect) |
 | The platform can't write to Origin as the user | Decided: token exchange is brought forward | [platform](platform.md#services) |
@@ -46,13 +46,13 @@ security were missing.
 | Mirrored commits must be reproducible, must not carry names, and the mirror must reconcile | Decided | [origin](origin.md#the-git-mirror) |
 | The display-name lookup links all of a person's history | Decided: it returns what a public profile shows | [origin](origin.md#display-names) |
 | The registry's `path` is redundant | Decided: no path for now, a storage location later | [origin](origin.md#finding-repositories) |
-| Serving stale registry answers contradicts suspension | Decided: a short cache and a limit on staleness, without Valkey | [origin](origin.md#finding-repositories) |
+| Serving stale registry answers contradicts suspension | Check current hosting state on lookup and at publication | [origin](origin.md#finding-repositories) |
 | A repository name is one segment, with no room for an owner | Decided: segments separated by `/` | [origin](origin.md#finding-repositories) |
 | Creating a repository the first time it is used must be atomic | Dropped: nothing is created implicitly. The platform calls an explicit create | [origin](origin.md#creating-a-repository) |
 | Bootstrapping is circular: piqueld would build from a node it hosts | Decided: the git mirror on GitHub is the fallback | [origin](origin.md#the-git-mirror) |
-| Backups of a live store aren't consistent, and a restore forks every chain | Decided: stop the node to copy it, and a restored node takes back what it signed | [platform](platform.md#hosting-and-backups) |
+| Backups of a live store aren't consistent, and a restore forks every chain | Stop the node to copy it. Recover through the independently protected tip and extend the same chains | [platform](platform.md#hosting-and-backups) |
 | Reviewed marks don't work as statements | Decided: they live in PostgreSQL | [platform](platform.md#marking-files-as-reviewed) |
-| The event cursor planned for replicas can lose events | Open, and deferred with replicas | [origin](origin.md#events-and-cursors) |
+| The event cursor planned for replicas can lose events | Derive events from committed transactions. A private resume mechanism remains open | [origin](origin.md#events-and-cursors) |
 | `cargo metadata` can't list every input of a check | Decided: generated Rust inputs, and the rest by hand | [repository](repository.md#ci-by-area) |
 | Porting all of Origin Auth off Topcoat isn't earned | Decided: sign-in stays in Origin Auth, and the rest moves | [below](#the-auth-port-and-the-admin-dashboard) |
 | Server rendering was undecided, though it changes the experiment | Decided: the product renders on a server | [frontend](frontend.md#moving-over) |

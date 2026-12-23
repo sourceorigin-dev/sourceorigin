@@ -47,7 +47,9 @@ expose typed operations through separate auth and platform modules.
 `apps/sourceorigin` owns the catalog schema and migrations. Coordinate
 [name reservations](platform.md#creating-a-project) over the private API.
 `apps/origin-host` uses the [private catalog API](origin.md#catalog-access)
-over a piqueld link and needs no platform database credentials.
+over a piqueld link for lookup and atomic updates of hosted `HEAD`.
+It needs no platform database credentials. Protect
+[every commit](recovery.md#hosted-storage) independently.
 
 ### The analytics database
 
@@ -192,11 +194,16 @@ with a target and two acceptances when Origin export is available.
   `apps/origin-host`. Interrupt creation between catalog and disk writes,
   then retry and check there is just one genesis.
 - Run the integration tests with each new Origin release before upgrading.
-- Run the [recovery drill](platform.md#hosting-and-backups) with pushes
-  and landings after the last backup.
+- Run the [recovery drill](recovery.md#cutover-tests). Race two conditional
+  updates of the same hosted tip. Drop the winner's reply and retry after
+  another publication. Confirm that the original receipt survives.
+- Fail a queue retry after evidence publication. Verify the evidence still
+  has a successful receipt and queue processing resumes on restart.
+- Compare event pages and cursors for readers with restricted access
+  before and after a hidden write. Neither may reveal the write.
 - Rebuild the [browsing and discovery index](platform.md#data-lives-in-origin)
   from scratch. Interrupt a consumer before notification and verify it
-  catches up from the operation log on restart.
+  catches up from committed transactions on restart.
 - Tests that `kill -9` the node during pushes and landings.
 
 ## Agent tooling

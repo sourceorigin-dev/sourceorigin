@@ -27,10 +27,9 @@ assumed:
   the stack was wrong.
 - **Sign-in has its seam.** `auth.rs` has an `Authenticator` trait, and its
   comment names identity providers as other implementations.
-- **The storage boundary can wait.** The store's API is already close to "put,
-  get and list objects". The file system shows through its directory accessors
-  and its locks. With replicas dropped, drawing the boundary is a later
-  refactor.
+- **Storage now matters even with one writer.** The December
+  [publication design](recovery.md) needs separate object storage and
+  atomic replacement of the repository's `HEAD`.
 
 It also showed two gaps:
 
@@ -40,22 +39,11 @@ It also showed two gaps:
 
 ## One node first
 
-**Decided.** Hosting starts with one Origin node and a local volume. Replicas
-are dropped for now.
-
-piquel's notes assumed Origin servers are stateless. They are not today:
-
-- A repository is a local directory.
-- Origin refuses network file systems.
-- Storage on something like S3 is listed under "Later" in the design.
-- Coordination uses `flock`. That is the Unix call that locks a file for one
-  process; the kernel releases the lock when the process dies. It only
-  coordinates processes on the same machine. Origin uses it for target chains,
-  the queue, pushes, the index, the operation log and the compactor. So two
-  servers on different machines cannot share a repository.
-
-What running more than one server would need is kept under
-[more than one server](#more-than-one-server).
+**Decided.** Start with one writable host per environment, local disk
+and [independent object storage](recovery.md#hosted-storage). Local file
+locks coordinate processes on one machine. Sharing a directory across
+machines cannot coordinate separate writers. Defer
+[multiple servers](#more-than-one-server).
 
 ## Sign-in with OpenID Connect
 
@@ -230,19 +218,11 @@ permission system.
 - **Deferred:** a key per repository, which would shrink what one leaked key
   can do. Tracked in origin#72.
 
-**Deferred:** rotating and recovering a key. piquel confirmed on 10 December
-2026 that Origin needs it and that it is done later. A lost key freezes every repository
-it orders for good, and a leaked one can land a policy that names an
-attacker's key. piquel wants a rotation system, cheap enough to rotate
-regularly once each repository has its own key. It needs more thought, and it
-likely adds to `policy.toml`.
-piqueld's backups include secrets, so the backup repository holds this key.
-Tracked in origin#79.
-
-It does not have to be settled before the first repository, though this plan
-said so at first. A recovery key can be added to a repository later, by an
-ordinary landing on `policy`, for as long as the authority key still exists.
-Until then the protection is a copy of the node key kept offline.
+Keep an offline recovery copy of the authority key and test restoring
+it before moving development. Encrypt backups that include secrets.
+**Deferred** (origin#79) are rotation and recovery after loss of every
+copy. A separate recovery key could be authorized by landing a policy
+change while the original key is still available.
 
 ## Finding repositories
 
@@ -257,12 +237,9 @@ running stock `origin serve` as a black-box binary behind an HTTP registry:
   eliminate variable-segment prefix collisions.
 - **`Authenticator` (async trait):** validates bearer tokens into a `Caller`
   with principal, capabilities and expiry.
-- **`EventSink`** wakes consumers after pushes and landings. Consumers read
-  the operation log from a saved cursor on startup, periodically and
-  after a wakeup.
-  Save the cursor after processing the batch, tolerate replay and reconcile
-  with repository state if the cursor expires. A crash before notification
-  must leave the work discoverable.
+- **`EventSink`** wakes consumers after publication. Read
+  [committed events](#events-and-cursors) on startup, periodically and
+  after a wakeup. A crash before notification leaves the work discoverable.
 - **Stock `origin serve`** stays a thin binary in `sourceorigin-dev/origin`
   wiring `origin-server` to local disk, a static file catalog and generic OIDC.
 - **SourceOrigin's `apps/origin-host`** imports `origin-server` and plugs in
@@ -284,19 +261,20 @@ it in `apps/origin-host` through a private piqueld link to
 `apps/sourceorigin`. The platform alone owns the PostgreSQL credentials,
 catalog queries and migrations. This supersedes direct database access
 from the host. The following internal operations support lookup and
-resumable provisioning.
+resumable provisioning and [publication](recovery.md#publishing-a-change).
 
 | Operation | Contract |
 | --- | --- |
 | Resolve a repository | Given project and repository slugs, return the stable catalog ID, hosting state and pinned genesis ID. The host opens the local store and checks the identity. |
 | List repositories | Page through catalog entries. Origin applies the caller's read permissions before returning names. |
 | List pending creations | Return resumable work for this host with the repository ID as the provisioning key and the first administrator. |
-| Complete creation | Match the creating row by repository ID, record the signed genesis ID and activate the repository atomically. Repeating the same completion succeeds. A different identity is a conflict. |
+| Complete creation | Match the creating row by repository ID, pin signed genesis, set the initial durable `HEAD` and activate atomically. A retry verifies the original completion without resetting the current tip. |
+| Read or advance `HEAD` | On the private host link only, read the current transaction hash or atomically replace an expected hash for the same writable repository. Recheck hosting state at publication. |
 
 Use the existing private listener with service authentication. Repository
 data flows directly between the client and the host. A piqueld link gives
-network reachability to a service. Restrict its callers to the catalog
-operations they need. Stock Origin needs no knowledge of this API.
+network reachability to a service. Restrict each caller to the operations it
+needs. Stock Origin needs no knowledge of this API.
 
 Start with a live lookup per repository request. Reuse open stores by
 stable ID and check the current mapping and hosting state on every
@@ -363,8 +341,9 @@ without first checking out that target.
 2. Have `apps/origin-host` initialize the store once for that reservation.
    On retry, resume unfinished work or verify the existing result. Never
    create a second genesis for the same reservation.
-3. Record the [first policy acceptance ID](#a-repositorys-identity) and mark
-   the row `active` in one transaction. This ID only exists after signing.
+3. Store the initial transaction and its dependencies at both destinations.
+   Atomically pin the [first policy acceptance ID](#a-repositorys-identity),
+   install the initial `HEAD` and mark the row `active` in PostgreSQL.
 
 Only `active` serves normal traffic. A `read_only` repository still serves
 reads. One that is `creating`, `suspended` or `deleting` serves neither reads
@@ -676,9 +655,9 @@ both repositories' histories.
 ## Erasing content
 
 **Decided.** A host must be able to remove a leaked secret, abusive content
-and personal data. An admin redacts a record: its content is dropped and its
-ID is kept, so everything that refers to it still verifies. Tracked in
-origin#80.
+and personal data. Record a redaction as a transaction and retain the
+record ID. Apply the decision [after recovery](recovery.md#rebuilding-the-store)
+before serving restored content. Tracked in origin#80.
 
 piquel also asked for a policy setting that stops some users from issuing
 some statements, such as check results from someone who is neither an admin
@@ -711,87 +690,34 @@ two records, streamed file by file. Tracked in origin#81.
 
 ## More than one server
 
-**Deferred.** None of this blocks milestone 1. It is kept because the list was
-worked out and agreed. Tracked in origin#65, with origin#66, origin#67, origin#68 and origin#28.
-
-1. **A storage boundary.** Today's traits are shaped like a file system
-   (`Durability`, `FileLock`, `CloneFile`). Running without local state needs
-   a higher one: put and get immutable objects, compare-and-swap a reference,
-   append to a log. Local disk and object storage are two implementations.
-   It was first thought urgent, to be drawn before the server pull requests
-   hardened. Reading the stack showed the store's API is already close to it,
-   so it waits with the rest.
-2. **Coordination without `flock`.** Target heads, change heads, the queue and
-   the compactor become compare-and-swap objects. "One authority node" becomes
-   "one authority key, any number of processes".
-3. **Events that survive a change of server.** See below.
-4. **Authority keys outside the process.** See
-   [authority keys](#authority-keys).
-5. **A local cache in front of object storage,** for hot reads. This is the
-   hot and cold storage from piquel's notes. It only matters once object
-   storage exists.
-6. **Identity and operations.** See above.
+**Deferred.** Running multiple writable servers still needs coordination
+and safe access to the authority key (origin#65). The first host already
+needs independent storage and durable publication.
 
 ### Events and cursors
 
-Origin's events are pulled, not pushed. A subscriber asks for everything after
-a cursor, and the cursor is a position in that node's operation log.
+**Decided.** Derive events from committed transactions. Treat wakeups
+as hints. Consumers persist progress after processing a batch, tolerate
+redelivery and reconcile against visible state if a cursor expires.
+Several check requests may concern one record, so its ID alone cannot
+identify an event.
 
-- The cursor is what lets a CI worker that was down for five minutes come back
-  and get what it missed.
-- piquel's model was simpler: the replica that handles a request fires the
-  event, with no syncing. What that loses: if the subscriber is down, or the
-  replica crashes between writing and sending, the event is gone. A landing
-  then waits for a check nobody heard was requested.
-- A cursor into one replica's log means nothing to another replica.
-
-**Open.** A design was agreed for when replicas come: each replica writes the
-event into the shared store under a time-ordered key, the cursor is the last
-key seen, and readers read a few seconds of overlap again. The council showed
-it can lose events. A process that pauses longer than the overlap publishes
-behind subscribers that have already passed. Deduplicating by record ID is
-also wrong, since several check requests can concern one record. Whatever
-replaces it needs publication that is atomic with the record, a mark of how
-far it is safe to read, and consumers that reconcile. Replicas are deferred,
-so nothing has to be chosen now.
-
-The replica that handled the write can still wake its own waiting subscribers
-at once. That is piquel's model, used as a speed-up.
+**Open.** Replace the prototype's numeric operation log positions with
+a resume mechanism that respects [current access](recovery.md#sync-and-local-work).
+Neither transaction hashes nor gaps in a global counter can appear in
+the public API. Even polling an unchanged view must hide unrelated
+private activity. A time window with overlapping reads can miss a late
+publication.
 
 ### Object storage
 
-**Proposed,** and unverified:
-
-- Write against the plain S3 API with conditional writes, so the provider
-  stays swappable.
-- Default to Cloudflare R2. It charges nothing for egress, and a code host's
-  traffic is mostly clones and fetches.
-- This came from memory. Support for conditional writes across providers was
-  not checked, and it must be before choosing.
+**Decided.** Use provider-independent immutable storage for the second
+copy. The platform owns the atomic tip update separately. See
+[hosted storage](recovery.md#hosted-storage).
 
 ## Continuous backup
 
-**Decided for hosted repositories.** A local snapshot stays on the machine
-that made it. A successful push or landing means the work is durable on
-the host and at an independent destination. This can start before the
-general object storage work.
-
-- **Push.** Preserve the accepted revisions, statements, change heads and
-  objects needed to recover them, even if the change never lands.
-  [Triage](triage.md#storage-and-admission) gives pending submissions a
-  best-effort storage receipt. Admission carries the full push guarantee.
-- **Landing.** Preserve the signed acceptance, its evidence, the objects
-  needed to verify and restore it, and the new target head. Cover every
-  target, including `policy`. Reuse immutable objects already archived by
-  the push.
-
-This costs write latency and availability. If the archive is unavailable,
-the operation must wait or report that success could not be confirmed.
-Reconcile interrupted writes so retrying cannot duplicate a landing or
-lose a change.
-
-On restore, replay through the archived heads. A signature proves who
-signed one acceptance. Compare against the independent copy to establish
-completeness, including unlanded changes. Keep writes disabled if a head
-cannot be checked or a chain has a gap. See the
-[recovery drill](platform.md#hosting-and-backups).
+**Decided.** Every acknowledged hosted write must survive loss of the
+primary. This covers unlanded work, evidence, queue changes and signed
+landings on all targets. See the [publication protocol](recovery.md#publishing-a-change)
+and [cutover tests](recovery.md#cutover-tests).

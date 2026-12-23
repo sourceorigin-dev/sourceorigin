@@ -30,6 +30,7 @@ same time as Origin itself.
 | --- | --- |
 | [Roadmap](roadmap.md) | The milestones, what each one waits for, and where the three repositories stood when this was written |
 | [What the platform needs from Origin](origin.md) | Identity, authorization, keys, the registry, the git mirror, hidden paths, and what running more than one server needs |
+| [Publication and recovery](recovery.md) | What a successful write guarantees, how to restore a repository and what to prove before moving development |
 | [The platform](platform.md) | What SourceOrigin stores, its services, hosting, notifications, integrations and product ideas |
 | [Project pages and releases](projects.md) | Default pages, versioned settings, contributor status and individual releases |
 | [External contributions](triage.md) | Public triage and admission before an outside change enters a repository |
@@ -58,7 +59,7 @@ Every item carries one of these:
 
 | Topic | Decision | Status | Page |
 | --- | --- | --- | --- |
-| Where data lives | Reviews, CI results, deploys and releases are Origin statements. PostgreSQL holds only what can't live in a repository | Decided | [platform](platform.md#data-lives-in-origin) |
+| Where data lives | Reviews, CI results, deploys and releases are Origin statements. The platform database holds hosted `HEAD` and service state | Decided | [platform](platform.md#data-lives-in-origin) |
 | Permissions | No second permission system. The permissions page edits `policy.toml` and lands the change on `policy` | Decided | [platform](platform.md#permissions) |
 | Repository metadata | Keep `policy` separate from an optional `meta` target for descriptive information | Decided | [origin](origin.md#portable-metadata) |
 | Sign-in for Origin | Stock Origin validates tokens from an OpenID Connect issuer. On SourceOrigin, every caller signs in through Origin Auth | Decided | [origin](origin.md#sign-in-with-openid-connect) |
@@ -67,7 +68,7 @@ Every item carries one of these:
 | Readable policy files | How `policy.toml` stays readable when it holds IDs | Open | [origin](origin.md#readable-policy-files) |
 | Authorization in Origin | Origin's defaults are too open for a public host. piquel is designing a proper authorization system | Open | [origin](origin.md#authorization) |
 | Hosting | One Origin node with a local volume, built in `apps/origin-host` over Origin's `origin-server` library crate (Apache-2.0). Stock `origin serve` uses the same crate. Every environment has its own node and key | Decided | [origin](origin.md#finding-repositories) |
-| Authority key | One node key for every hosted repository, mounted as a piqueld secret. Rotation and recovery are still to design | Decided in part | [origin](origin.md#authority-keys) |
+| Authority key | One node key per environment, mounted as a piqueld secret with offline recovery. Rotation is deferred | Decided in part | [origin](origin.md#authority-keys) |
 | Before keeping history | Ignore rules, record times, principal IDs, repository identity and a store version | Decided | [origin](origin.md#before-keeping-history) |
 | Origin's roadmap | Four milestones in `sourceorigin-dev/origin`, with epics as parent issues: v0.1 the prototype merged, v0.2 hostable, v0.3 daily use, v1.0 the rest | Decided | [roadmap](roadmap.md#origins-milestones) |
 | Origin libraries | Publish Origin before adding dependencies in SourceOrigin, Standard or piqueld. Review the GitHub draft before publication | Decided | [roadmap](roadmap.md#distributing-origin-to-the-other-projects) |
@@ -86,7 +87,8 @@ Every item carries one of these:
 | Repositories | Private when created, public by the owner's choice, three per account unless an administrator changes it. A public one can be cloned without an account | Decided | [platform](platform.md#projects) |
 | Colocated mode | Try the native workspace adapter first | On hold | [origin](origin.md#colocated-mode) |
 | Encrypted remotes | The CLI and SDK support HTTPS | Decided | [origin](origin.md#operations) |
-| Backups | Recover every acknowledged push and landing from a stopped-node backup and an independent archive. Prove it after losing the primary volume | Decided | [platform](platform.md#hosting-and-backups) |
+| Publication | Each instance has one private `HEAD` pointing directly to an immutable transaction. Ordinary sync transfers authorized records | Decided | [recovery](recovery.md#what-makes-a-write-visible) |
+| Durability | Store required objects twice before advancing hosted `HEAD`. Independently protect every PostgreSQL commit. Prove recovery after primary loss | Decided | [recovery](recovery.md#cutover-tests) |
 | Git mirror | A one-way Origin-to-git mirror, built before the web UI, for Nix, Cargo and as the fallback. It continues the existing git history | Decided | [origin](origin.md#the-git-mirror) |
 | CI | No automatic CI at first. Checks are run by hand, after review. A worker in a sandbox comes later | Decided | [origin](origin.md#ci) |
 | Deploys | piqueld builds from Origin, told by a webhook. Deploys are recorded as statements. Environments stay in piqueld | Decided | [origin](origin.md#deploys) |
@@ -131,7 +133,10 @@ Earlier references to SourceOrigin v0.2 group milestones 0 and 1.
 - What Origin's authorization system looks like. It is needed before
   accounts open to anyone, and not before the first repository. See
   [authorization](origin.md#authorization).
-- How authority keys are rotated and recovered. It is needed, and deferred.
+- How to reserve signing decisions and batch [publication](recovery.md#publishing-a-change).
+- How to resume [events](origin.md#events-and-cursors) without exposing private activity.
+- How to protect each committed hosted `HEAD` independently of the primary database.
+- How to rotate authority keys and recover after losing every copy.
   See [authority keys](origin.md#authority-keys).
 - How private changes work. See [private changes](origin.md#private-changes).
 - Which Git assumptions remain after the [agent workflow rehearsal](roadmap.md#agent-workflow-rehearsal).
