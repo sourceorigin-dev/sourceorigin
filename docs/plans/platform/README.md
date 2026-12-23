@@ -93,6 +93,7 @@ Every item carries one of these:
 | Events | Incremental notifications use stateless encrypted cursors. Reconcile visible state on expiry or an access change | Decided | [origin](origin.md#events-and-cursors) |
 | Landing | Publish at most one successor per target and predecessor, including genesis. Hash the unsigned acceptance and store its detached signature in the committed transaction | Decided | [recovery](recovery.md#publishing-a-landing) |
 | Durability | Store required objects twice before advancing hosted `HEAD`. Every acknowledged PostgreSQL `HEAD` update must survive primary loss | Required before cutover. Infrastructure design and implementation deferred | [recovery](recovery.md#hosted-storage) |
+| Completeness | Rebuild each instance's retention obligations from repository and workspace roots with scoped exceptions. Missing required bytes are damage | Decided | [recovery](recovery.md#what-each-instance-must-retain) |
 | Git mirror | A one-way Origin-to-git mirror, built before the web UI, for Nix, Cargo and as the fallback. It continues the existing git history | Decided | [origin](origin.md#the-git-mirror) |
 | CI | No automatic CI at first. Checks are run by hand, after review. A worker in a sandbox comes later | Decided | [origin](origin.md#ci) |
 | Deploys | piqueld builds from Origin, told by a webhook. Deploys are recorded as statements. Environments stay in piqueld | Decided | [origin](origin.md#deploys) |
@@ -139,7 +140,8 @@ Earlier references to SourceOrigin v0.2 group milestones 0 and 1.
 - What Origin's authorization system looks like. It is needed before
   accounts open to anyone, and not before the first repository. See
   [authorization](origin.md#authorization).
-- How [phase 1](roadmap.md#release-and-cutover-boundaries) records intentionally absent data so a rebuild can distinguish it from loss.
+- How much remote content [a new local edit](recovery.md#downloads-and-access)
+  must retain, and how long checkouts and explicit offline pins keep it.
 - How long [event cursors](origin.md#consumer-progress) remain valid
   and how to encode event IDs.
 - How to rotate authority keys and recover after losing every copy.

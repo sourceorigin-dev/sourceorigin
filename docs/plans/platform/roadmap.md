@@ -114,10 +114,12 @@ checks its results and coordinates the next handoff. Keep the
 [publication boundaries](recovery.md#publication-boundaries),
 [landing publication](recovery.md#publishing-a-landing),
 [full-history access](origin.md#full-repository-history),
-[private event cursors](origin.md#events-and-cursors) and
-[offline recovery for consumers](origin.md#consumer-progress) are settled.
-Representation of intentionally absent data, cursor lifetime and event
-ID encoding remain open.
+[private event cursors](origin.md#events-and-cursors),
+[offline recovery for consumers](origin.md#consumer-progress) and
+[retention obligations](recovery.md#what-each-instance-must-retain)
+are settled. We still need to decide [how much remote content a local
+edit must retain](recovery.md#downloads-and-access), cursor lifetime
+and event ID encoding.
 
 | Phase | Work | What to verify |
 | --- | --- | --- |
@@ -129,11 +131,21 @@ ID encoding remain open.
 | 5 | Freeze, test and [publish Origin 0.1.0](#distributing-origin-to-the-other-projects) | Keep the supported fixture, test interrupted upgrades and packaged consumers, then review the release draft. |
 | 6 | Connect the hosted adapters and run the [loss drill](recovery.md#cutover-tests) | Recover through the protected tip, extend both signed chains, pass the agent rehearsal and prove the Git repair path before switching authority. |
 
-**Open in phase 1.** Specify how [rebuilds](recovery.md#rebuilding-the-store)
-distinguish intentionally absent data from loss without relying on SQLite.
-Cover shallow history, snapshots still to fetch, withheld paths and expired
-payloads. Keep later redactions distinguishable from damage. Missing
-required history must still block writes.
+**Phase 1 checks.** Exercise shallow history, deferred snapshots and
+withheld subtrees. Verify that each exception applies only within its
+scope. Expire two attachment references together and confirm that the
+statements survive. Keep any bytes still required by another statement,
+revision description or workspace. Simulate a failed write to either
+destination and verify that hosted `HEAD` cannot advance.
+
+**Phase 2 checks.** Delete SQLite and reconstruct the same obligations
+from committed history and independent workspace roots. Use two workspaces
+with different path permissions. Verify that cached bytes in one cannot
+grant access in the other. Fetch and evict an unpinned historical snapshot
+without moving `HEAD`, then repeat with explicit offline retention and
+verify that eviction preserves required content. Remove a required object
+and confirm that verification reports damage and blocks writes. Restore
+an older backup and confirm redacted content stays inaccessible.
 
 Settle the local format before 0.1.0. A migration cannot infer publication
 times, queue authority or results never recorded. Origin assumes durable

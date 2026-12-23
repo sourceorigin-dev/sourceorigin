@@ -661,8 +661,9 @@ Revisions, statements and signed acceptances carry timestamps.
 - **A promoted statement has its own time,** when it was promoted. Its
   original keeps its own, and the rule that a promotion equals its original
   doesn't compare times.
-- **Retention is unchanged.** It still counts from when the node stored a
-  statement, which the issuer can't choose.
+- **Retention** counts from when the node stored a statement, which the
+  issuer can't choose. [Expiry](recovery.md#expiry-and-redaction)
+  releases that statement's attachment reference and preserves the statement.
 - Origin reads the time through one clock, so tests can set it.
 
 ## A repository's identity
@@ -688,8 +689,9 @@ both repositories' histories.
 
 **Decided.** A host must be able to remove a leaked secret, abusive content
 and personal data. Record a redaction as a transaction and retain the
-record ID. Apply the decision [after recovery](recovery.md#rebuilding-the-store)
-before serving restored content. Tracked in origin#80.
+record ID. Enforce the decision [after recovery](recovery.md#expiry-and-redaction)
+before serving restored content. The exact scope of a redaction remains
+open. Tracked in origin#80.
 
 piquel also asked for a policy setting that stops some users from issuing
 some statements, such as check results from someone who is neither an admin

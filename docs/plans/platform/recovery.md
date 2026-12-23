@@ -214,6 +214,57 @@ several valid successors uploaded before failed swaps. Neither listing
 objects nor checking signatures proves which tip committed. If the latest
 trusted tip cannot be established, keep writes disabled.
 
+## What each instance must retain
+
+**Decided, 24 December 2026.** An instance is complete when it can
+account for everything it has committed to retain. Include the independent
+roots of every workspace sharing the store. A shallow clone and the
+hosting authority can have different obligations for the same repository.
+
+| Category | Recovery rule |
+| --- | --- |
+| Authoritative metadata | Preserve the committed transaction chain and durable workspace state needed to reconstruct the instance's obligations. |
+| Required content | Preserve all bytes required by any live root. Missing or corrupt required data is damage, even if a remote might have a copy. |
+| Disposable cached bytes | Remotely recoverable content outside those obligations may be evicted. Reading it again may require connectivity. |
+
+Record durable roots and follow their references. Scope each exception
+to the history, snapshot or subtree it covers. A shallow history boundary,
+a deferred snapshot and a withheld subtree each explain a specific
+omission. An exception under one root cannot cancel another root's
+requirement for the same bytes. Reconstruct these obligations without
+SQLite or a second authoritative inventory of individual objects.
+
+Never infer an exception from missing bytes. A hosted repository must
+still make all required data durable at [both destinations](#hosted-storage)
+before publication. Losing a required copy cannot turn it into a cache.
+
+### Downloads and access
+
+Downloading a remotely recoverable historical snapshot for an already
+known record populates the cache by default. Filling or evicting that
+cache leaves `HEAD` unchanged. An explicit request to keep content
+offline makes it required. Publishing a newly learned record still uses
+an [ordinary transaction](#publishing-a-change).
+
+Possession grants no access. Check the caller's permissions for the
+requested path and workspace even when another workspace has already
+downloaded or retained identical bytes.
+
+**Open.** How much remote content must a new local edit preserve?
+The encoding of retention obligations, CLI, checkout and pin lifetimes,
+and scope of redaction also remain open.
+
+### Expiry and redaction
+
+When an attachment expires, record the release of that one reference.
+Keep the statement and its payload hash. Several releases can be batched.
+If another statement or a revision description still requires those
+bytes, retain them. Physical garbage collection remains deferred.
+
+Enforce [redactions](origin.md#erasing-content) whenever serving content,
+including cached bytes and restored backups. Apply the original retention
+times and committed redactions before reopening a restored store.
+
 ## Rebuilding the store
 
 Packs are a physical optimization. Pack metadata separately from bulk file
@@ -229,18 +280,21 @@ all logical IDs.
    the tip is intermediate or required history is missing or corrupt.
 2. For catch-up, stop the backward walk at a verified indexed ancestor.
    If the local index cannot be trusted, discard it and rebuild.
-3. Verify the pinned genesis, signed target chains, published objects,
-   change heads, queue and receipts. Check the index against the trusted
-   tip before serving the recovered state.
+3. Reconstruct [retention obligations](#what-each-instance-must-retain)
+   from committed history and workspace roots. Check required content
+   against those obligations. Block writes if required data is missing
+   or corrupt.
+4. Verify the pinned genesis, signed target chains, change heads, queue
+   and receipts. Check the index against the trusted tip before serving
+   the recovered state.
 
 **Deferred.** Measure real rebuilds before adding checkpoints, persistent
 metadata trees or another transaction index. The local synthetic test
 supports waiting. It does not predict production performance.
 
-Defer garbage collection. Eventually trace from `HEAD` and all live roots,
-including workspace state, and protect in-flight uploads. Apply retention
-and redactions even after restoring an older backup. Keep immutable
-historical backups and prevent restored redacted content from resurfacing.
+When physical garbage collection arrives, trace from `HEAD` and all live
+roots, including workspace state. Protect in-flight uploads and preserve
+immutable historical backups.
 
 ## Sync and local work
 
