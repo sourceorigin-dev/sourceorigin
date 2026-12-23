@@ -110,6 +110,7 @@ async fn row_locks_need_a_transaction() {
         database.deletions().purge(user),
         database.oidc().lock_client(&client),
         database.oidc().share_client(&client),
+        database.oidc().share_registration_token(&client),
         database.oidc().lock_code(token, &[]),
         database
             .passkeys()

@@ -139,6 +139,10 @@ Important invariants:
   registrations. The quota counts both by `owner_id`, regardless of `created_via`.
   Purging an account clears the owner on its tombstones. The database refuses
   to clear the owner on a live client, so delete those clients first.
+- Reading a dynamic registration with `GET` or `HEAD` takes a shared lock on
+  the client while checking its registration access token and reading the
+  configuration. Other readers can proceed. Updates and deletions still take
+  the client's write lock before the final token check.
 - Refresh families are locked after their account and session, and before their
   client: a rotation locks its family, then share-locks the client, so a
   deletion locks the client's families before the client. A family granted after

@@ -452,6 +452,30 @@ impl OidcRepository<'_> {
         .flatten())
     }
 
+    /// Share-locks client `id` until the transaction ends and returns the digest
+    /// of its registration access token. Returns `None` if the client did not
+    /// register itself, was deleted or is unknown.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DatabaseError::OutsideTransaction`] outside a transaction or
+    /// another [`DatabaseError`] if the query fails.
+    pub async fn share_registration_token(
+        &mut self,
+        id: &ClientId,
+    ) -> Result<Option<Vec<u8>>, DatabaseError> {
+        self.executor.require_transaction()?;
+        Ok(run!(
+            self,
+            fetch_optional,
+            sqlx::query_scalar!(
+                "SELECT registration_token_digest FROM oidc_clients WHERE id = $1 FOR SHARE",
+                id.as_str(),
+            )
+        )?
+        .flatten())
+    }
+
     /// The allowed scopes as stored, a JSON array of strings.
     fn scopes(registration: &ClientRegistration) -> Vec<&'static str> {
         registration
