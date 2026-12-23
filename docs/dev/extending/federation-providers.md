@@ -179,7 +179,7 @@ flows, which need a database. See [testing](../testing.md).
    ```
 
 2. In
-   [`infra/piqueld.toml`](https://github.com/sourceorigin-dev/sourceorigin/blob/main/infra/piqueld.toml),
+   [`infra/sourceorigin-auth.toml`](https://github.com/sourceorigin-dev/sourceorigin/blob/main/infra/sourceorigin-auth.toml),
    add `gitlab_client_id = ""` and `gitlab_secret = "no-provider-secret"` to
    `[spec.variables]`, set `AUTH_GITLAB_CLIENT_ID` and
    `AUTH_GITLAB_CLIENT_SECRET` in the `auth` service's environment, and mount the

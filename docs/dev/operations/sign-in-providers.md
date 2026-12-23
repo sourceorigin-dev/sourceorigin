@@ -29,10 +29,10 @@ another provider, see
 2. Store the client secret, mountable by that environment only:
 
    ```sh
-   piquelctl app secret sourceorigin set github-production --stdin --environments production --no-previews
+   piquelctl app secret sourceorigin-auth set github-production --stdin --environments production --no-previews
    ```
 
-3. In `infra/piqueld.toml`, set the environment's client ID variable,
+3. In `infra/sourceorigin-auth.toml`, set the environment's client ID variable,
    `github_client_id` or `google_client_id`, and its `github_secret` or
    `google_secret` to the stored secret's name.
 4. Merge the change. Staging uses it from the deployment that follows, and
@@ -46,10 +46,10 @@ another provider, see
 2. Store it under the same name, with the same access:
 
    ```sh
-   piquelctl app secret sourceorigin set github-production --stdin --environments production --no-previews
+   piquelctl app secret sourceorigin-auth set github-production --stdin --environments production --no-previews
    ```
 
-3. Deploy the environment: `piquelctl --wait-timeout 30m env deploy sourceorigin staging`
+3. Deploy the environment: `piquelctl --wait-timeout 30m env deploy sourceorigin-auth staging`
    for staging, or [production's own release again](deploying.md#pick-up-a-changed-secret-in-production)
    for production. Auth reads and checks the secret at startup only.
 4. Sign in with the provider on the environment, to check the new secret works.
@@ -57,7 +57,7 @@ another provider, see
 
 ## Turn a provider off
 
-1. In `infra/piqueld.toml`, remove the environment's client ID variable, or set
+1. In `infra/sourceorigin-auth.toml`, remove the environment's client ID variable, or set
    it to `""`, and set its secret variable back to `no-provider-secret`.
 2. Merge the change, and promote it to production if it's production's.
 

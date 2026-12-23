@@ -25,6 +25,8 @@ mod docs 'just/docs.just'
 alias format := fmt
 alias preview := infra::preview
 alias preview-delete := infra::preview-delete
+alias preview-site := infra::preview-site
+alias preview-site-delete := infra::preview-site-delete
 
 validate: fmt lint standard unused check test web::test doc doc-test audit
 

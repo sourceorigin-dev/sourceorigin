@@ -1,4 +1,4 @@
-# The documentation book, which the `docs` service of infra/piqueld.toml serves:
+# The documentation book, which the `docs` service of infra/sourceorigin.toml serves:
 # docs.sourceorigin.dev in production. Every deployment serves the book of its own
 # commit. See "Documentation" in docs/dev/operations/deploying.md.
 
