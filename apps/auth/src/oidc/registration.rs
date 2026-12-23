@@ -321,7 +321,7 @@ impl OidcApplication {
         let (id, token) = Self::presented(&headers, &id)?;
         let mut tx = app.database.begin().await?;
         Self::matches(
-            tx.oidc().registration_access_digest(&id).await?,
+            tx.oidc().share_registration_token(&id).await?,
             &RegistrationAccessToken::digest_presented(token),
         )?;
         let answer = app.answer(&mut tx, &id, token, None).await?;
@@ -380,7 +380,7 @@ impl OidcApplication {
         let (id, token) = Self::presented(&headers, &id)?;
         let presented = RegistrationAccessToken::digest_presented(token);
         Self::matches(
-            app.database.oidc().registration_access_digest(&id).await?,
+            app.database.oidc().registration_token(id.as_str()).await?,
             &presented,
         )?;
         let mut tx = app.database.begin().await?;
@@ -409,7 +409,7 @@ impl OidcApplication {
         presented: &Digest,
     ) -> Result<(), OAuthError> {
         let stored = match tx.oidc().lock_client(id).await {
-            Ok(()) => tx.oidc().registration_access_digest(id).await?,
+            Ok(()) => tx.oidc().registration_token(id.as_str()).await?,
             Err(DatabaseError::NotFound) => None,
             Err(error) => return Err(error.into()),
         };
