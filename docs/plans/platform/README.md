@@ -70,7 +70,7 @@ Every item carries one of these:
 | Authority key | One node key for every hosted repository, mounted as a piqueld secret. Rotation and recovery are still to design | Decided in part | [origin](origin.md#authority-keys) |
 | Before keeping history | Ignore rules, record times, principal IDs, repository identity and a store version | Decided | [origin](origin.md#before-keeping-history) |
 | Origin's roadmap | Four milestones in `sourceorigin-dev/origin`, with epics as parent issues: v0.1 the prototype merged, v0.2 hostable, v0.3 daily use, v1.0 the rest | Decided | [roadmap](roadmap.md#origins-milestones) |
-| Origin libraries | Test against a pinned revision, then publish the Rust libraries alongside a matching CLI release | Proposed | [roadmap](roadmap.md#distributing-origin-to-the-other-projects) |
+| Origin libraries | Publish Origin before adding dependencies in SourceOrigin, Standard or piqueld. Review the GitHub draft before publication | Decided | [roadmap](roadmap.md#distributing-origin-to-the-other-projects) |
 | Finding repositories | The hosted `RepoCatalog` makes live lookups through a private piqueld link to the platform API and reuses open stores by ID | Decided | [origin](origin.md#catalog-access) |
 | Projects | Top-level projects give repositories stable `<project>/<repo>` URLs. Set membership per repository initially | Decided | [platform](platform.md#projects) |
 | Project homepage | Read `project.toml` on the default repository's `meta` target. Fall back to the README and offer setup to maintainers | Decided | [projects](projects.md) |
@@ -110,12 +110,11 @@ Every item carries one of these:
 
 ## What comes next
 
-Build the project and repository catalog and connect it to Origin Host.
-Prove the first round trip on a disposable repository while recovery and
-agent work proceed in parallel. See the [roadmap](roadmap.md#work-that-can-start-now).
+Publish Origin first, then build the project and repository catalog and
+connect it to Origin Host. See the [roadmap](roadmap.md#work-that-can-start-now).
 
-Writing SourceOrigin's own milestone 0 as issues in its v0.2 milestone was
-offered and declined for now.
+SourceOrigin deploys continuously. Its APIs and SDKs have versions.
+Earlier references to SourceOrigin v0.2 group milestones 0 and 1.
 
 ## Open questions
 
@@ -125,7 +124,7 @@ offered and declined for now.
 - The [triage protocol and storage interface](triage.md#who-owns-triage),
   expiry extensions and [stacks with several authors](triage.md#stacks-and-limits).
 - Whether to [coordinate releases](later.md#project-releases) across repositories.
-- When to enable new revision encodings after [upgrading readers](roadmap.md#distributing-origin-to-the-other-projects).
+- When to enable new revision encodings after [upgrading readers](roadmap.md#revision-compatibility).
 - Everything under [still to answer](review.md#still-to-answer) in the council
   review.
 - How `policy.toml` stays readable once principals are IDs. See

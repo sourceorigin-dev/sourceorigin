@@ -515,8 +515,8 @@ origin#70 and is closed.
 
 ## Releases and channels
 
-**Decided** in outline, **deferred** in time. piquel called this very far away
-and not a priority.
+[Origin's first release](roadmap.md#distributing-origin-to-the-other-projects)
+precedes downstream integration. The following channel design is deferred.
 
 - A release needs no new model. It is an acceptance on a release target, plus
   statements that link artifact digests from registries.
@@ -524,12 +524,10 @@ and not a priority.
   is deferred for design.
 - piquel wants users to choose between a less stable nightly version and a
   stable release, as T3 Code does.
-- For the Origin CLI and the SDKs, channels map to targets: nightly builds
-  from `main`, stable builds from a release target, published as pre-release
-  versions.
-- For the hosted service, per-account feature flags on one version, not
-  several versions running at once. That avoids the database migration
-  problem.
+- For the Origin CLI and SDKs, nightly builds would come from `main`
+  and stable builds from a release target.
+- SourceOrigin rolls features out per account on a continuously deployed
+  service. Its public APIs and SDKs have their own versions.
 
 ## Hidden paths
 

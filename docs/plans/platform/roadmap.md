@@ -24,25 +24,31 @@ The web UI is not what gates the move. Things that only speak git do:
 
 ## Where things stand on 23 December 2026
 
-The next test is a disposable repository hosted by SourceOrigin. The
-platform API, name reservations and embeddable Origin server are on
-`main`. GitHub stays authoritative until the recovery and agent drills pass
-and the Git mirror can supply a repair build.
+Publish Origin before adding it to any downstream project. The platform
+API, name reservations and embeddable server have landed. The catalog
+and Origin Host wait for the release. GitHub stays authoritative until
+the recovery and agent drills pass and the Git mirror can supply a repair build.
 
 ```mermaid
 flowchart TD
-    A["Merged · Platform API and reserved names"] --> C["Next · Project and repository catalog"]
-    B["Merged · Origin server library and HTTPS"] --> H["Next · Origin Host"]
+    B["Merged · Origin server library and HTTPS"] --> F["Reconcile the revision format and test packaged APIs"]
+    F --> V["Review the GitHub draft and publish Origin"]
+    A["Merged · Platform API and reserved names"] --> C["Project and repository catalog"]
+    V --> C
+    V --> H["Origin Host"]
     C --> H
     H --> D["Clone, push, land and fetch on a disposable host"]
     D --> R["Lose the primary and recover acknowledged work"]
     P["Independent archive and piqueld restore"] --> R
-    W["Standard and T3 Code workspaces"] --> T["Run two agents without Git"]
+    V --> W["Standard and T3 Code workspaces"]
+    W --> T["Run two agents without Git"]
+    V --> E["piqueld snapshot export adapter"]
     R --> M["Milestone 1 · Origin hosts its own source"]
     I["CLI device sign-in, server OIDC and health checks"] --> M
     T --> M
     G["Prove the Git mirror and repair path"] --> M
     M --> L["Milestone 2 · Deploy accepted snapshots with piqueld"]
+    E --> L
 ```
 
 ### Progress by project
@@ -53,7 +59,7 @@ flowchart TD
   and forward verification (#238) landed. The [history format](origin.md#before-keeping-history)
   landed across #240, #241 and #250. The [merge stack](https://github.com/sourceorigin-dev/origin/pull/244)
   is open. Its [revision extension](https://github.com/sourceorigin-dev/origin/pull/265)
-  needs a reader upgrade plan before writers use it.
+  predates the timestamp change. See [revision compatibility](#revision-compatibility).
 - **SourceOrigin.** [#963](https://github.com/sourceorigin-dev/sourceorigin/pull/963)
   added the platform schema, authenticated account lookup, OpenAPI and
   TypeScript types. The catalog tables and `apps/origin-host` still need building.
@@ -83,38 +89,82 @@ flowchart TD
 
 ### Work that can start now
 
-1. Build the [catalog](platform.md#the-first-catalog). Reserve a project
-   name, save the pending project, confirm the reservation and activate the
-   project. Expose repository lookup and provisioning over a private piqueld
-   link. Retry after an interrupted creation.
-2. Embed Origin in `apps/origin-host`. Provision the store once, confirm
-   its genesis against the catalog and serve it by project and repository.
-   Reuse open stores by stable ID. Try a second checkout after a restart.
-3. In parallel, wire up [sign-in](origin.md#principals), health checks and
-   [CI by area](repository.md#ci-by-area). Start the [independent archive](origin.md#continuous-backup)
-   and the piqueld restore work now. The recovery drill must include both
-   pushed, unlanded work and landings made after the last backup.
+Prepare the first Origin release. Work inside Origin on revision
+compatibility, read-only workspace access, snapshot export, sign-in
+and health checks. Recovery design and piqueld's backup work can proceed
+independently. The drill must recover unlanded pushes and landings made
+after the last backup.
 
 ### Distributing Origin to the other projects
 
-**Proposed.** Test the libraries from a pinned commit while building the
-catalog. Publish a matching GitHub tag, CLI binaries and crates.io libraries
-from one tested commit for Origin 0.1.0. Keep the software version separate from the store
-layout and the record encoding. Check that the release reads existing
-vectors and that older readers reject unsupported records cleanly.
+**Decided.** Origin and SourceOrigin are separate projects. Origin's full
+name is `origin-src`, its domain is `origin-src.dev` and the executable is
+`origin`. Use Origin in prose. Release the Rust workspace together from
+one tested commit. Hold downstream dependencies until the crates are
+published. Do not use interim Git or local path dependencies across projects.
 
-The names [origin-core](https://crates.io/crates/origin-core) and
-[origin-platform](https://crates.io/crates/origin-platform) are taken.
-Use the `sourceorigin-` prefix and keep short Rust imports through
-[Cargo dependency aliases](https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html#renaming-dependencies-in-cargotoml). Test the packaged libraries from a
-separate consumer before publishing.
+**Proposed package names.** Keep `origin-src` as the CLI package so
+`cargo install origin-src` installs `origin`. The CI plugin already uses
+its library. Rename `origin-core` to `origin-repo` for repository storage,
+policy and landing, and `origin-platform` to `origin-os` for filesystem
+and process operations. Keep `origin-shared`, `origin-client`,
+`origin-server` and `origin-ci`. Extract `origin-workspace` for local
+tools. Recheck availability before publication. The names
+[origin-core](https://crates.io/crates/origin-core),
+[origin-platform](https://crates.io/crates/origin-platform) and
+[origin-cli](https://crates.io/crates/origin-cli) are already in use.
 
-- SourceOrigin can embed the server and supply its catalog and credentials.
-- piqueld needs to materialize the snapshot of one exact acceptance. Verify
-  that advancing the target mid-build leaves the selected files unchanged.
-- Standard needs a read-only workspace inventory, changed paths relative
-  to a base and per-file recoverability. Share Origin's implementation
-  without recording a draft. The T3 Code fork can keep using the CLI.
+**Proposed release flow.** Reuse Standard's release helpers and follow
+[piqueld's release process](https://github.com/sourceorigin-dev/piqueld/blob/main/docs/dev/releasing.md)
+with a final review of the actual GitHub draft before publishing any crate.
+
+1. Run `just release 0.1.0`. Reuse the workspace version if it already
+   matches. For later bumps, open or resume a version PR.
+2. On the chosen commit, test the packaged crates in an isolated consumer,
+   run compatibility checks and build the CLI archives and checksums.
+3. Create a draft GitHub Release with those files and AI highlights above
+   the full changelog. For the first release, summarize shipped features
+   and limitations. Later releases start at the last published stable tag.
+   Always retain explicit breaking changes and upgrade instructions, even
+   if generation fails. Preserve the maintainer's edits on retries.
+4. After the maintainer reviews the draft, a single publish action verifies
+   the commit, version and artifacts, publishes crates in dependency order
+   and then publishes the reviewed GitHub release. On partial failure, keep
+   the draft and resume only after matching any published packages to the
+   candidate. Never replace a published version. Defer nightlies.
+
+### Revision compatibility
+
+**Finding on 23 December.** [Origin #265](https://github.com/sourceorigin-dev/origin/pull/265)
+at `7635941b` reads an optional edit recipe directly after the author.
+Origin's `main` at `c182ca0f` writes an eight-byte timestamp there.
+The PR's decoder rejects the checked-in revision fixture as an unknown
+recipe tag (`08`). Its snapshot compatibility test covers the older base.
+
+**Proposed before 0.1.0.** Rebase the stack onto the timestamped format.
+Keep every byte through the timestamp unchanged. End snapshot-only
+revisions there. Append a version tag and recipe only for revisions with
+operations. Lock down both cases with canonical vectors, check rejection
+of unknown tags and test push, fetch, landing and restore with both kinds.
+Ship readers for both forms in the first release. Never strip a recipe to
+serve an old reader because doing so changes the revision ID. Keep the
+store layout, record encoding and software versions separate.
+
+### After publication
+
+- **SourceOrigin.** Build the [catalog](platform.md#the-first-catalog).
+  Reserve a name, save the pending project, confirm the reservation and
+  activate it. Expose repository lookup and provisioning over a private
+  piqueld link. Retry after an interrupted creation. Embed the server in
+  `apps/origin-host`, verify genesis, reuse open stores by ID and test a
+  second checkout after a restart. Split [CI by area](repository.md#ci-by-area).
+- **Standard.** Use the published workspace API for tracked and new
+  non-ignored files, changed paths relative to a base and per-file
+  recoverability. Queries must leave drafts untouched. The T3 Code fork
+  can use the released CLI.
+- **piqueld.** Use the published client to export the snapshot of one
+  exact acceptance. Verify that advancing the target mid-build leaves
+  the selected files unchanged.
 
 ## Where things stood on 12 December 2026
 
@@ -362,7 +412,9 @@ before outside users arrive.
 | 4. Notifications and integrations | Rules over events, Discord, Linear, the T3 Code provider | piquel has stopped checking GitHub notifications |
 | 5. Open to others | External contributions, organizations, GitHub import, quotas, moderation, billing | The first outside user |
 
-**Decided:** v0.2 is milestones 0 and 1.
+SourceOrigin is a continuously deployed service. Its APIs and SDKs have
+versions. In earlier planning notes, SourceOrigin v0.2 is shorthand for
+milestones 0 and 1. Origin and piqueld have their own release versions.
 
 **Decided:** milestone 1 is not split. The council suggested a private node
 with static tokens first, and sign-in second. piquel works on Origin and
@@ -376,7 +428,7 @@ The later stages have no assigned version.
 
 | Stage | What ships |
 | --- | --- |
-| v0.2 | Project catalog, ownership, names and repository provisioning |
+| Milestones 0 and 1 | Project catalog, ownership, names and repository provisioning |
 | First usable website | Project description, default README, simple sidebar and repository navigation |
 | Review | Project status and the development inbox |
 | Customization | Versioned homepage, settings API and guides. Dynamic Markdown can wait |
