@@ -108,10 +108,23 @@ leave any waiting remainder in the queue.
 Use measurements to set group limits and how many ready steps to land
 from the front of a stack. Defer speculative pipelining.
 
-**Open for audit.** If one swap moves `HEAD` from A to C through B,
-replay can reconstruct the state after B, but readers never saw B as
-the tip. The same chain could result from two separate swaps. How to
-encode which transactions became visible together remains open.
+### Publication boundaries
+
+**Decided, 24 December 2026.** Include `ends_publication: bool` in the
+canonical bytes of every immutable `Transaction`. Set it before hashing.
+Mark the last transaction of each atomic group `true`, including a
+singleton. Mark all earlier transactions in the group `false`.
+Only a transaction marked `true` may become `HEAD`.
+
+For example, publish A alone, then B and C together. The flags in
+order are `true`, `false`, `true`. Replay can reconstruct the state
+after B. B committed with C, but only A and C were published tips.
+The flags cannot tell whether a particular reader observed either tip.
+
+Interpret flags only on the chain reachable from trusted `HEAD`.
+An unreachable candidate marked `true` proves nothing about publication.
+The chain and flags suffice for audit after deleting SQLite. No separate
+group record or authority is needed.
 
 ## Publishing a landing
 
@@ -165,6 +178,10 @@ a caller who already knows an object's hash.
    independent push. Verify the next group against that order. Crash on
    either side of the swap and rebuild. Readers must see none or all of
    the accepted operations, with a separate receipt for each.
+5. Publish a singleton followed by a group. Leave a losing candidate
+   marked `true` in storage. Delete SQLite and verify that replay recovers
+   exactly the published tips and all committed intermediate operations.
+   Reject an attempted swap to a transaction marked `false`.
 
 ## Hosted storage
 
@@ -205,9 +222,11 @@ metadata in parallel. Object locations must be discoverable without
 SQLite. Repacking, physical write batching and compression preserve
 all logical IDs.
 
-1. Start at trusted `HEAD`. Follow and verify predecessor links backward,
-   then replay forward into an empty SQLite index. Ignore unreachable
-   uploads. Fail closed if required history is missing or corrupt.
+1. Start at trusted `HEAD`. Require `ends_publication = true` at that tip.
+   Follow and verify predecessor links backward, then replay forward into
+   an empty SQLite index. Restore [publication boundaries](#publication-boundaries)
+   from the committed chain. Ignore unreachable uploads. Fail closed if
+   the tip is intermediate or required history is missing or corrupt.
 2. For catch-up, stop the backward walk at a verified indexed ancestor.
    If the local index cannot be trusted, discard it and rebuild.
 3. Verify the pinned genesis, signed target chains, published objects,

@@ -111,24 +111,25 @@ already has pull requests. Keep its APIs independent of the store layout.
 checks its results and coordinates the next handoff. Keep the
 [existing pull requests](#work-that-can-start-now) with their owners.
 [Adaptive group commit](recovery.md#adaptive-group-commit),
+[publication boundaries](recovery.md#publication-boundaries),
 [landing publication](recovery.md#publishing-a-landing),
 [full-history access](origin.md#full-repository-history),
 [private event cursors](origin.md#events-and-cursors) and
 [offline recovery for consumers](origin.md#consumer-progress) are settled.
-Cursor lifetime, event ID encoding and the encoding of publication
-boundaries for audit remain open.
+Representation of intentionally absent data, cursor lifetime and event
+ID encoding remain open.
 
 | Phase | Work | What to verify |
 | --- | --- | --- |
 | 0 | Finish the [merge stack](#revision-compatibility) and record performance baselines | Read and write both canonical revision forms. Keep the same datasets for later measurements. |
-| 1 | Define canonical transactions with [activity facts](recovery.md#recording-activity), [acceptance IDs](#acceptance-compatibility) and atomic compare-and-swap of filesystem `HEAD` | `HEAD` points directly to the latest transaction hash. After a crash, readers see either the old or the new committed state. No second authoritative log is needed. |
+| 1 | Define canonical transactions with [activity facts](recovery.md#recording-activity) and [`ends_publication: bool`](recovery.md#publication-boundaries), [acceptance IDs](#acceptance-compatibility) and atomic compare-and-swap of filesystem `HEAD` | Pin vectors for singleton and grouped publications. Only a group’s final transaction may become `HEAD`. After a crash, readers see either the old or the new committed state. |
 | 2 | [Rebuild SQLite](recovery.md#rebuilding-the-store) and separate workspace histories | Publish a draft and review, reject another upload, delete SQLite and reopen. Only the published records return. Navigation leaves `HEAD` unchanged. Repack and repeat. |
 | 3 | Make [publication](recovery.md#publishing-a-change) atomic across the CLI, SDK and server | Interrupt multipart pushes. Run the [landing and group commit tests](recovery.md#publication-tests). Check ordered validation, atomic visibility and per-operation receipts. A failed queue retry leaves the evidence receipt intact. |
 | 4 | Protect [sync and history](recovery.md#sync-and-local-work). Replace numeric positions with [opaque cursors](origin.md#events-and-cursors) across the server, SDK, CLI, OpenAPI and CI worker | Test retrospective full-history grants and revocation separately from file access. Verify resumption within a transaction, hidden-only polls and reconciliation after expiry or access changes. |
 | 5 | Freeze, test and [publish Origin 0.1.0](#distributing-origin-to-the-other-projects) | Keep the supported fixture, test interrupted upgrades and packaged consumers, then review the release draft. |
 | 6 | Connect the hosted adapters and run the [loss drill](recovery.md#cutover-tests) | Recover through the protected tip, extend both signed chains, pass the agent rehearsal and prove the Git repair path before switching authority. |
 
-**Phase 1 format detail.** Specify how [rebuilds](recovery.md#rebuilding-the-store)
+**Open in phase 1.** Specify how [rebuilds](recovery.md#rebuilding-the-store)
 distinguish intentionally absent data from loss without relying on SQLite.
 Cover shallow history, snapshots still to fetch, withheld paths and expired
 payloads. Keep later redactions distinguishable from damage. Missing
