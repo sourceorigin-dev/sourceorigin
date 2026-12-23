@@ -286,7 +286,6 @@ async fn consent_page_decides_from_its_own_form() {
     assert_eq!(replayed.status(), StatusCode::BAD_REQUEST);
 }
 
-/// An open registration has no account to name, but still needs a warning.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn consent_warns_about_open_registrations() {
