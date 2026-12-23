@@ -29,8 +29,9 @@ service can pass your access on, another card says it **can also use other APIs
 as you**, naming each one and what it allows there.
 
 An app never sees your passkeys and can't change your account. Origin Auth
-marks apps under open registration limits as **Unverified app**. Apps registered
-by an Origin Account also carry this warning, along with the account's handle.
+marks apps under [open registration limits](../apps/dynamic-registration.md#limits-of-open-registration)
+as **Unverified app**. Apps registered by an Origin Account also carry this
+warning, along with the account's handle.
 SourceOrigin hasn't checked who runs these apps. Continue only if you trust
 the app.
 

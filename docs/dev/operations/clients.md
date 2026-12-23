@@ -389,7 +389,9 @@ With `AUTH_OPEN_REGISTRATION=true`, any app may register itself at
 off by default, and in staging and production. Turn it on only for a client
 that supports nothing but dynamic registration.
 
-An openly registered client has no owner. `client show` and the dashboard
+An openly registered client has no owner. Origin Auth generates its ID and
+applies the same [name restrictions](#clients-accounts-register) as for
+clients registered in the developer console. `client show` and the dashboard
 show its **Registration policy** as `open`.
 
 - It stays public and untrusted and uses only the authorization code grant.
