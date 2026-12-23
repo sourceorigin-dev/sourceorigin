@@ -150,8 +150,9 @@ cached. Version 12 holds:
   related origins;
 - the APIs it registered, with their scopes, the clients with access, the client
   each authenticates as, and their incoming and outgoing delegations;
-- initial access tokens, with their labels, dates, uses left and registered
-  client IDs. Account purge deletes these tokens and clears the links to them;
+- initial access tokens (`registration_tokens`), with each token's ID, owner
+  ID, label, dates, uses left and registered client IDs. The export omits the
+  token secret. Account purge deletes these tokens and clears the links to them;
 - its recoveries (dates, state and the passkey each enrolled, never a link);
 - the inbox as stored, with when each notification was read, a kind a newer
   release wrote included, which categories are emailed, and the announcements
