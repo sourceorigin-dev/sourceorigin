@@ -119,9 +119,8 @@ checks its results and coordinates the next handoff. Keep the
 [retention obligations](recovery.md#what-each-instance-must-retain),
 [local edits and offline undo](recovery.md#local-edits-and-active-workspaces),
 [historical file selection for redaction](origin.md#erasing-content)
-and [which pins follow updates](recovery.md#offline-pins) are settled.
-Open questions cover refresh timing, divergent change heads, how pins
-expire or are released, and [cursor lifetime](origin.md#consumer-progress).
+and [offline pins](recovery.md#offline-pins) are settled.
+[Event cursor lifetime](origin.md#consumer-progress) remains open.
 Event ID encoding remains a protocol decision.
 
 | Phase | Work | What to verify |
@@ -196,15 +195,23 @@ Undo once in each workspace. Recover B and X with their materialized
 files and bases intact. Repository `HEAD` must stay unchanged. Check that
 undo cannot expose restricted or redacted content.
 
-**Phase 2 [offline pin check](recovery.md#offline-pins).** Pin a target
-and a change. Separately pin an older acceptance and an older revision.
-Use distinct files so the fixed pins cannot mask a lost snapshot. Advance the
-target and add a revision to the change. Interrupt both downloads, clear
-the cache and rebuild SQLite offline. Verify that the target and change pins
-still serve their last complete snapshots. Reconnect and retry. Verify
-that both advance automatically once complete and that the fixed pins
-still serve their original IDs and readable content. Check that the
-working copy and local edits stayed untouched throughout.
+**Phase 2 [offline pin checks](recovery.md#offline-pins).**
+
+1. Pin a target. Pin a change whose only head is A. Pin an older acceptance
+   and an older revision separately. Use distinct files so fixed pins cannot
+   mask a lost snapshot. Advance the target and create concurrent revisions
+   B and C from A. After B finishes downloading, interrupt the downloads
+   of C and the new target snapshot. Clear
+   the cache and rebuild SQLite offline. The previous target snapshot
+   and A must still be usable.
+2. Retry and verify the new target snapshot and both B and C offline.
+   Pin B separately, then converge the change at D. Verify the change pin
+   follows D and every fixed pin still serves its original readable
+   snapshot. Leave the working copy and local edits untouched throughout.
+3. Land one pinned change and abandon another. Remove the workspace and
+   simulate disk pressure. Verify that all pins survive. Unpin one and
+   check that no bytes are deleted by that action. Evict eligible content
+   separately and confirm that shared bytes required by other roots remain.
 
 **Phase 3 push checks.** Exercise both [local retention policies](recovery.md#local-retention-after-a-push).
 Push revision A, lose its reply and create revision B locally while the
@@ -216,6 +223,12 @@ B, another workspace or a pin. Verify that release alone deletes nothing.
 Repeat the [phase 2 rebuild](recovery.md#rebuilding-the-store) before and
 after reconciliation and check the same obligations. A staged upload that
 never commits must release nothing under either policy.
+
+**Phase 4 pin refresh check.** Exercise fetch, pull and an active event
+subscription separately without a background daemon. Each must refresh
+affected pins automatically when Origin learns of an update. Verify
+that hidden heads stay hidden and that revoked access and redactions
+apply even during an interrupted refresh.
 
 Settle the local format before 0.1.0. A migration cannot infer publication
 times, queue authority or results never recorded. Origin assumes durable

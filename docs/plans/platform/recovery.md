@@ -282,29 +282,33 @@ for eviction. Explicit [offline pins](#offline-pins) can retain more.
 
 ### Offline pins
 
-**Decided.** What the user pins determines what Origin keeps available
-offline. Following is automatic and requires no `--follow` option.
+**Decided.** Pins belong to the local repository instance. Origin
+automatically refreshes them as it learns of new revisions or acceptances
+through fetch, pull, active event subscriptions or other sources.
+This requires neither a `--follow` option nor a background daemon.
 
 | Pin | What happens when Origin learns of an update |
 | --- | --- |
 | Target such as `main` | Follow the target's latest acceptance. |
-| Change | Fetch new revisions of that change and their readable snapshots automatically. |
+| Change | Fetch every visible head and its readable snapshot. When the heads converge, follow the converged revision. |
 | Acceptance | Keep the exact acceptance even when its target advances. |
 | Revision | Keep the exact revision even when its change advances. |
 
-Keep the last complete selection usable offline until the replacement
-is complete. An interrupted refresh leaves that protection in place.
+Keep the last complete selection usable offline until the entire new
+set is ready. If a change splits into two visible heads and the second
+download fails, the previous selection remains protected.
 Enforce current [access](#downloads-and-access) and [redactions](#expiry-and-redaction)
 throughout. Refreshing a pin never switches a working copy or merges work.
 
-After a refresh, preserve everything still required by other pins,
-workspaces and local edits. Following a change carries no guarantee of
-keeping every earlier revision. The plan makes no promise of continuous
-background synchronization.
+Pins last until the user explicitly removes them. Landing or abandoning
+a change, removing a workspace and running low on disk space all leave
+pins intact. Unpinning releases only that pin's requirement. Eviction is
+separate. After a refresh or release, keep everything still required by
+other pins, workspaces or local edits. A change pin alone does not keep
+every earlier revision.
 
-**Open.** When do pins refresh? Which revisions should a change pin
-follow when its heads diverge? How long do pins last and how are they
-released? The CLI and encoding of retention obligations remain unspecified.
+**Deferred.** Temporary pins. The CLI and encoding of retention obligations
+remain unspecified.
 
 ### Local retention after a push
 
