@@ -784,6 +784,7 @@ queries separately.
    every event page, including empty polls after no writes or only hidden
    writes. Use authenticated encryption. Keep the cursor stateless on
    the server and its operational keys outside the disposable SQLite index.
+   A restart or index rebuild preserves each cursor's position and expiry.
 2. Bind the token to the repository, caller and filter.
    Reject tampered tokens and mismatched bindings. A cursor grants no
    permissions. Check current access on every request and throughout a
@@ -796,6 +797,19 @@ queries separately.
    activity occurred, continue waiting under the same deadline. A caller
    must learn nothing about that activity from an early response, token
    length, token equality or pagination metadata.
+
+### Cursor lifetime
+
+**Decided.** Each host can configure the lifetime of its event cursors.
+The default is **30 days from issuance**. Every successful poll returns
+a new cursor with its own full window, including an empty poll. Previously
+issued tokens keep their original expiry. Neither visible nor hidden
+activity changes when a cursor expires. Support for cursors that never
+expire is undecided.
+
+For example, an empty poll 29 days after the first cursor was issued
+returns a cursor valid until day 59 under the default. The first cursor
+still expires on day 30. Both remain subject to current access checks.
 
 ### Consumer progress
 
@@ -817,8 +831,8 @@ subject to retention and redaction rules. [Historical inspection](#full-reposito
 can show the recorded approval or check result without reproducing
 every transient request that led to it.
 
-**Open.** Cursor lifetime and event ID encoding. Several check requests
-can concern one record, so its ID alone cannot identify an event.
+**Engineering choice.** Choose an event ID encoding that lets consumers
+recognize redelivery and distinguish multiple requests for the same record.
 
 ## Continuous backup
 

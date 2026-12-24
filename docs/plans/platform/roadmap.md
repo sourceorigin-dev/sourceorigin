@@ -120,8 +120,9 @@ checks its results and coordinates the next handoff. Keep the
 [local edits and offline undo](recovery.md#local-edits-and-active-workspaces),
 [historical file selection for redaction](origin.md#erasing-content)
 and [offline pins](recovery.md#offline-pins) are settled.
-[Event cursor lifetime](origin.md#consumer-progress) remains open.
-Event ID encoding remains a protocol decision.
+The [cursor lifetime](origin.md#cursor-lifetime) defaults to 30 days
+per token and is configurable per host. Engineering still needs to
+choose the retention encoding, CLI syntax and event ID encoding.
 
 | Phase | Work | What to verify |
 | --- | --- | --- |
@@ -223,6 +224,23 @@ B, another workspace or a pin. Verify that release alone deletes nothing.
 Repeat the [phase 2 rebuild](recovery.md#rebuilding-the-store) before and
 after reconciliation and check the same obligations. A staged upload that
 never commits must release nothing under either policy.
+
+**Phase 4 [cursor clock checks](origin.md#cursor-lifetime).** Use a
+controlled clock.
+
+1. Issue A on day 0 and B on an empty successful poll on day 29.
+   Verify A resumes just before day 30 and expires at day 30. B still
+   resumes at its own position until it expires at day 59. Repeat with
+   a nonempty page. On a second host configured for one hour, check
+   expiry just before and at the hour without changing the first host.
+2. Compare an idle repository with ones receiving heavy visible or
+   hidden activity. Restart the server and rebuild SQLite between polls.
+   Verify identical expiry times and exact resumption for valid cursors,
+   including partway through a transaction.
+3. Revoke access before expiry and verify a valid cursor grants no
+   access to newly restricted events. On expiry or an access change,
+   [reconcile currently visible work](origin.md#consumer-progress) and
+   verify that a new request arriving during reconciliation is handled.
 
 **Phase 4 pin refresh check.** Exercise fetch, pull and an active event
 subscription separately without a background daemon. Each must refresh
