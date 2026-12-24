@@ -110,7 +110,8 @@ Every item carries one of these:
 | Topcoat | It goes entirely. The pages that stay in Rust move to maud, last. One stylesheet is the source of the look for both kinds of page, and a browser test compares them | Decided | [frontend](frontend.md#topcoat-goes) |
 | Origin Auth's pages | Sign-in, consent and recovery stay in Origin Auth (`rp_id = "auth.sourceorigin.dev"`, step-up redirect for passkey confirmation). Settings on their own hostname, developer console and unified admin dashboard move to SvelteKit | Decided | [frontend](frontend.md#the-account-api) |
 | Between services | Internal calls use private listeners linked through piqueld; `apps/origin-host` serves the data plane (and streamed diffs directly to the browser) while `apps/sourceorigin` serves the control plane | Decided | [platform](platform.md#services) |
-| Private changes | Commit the initial audience atomically with the change. Audience updates preserve revision IDs. Protect related records and dependencies | Decided in part | [origin](origin.md#private-changes) |
+| Private changes | Commit the initial audience atomically with the change. Audience updates preserve revision IDs. Protect related records and dependencies | Decided | [origin](origin.md#private-changes) |
+| Wider disclosure | Every target reader must be allowed to see the change. Explicitly disclose the entire change or create an independent one with its own reviews and checks | Decided | [origin](origin.md#landing-for-a-wider-audience) |
 | Hosting trust | The hosting authority can read and process repository contents in plaintext | Decided | [origin](origin.md#private-changes) |
 | Full repository history | A repository owner can explicitly grant access to all retained committed activity. Administration, file reads and operator replication are separate | Decided. Proposed name `history.full` | [origin](origin.md#full-repository-history) |
 | Diff performance | Diffs must be as fast as Pierre's diffshub. Origin gains a diff endpoint | Decided | [frontend](frontend.md#what-pierre-provides) |
@@ -150,8 +151,8 @@ Earlier references to SourceOrigin v0.2 group milestones 0 and 1.
 - How to rotate authority keys and recover after losing every copy.
   See [authority keys](origin.md#authority-keys).
 - Which storage encryption design the [trusted host](origin.md#private-changes) uses.
-- What history a wider audience sees when [private work](origin.md#private-changes)
-  lands on a target it can read.
+- How to store and show the confidential relationship between a source
+  revision and an [independent change](origin.md#landing-for-a-wider-audience).
 - Which Git assumptions remain after the [agent workflow rehearsal](roadmap.md#agent-workflow-rehearsal).
 - How to record [agent attribution](platform.md#friendly-to-agents).
 - Everything in [not discussed yet](platform.md#not-discussed-yet).

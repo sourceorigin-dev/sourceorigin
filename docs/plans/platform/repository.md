@@ -226,6 +226,18 @@ with a target and two acceptances when Origin export is available.
   wider audience.
   Verify rejection and check that promotion, exports and notifications
   disclose neither the dependency nor its contents to unauthorized callers.
+- Try to land a private change on public `main`. Verify rejection without
+  advancing the target or disclosing the change. Try [whole-change
+  disclosure](origin.md#landing-for-a-wider-audience) without authority,
+  then with a dependency the wider audience cannot read. Both attempts
+  must fail. After authorized
+  disclosure with readable dependencies, check that the original change
+  and its earlier revisions and reviews are visible under current permissions.
+- Separately, create an independent public change from a private result.
+  Verify that private approvals and checks cannot satisfy its requirements.
+  Land it with its own evidence. Verify that a public clone, history and
+  acceptance reveal no private references. Only authorized readers should be
+  able to trace the result back to its source.
 - Publish a private change and review. An administrator outside the
   audience must need an explicit [full-history grant](origin.md#full-repository-history)
   to inspect that activity. Grant it later and verify the earlier review

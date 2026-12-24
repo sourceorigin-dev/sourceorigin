@@ -612,14 +612,41 @@ hosted contents in plaintext. Origin does not require end-to-end encryption
 that hides contents from the authority. The storage encryption design
 remains open.
 
-**Open.** If a private fix lands on a target with a wider audience, what
-should that audience see in the target's history? A signed acceptance
-references revisions and evidence. How landing and disclosure handle
-those references remains undecided. Tracked in origin#87.
-
 **Dropped.** Automatically making a change private when it touches a
 hidden path could make an accidental edit disappear from other readers'
 views. Authors choose privacy explicitly.
+
+### Landing for a wider audience
+
+**Decided.** Reject a direct landing if any reader of the target lacks
+permission to see the change. A signed acceptance references revisions
+and evidence. Landing never implicitly discloses private work. Origin
+supports two ways to publish a result to a wider audience.
+
+1. **Disclose the entire change.** Check that the caller may disclose it
+   and that the wider audience can access its dependencies. Explicitly
+   share the whole change, including earlier revisions, reviews, discussion
+   and CI output. The original change can then land under ordinary policy.
+   Current file permissions and redactions still apply.
+2. **Create an independent change.** Start a new change from an existing
+   result, with a new identity, a base the intended audience can read and
+   a description safe to share. Its portable records must contain no
+   private references or evidence. The new change goes through ordinary
+   policy, review, checks and landing. Creating a change from a result
+   is a general Origin operation, also available for public work.
+
+For example, if private change A contains three attempts at a fix and
+the author creates public change B from the third, public readers see
+only B, its own review and checks, and its normal acceptance on `main`.
+A's history and its relationship to B remain confidential. Preserve the
+relationship for authorized readers. Neither path requires selective
+disclosure or a special landing format. Tracked in origin#87.
+
+**Proposed.** Record the exact source revision and the new change's
+initial revision together in a private repository transaction. Show the
+link only to readers with access to both changes or through explicit
+[full-history queries](#full-repository-history). How to store and
+expose this relationship remains open.
 
 ## Before keeping history
 

@@ -129,5 +129,5 @@ harder.
 
 ## Still to answer
 
-- What target history reveals when a [private change](origin.md#private-changes)
-  lands on a target with a wider audience.
+- How to preserve the confidential link to an [independent change](origin.md#landing-for-a-wider-audience)
+  and show it to authorized readers.

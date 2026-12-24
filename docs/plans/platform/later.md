@@ -197,7 +197,7 @@ that nothing is missed when this page becomes issues.
 | Idea | Status | Where |
 | --- | --- | --- |
 | Project pages, status and settings | Decided in shape | [projects](projects.md) |
-| Private changes, for sensitive fixes | Audience rules decided. Disclosure on landing remains open. origin#87 | [origin](origin.md#private-changes) |
+| Private changes, for sensitive fixes | Audience and disclosure rules decided. Storage of the confidential link remains open. origin#87 | [origin](origin.md#landing-for-a-wider-audience) |
 | Hidden folders, once the git mirror is no longer needed | Decided. origin#71 | [origin](origin.md#hidden-paths) |
 | Rotating and recovering authority keys, and a key per repository | Open. origin#79 and origin#72 | [origin](origin.md#authority-keys) |
 | Multiple writable servers and coordination across hosts | Deferred. origin#65 | [origin](origin.md#more-than-one-server) |
