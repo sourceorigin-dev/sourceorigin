@@ -96,7 +96,8 @@ Every item carries one of these:
 | Completeness | Rebuild each instance's retention obligations from repository and workspace roots with scoped exceptions. Missing required bytes are damage | Decided | [recovery](recovery.md#what-each-instance-must-retain) |
 | Local edits | Retain both sides of each change where present, including reused bytes, plus its metadata, trees and local dependencies | Decided | [recovery](recovery.md#local-edits-and-active-workspaces) |
 | Offline undo | Each active workspace retains materialized content and needed bases for its current and immediately previous checkouts | Decided | [recovery](recovery.md#local-edits-and-active-workspaces) |
-| Redaction | A later committed operation can lift a content redaction. Keep both decisions in history. A lift permits future reintroduction without restoring erased bytes | Decided in outline | [origin](origin.md#erasing-content) |
+| Tree redaction | Block listing and traversal by default. Redacting shared descendants repository-wide requires explicit recursion and an impact preview | Decided | [origin](origin.md#erasing-content) |
+| Lifting a redaction | A lift alone restores nothing. Deliberately reintroducing the identical object restores access through all eligible historical references | Decided | [origin](origin.md#erasing-content) |
 | Local work after a push | By default, keep locally authored work until explicitly released. An opt-in policy can release the exact work confirmed durable on the remote, subject to all other retention obligations | Decided | [recovery](recovery.md#local-retention-after-a-push) |
 | Git mirror | A one-way Origin-to-git mirror, built before the web UI, for Nix, Cargo and as the fallback. It continues the existing git history | Decided | [origin](origin.md#the-git-mirror) |
 | CI | No automatic CI at first. Checks are run by hand, after review. A worker in a sandbox comes later | Decided | [origin](origin.md#ci) |
@@ -146,8 +147,8 @@ Earlier references to SourceOrigin v0.2 group milestones 0 and 1.
   [authorization](origin.md#authorization).
 - How long [explicit offline pins](recovery.md#local-edits-and-active-workspaces)
   keep content.
-- How [redaction](origin.md#erasing-content) covers historical paths, moves,
-  trees and shared content, and how to reintroduce content after a lift.
+- How to select historical file versions for [redaction](origin.md#erasing-content)
+  across renames and moves.
 - How long [event cursors](origin.md#consumer-progress) remain valid
   and how to encode event IDs.
 - How to rotate authority keys and recover after losing every copy.

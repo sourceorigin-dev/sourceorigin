@@ -118,8 +118,8 @@ checks its results and coordinates the next handoff. Keep the
 [offline recovery for consumers](origin.md#consumer-progress),
 [retention obligations](recovery.md#what-each-instance-must-retain) and
 [local edits and offline undo](recovery.md#local-edits-and-active-workspaces)
-are settled. Product questions remain about pin
-lifetimes, [redaction scope and reintroduction](origin.md#erasing-content) and the
+are settled. Product questions remain about pin lifetimes,
+[historical file selection for redaction](origin.md#erasing-content) and the
 [cursor lifetime](origin.md#consumer-progress). Event ID encoding remains
 a protocol decision.
 
@@ -146,10 +146,27 @@ with different path permissions. Verify that cached bytes in one cannot
 grant access in the other. Fetch and evict an unpinned historical snapshot
 without moving `HEAD`, then repeat with explicit offline retention and
 verify that eviction preserves required content. Remove a required object
-and confirm that verification reports damage and blocks writes. Restore
-an older backup and confirm redacted content stays inaccessible. Repeat
-after committing a lift without reintroducing the erased content. Verify
-that replay preserves both decisions and leaves the erased bytes unavailable.
+and confirm that verification reports damage and blocks writes.
+
+**Phase 2 [redaction checks](origin.md#erasing-content).**
+
+1. Put two files in a tree. Reference one of them outside the tree too.
+   Apply default redaction. Verify that listing, internal names, traversal
+   and direct retrieval of the exclusive file by ID are blocked. Only a
+   reader authorized for the outside reference can still read the shared
+   file.
+2. Repeat from the original state with explicit recursion. Verify that
+   the preview identifies the outside reference and that committing the
+   redaction blocks both files everywhere in the repository.
+3. Restore an older backup and rebuild SQLite with a stale cache. Repeat
+   after committing a lift. Verify that both decisions survive replay and
+   neither file becomes readable.
+4. Separately redact just the shared object, leaving both paths intact.
+   Lift the redaction and confirm that neither historical path serves it.
+   Deliberately reintroduce the identical object and verify that both
+   paths serve it again across eligible revisions. Repeat with revoked
+   access, an overlapping redaction or an expired reference and verify
+   that each restriction still holds.
 
 **Phase 2 offline edit check.** In a partial clone, restore a file from
 an older version held only in cache. Record the edit without writing a

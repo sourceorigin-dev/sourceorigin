@@ -689,19 +689,31 @@ both repositories' histories.
 
 **Decided.** A host can redact content such as leaked secrets, abusive
 material or personal data. Preserve record IDs and leave individual
-filenames and structural metadata unchanged. Redacting an entire tree
-may also withhold the names inside it.
+filenames and structural metadata unchanged. Tracked in origin#80.
 
-Commit the redaction as a transaction. A later committed operation can
-lift it. Keep both decisions in history. Lifting a redaction permits
-the content to be reintroduced later. Origin need not keep the bytes
-for this purpose, and lifting the redaction never restores erased data
-from [an older backup](recovery.md#expiry-and-redaction).
+**Tree redaction.** By default, withhold the selected tree's listing,
+including the names inside it, and block traversal through it. Deny
+direct retrieval of a descendant by ID if the caller's only authorized
+route went through that tree. A shared child remains accessible through
+an independent reference the caller can still read.
+
+**Recursive redaction.** Require an explicit choice and preview the
+impact before committing, including references outside the selected
+tree. This option redacts the tree and every descendant object across
+the repository, including shared content.
+
+**Lifting a redaction.** Commit the redaction and any later lift as
+separate operations. Keep both in history. A lift alone restores nothing.
+Origin need not retain the bytes to allow a lift.
+
+Once all applicable redactions are lifted, deliberately reintroducing
+the identical object makes it available through all its historical
+references, subject to current permissions, other active redactions
+and retention. References need no separate generations. [Recovery](recovery.md#expiry-and-redaction)
+cannot reintroduce an object on its own.
 
 **Open.** How should a maintainer select historical versions by path
-and handle moves? Which references fall within a tree redaction, how
-does it affect shared content, and how does content become available
-again after a lift? Tracked in origin#80.
+and follow renames or moves? The CLI and exact encoding remain open.
 
 piquel also asked for a policy setting that stops some users from issuing
 some statements, such as check results from someone who is neither an admin

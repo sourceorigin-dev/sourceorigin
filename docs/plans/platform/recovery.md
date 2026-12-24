@@ -309,9 +309,11 @@ bytes, retain them. Physical garbage collection remains deferred.
 
 Enforce [redactions](origin.md#erasing-content) whenever serving content,
 including cached bytes and restored backups. Before reopening a restored
-store, apply the original retention times and replay committed redactions
-and lifts in order. A lift alone must never make erased bytes available
-again, even if an older backup contains them.
+store, apply the original retention times and replay committed redactions,
+lifts and deliberate reintroductions in order. A stale cache entry,
+restoring a backup or rebuilding SQLite never counts as reintroduction.
+After a lift alone, keep erased content unavailable even if a copy of
+the bytes survives.
 
 ## Rebuilding the store
 
