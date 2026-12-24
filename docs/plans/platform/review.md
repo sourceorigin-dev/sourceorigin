@@ -42,6 +42,7 @@ security were missing.
 | No storage or request limits until milestone 5 | Deferred: it matters little while there are few users. origin#83 | [roadmap](roadmap.md#origins-milestones) |
 | A nonce doesn't protect a single hidden file | Decided: only folders can be hidden | [origin](origin.md#hidden-paths) |
 | Descriptions, reviews and check output of hidden code stay readable | Decided: private changes, by choice. Hiding them automatically was dropped | [origin](origin.md#private-changes) |
+| A public result could reveal the private change it came from | Decided. Keep the optional link in private transaction history and filter both directions by current access | [origin](origin.md#derivation-links) |
 | Git can't represent hidden paths, and the mirror would publish `policy` | Decided: hidden paths wait until the mirror is gone, and `policy` is never mirrored | [origin](origin.md#the-git-mirror) |
 | Mirrored commits must be reproducible, must not carry names, and the mirror must reconcile | Decided | [origin](origin.md#the-git-mirror) |
 | The display-name lookup links all of a person's history | Decided: it returns what a public profile shows | [origin](origin.md#display-names) |
@@ -126,8 +127,3 @@ passkey. On another hostname the browser stops it. Keeping `/settings` and
 asking for a passkey again before every sensitive change was the cheaper
 alternative; the hostname costs one route now, and changing URLs later is
 harder.
-
-## Still to answer
-
-- How to preserve the confidential link to an [independent change](origin.md#landing-for-a-wider-audience)
-  and show it to authorized readers.

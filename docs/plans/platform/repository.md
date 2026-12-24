@@ -238,6 +238,16 @@ with a target and two acceptances when Origin export is available.
   Land it with its own evidence. Verify that a public clone, history and
   acceptance reveal no private references. Only authorized readers should be
   able to trace the result back to its source.
+- Create B1 from A3 with a [derivation link](origin.md#derivation-links).
+  Publish A4, delete SQLite and rebuild. Verify that both directions
+  still identify A3 and B1. Revoke access to A and confirm that B remains
+  readable without any hint of A in links, counts or events. Repeat with
+  access to B revoked instead.
+- Explicitly include the link when publishing B1 to an authority that
+  knows A3. Interrupt publication and check that B1 and the link commit
+  together or neither commits. Verify that an unauthorized caller or an
+  unknown source cannot establish the link. Publish B1 independently to
+  another remote and check that it receives neither the link nor A3's ID.
 - Publish a private change and review. An administrator outside the
   audience must need an explicit [full-history grant](origin.md#full-repository-history)
   to inspect that activity. Grant it later and verify the earlier review

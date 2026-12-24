@@ -642,11 +642,31 @@ A's history and its relationship to B remain confidential. Preserve the
 relationship for authorized readers. Neither path requires selective
 disclosure or a special landing format. Tracked in origin#87.
 
-**Proposed.** Record the exact source revision and the new change's
-initial revision together in a private repository transaction. Show the
-link only to readers with access to both changes or through explicit
-[full-history queries](#full-repository-history). How to store and
-expose this relationship remains open.
+### Derivation links
+
+**Decided.** When creating an independent change, Origin can record one
+optional effect in the private transaction that publishes it. The effect
+links the exact source revision ID to the destination's initial revision
+ID. `ChangeDerived` is an illustrative name. Rebuild both directions of
+the link from committed history. In the example above, B1 still points
+back to A3 after the author publishes A4.
+
+The link is informational only. It creates no ancestry or dependency,
+has no effect on merging or landing, and carries over no reviews or
+evidence. The destination's portable records contain no private references.
+
+Show the link in either direction only to ordinary callers who can
+currently see both revisions. If even one revision is hidden, omit
+every indication of the relationship, including counts, placeholders
+and events. Explicit [full-history queries](#full-repository-history)
+retain their exception for historical inspection. File permissions
+still apply.
+
+When publishing the destination, an authorized caller may explicitly
+send a local link to the intended hosting authority. The authority must
+know both revisions, counting the destination being published. If included,
+commit the link atomically with the destination. Never forward a local
+link automatically to unrelated remotes.
 
 ## Before keeping history
 
