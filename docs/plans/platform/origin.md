@@ -180,28 +180,37 @@ Tracked in origin#48.
 
 ## Authorization
 
-**Open.** Origin's defaults are too open for a public host:
+**Decided.** Origin enforces repository access. SourceOrigin provides
+the [management interface](platform.md#permissions). Origin checks three
+things separately.
+
+| Question | What decides it |
+| --- | --- |
+| Who is calling? | For authenticated callers, the [principal's stable ID](#principals). |
+| What may they do? | Current repository policy grants capabilities. Credentials can narrow those grants and can never expand them. |
+| May they know about this change? | The current [change audience](#private-changes) restricts ordinary access independently of capabilities. |
+
+Policy governs who may create private work, manage its audience and
+perform each operation. Membership alone grants no path access, review,
+write or landing rights. Even an administrator who can read every path
+needs audience membership for ordinary access to a private change.
+The [full-history grant](#full-repository-history) is a separate exception
+for historical inspection.
+
+**Open.** Group membership, delegation and new policy defaults still
+need design. The existing defaults are too open for a public host.
 
 - Paths no rule mentions are writable by any signed-in caller.
 - Without `[grants]`, everyone may land on every target except `policy`.
 - With open registration, "everyone" is every Origin Account.
 
-piquel agrees and was already thinking about a proper authorization system
-inside Origin. Its design is not part of this plan yet.
-
-**Decided** on 10 December 2026: Origin needs that system, and it is not
-built before the first hosted repository. The defaults stay as they are.
-Origin Auth's accounts are by invitation only for now, so "everyone" is a
-short list of invited people. piquel designs the system before accounts open
-to anyone. Until then, a repository is as closed as the policy its owner
-writes.
+Keep the existing defaults for the first hosted repository while Origin
+Auth accounts are invitation only. Settle the remaining authorization
+rules before opening registration. Until then, a repository is as closed
+as the policy its owner writes.
 
 Tracked in origin#50 (the design), origin#51 (repositories start closed) and origin#34
 (revocable and per-repository tokens).
-
-What is settled is where it lives. See
-[permissions](platform.md#permissions): the platform does not build a second
-permission system.
 
 ### Full repository history
 
@@ -574,22 +583,43 @@ Tracked in origin#71.
 
 ## Private changes
 
-**Decided.** In the ordinary workflow, only people named on a private
-change can see its revisions, description and statements. Its author
-and selected maintainers can write, review and check a sensitive fix
-before it becomes public.
+**Decided.** When creating a private change, commit its audience and
+first records in one atomic [publication](recovery.md#publishing-a-change).
+No reader can observe the records before their audience applies. Record
+later audience changes in private repository transactions. Rebuild the
+current audience from committed decisions. Inviting or removing a reviewer
+leaves portable revision IDs unchanged.
+
+By default the change's confidentiality covers its revisions, descriptions,
+statements, reviews, discussions, CI results, logs and attachments, landing
+requests and events. Apply [current permissions](#authorization) to every
+read and action. Ordinary callers outside the audience must learn nothing
+about the change's existence.
 
 **Confidentiality exception.** [Full-history readers](#full-repository-history)
 can inspect its committed activity and reviews even if they were never
 named and received the grant later. Explain this before someone makes a
 change private.
 
-It is never automatic. A rule that hid every revision touching a hidden path
-was proposed and **dropped**: a change in which someone touched a hidden file
-by accident would vanish for everyone else.
+**Dependencies.** If public change B depends on private change A, even
+B's snapshot or a link in its stack could reveal A. Reject publication
+if it would expose a dependency to someone who cannot access it. Only
+reconsider publication once a separate action makes sharing safe. Apply
+this rule to stacks, reviews, statement promotion, exports and notifications.
 
-To design: where the choice is recorded, who may be named, and what becomes
-visible when the change lands. Tracked in origin#87.
+**Hosting trust.** The hosting authority is trusted to read and process
+hosted contents in plaintext. Origin does not require end-to-end encryption
+that hides contents from the authority. The storage encryption design
+remains open.
+
+**Open.** If a private fix lands on a target with a wider audience, what
+should that audience see in the target's history? A signed acceptance
+references revisions and evidence. How landing and disclosure handle
+those references remains undecided. Tracked in origin#87.
+
+**Dropped.** Automatically making a change private when it touches a
+hidden path could make an accidental edit disappear from other readers'
+views. Authors choose privacy explicitly.
 
 ## Before keeping history
 

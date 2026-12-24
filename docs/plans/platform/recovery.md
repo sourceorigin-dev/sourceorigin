@@ -25,7 +25,10 @@ sequence numbers, segments or stored metadata trees.
 A transaction records the previous hash and the facts that took effect
 together. These include published record IDs and publication times, target
 advances, queue changes with submitter, scope and expiry, request IDs and
-original results. Later, include redactions and lifts. Replay applies recorded
+original results. When [private changes](origin.md#private-changes) arrive,
+commit the initial audience with the first records and track subsequent
+audience updates in the same private history. Later, include redactions
+and lifts. Replay applies recorded
 outcomes. It never signs again, merges again or reevaluates old policy
 decisions. Use the original acceptance bytes and detached signatures.
 

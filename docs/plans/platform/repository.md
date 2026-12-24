@@ -216,6 +216,16 @@ with a target and two acceptances when Origin export is available.
   notifications. Publish a new request during reconciliation and check
   that it reaches the worker. Confirm the retained result is still
   available to authorized history readers.
+- Race a private change's first publication with reads by a caller who
+  can read every path but is outside the audience. Verify that neither
+  the change nor its events appear. Invite and remove a reviewer, rebuild
+  SQLite and verify the current audience and unchanged revision IDs.
+  Check that an invitation alone grants no file access or review rights
+  and that a narrower credential still limits a member's actions.
+- Try to publish a stack that would expose a private dependency to a
+  wider audience.
+  Verify rejection and check that promotion, exports and notifications
+  disclose neither the dependency nor its contents to unauthorized callers.
 - Publish a private change and review. An administrator outside the
   audience must need an explicit [full-history grant](origin.md#full-repository-history)
   to inspect that activity. Grant it later and verify the earlier review

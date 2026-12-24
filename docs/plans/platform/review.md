@@ -129,5 +129,5 @@ harder.
 
 ## Still to answer
 
-- How private changes work in detail. See
-  [private changes](origin.md#private-changes).
+- What target history reveals when a [private change](origin.md#private-changes)
+  lands on a target with a wider audience.

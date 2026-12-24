@@ -80,16 +80,18 @@ it can be checked.
 
 ## Permissions
 
-**Decided.** The platform builds no second permission system. Its permissions
-page is an editor: it changes `policy.toml` and lands the change on the
-`policy` target, where it is ordered, reviewed and audited like code.
+**Decided.** [Origin enforces repository access](origin.md#authorization).
+SourceOrigin builds no second permission system. Its permissions page
+edits `policy.toml` and lands the change on the `policy` target, where it
+is ordered, reviewed and audited like code. Manage a [private change's
+audience](origin.md#private-changes) through Origin's change operations.
+Keep individual audience lists out of the repository policy.
 
 Include the [full-history warning](origin.md#full-repository-history)
 in the permissions and private-change documentation. Show it in the
 dashboard before an owner grants full history and when a contributor
 chooses a private audience. Make clear that a future grant can expose
 earlier private activity and reviews to someone outside that audience.
-The broader [authorization design](origin.md#authorization) remains open.
 
 ## Services
 

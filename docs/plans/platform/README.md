@@ -66,7 +66,7 @@ Every item carries one of these:
 | Principals | Records hold an opaque, stable ID, never a name. One issuer per repository, named in its policy | Decided | [origin](origin.md#principals) |
 | Display names | The identity provider is the only source of names. Origin asks it through a lookup | Decided | [origin](origin.md#display-names) |
 | Readable policy files | How `policy.toml` stays readable when it holds IDs | Open | [origin](origin.md#readable-policy-files) |
-| Authorization in Origin | Origin's defaults are too open for a public host. piquel is designing a proper authorization system | Open | [origin](origin.md#authorization) |
+| Authorization in Origin | Origin checks stable identity, capabilities under current policy narrowed by credentials, and change audience separately | Decided in outline | [origin](origin.md#authorization) |
 | Hosting | One Origin node with a local volume, built in `apps/origin-host` over Origin's `origin-server` library crate (Apache-2.0). Stock `origin serve` uses the same crate. Every environment has its own node and key | Decided | [origin](origin.md#finding-repositories) |
 | Authority key | One node key per environment, mounted as a piqueld secret with offline recovery. Rotation is deferred | Decided in part | [origin](origin.md#authority-keys) |
 | Before keeping history | Ignore rules, record times, principal IDs, repository identity and a store version | Decided | [origin](origin.md#before-keeping-history) |
@@ -110,7 +110,8 @@ Every item carries one of these:
 | Topcoat | It goes entirely. The pages that stay in Rust move to maud, last. One stylesheet is the source of the look for both kinds of page, and a browser test compares them | Decided | [frontend](frontend.md#topcoat-goes) |
 | Origin Auth's pages | Sign-in, consent and recovery stay in Origin Auth (`rp_id = "auth.sourceorigin.dev"`, step-up redirect for passkey confirmation). Settings on their own hostname, developer console and unified admin dashboard move to SvelteKit | Decided | [frontend](frontend.md#the-account-api) |
 | Between services | Internal calls use private listeners linked through piqueld; `apps/origin-host` serves the data plane (and streamed diffs directly to the browser) while `apps/sourceorigin` serves the control plane | Decided | [platform](platform.md#services) |
-| Private changes | Authors can limit the audience for sensitive fixes. Full-history readers can inspect past and present private activity | Decided | [origin](origin.md#private-changes) |
+| Private changes | Commit the initial audience atomically with the change. Audience updates preserve revision IDs. Protect related records and dependencies | Decided in part | [origin](origin.md#private-changes) |
+| Hosting trust | The hosting authority can read and process repository contents in plaintext | Decided | [origin](origin.md#private-changes) |
 | Full repository history | A repository owner can explicitly grant access to all retained committed activity. Administration, file reads and operator replication are separate | Decided. Proposed name `history.full` | [origin](origin.md#full-repository-history) |
 | Diff performance | Diffs must be as fast as Pierre's diffshub. Origin gains a diff endpoint | Decided | [frontend](frontend.md#what-pierre-provides) |
 | Incremental review | Open a stack at the files that need review. Each file has its own private review position in PostgreSQL | Decided | [platform](platform.md#marking-files-as-reviewed) |
@@ -144,12 +145,13 @@ Earlier references to SourceOrigin v0.2 group milestones 0 and 1.
   review.
 - How `policy.toml` stays readable once principals are IDs. See
   [readable policy files](origin.md#readable-policy-files).
-- What Origin's authorization system looks like. It is needed before
-  accounts open to anyone, and not before the first repository. See
-  [authorization](origin.md#authorization).
+- How [authorization](origin.md#authorization) handles groups, delegation
+  and new defaults before opening registration.
 - How to rotate authority keys and recover after losing every copy.
   See [authority keys](origin.md#authority-keys).
-- How private changes work. See [private changes](origin.md#private-changes).
+- Which storage encryption design the [trusted host](origin.md#private-changes) uses.
+- What history a wider audience sees when [private work](origin.md#private-changes)
+  lands on a target it can read.
 - Which Git assumptions remain after the [agent workflow rehearsal](roadmap.md#agent-workflow-rehearsal).
 - How to record [agent attribution](platform.md#friendly-to-agents).
 - Everything in [not discussed yet](platform.md#not-discussed-yet).
