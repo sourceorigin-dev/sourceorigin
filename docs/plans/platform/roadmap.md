@@ -117,8 +117,8 @@ checks its results and coordinates the next handoff. Keep the
 [private event cursors](origin.md#events-and-cursors),
 [offline recovery for consumers](origin.md#consumer-progress),
 [retention obligations](recovery.md#what-each-instance-must-retain) and
-[local edit protection](recovery.md#local-edits-and-active-workspaces)
-are settled. Product questions remain about replaced checkouts, pin
+[local edits and offline undo](recovery.md#local-edits-and-active-workspaces)
+are settled. Product questions remain about pin
 lifetimes, [redaction scope](origin.md#erasing-content) and the
 [cursor lifetime](origin.md#consumer-progress). Event ID encoding remains
 a protocol decision.
@@ -157,6 +157,15 @@ cache, delete SQLite and rebuild. Verify the revision and its local
 dependencies, inspect the diff and recover both file versions offline.
 Keep a second workspace active on unrelated paths throughout. Verify
 that its materialized files and needed bases remain available offline.
+
+**Phase 2 offline undo check.** Switch from A to B to C in one workspace
+and from X to Y in another. Give each checkout distinct files and bases.
+Disconnect, clear the disposable cache, delete SQLite and rebuild offline.
+Verify C and Y. Confirm that remote bytes unique to A are eligible for
+eviction unless a local edit, pin or another workspace still requires them.
+Undo once in each workspace. Recover B and X with their materialized
+files and bases intact. Repository `HEAD` must stay unchanged. Check that
+undo cannot expose restricted or redacted content.
 
 **Phase 3 push checks.** Exercise both [local retention policies](recovery.md#local-retention-after-a-push).
 Push revision A, lose its reply and create revision B locally while the

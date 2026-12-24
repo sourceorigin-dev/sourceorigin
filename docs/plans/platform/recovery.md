@@ -264,18 +264,24 @@ example, restoring an older version of a file can record a revision
 without writing a new blob. The restored bytes become required when
 the edit is recorded and follow the [post-push policy](#local-retention-after-a-push).
 
-Each active workspace independently retains all materialized content
-and the bases it needs for its lifetime. Releasing a revision leaves
-that workspace requirement intact. Continue to enforce
-[file permissions](#downloads-and-access) and [redactions](#expiry-and-redaction).
+Each active workspace independently protects its **current and immediately
+previous checkouts**. Retain the materialized content and needed bases of
+both so the last switch can be undone offline. Releasing a revision leaves
+these workspace requirements intact.
+
+After switching from A to B to C, the workspace protects C and B.
+Offline access to older remote checkouts such as A is best effort.
+Only remotely recoverable bytes that no other root requires become
+eligible for eviction. Preserve local edits, pins and other workspaces'
+requirements. Undo still enforces [file permissions](#downloads-and-access)
+and [redactions](#expiry-and-redaction).
 
 Do not automatically download the whole repository for an edit. Unchanged,
 remotely recoverable content outside all live requirements stays eligible
 for eviction. Explicit offline pins can retain more.
 
-**Open.** When does a replaced checkout lose its protection, and how
-long do explicit pins last? The CLI and encoding of retention obligations
-remain unspecified.
+**Open.** How long do explicit pins last? The CLI and encoding of
+retention obligations remain unspecified.
 
 ### Local retention after a push
 
