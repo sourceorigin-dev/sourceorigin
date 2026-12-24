@@ -119,7 +119,7 @@ checks its results and coordinates the next handoff. Keep the
 [retention obligations](recovery.md#what-each-instance-must-retain) and
 [local edits and offline undo](recovery.md#local-edits-and-active-workspaces)
 are settled. Product questions remain about pin
-lifetimes, [redaction scope](origin.md#erasing-content) and the
+lifetimes, [redaction scope and reintroduction](origin.md#erasing-content) and the
 [cursor lifetime](origin.md#consumer-progress). Event ID encoding remains
 a protocol decision.
 
@@ -147,7 +147,9 @@ grant access in the other. Fetch and evict an unpinned historical snapshot
 without moving `HEAD`, then repeat with explicit offline retention and
 verify that eviction preserves required content. Remove a required object
 and confirm that verification reports damage and blocks writes. Restore
-an older backup and confirm redacted content stays inaccessible.
+an older backup and confirm redacted content stays inaccessible. Repeat
+after committing a lift without reintroducing the erased content. Verify
+that replay preserves both decisions and leaves the erased bytes unavailable.
 
 **Phase 2 offline edit check.** In a partial clone, restore a file from
 an older version held only in cache. Record the edit without writing a

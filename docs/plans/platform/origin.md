@@ -687,11 +687,21 @@ both repositories' histories.
 
 ## Erasing content
 
-**Decided.** A host must be able to remove a leaked secret, abusive content
-and personal data. Record a redaction as a transaction and retain the
-record ID. Enforce the decision [after recovery](recovery.md#expiry-and-redaction)
-before serving restored content. The exact scope of a redaction remains
-open. Tracked in origin#80.
+**Decided.** A host can redact content such as leaked secrets, abusive
+material or personal data. Preserve record IDs and leave individual
+filenames and structural metadata unchanged. Redacting an entire tree
+may also withhold the names inside it.
+
+Commit the redaction as a transaction. A later committed operation can
+lift it. Keep both decisions in history. Lifting a redaction permits
+the content to be reintroduced later. Origin need not keep the bytes
+for this purpose, and lifting the redaction never restores erased data
+from [an older backup](recovery.md#expiry-and-redaction).
+
+**Open.** How should a maintainer select historical versions by path
+and handle moves? Which references fall within a tree redaction, how
+does it affect shared content, and how does content become available
+again after a lift? Tracked in origin#80.
 
 piquel also asked for a policy setting that stops some users from issuing
 some statements, such as check results from someone who is neither an admin

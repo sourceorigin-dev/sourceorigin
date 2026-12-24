@@ -25,7 +25,7 @@ sequence numbers, segments or stored metadata trees.
 A transaction records the previous hash and the facts that took effect
 together. These include published record IDs and publication times, target
 advances, queue changes with submitter, scope and expiry, request IDs and
-original results. Later, include redactions. Replay applies recorded
+original results. Later, include redactions and lifts. Replay applies recorded
 outcomes. It never signs again, merges again or reevaluates old policy
 decisions. Use the original acceptance bytes and detached signatures.
 
@@ -308,8 +308,10 @@ If another statement or a revision description still requires those
 bytes, retain them. Physical garbage collection remains deferred.
 
 Enforce [redactions](origin.md#erasing-content) whenever serving content,
-including cached bytes and restored backups. Apply the original retention
-times and committed redactions before reopening a restored store.
+including cached bytes and restored backups. Before reopening a restored
+store, apply the original retention times and replay committed redactions
+and lifts in order. A lift alone must never make erased bytes available
+again, even if an older backup contains them.
 
 ## Rebuilding the store
 
