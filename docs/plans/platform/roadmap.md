@@ -116,12 +116,13 @@ checks its results and coordinates the next handoff. Keep the
 [full-history access](origin.md#full-repository-history),
 [private event cursors](origin.md#events-and-cursors),
 [offline recovery for consumers](origin.md#consumer-progress),
-[retention obligations](recovery.md#what-each-instance-must-retain) and
+[retention obligations](recovery.md#what-each-instance-must-retain),
 [local edits and offline undo](recovery.md#local-edits-and-active-workspaces)
-are settled. Product questions remain about pin lifetimes,
-[historical file selection for redaction](origin.md#erasing-content) and the
-[cursor lifetime](origin.md#consumer-progress). Event ID encoding remains
-a protocol decision.
+and [historical file selection for redaction](origin.md#erasing-content)
+are settled. Product questions remain about
+[offline pins](recovery.md#local-edits-and-active-workspaces) and
+[cursor lifetime](origin.md#consumer-progress). Event ID encoding
+remains a protocol decision.
 
 | Phase | Work | What to verify |
 | --- | --- | --- |
@@ -167,6 +168,15 @@ and confirm that verification reports damage and blocks writes.
    paths serve it again across eligible revisions. Repeat with revoked
    access, an overlapping redaction or an expired reference and verify
    that each restriction still holds.
+5. Rename a file with content A, edit it to B, then delete it and reuse
+   the path for C. Keep a copy of A elsewhere. Select the original file's
+   history and verify that the preview lists A and B once each, shows the
+   authorized shared reference and excludes C unless explicitly included.
+6. Move lines into a different file and include an ambiguous rename.
+   Verify that the preview suggests the destination for inspection without
+   selecting it and requires a choice for the rename. Cancel and verify
+   nothing was published. Repeat and publish exactly the IDs confirmed
+   by the administrator.
 
 **Phase 2 offline edit check.** In a partial clone, restore a file from
 an older version held only in cache. Record the edit without writing a

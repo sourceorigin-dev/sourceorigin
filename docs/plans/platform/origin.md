@@ -691,6 +691,20 @@ both repositories' histories.
 material or personal data. Preserve record IDs and leave individual
 filenames and structural metadata unchanged. Tracked in origin#80.
 
+**Selecting historical file versions.** Within the history the administrator
+selects, collect the distinct content IDs of the file's versions. Follow
+explicit file renames (`Rename`) automatically. If a rename is ambiguous,
+ask the administrator to choose in the preview. Deletion ends that file's
+history. Include a later file at the same path only if explicitly selected.
+
+A revision recipe's `Move` transfers lines between files. Suggest the
+destination for inspection in the preview. Moving lines alone never
+selects the whole destination file for redaction.
+
+Show where else the selected content is shared, respecting current access
+to paths and history. Require the administrator to confirm the resolved
+set of object IDs before publication. Publish only the confirmed set.
+
 **Tree redaction.** By default, withhold the selected tree's listing,
 including the names inside it, and block traversal through it. Deny
 direct retrieval of a descendant by ID if the caller's only authorized
@@ -712,8 +726,7 @@ references, subject to current permissions, other active redactions
 and retention. References need no separate generations. [Recovery](recovery.md#expiry-and-redaction)
 cannot reintroduce an object on its own.
 
-**Open.** How should a maintainer select historical versions by path
-and follow renames or moves? The CLI and exact encoding remain open.
+**Open.** The redaction CLI and exact encoding remain to be designed.
 
 piquel also asked for a policy setting that stops some users from issuing
 some statements, such as check results from someone who is neither an admin
