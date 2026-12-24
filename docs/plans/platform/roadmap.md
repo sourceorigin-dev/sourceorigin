@@ -117,12 +117,12 @@ checks its results and coordinates the next handoff. Keep the
 [private event cursors](origin.md#events-and-cursors),
 [offline recovery for consumers](origin.md#consumer-progress),
 [retention obligations](recovery.md#what-each-instance-must-retain),
-[local edits and offline undo](recovery.md#local-edits-and-active-workspaces)
-and [historical file selection for redaction](origin.md#erasing-content)
-are settled. Product questions remain about
-[offline pins](recovery.md#local-edits-and-active-workspaces) and
-[cursor lifetime](origin.md#consumer-progress). Event ID encoding
-remains a protocol decision.
+[local edits and offline undo](recovery.md#local-edits-and-active-workspaces),
+[historical file selection for redaction](origin.md#erasing-content)
+and [which pins follow updates](recovery.md#offline-pins) are settled.
+Open questions cover refresh timing, divergent change heads, how pins
+expire or are released, and [cursor lifetime](origin.md#consumer-progress).
+Event ID encoding remains a protocol decision.
 
 | Phase | Work | What to verify |
 | --- | --- | --- |
@@ -195,6 +195,16 @@ eviction unless a local edit, pin or another workspace still requires them.
 Undo once in each workspace. Recover B and X with their materialized
 files and bases intact. Repository `HEAD` must stay unchanged. Check that
 undo cannot expose restricted or redacted content.
+
+**Phase 2 [offline pin check](recovery.md#offline-pins).** Pin a target
+and a change. Separately pin an older acceptance and an older revision.
+Use distinct files so the fixed pins cannot mask a lost snapshot. Advance the
+target and add a revision to the change. Interrupt both downloads, clear
+the cache and rebuild SQLite offline. Verify that the target and change pins
+still serve their last complete snapshots. Reconnect and retry. Verify
+that both advance automatically once complete and that the fixed pins
+still serve their original IDs and readable content. Check that the
+working copy and local edits stayed untouched throughout.
 
 **Phase 3 push checks.** Exercise both [local retention policies](recovery.md#local-retention-after-a-push).
 Push revision A, lose its reply and create revision B locally while the

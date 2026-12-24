@@ -96,6 +96,7 @@ Every item carries one of these:
 | Completeness | Rebuild each instance's retention obligations from repository and workspace roots with scoped exceptions. Missing required bytes are damage | Decided | [recovery](recovery.md#what-each-instance-must-retain) |
 | Local edits | Retain both sides of each change where present, including reused bytes, plus its metadata, trees and local dependencies | Decided | [recovery](recovery.md#local-edits-and-active-workspaces) |
 | Offline undo | Each active workspace retains materialized content and needed bases for its current and immediately previous checkouts | Decided | [recovery](recovery.md#local-edits-and-active-workspaces) |
+| Offline pins | Target and change pins follow automatically. Acceptance and revision pins stay fixed. Keep the last complete selection usable during refresh | Decided | [recovery](recovery.md#offline-pins) |
 | Historical file redaction | Follow explicit renames within the selected history. Preview shared content and ambiguous paths. The administrator confirms the distinct content IDs before publication | Decided | [origin](origin.md#erasing-content) |
 | Tree redaction | Block listing and traversal by default. Redacting shared descendants repository-wide requires explicit recursion and an impact preview | Decided | [origin](origin.md#erasing-content) |
 | Lifting a redaction | A lift alone restores nothing. Deliberately reintroducing the identical object restores access through all eligible historical references | Decided | [origin](origin.md#erasing-content) |
@@ -146,8 +147,8 @@ Earlier references to SourceOrigin v0.2 group milestones 0 and 1.
 - What Origin's authorization system looks like. It is needed before
   accounts open to anyone, and not before the first repository. See
   [authorization](origin.md#authorization).
-- How long [explicit offline pins](recovery.md#local-edits-and-active-workspaces)
-  keep content.
+- When [offline pins](recovery.md#offline-pins) refresh, how they handle
+  divergent change heads, how long they last and how to release them.
 - How long [event cursors](origin.md#consumer-progress) remain valid
   and how to encode event IDs.
 - How to rotate authority keys and recover after losing every copy.
