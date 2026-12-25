@@ -241,6 +241,13 @@ with a target and two acceptances when Origin export is available.
   the replacement, review and CI statement IDs and excludes the withdrawn
   ID. Withdraw the replacement after publication and verify that replay
   preserves the same acceptance and evidence.
+- Have one issuer add three [independent report links](origin.md#independent-statements)
+  of the same kind on one change. Reject attempts by another issuer to
+  replace or withdraw the middle link. As the original issuer, replace
+  it by ID through the SDK, then withdraw its replacement by ID through
+  the CLI. Check after each operation that the other two IDs remain
+  active. Rebuild the index and verify that history preserves the
+  original IDs, authorship and supersession chain.
 - File a report without a patch, then privately link two fixes to it.
   Verify that only authorized readers see the links and that revoking
   access hides them. Disclose both fixes and inspect a public clone,

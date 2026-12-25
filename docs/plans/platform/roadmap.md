@@ -309,9 +309,10 @@ Plan canonical encoding, validation, indexing and sync together with
 issuance and lookup through the CLI, SDK, HTTP API and OpenAPI schema.
 Add a canonical vector for the new subject and verify that existing
 record subjects retain their bytes and IDs. Exercise [change and revision
-semantics](repository.md#tests-to-add) through the SDK and API. The exact
-encoding, multiple links of one kind and any migration of existing kinds
-such as abandonment remain open.
+semantics](repository.md#tests-to-add) through the SDK and API.
+[Independent statements](origin.md#independent-statements) reuse existing
+supersession links. The exact subject encoding and any migration of
+existing kinds such as abandonment remain open.
 
 ### Acceptance compatibility
 

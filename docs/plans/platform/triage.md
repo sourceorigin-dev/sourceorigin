@@ -84,9 +84,10 @@ relate to several changes, for example fixes for two supported versions.
 Decide where to store each link based on whether its existence can be
 shared with readers of the change, including after disclosure.
 
-- **Shareable.** SourceOrigin issues an ordinary Origin statement about
-  the [change ID](origin.md#statements-about-a-change). The statement
-  follows the change's visibility. A link grants no access to the report.
+- **Shareable.** SourceOrigin issues an [independent statement](origin.md#independent-statements)
+  for each report linked to the [change ID](origin.md#statements-about-a-change).
+  Replace or withdraw a link by its statement ID. Each statement follows
+  the change's visibility. A link grants no access to the report.
 - **Confidential.** Store the relationship only in SourceOrigin and show
   it only to authorized readers. Publishing the fix must reveal no trace
   of the link. Even a withdrawn statement can survive in history, so never

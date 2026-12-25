@@ -515,9 +515,30 @@ as a [shareable report link](triage.md#report-links). The same statement
 applies when a new revision arrives or the change has several heads.
 There is no need to select a head or copy the statement onto each revision.
 
-**Open.** The [subject encoding](roadmap.md#statement-subject-compatibility),
-how several links of the same kind coexist, and whether to migrate
-existing kinds such as abandonment remain undecided.
+**Open.** The [subject encoding](roadmap.md#statement-subject-compatibility)
+and whether to migrate existing kinds such as abandonment.
+
+### Independent statements
+
+**Decided.** One issuer can make several independent statements of the
+same kind about the same subject. Expose three operations in the CLI
+and SDK.
+
+- **Issue** a new statement without superseding any other statement.
+- **Replace** a statement by ID with a new statement that supersedes it.
+- **Withdraw** a statement by ID with a retraction that supersedes it.
+
+Only the original issuer can replace or withdraw its statement. Each
+operation adds an immutable record with its own ID and issuer. The
+originals and their supersession history remain available. Other
+independent statements stay active. Keep automatic replacement as a
+convenience for repeated results such as CI runs.
+
+Existing statement IDs and supersession links suffice. Multiple claims
+need no extra fields or separate relationship model. Each consumer,
+including landing policy, decides how to interpret the active claims.
+
+**Open.** The exact CLI syntax.
 
 ### Landing requirements
 
@@ -538,7 +559,8 @@ was withdrawn before the landing, the requirement is unmet. Record the
 statement IDs relied on in the signed acceptance. A later withdrawal
 leaves that acceptance and its evidence list intact.
 
-**Open.** Policy syntax and the exact verdicts for these requirements.
+**Open.** Policy syntax, the exact verdicts for these requirements and
+how landing policy resolves conflicting active evidence.
 
 ## Deploys
 

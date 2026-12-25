@@ -81,6 +81,7 @@ Every item carries one of these:
 | Security triage | Origin stages and admits private changes. SourceOrigin manages independent reports, discussions, moderation and later public advisories | Decided in outline | [triage](triage.md#security-triage) |
 | Review and discussion | Origin stores portable review decisions and evidence. SourceOrigin owns conversations and moderation | Decided | [platform](platform.md#data-lives-in-origin) |
 | Statement subjects | Use a stable `ChangeId` for facts about the whole change | Decided | [origin](origin.md#statements-about-a-change) |
+| Independent statements | An issuer can add several claims of the same kind on one subject and replace or withdraw each by ID | Decided | [origin](origin.md#independent-statements) |
 | Landing requirements | Policy may explicitly require a change statement across revisions. Code reviews and checks retain their coverage rules | Decided | [origin](origin.md#landing-requirements) |
 | Report links | SourceOrigin issues statements for shareable relationships and keeps confidential links solely in the platform | Decided | [triage](triage.md#report-links) |
 | Rate limits | SourceOrigin enforces global request and bandwidth limits. Only explicit repository overrides live in `meta` | Decided | [triage](triage.md#hosted-limits) |
@@ -151,8 +152,10 @@ Earlier references to SourceOrigin v0.2 group milestones 0 and 1.
   expiry extensions and [stacks with several authors](triage.md#stacks-and-limits).
 - How [Security triage](triage.md#security-triage) routes and retains
   private submissions and reports, and how to encode shareable report links.
-- How to encode [change subjects](roadmap.md#statement-subject-compatibility),
-  support several links of the same kind and handle existing statement kinds.
+- How to encode [change subjects](roadmap.md#statement-subject-compatibility)
+  and whether to migrate existing statement kinds.
+- How [landing policy](origin.md#landing-requirements) resolves conflicting
+  active claims.
 - Whether to [coordinate releases](later.md#project-releases) across repositories.
 - How `policy.toml` stays readable once principals are IDs. See
   [readable policy files](origin.md#readable-policy-files).

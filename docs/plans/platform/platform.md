@@ -311,12 +311,12 @@ paths. Derive each file's base and resulting entries from Origin. A late
 mark for A must never mark B as viewed. Keep one position per account,
 repository, change and path. No persistent review session is needed.
 
-**Dropped:** the marks as `review.seen` statements carried over by promotion.
-The council showed it doesn't work: marking a second file supersedes the
-first, and a direct statement drops the ones carried over. As statements they
-would also be permanent, copied to every clone and readable by everyone, and
-anyone could flood a repository with them. A bot doesn't need to know which
-files a person looked at.
+**Dropped.** The original `review.seen` proposal used automatic replacement,
+so marking a second file superseded the first. A direct mark also displaced
+marks carried over by promotion. [Independent statements](origin.md#independent-statements)
+avoid automatic replacement but still let reviewers flood portable
+repository history with private viewing progress. A bot doesn't need to
+know which files a person looked at.
 
 ### Releases
 
