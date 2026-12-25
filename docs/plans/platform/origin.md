@@ -515,14 +515,30 @@ as a [shareable report link](triage.md#report-links). The same statement
 applies when a new revision arrives or the change has several heads.
 There is no need to select a head or copy the statement onto each revision.
 
-Review decisions and check results stay attached to the exact records
-and inputs they cover. Sharing a change ID alone never carries evidence
-to another revision. Ordinary evidence and promotion rules still apply.
-SourceOrigin owns the [conversation about a review](platform.md#data-lives-in-origin).
-
 **Open.** The [subject encoding](roadmap.md#statement-subject-compatibility),
 how several links of the same kind coexist, and whether to migrate
 existing kinds such as abandonment remain undecided.
+
+### Landing requirements
+
+**Decided.** A policy author can explicitly require a statement on the
+stable `ChangeId`. For example, an issue link or product approval can
+remain valid across revisions. Origin matches the subject, kind, verdict
+and permitted issuer. The issuer interprets what a linked issue or
+product approval means.
+
+Code reviews and checks keep their existing coverage and promotion
+rules. A new revision still needs evidence covering its implementation.
+Origin never falls back to a change statement when that evidence is
+missing. SourceOrigin owns the [conversation about a review](platform.md#data-lives-in-origin).
+
+Recheck the requirement in [publication order](recovery.md#publishing-a-change),
+including when a queued landing retries. If the only qualifying statement
+was withdrawn before the landing, the requirement is unmet. Record the
+statement IDs relied on in the signed acceptance. A later withdrawal
+leaves that acceptance and its evidence list intact.
+
+**Open.** Policy syntax and the exact verdicts for these requirements.
 
 ## Deploys
 

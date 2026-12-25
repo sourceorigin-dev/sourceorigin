@@ -80,7 +80,8 @@ Every item carries one of these:
 | Triage ownership | Origin defines the optional protocol. Hosts manage temporary storage and the queue. Contributors keep a local copy until admission | Decided | [triage](triage.md#who-owns-triage) |
 | Security triage | Origin stages and admits private changes. SourceOrigin manages independent reports, discussions, moderation and later public advisories | Decided in outline | [triage](triage.md#security-triage) |
 | Review and discussion | Origin stores portable review decisions and evidence. SourceOrigin owns conversations and moderation | Decided | [platform](platform.md#data-lives-in-origin) |
-| Statement subjects | Use a stable `ChangeId` for facts about the whole change. Reviews and checks stay scoped to the records and inputs they cover | Decided | [origin](origin.md#statements-about-a-change) |
+| Statement subjects | Use a stable `ChangeId` for facts about the whole change | Decided | [origin](origin.md#statements-about-a-change) |
+| Landing requirements | Policy may explicitly require a change statement across revisions. Code reviews and checks retain their coverage rules | Decided | [origin](origin.md#landing-requirements) |
 | Report links | SourceOrigin issues statements for shareable relationships and keeps confidential links solely in the platform | Decided | [triage](triage.md#report-links) |
 | Rate limits | SourceOrigin enforces global request and bandwidth limits. Only explicit repository overrides live in `meta` | Decided | [triage](triage.md#hosted-limits) |
 | Names | Origin Auth reserves and confirms a name for a stable project ID. SourceOrigin activates the pending project after confirmation | Decided | [platform](platform.md#creating-a-project) |

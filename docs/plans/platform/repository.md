@@ -229,6 +229,18 @@ with a target and two acceptances when Origin export is available.
   because it belongs to the change. Check that the same link remains
   after the heads converge. Verify that the decision travels
   with the repository and the review conversation stays in SourceOrigin.
+- Require [product approval on the change](origin.md#landing-requirements)
+  alongside code review and CI. Reject an approval on another change,
+  one on the revision alone and one from an unauthorized issuer. Keep
+  the valid change approval across a rewrite that invalidates both code
+  review and CI. Verify that even matching review and CI statements on
+  the change cannot replace evidence covering the new implementation.
+- Queue a landing with all requirements met. Withdraw the sole product
+  approval before publication and verify that the retry cannot land.
+  Supply a replacement and land. Check that the signed acceptance cites
+  the replacement, review and CI statement IDs and excludes the withdrawn
+  ID. Withdraw the replacement after publication and verify that replay
+  preserves the same acceptance and evidence.
 - File a report without a patch, then privately link two fixes to it.
   Verify that only authorized readers see the links and that revoking
   access hides them. Disclose both fixes and inspect a public clone,
