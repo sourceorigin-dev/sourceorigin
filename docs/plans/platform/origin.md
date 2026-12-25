@@ -197,8 +197,9 @@ needs audience membership for ordinary access to a private change.
 The [full-history grant](#full-repository-history) is a separate exception
 for historical inspection.
 
-**Open.** Group membership, delegation and new policy defaults still
-need design. The existing defaults are too open for a public host.
+**Open.** Who may invite others, how group identity and name reuse work,
+delegation and new policy defaults still need design. The existing
+defaults are too open for a public host.
 
 - Paths no rule mentions are writable by any signed-in caller.
 - Without `[grants]`, everyone may land on every target except `policy`.
@@ -615,6 +616,25 @@ remains open.
 **Dropped.** Automatically making a change private when it touches a
 hidden path could make an accidental edit disappear from other readers'
 views. Authors choose privacy explicitly.
+
+### Group audiences
+
+**Decided, 25 December 2026.** A private change's audience can name
+individual principals and repository groups. Each entry independently
+grants audience membership. Record the group itself and check its current
+members whenever someone requests access.
+
+Joining a group gives the new member audience access to all retained
+history still shared with that group, including changes that have landed
+or been abandoned. Leaving removes only that group's grant. A direct
+entry or membership in another listed group still qualifies the caller.
+
+> **Warning.** Anyone who can edit group membership can share earlier
+> private activity with future members by adding them to the group.
+
+Current [capabilities and file permissions](#authorization), redactions
+and the [full-history exception](#full-repository-history) still apply.
+When effective access changes, consumers [reconcile visible state](#consumer-progress).
 
 ### Landing for a wider audience
 

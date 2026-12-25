@@ -111,6 +111,7 @@ Every item carries one of these:
 | Origin Auth's pages | Sign-in, consent and recovery stay in Origin Auth (`rp_id = "auth.sourceorigin.dev"`, step-up redirect for passkey confirmation). Settings on their own hostname, developer console and unified admin dashboard move to SvelteKit | Decided | [frontend](frontend.md#the-account-api) |
 | Between services | Internal calls use private listeners linked through piqueld; `apps/origin-host` serves the data plane (and streamed diffs directly to the browser) while `apps/sourceorigin` serves the control plane | Decided | [platform](platform.md#services) |
 | Private changes | Commit the initial audience atomically with the change. Audience updates preserve revision IDs. Protect related records and dependencies | Decided | [origin](origin.md#private-changes) |
+| Group audiences | Current group members join the audience for earlier work still shared with the group. Leaving preserves independent grants | Decided | [origin](origin.md#group-audiences) |
 | Wider disclosure | Every target reader must be allowed to see the change. Explicitly disclose the entire change or create an independent one with its own reviews and checks | Decided | [origin](origin.md#landing-for-a-wider-audience) |
 | Derivation links | An optional private transaction effect links the exact source and initial destination revisions. Ordinary readers need current access to both | Decided | [origin](origin.md#derivation-links) |
 | Hosting trust | The hosting authority can read and process repository contents in plaintext | Decided | [origin](origin.md#private-changes) |
@@ -145,8 +146,8 @@ Earlier references to SourceOrigin v0.2 group milestones 0 and 1.
 - Whether to [coordinate releases](later.md#project-releases) across repositories.
 - How `policy.toml` stays readable once principals are IDs. See
   [readable policy files](origin.md#readable-policy-files).
-- How [authorization](origin.md#authorization) handles groups, delegation
-  and new defaults before opening registration.
+- Who may invite others and how [authorization](origin.md#authorization)
+  handles group identity and reuse, delegation and new policy defaults.
 - How to rotate authority keys and recover after losing every copy.
   See [authority keys](origin.md#authority-keys).
 - Which storage encryption design the [trusted host](origin.md#private-changes) uses.

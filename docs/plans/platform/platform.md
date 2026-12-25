@@ -87,6 +87,12 @@ is ordered, reviewed and audited like code. Manage a [private change's
 audience](origin.md#private-changes) through Origin's change operations.
 Keep individual audience lists out of the repository policy.
 
+Include the [group audience warning](origin.md#group-audiences) in the
+documentation and dashboard. Show it when sharing a private change with
+a group and before adding members to a group. Explain that new members
+can see earlier private activity still shared with the group, including
+landed and abandoned changes.
+
 Include the [full-history warning](origin.md#full-repository-history)
 in the permissions and private-change documentation. Show it in the
 dashboard before an owner grants full history and when a contributor

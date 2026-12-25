@@ -222,6 +222,16 @@ with a target and two acceptances when Origin export is available.
   SQLite and verify the current audience and unchanged revision IDs.
   Check that an invitation alone grants no file access or review rights
   and that a narrower credential still limits a member's actions.
+- Share two private changes with a [repository group](origin.md#group-audiences).
+  Land one on a compatible target and abandon the other. Add a member
+  whose last poll preceded the group edit. Verify that reconciliation
+  finds both histories while a change no longer shared with the group,
+  restricted files and redacted content stay hidden.
+- Remove the member during a long poll. With no other grant, verify that
+  the response reveals no private events and that reconciliation removes
+  the changes from the visible list. Repeat with a direct audience entry
+  and then with a second listed group. In each case, keep access until
+  the last qualifying entry is gone.
 - Try to publish a stack that would expose a private dependency to a
   wider audience.
   Verify rejection and check that promotion, exports and notifications
