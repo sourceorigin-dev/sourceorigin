@@ -75,25 +75,36 @@ from the first publication. If private submission is unavailable, refuse
 the upload. Never fall back to public triage. Origin needs no special
 security workflow or report, discussion or advisory types.
 
-**Reports and changes.** A SourceOrigin report can stand alone without
-a patch. For example, a maintainer might later prepare separate fixes
-for two supported versions. Link each change to the same report through
-an ordinary Origin statement on that change. Origin can process the
-private change without knowing what a report is.
-
 Keep private submissions out of public queues, counts and notifications.
-Links must never reveal a report, discussion or change to someone who
-lacks access, including when a linked fix becomes public.
+
+### Report links
+
+**Decided.** A SourceOrigin report can exist without a patch and later
+relate to several changes, for example fixes for two supported versions.
+Decide where to store each link based on whether its existence can be
+shared with readers of the change, including after disclosure.
+
+- **Shareable.** SourceOrigin issues an ordinary Origin statement about
+  the [change ID](origin.md#statements-about-a-change). The statement
+  follows the change's visibility. A link grants no access to the report.
+- **Confidential.** Store the relationship only in SourceOrigin and show
+  it only to authorized readers. Publishing the fix must reveal no trace
+  of the link. Even a withdrawn statement can survive in history, so never
+  issue one for this relationship.
+
+Keep Origin's ordinary statement permissions. Integrations introduce
+no separate access rules per statement.
 
 **Later.** Publishing a public advisory is an explicit SourceOrigin
-action. The report, investigation and discussion can stay private.
+action. SourceOrigin can issue new public statements linking the fixes
+to that advisory independently of any report links. The original report,
+investigation and discussion can stay private.
 An advisory could list affected and fixed versions, severity, mitigations,
 public fixes and releases, external identifiers and reporter credit
 with consent.
 
-**Open.** Decide how to represent the link statement, handle different
-report and change audiences, and protect links during later disclosure.
-Routing and retention for private submissions and reports remain open.
+**Open.** The exact link payload, routing and retention for private
+submissions and reports remain open.
 
 ## Fetching pending work
 

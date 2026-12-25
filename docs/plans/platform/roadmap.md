@@ -296,6 +296,23 @@ with a final review of the actual GitHub draft before publishing any crate.
    the draft and resume only after matching any published packages to the
    candidate. Never replace a published version.
 
+### Statement subject compatibility
+
+**Origin format and API planning.** At `c182ca0f`, Origin's
+[event subjects](https://github.com/sourceorigin-dev/origin/blob/c182ca0f/crates/origin-shared/src/event.rs#L81-L88)
+can identify a change. Both [statements](https://github.com/sourceorigin-dev/origin/blob/c182ca0f/crates/origin-shared/src/object/statement.rs#L21-L23)
+and [statement queries](https://github.com/sourceorigin-dev/origin/blob/c182ca0f/crates/origin-shared/src/api.rs#L261-L265)
+still require a record ID. Account for the new [change subject](origin.md#statements-about-a-change)
+when reviewing the portable format for the 0.1.0 freeze.
+
+Plan canonical encoding, validation, indexing and sync together with
+issuance and lookup through the CLI, SDK, HTTP API and OpenAPI schema.
+Add a canonical vector for the new subject and verify that existing
+record subjects retain their bytes and IDs. Exercise [change and revision
+semantics](repository.md#tests-to-add) through the SDK and API. The exact
+encoding, multiple links of one kind and any migration of existing kinds
+such as abandonment remain open.
+
 ### Acceptance compatibility
 
 **Before the 0.1.0 freeze.** In Origin `c182ca0f`, the canonical

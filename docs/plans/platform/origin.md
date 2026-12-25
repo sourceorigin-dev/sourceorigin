@@ -507,6 +507,23 @@ in the fork. Reconsider origin#59 only if the
 How this repository's CI maps onto `checks.toml` is in
 [CI by area](repository.md#ci-by-area).
 
+## Statements about a change
+
+**Decided.** Origin supports a stable `ChangeId` directly as a generic
+statement subject. Use it for a fact about the change as a whole, such
+as a [shareable report link](triage.md#report-links). The same statement
+applies when a new revision arrives or the change has several heads.
+There is no need to select a head or copy the statement onto each revision.
+
+Review decisions and check results stay attached to the exact records
+and inputs they cover. Sharing a change ID alone never carries evidence
+to another revision. Ordinary evidence and promotion rules still apply.
+SourceOrigin owns the [conversation about a review](platform.md#data-lives-in-origin).
+
+**Open.** The [subject encoding](roadmap.md#statement-subject-compatibility),
+how several links of the same kind coexist, and whether to migrate
+existing kinds such as abandonment remain undecided.
+
 ## Deploys
 
 **Decided.**
@@ -592,8 +609,9 @@ current audience from committed decisions. Inviting or removing a reviewer
 leaves portable revision IDs unchanged.
 
 By default the change's confidentiality covers its revisions, descriptions,
-statements, reviews, discussions, CI results, logs and attachments, landing
-requests and events. Apply [current permissions](#authorization) to every
+statements, reviews, CI results, logs and attachments, landing requests
+and events. SourceOrigin applies the same default to discussions about
+the change. Apply [current permissions](#authorization) to every
 read and action. Ordinary callers outside the audience must learn nothing
 about the change's existence.
 
@@ -664,8 +682,10 @@ supports two ways to publish a result to a wider audience.
 1. **Disclose the entire change.** Check the caller's
    [disclosure authority](#managing-an-audience-and-disclosing-a-change).
    Verify that the wider audience can access all dependencies. Explicitly
-   share the whole change, including earlier revisions, reviews, discussion
-   and CI output. The original change can then land under ordinary policy.
+   share the whole change, including earlier revisions, review decisions,
+   change discussions and CI output. Keep [confidential report links](triage.md#report-links)
+   and report discussions private. The original change can then land
+   under ordinary policy.
    Current file permissions and redactions still apply.
 2. **Create an independent change.** Start a new change from an existing
    result, with a new identity, a base the intended audience can read and

@@ -21,14 +21,16 @@ decisions need their attention.
 
 ## Data lives in Origin
 
-**Decided.** This was the idea behind Origin from the start: all the metadata
-development needs is stored beside the code, not in a remote database, so
-outside services can query it.
+**Decided.** Store portable development records alongside the code in
+Origin so outside services can query them.
 
-- Reviews, CI results, deploys and releases are statements on Origin records.
-- SourceOrigin owns [vulnerability reports](triage.md#security-triage)
-  and their discussions. Each related change links to its report with an
-  Origin statement.
+- Origin stores review decisions and evidence as portable statements.
+  An approval can count toward landing. SourceOrigin owns the conversation
+  about that approval, other discussions and moderation.
+- CI results, deploys and releases use statements on Origin records.
+- SourceOrigin owns [vulnerability reports](triage.md#security-triage).
+  Issue an Origin statement for a [shareable link](triage.md#report-links)
+  and keep confidential relationships solely in SourceOrigin.
 - Portable repository metadata belongs in Origin. Keep hosting settings,
   such as the repository's address and suspension state, in SourceOrigin.
   Derive public read access from Origin's policy.
@@ -143,7 +145,7 @@ contracts. Each service describes its own API in OpenAPI.
 | --- | --- |
 | Origin Auth | Sign in, manage identities and delegate access |
 | Origin | Read files, changes, dependencies, statements and evidence, submit a review, request a landing and follow events |
-| SourceOrigin | Manage projects, repository hosting, private viewing progress, the development inbox and integration settings |
+| SourceOrigin | Manage projects, repository hosting, discussions, moderation, reports, private viewing progress, the development inbox and integration settings |
 
 The hosted node serves the stock Origin protocol directly. A change page
 reads the change from Origin and the caller's viewing progress from
@@ -456,6 +458,6 @@ These come from piquel's notes and have no decision:
 - Notifications over Discord, Slack, SMS or SentDM, and announcements for a
   whole repository.
 - Money. The notes suggest paying per repository, notably for private ones.
-- General discussions, bug reports and other community features outside
+- How to present discussions, bug reports and other community features outside
   [Security triage](triage.md#security-triage).
 - Rendering Markdown. The notes name Enhanced.

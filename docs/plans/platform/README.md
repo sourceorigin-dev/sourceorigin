@@ -79,6 +79,9 @@ Every item carries one of these:
 | External contributions | Public triage by default when opening a public repository to contributions. Admit each change once, then its author can push updates directly | Decided in outline | [triage](triage.md) |
 | Triage ownership | Origin defines the optional protocol. Hosts manage temporary storage and the queue. Contributors keep a local copy until admission | Decided | [triage](triage.md#who-owns-triage) |
 | Security triage | Origin stages and admits private changes. SourceOrigin manages independent reports, discussions, moderation and later public advisories | Decided in outline | [triage](triage.md#security-triage) |
+| Review and discussion | Origin stores portable review decisions and evidence. SourceOrigin owns conversations and moderation | Decided | [platform](platform.md#data-lives-in-origin) |
+| Statement subjects | Use a stable `ChangeId` for facts about the whole change. Reviews and checks stay scoped to the records and inputs they cover | Decided | [origin](origin.md#statements-about-a-change) |
+| Report links | SourceOrigin issues statements for shareable relationships and keeps confidential links solely in the platform | Decided | [triage](triage.md#report-links) |
 | Rate limits | SourceOrigin enforces global request and bandwidth limits. Only explicit repository overrides live in `meta` | Decided | [triage](triage.md#hosted-limits) |
 | Names | Origin Auth reserves and confirms a name for a stable project ID. SourceOrigin activates the pending project after confirmation | Decided | [platform](platform.md#creating-a-project) |
 | Visibility | Everyone able to see a project must be able to read its default repository. If access narrows, show the catalog overview and notify maintainers | Decided | [platform](platform.md#project-visibility) |
@@ -146,7 +149,9 @@ Earlier references to SourceOrigin v0.2 group milestones 0 and 1.
 - The [triage protocol and storage interface](triage.md#who-owns-triage),
   expiry extensions and [stacks with several authors](triage.md#stacks-and-limits).
 - How [Security triage](triage.md#security-triage) routes and retains
-  private submissions and handles report links across audiences and disclosure.
+  private submissions and reports, and how to encode shareable report links.
+- How to encode [change subjects](roadmap.md#statement-subject-compatibility),
+  support several links of the same kind and handle existing statement kinds.
 - Whether to [coordinate releases](later.md#project-releases) across repositories.
 - How `policy.toml` stays readable once principals are IDs. See
   [readable policy files](origin.md#readable-policy-files).

@@ -221,10 +221,21 @@ with a target and two acceptances when Origin export is available.
   host, interrupt and retry admission. Check that the staged content and
   resulting private change never appear in public listings, counts or
   notifications.
-- File a report without a patch, then link two changes to it. Verify that
-  readers of a change cannot discover a restricted report through its
-  statement, even after disclosure. Publish an advisory and check that
-  the private report and discussion stay confidential.
+- Issue a [shareable link](triage.md#report-links) on a `ChangeId` and
+  record a review decision and a check on revision A. Add divergent
+  revisions B and C with different inputs. Query through the SDK and API
+  after sync and index rebuild. The change still has one link with its
+  original statement ID. Neither new head inherits A's evidence just
+  because it belongs to the change. Check that the same link remains
+  after the heads converge. Verify that the decision travels
+  with the repository and the review conversation stays in SourceOrigin.
+- File a report without a patch, then privately link two fixes to it.
+  Verify that only authorized readers see the links and that revoking
+  access hides them. Disclose both fixes and inspect a public clone,
+  statement history, events, notifications and platform responses
+  for any trace of the relationship. Publish an advisory and verify that
+  its new public statements link the fixes without revealing the report,
+  private links or discussion.
 - Race a private change's first publication with reads by a caller who
   can read every path but is outside the audience. Verify that neither
   the change nor its events appear. Invite and remove a reviewer, rebuild
