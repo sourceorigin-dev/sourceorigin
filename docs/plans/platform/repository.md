@@ -241,6 +241,16 @@ with a target and two acceptances when Origin export is available.
   the replacement, review and CI statement IDs and excludes the withdrawn
   ID. Withdraw the replacement after publication and verify that replay
   preserves the same acceptance and evidence.
+- Require a `ci.test` pass from one issuer. Publish independent `PASS`
+  and `FAIL` statements from that issuer on the same revision before
+  attempting to land. Test both arrival orders with the pass dated
+  earlier, later and at the same time as the failure. Both IDs must
+  remain active and landing must stay blocked across an index rebuild.
+  Verify that a different check on that revision and the same check on
+  another revision still count. Before retrying, withdraw the failure
+  by ID in one case and explicitly replace it with a pass in another.
+  Both retries can land. Withdrawing only the pass leaves a failure
+  and still blocks landing.
 - Have one issuer add three [independent report links](origin.md#independent-statements)
   of the same kind on one change. Reject attempts by another issuer to
   replace or withdraw the middle link. As the original issuer, replace

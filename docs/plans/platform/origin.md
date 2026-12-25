@@ -559,8 +559,16 @@ was withdrawn before the landing, the requirement is unmet. Record the
 statement IDs relied on in the signed acceptance. A later withdrawal
 leaves that acceptance and its evidence list intact.
 
+**Conflicting verdicts from one issuer.** If the same issuer has both
+an active `PASS` and an active `FAIL` for the same subject and statement
+kind, that issuer cannot satisfy the corresponding landing requirement.
+Keep both statements active regardless of arrival order or timestamps.
+The issuer must withdraw or explicitly replace statements by ID until
+the conflict is gone. Then evaluate the remaining active evidence against
+the requirement. Other subjects and kinds are unaffected.
+
 **Open.** Policy syntax, the exact verdicts for these requirements and
-how landing policy resolves conflicting active evidence.
+whether an objection from one issuer blocks approval by another.
 
 ## Deploys
 

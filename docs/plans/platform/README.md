@@ -83,6 +83,7 @@ Every item carries one of these:
 | Statement subjects | Use a stable `ChangeId` for facts about the whole change | Decided | [origin](origin.md#statements-about-a-change) |
 | Independent statements | An issuer can add several claims of the same kind on one subject and replace or withdraw each by ID | Decided | [origin](origin.md#independent-statements) |
 | Landing requirements | Policy may explicitly require a change statement across revisions. Code reviews and checks retain their coverage rules | Decided | [origin](origin.md#landing-requirements) |
+| Conflicting verdicts | An issuer with active `PASS` and `FAIL` for the same subject and kind cannot satisfy that requirement until it resolves the conflict | Decided | [origin](origin.md#landing-requirements) |
 | Report links | SourceOrigin issues statements for shareable relationships and keeps confidential links solely in the platform | Decided | [triage](triage.md#report-links) |
 | Rate limits | SourceOrigin enforces global request and bandwidth limits. Only explicit repository overrides live in `meta` | Decided | [triage](triage.md#hosted-limits) |
 | Names | Origin Auth reserves and confirms a name for a stable project ID. SourceOrigin activates the pending project after confirmation | Decided | [platform](platform.md#creating-a-project) |
@@ -154,8 +155,8 @@ Earlier references to SourceOrigin v0.2 group milestones 0 and 1.
   private submissions and reports, and how to encode shareable report links.
 - How to encode [change subjects](roadmap.md#statement-subject-compatibility)
   and whether to migrate existing statement kinds.
-- How [landing policy](origin.md#landing-requirements) resolves conflicting
-  active claims.
+- Whether [landing policy](origin.md#landing-requirements) lets one
+  issuer's objection block another issuer's approval.
 - Whether to [coordinate releases](later.md#project-releases) across repositories.
 - How `policy.toml` stays readable once principals are IDs. See
   [readable policy files](origin.md#readable-policy-files).
