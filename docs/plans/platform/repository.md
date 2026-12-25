@@ -216,6 +216,15 @@ with a target and two acceptances when Origin export is available.
   notifications. Publish a new request during reconciliation and check
   that it reaches the worker. Confirm the retained result is still
   available to authorized history readers.
+- Try a [private submission](triage.md#security-triage) on a host that
+  only offers public triage. Verify refusal before upload. On a supporting
+  host, interrupt and retry admission. Check that the staged content and
+  resulting private change never appear in public listings, counts or
+  notifications.
+- File a report without a patch, then link two changes to it. Verify that
+  readers of a change cannot discover a restricted report through its
+  statement, even after disclosure. Publish an advisory and check that
+  the private report and discussion stay confidential.
 - Race a private change's first publication with reads by a caller who
   can read every path but is outside the audience. Verify that neither
   the change nor its events appear. Invite and remove a reviewer, rebuild

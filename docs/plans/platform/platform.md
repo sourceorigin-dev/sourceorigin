@@ -26,6 +26,9 @@ development needs is stored beside the code, not in a remote database, so
 outside services can query it.
 
 - Reviews, CI results, deploys and releases are statements on Origin records.
+- SourceOrigin owns [vulnerability reports](triage.md#security-triage)
+  and their discussions. Each related change links to its report with an
+  Origin statement.
 - Portable repository metadata belongs in Origin. Keep hosting settings,
   such as the repository's address and suspension state, in SourceOrigin.
   Derive public read access from Origin's policy.
@@ -453,5 +456,6 @@ These come from piquel's notes and have no decision:
 - Notifications over Discord, Slack, SMS or SentDM, and announcements for a
   whole repository.
 - Money. The notes suggest paying per repository, notably for private ones.
-- Discussions, bug reports and other community features.
+- General discussions, bug reports and other community features outside
+  [Security triage](triage.md#security-triage).
 - Rendering Markdown. The notes name Enhanced.

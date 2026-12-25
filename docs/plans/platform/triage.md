@@ -13,8 +13,9 @@ workflow. The first hosted remote can ship without triage.
    can push directly, submit for triage or only read. Show the visibility
    and retention terms. If a client cannot represent a pending submission,
    explain the refusal before uploading.
-3. For triage, send the new objects to temporary storage. Return a
-   **Submitted for triage** receipt with a stable link, change, submitted
+3. For [public triage](#maintaining-a-repository), send the new objects
+   to temporary storage. Return a **Submitted for triage** receipt
+   with a stable link, change, submitted
    revision and expiry. Warn that the submission can disappear before
    expiry and tell contributors to keep their local copy until admission.
    Ordinary repository pushes have a stronger
@@ -34,7 +35,7 @@ enables outside contributions, default to triage. Maintainers and selected
 contributors can bypass the queue. Direct push access grants no right to
 land.
 
-Pending submissions are public on public repositories. Let visitors
+Ordinary submissions are public on public repositories. Let visitors
 find existing work before starting their own fix and let signed-in
 participants reply in support or add context. Respect the repository's
 read rules, including hidden paths. Keep explicitly
@@ -58,7 +59,41 @@ each revision. Public replies carry no formal review or approval.
 Give designated maintainers a single outstanding inbox item per queue.
 Offer daily or weekly summaries and individual notifications for
 discussions someone participates in. Keep status, decisions and
-discussion available through public APIs.
+discussion available through public APIs subject to current access.
+
+## Security triage
+
+**Decided in outline.** SourceOrigin calls the private section of triage
+**Security** to encourage vulnerability reports and fixes and discourage
+unrelated submissions. SourceOrigin handles spam controls, discussions,
+moderation, reports, investigations and advisories.
+
+Origin supports generic private change submission. It authorizes access,
+keeps staged work confidential and admits it as an ordinary
+[private change](origin.md#private-changes) with its audience in place
+from the first publication. If private submission is unavailable, refuse
+the upload. Never fall back to public triage. Origin needs no special
+security workflow or report, discussion or advisory types.
+
+**Reports and changes.** A SourceOrigin report can stand alone without
+a patch. For example, a maintainer might later prepare separate fixes
+for two supported versions. Link each change to the same report through
+an ordinary Origin statement on that change. Origin can process the
+private change without knowing what a report is.
+
+Keep private submissions out of public queues, counts and notifications.
+Links must never reveal a report, discussion or change to someone who
+lacks access, including when a linked fix becomes public.
+
+**Later.** Publishing a public advisory is an explicit SourceOrigin
+action. The report, investigation and discussion can stay private.
+An advisory could list affected and fixed versions, severity, mitigations,
+public fixes and releases, external identifiers and reporter credit
+with consent.
+
+**Open.** Decide how to represent the link statement, handle different
+report and change audiences, and protect links during later disclosure.
+Routing and retention for private submissions and reports remain open.
 
 ## Fetching pending work
 
@@ -77,9 +112,9 @@ direct pushes against the caller's shared budget. Switching repositories
 or gaining direct push rights gives no extra bandwidth. Bound incomplete
 uploads and expire them too.
 
-Separately, start with five pending changes per contributor per repository
-and 30 days of retention. These are initial defaults to refine. Show the
-actual expiry on each submission.
+For public triage, start with five pending changes per contributor per
+repository and 30 days of retention. These are initial defaults to refine.
+Show the actual expiry on each submission.
 
 Store only explicit repository overrides in that repository's `meta`
 target. SourceOrigin reads the landed settings and applies its defaults
@@ -153,7 +188,7 @@ or agent tasks.
    removing temporary objects. Later revisions go straight to the
    admitted change.
 
-**Decided.** Pending storage is best effort initially. The expiry is a
+**Decided.** Public triage storage is best effort initially. The expiry is a
 cleanup deadline. Recovery until that date is not guaranteed. A pending
 receipt must never tell the client it is safe to discard local work.
 

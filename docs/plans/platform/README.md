@@ -33,7 +33,7 @@ same time as Origin itself.
 | [Publication and recovery](recovery.md) | What a successful write guarantees, how to restore a repository and what to prove before moving development |
 | [The platform](platform.md) | What SourceOrigin stores, its services, hosting, notifications, integrations and product ideas |
 | [Project pages and releases](projects.md) | Default pages, versioned settings, contributor status and individual releases |
-| [External contributions](triage.md) | Public triage and admission before an outside change enters a repository |
+| [External contributions](triage.md) | Public triage, private submissions, vulnerability reports and admission |
 | [The frontend](frontend.md) | Why Topcoat goes, why SvelteKit replaces it, and what the experiment that chose it found |
 | [The repository, CI and deployment](repository.md) | The layout of this repository, the databases, the piqueld applications, CI by area and the tests to add |
 | [Distant plans and ideas](later.md) | What is agreed in outline and far away, such as organizations. It becomes issues and a roadmap once the core product is done |
@@ -78,6 +78,7 @@ Every item carries one of these:
 | Contributor status | Show ready and blocked changes in SourceOrigin. Keep agent work in T3 Code | Decided | [projects](projects.md#contributor-status) |
 | External contributions | Public triage by default when opening a public repository to contributions. Admit each change once, then its author can push updates directly | Decided in outline | [triage](triage.md) |
 | Triage ownership | Origin defines the optional protocol. Hosts manage temporary storage and the queue. Contributors keep a local copy until admission | Decided | [triage](triage.md#who-owns-triage) |
+| Security triage | Origin stages and admits private changes. SourceOrigin manages independent reports, discussions, moderation and later public advisories | Decided in outline | [triage](triage.md#security-triage) |
 | Rate limits | SourceOrigin enforces global request and bandwidth limits. Only explicit repository overrides live in `meta` | Decided | [triage](triage.md#hosted-limits) |
 | Names | Origin Auth reserves and confirms a name for a stable project ID. SourceOrigin activates the pending project after confirmation | Decided | [platform](platform.md#creating-a-project) |
 | Visibility | Everyone able to see a project must be able to read its default repository. If access narrows, show the catalog overview and notify maintainers | Decided | [platform](platform.md#project-visibility) |
@@ -144,8 +145,8 @@ Earlier references to SourceOrigin v0.2 group milestones 0 and 1.
   the file format for [portable metadata](origin.md#portable-metadata).
 - The [triage protocol and storage interface](triage.md#who-owns-triage),
   expiry extensions and [stacks with several authors](triage.md#stacks-and-limits).
-- Whether [triage](triage.md#maintaining-a-repository) should have a
-  separate private section for vulnerability reports and proposed fixes.
+- How [Security triage](triage.md#security-triage) routes and retains
+  private submissions and handles report links across audiences and disclosure.
 - Whether to [coordinate releases](later.md#project-releases) across repositories.
 - How `policy.toml` stays readable once principals are IDs. See
   [readable policy files](origin.md#readable-policy-files).

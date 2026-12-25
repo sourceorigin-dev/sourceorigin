@@ -93,7 +93,8 @@ by failed checks, conflicts or other changes. Show what changed since
 the last review and link to recently landed work. Open a change or stack
 at the reviewer's saved position. Keep the full history in **Activity**.
 
-Show the pending count and link to the separate [triage queue](triage.md).
+Count only submissions the viewer may see and link to the separate
+[triage queue](triage.md). Public counts exclude private submissions.
 T3 Code handles prompts, agents and workspaces. An opt-in
 [webhook integration](later.md#t3-code-automations) connects events to
 tasks there.

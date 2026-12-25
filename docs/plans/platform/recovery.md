@@ -76,8 +76,9 @@ comparing and swapping `HEAD`. Local repositories use a filesystem
    `HEAD`. Never reuse a receipt for different input. If the result cannot
    be confirmed, say so and keep the request ID for reconciliation.
 
-[Pending triage](triage.md#storage-and-admission) stays separate and
-best effort. Admission follows the full publication protocol.
+Pending submissions stay separate. [Public triage](triage.md#storage-and-admission)
+uses best-effort storage. [Private submission](triage.md#security-triage)
+retention remains open. Admission follows the full publication protocol.
 
 ## Adaptive group commit
 
