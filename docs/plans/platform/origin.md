@@ -197,9 +197,9 @@ needs audience membership for ordinary access to a private change.
 The [full-history grant](#full-repository-history) is a separate exception
 for historical inspection.
 
-**Open.** Who may invite others, how group identity and name reuse work,
-delegation and new policy defaults still need design. The existing
-defaults are too open for a public host.
+**Open.** Group identity and name reuse, per-change delegation and new
+policy defaults still need design. The existing defaults are too open
+for a public host.
 
 - Paths no rule mentions are writable by any signed-in caller.
 - Without `[grants]`, everyone may land on every target except `policy`.
@@ -617,6 +617,24 @@ remains open.
 hidden path could make an accidental edit disappear from other readers'
 views. Authors choose privacy explicitly.
 
+### Managing an audience and disclosing a change
+
+**Decided, 25 December 2026.** Repository policy grants two independent
+permissions. Managing participants covers both adding and removing them.
+Making the [entire change public](#landing-for-a-wider-audience) requires
+separate disclosure authority. Each permission has two scopes. The
+capability names below are illustrative.
+
+| Action | Changes the caller created | Any change the caller can ordinarily access |
+| --- | --- | --- |
+| Add or remove participants | `audience.manage.own` | `audience.manage` |
+| Make the whole change public | `disclose.own` | `disclose` |
+
+Both scopes require current ordinary access, even for the creator.
+Neither permission grants visibility. The [full-history grant](#full-repository-history)
+alone cannot satisfy this check. Enforce credential limits, file
+permissions, redactions and dependency checks for both actions.
+
 ### Group audiences
 
 **Decided, 25 December 2026.** A private change's audience can name
@@ -643,8 +661,9 @@ permission to see the change. A signed acceptance references revisions
 and evidence. Landing never implicitly discloses private work. Origin
 supports two ways to publish a result to a wider audience.
 
-1. **Disclose the entire change.** Check that the caller may disclose it
-   and that the wider audience can access its dependencies. Explicitly
+1. **Disclose the entire change.** Check the caller's
+   [disclosure authority](#managing-an-audience-and-disclosing-a-change).
+   Verify that the wider audience can access all dependencies. Explicitly
    share the whole change, including earlier revisions, reviews, discussion
    and CI output. The original change can then land under ordinary policy.
    Current file permissions and redactions still apply.

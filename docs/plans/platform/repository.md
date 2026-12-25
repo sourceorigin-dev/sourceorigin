@@ -222,6 +222,17 @@ with a target and two acceptances when Origin export is available.
   SQLite and verify the current audience and unchanged revision IDs.
   Check that an invitation alone grants no file access or review rights
   and that a narrower credential still limits a member's actions.
+- Exercise [audience management and disclosure](origin.md#managing-an-audience-and-disclosing-a-change)
+  independently. With only audience management, add and remove a participant
+  and verify that public disclosure fails. With only disclosure authority,
+  verify the reverse. For each action, test both scopes on the caller's
+  own change and another visible change. Only the broader scope should
+  allow acting on someone else's change.
+- Remove ordinary access while retaining the broader grants and
+  `history.full`. Historical inspection still works. Adding participants,
+  removing them and making the change public must all fail. Repeat for
+  the creator holding the narrower grants and `history.full`. Verify that
+  restricted files, redactions and private dependencies stay protected.
 - Share two private changes with a [repository group](origin.md#group-audiences).
   Land one on a compatible target and abandon the other. Add a member
   whose last poll preceded the group edit. Verify that reconciliation
