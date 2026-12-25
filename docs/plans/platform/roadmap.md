@@ -360,6 +360,12 @@ through #264. The encoding change in #265 precedes the first writer in
 stack through [#275](https://github.com/sourceorigin-dev/origin/pull/275)
 before preparing 0.1.0.
 
+**Deferred.** The [ORI-103](https://linear.app/sourceorigin/issue/ORI-103)
+stack provides Origin's first API for language-aware merges. Keep its
+scope unchanged. Origin should understand programming languages in
+greater depth, especially to merge everyday code changes more reliably.
+Decide the scope and design in a later discussion.
+
 **Decided before 0.1.0.** Rebase the stack onto the timestamped format.
 Keep every byte through the timestamp unchanged. End snapshot-only
 revisions there. Append a version tag and recipe only for revisions with
