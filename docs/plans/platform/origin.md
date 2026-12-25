@@ -542,18 +542,32 @@ including landing policy, decides how to interpret the active claims.
 
 ### Landing requirements
 
-**Decided.** A policy author can explicitly require a statement on the
-stable `ChangeId`. For example, an issue link or product approval can
-remain valid across revisions. Origin matches the subject, kind, verdict
-and permitted issuer. The issuer interprets what a linked issue or
-product approval means.
+**Decided.** Origin evaluates two independent kinds of landing rule
+against active, applicable evidence. Both match the subject, statement
+kind, verdict and permitted issuer.
+
+- Every `require` rule must be satisfied.
+- Any statement matching a `block` rule prevents landing, even when all
+  requirements are satisfied.
+
+All other evidence is informational for landing. Permission to approve
+gives no implicit veto. For example, Alice and Bob are maintainers.
+Alice approves and Bob requests changes. If one maintainer approval is
+the only requirement, Alice's approval suffices. If policy also blocks
+on a maintainer's failed review, Bob's objection prevents landing.
+
+Either rule can explicitly apply to a change via its stable `ChangeId`.
+An issue link or product approval can satisfy a requirement across
+revisions. A security hold can block the whole change across revisions
+without requiring security approval for every landing. The issuer
+defines what these statements mean.
 
 Code reviews and checks keep their existing coverage and promotion
 rules. A new revision still needs evidence covering its implementation.
 Origin never falls back to a change statement when that evidence is
 missing. SourceOrigin owns the [conversation about a review](platform.md#data-lives-in-origin).
 
-Recheck the requirement in [publication order](recovery.md#publishing-a-change),
+Recheck both kinds of rule in [publication order](recovery.md#publishing-a-change),
 including when a queued landing retries. If the only qualifying statement
 was withdrawn before the landing, the requirement is unmet. Record the
 statement IDs relied on in the signed acceptance. A later withdrawal
@@ -567,8 +581,8 @@ The issuer must withdraw or explicitly replace statements by ID until
 the conflict is gone. Then evaluate the remaining active evidence against
 the requirement. Other subjects and kinds are unaffected.
 
-**Open.** Policy syntax, the exact verdicts for these requirements and
-whether an objection from one issuer blocks approval by another.
+**Deferred to implementation.** Exact policy syntax, verdict choices
+and remaining details.
 
 ## Deploys
 

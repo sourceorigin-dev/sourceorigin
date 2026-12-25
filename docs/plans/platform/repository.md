@@ -241,6 +241,16 @@ with a target and two acceptances when Origin export is available.
   the replacement, review and CI statement IDs and excludes the withdrawn
   ID. Withdraw the replacement after publication and verify that replay
   preserves the same acceptance and evidence.
+- Require both a maintainer approval and passing CI. Alice approves and
+  Bob requests changes. Verify that missing CI keeps the landing waiting.
+  With passing CI, the same reviews allow landing unless an explicit
+  [block rule](origin.md#landing-requirements) covers Bob's objection.
+  With that rule in force, withdrawing the objection clears the block.
+- Configure a block rule for change-scoped security holds. Publish a
+  matching hold before a queued landing retries.
+  Check that it blocks the retry and a new revision with fresh review
+  and CI evidence. An unrelated change can land without security approval.
+  Withdraw the hold and verify that the original change can now land.
 - Require a `ci.test` pass from one issuer. Publish independent `PASS`
   and `FAIL` statements from that issuer on the same revision before
   attempting to land. Test both arrival orders with the pass dated
