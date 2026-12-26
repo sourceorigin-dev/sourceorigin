@@ -7,6 +7,7 @@ use exchange::GrantRef;
 use super::{
     ACCESS_TOKEN_SECONDS, AuthScheme, Challenge, GrantType, OAuthCode, OAuthError, OidcApplication,
     OpaqueToken, Reject, Scope, Scopes, TokenPrefix, TokenType,
+    bearer::Bearer,
     form::{ClientForm, ClientRequest},
     policy::{ClientPolicy, PolicyRefusal},
 };
@@ -810,24 +811,17 @@ impl OidcApplication {
     }
 
     /// Verifies a bearer access token and exposes only its granted identity claims.
-    #[expect(
-        clippy::needless_pass_by_value,
-        reason = "Axum requires an owned HeaderMap extractor; synchronous verification borrows it."
-    )]
     pub(super) fn userinfo(
         State(app): State<Self>,
-        headers: HeaderMap,
+        Bearer { token, .. }: Bearer<AccessTokenClaims>,
     ) -> std::future::Ready<Result<Json<UserInfo>, OAuthError>> {
-        std::future::ready(app.userinfo_response(&headers))
+        std::future::ready(app.userinfo_response(&token))
     }
 
-    /// Builds scoped identity claims after synchronous verification of the supplied
-    /// bearer token. A missing token is challenged without an error code, a
-    /// malformed `Authorization` header with `invalid_request`, a rejected token
-    /// with `invalid_token`, and one without the `openid` scope with
-    /// `insufficient_scope` (RFC 6750 §3.1).
-    fn userinfo_response(&self, headers: &HeaderMap) -> Result<Json<UserInfo>, OAuthError> {
-        let token = Self::bearer(headers, "an access token")?;
+    /// Builds scoped identity claims after synchronous verification of the bearer
+    /// `token`. A rejected token is challenged with `invalid_token`, and one without
+    /// the `openid` scope with `insufficient_scope` (RFC 6750 §3.1).
+    fn userinfo_response(&self, token: &str) -> Result<Json<UserInfo>, OAuthError> {
         let claims: AccessTokenClaims = self
             .keys
             .current()?
@@ -835,9 +829,7 @@ impl OidcApplication {
             .map_err(|error| {
                 OAuthCode::InvalidToken
                     .reject_with(format!("access token is invalid: {error}"), error)
-                    .challenged(Challenge::Bearer(BearerChallenge::error(
-                        BearerError::InvalidToken,
-                    )))
+                    .challenged(Challenge::bearer(BearerError::InvalidToken))
             })?;
         let scopes = Scopes::from_wire(claims.scope);
         if !scopes.contains(Scope::OpenId) {
