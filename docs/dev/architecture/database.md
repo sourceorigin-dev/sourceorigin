@@ -139,6 +139,9 @@ Important invariants:
   registrations. The quota counts both by `owner_id`, regardless of `created_via`.
   Purging an account clears the owner on its tombstones. The database refuses
   to clear the owner on a live client, so delete those clients first.
+- Creating a registration token for an account, in the console or from the CLI,
+  locks the account, then counts its usable tokens, so concurrent creations
+  cannot exceed the quota.
 - Reading a dynamic registration with `GET` or `HEAD` takes a shared lock on
   the client while checking its registration access token and reading the
   configuration. Other readers can proceed. Updates and deletions still take
@@ -155,6 +158,11 @@ Important invariants:
   deleting a client or an account locks them first. So every such change
   share-locks `LockKey::ClientDeletion` before anything else, the account
   included, and never runs during a deletion.
+- Deleting a registration token unlinks its clients, so cleanup locks tokens
+  before clients, while purging an account locks its clients before its tokens.
+  Cleanup's statement therefore share-locks `LockKey::ClientDeletion` before it
+  picks tokens, without waiting: during a deletion it picks none, and a later
+  batch deletes them.
 - Removing an app from an account's settings, under the account lock, revokes
   the app's refresh families of the account, then deletes its consents, as a
   client's deletion orders them, then expires its outstanding codes. Code

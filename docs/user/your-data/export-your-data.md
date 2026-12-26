@@ -43,6 +43,10 @@ downloaded".
 - the apps you gave access to, with what each may read, and their access
   grants,
 - the apps you registered in the developer console, deleted ones included,
+- your [registration tokens](../apps/dynamic-registration.md#create-an-initial-access-token):
+  their IDs and labels, when each was created, expires and was revoked, how many
+  registrations it has left, and the client IDs of the apps registered with it,
+  but never the token itself,
 - the APIs you registered there, with their scopes and the apps you gave access
   to them,
 - the recoveries support started for your account,
@@ -74,6 +78,8 @@ is deleted on its own:
 
 - passkeys you removed, GitHub or Google accounts you unlinked, and account
   recoveries, 90 days after they end,
+- [registration tokens](../apps/dynamic-registration.md#create-an-initial-access-token)
+  you created, 90 days after they are revoked or expire,
 - signed-out devices, within a day or two, or a month at most,
 - browsers your account knows, once unused for 400 days,
 - the IP address and browser of each security history entry, after 90 days,
