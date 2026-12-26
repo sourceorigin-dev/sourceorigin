@@ -175,11 +175,17 @@ async fn pending_cookies_fit_their_slots() {
 }
 
 /// `Sec-Fetch-Site` and `Origin` headers, and whether they show the app's own pages:
-/// `Sec-Fetch-Site` decides when sent, and `Origin` only without it.
-const ORIGINS: [(Option<&str>, Option<&str>, bool); 3] = [
+/// `Sec-Fetch-Site` decides when sent, and `Origin` only without it. A form on a
+/// `no-referrer` page sends `Origin: null` with `Sec-Fetch-Site: same-origin`.
+const ORIGINS: [(Option<&str>, Option<&str>, bool); 8] = [
     (Some("same-origin"), Some("null"), true),
+    (Some("same-origin"), None, true),
     (None, Some("https://notes.example.com"), true),
+    (Some("same-site"), Some("https://notes.example.com"), false),
     (Some("cross-site"), Some("https://notes.example.com"), false),
+    (None, Some("null"), false),
+    (None, None, false),
+    (None, Some("https://evil.notes.example.com"), false),
 ];
 
 /// Sends `request` with a `Sec-Fetch-Site` and `Origin` from [`ORIGINS`].
