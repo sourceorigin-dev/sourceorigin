@@ -60,8 +60,9 @@ hidden: the sidebar still reaches every page.
 
 Passkeys are bound to the `auth.sourceorigin.dev` RP ID, so passkey ceremonies run
 on auth's own pages. The one exception is signing in on a trusted app's approved
-related origins ([contracts](#contracts)). A settings change that needs a recent passkey confirmation asks for
-it on its page before the form posts. Users never unlock settings explicitly.
+related origins ([contracts](#contracts)). A settings change that needs a recent
+passkey confirmation asks for it on its page before the form posts. Users never
+unlock settings explicitly.
 
 Every page reads, and every form that needs no passkey posts, without scripts.
 A form that needs a passkey, a confirming one included, renders its button
@@ -451,10 +452,9 @@ whose pencils link the dashboard's own pages for the name and the handle.
 ## Contracts
 
 Third-party applications sign people in through open standards: OIDC, OAuth and
-their registration, discovery and token RFCs. Auth also has
-routes of its own for them. For example, `/accounts` gives anyone the ID and
-current handle of each active account among the IDs they ask for, and
-`/webauthn/related/*` signs users in with a passkey on the approved related
+their registration, discovery and token RFCs. Auth also has routes of its own
+beside them. For example, `/accounts` gives anyone the ID and current handle of
+each active account among the IDs they ask for, and `/webauthn/related/*` signs users in with a passkey on the approved related
 origins of trusted apps. sourceorigin.dev serves the
 [platform API](platform.md) too, for apps with access to it. The JSON routes
 under `/account/` are first-party: only auth's own pages call them, and they

@@ -67,23 +67,24 @@ span named after its method and route template, an access log line and a
 `requests` [analytics](analytics.md) row with its status and duration. A 5xx
 response marks the span failed and carries its trace ID in `X-Trace-Id`. The
 admin listener labels all of it `sourceorigin.listener = "admin"`, and its rows'
-`listener`, and the catalog's listener does the same with `catalog`. The health probes log at debug level only, and record no span or
-row.
+`listener`, and the catalog's listener does the same with `catalog`. The health
+probes log at debug level only, and record no span or row.
 [Telemetry](telemetry.md) covers the rest.
 
 ## The security layer
 
 `HttpSecurity::protect` (`src/security/http.rs`) runs every check and the handler
-under one 30-second deadline; a request past it answers `504`. The public
-and admin listeners each have their own `HttpSecurity`: `HttpSecurity::new` for the public one, whose own origin is
-auth's, and `HttpSecurity::admin` for the dashboard's.
+under one 30-second deadline; a request past it answers `504`. The public and
+admin listeners each have their own `HttpSecurity`: `HttpSecurity::new` for the
+public one, whose own origin is auth's, and `HttpSecurity::admin` for the
+dashboard's.
 
 ### In-flight limit
 
 The public and admin listeners each run at most 64 requests at once
-(`HttpSecurity::admit`). The next one answers `503` with `Retry-After: 1` at once, before any check that could
-query the database, so a flood is refused instead of queueing for the pool. It
-records a `throttled` [analytics](analytics.md) row with the category `overloaded`, and any origin may read
+(`HttpSecurity::admit`). The next one answers `503` with `Retry-After: 1` at once,
+before any check that could query the database, so a flood is refused instead of
+queueing for the pool. It records a `throttled` [analytics](analytics.md) row with the category `overloaded`, and any origin may read
 the refusal. Health probes take no slot.
 
 ### Endpoint classes
@@ -264,8 +265,8 @@ page:
 
 Its status and headers, such as `Retry-After`, stay. That covers the security
 layer's refusals, unknown paths, a JSON route a browser opens as a page, and
-Topcoat's plain-text failures, on the public and admin listeners. Health probes and `fetch`
-requests keep their JSON.
+Topcoat's plain-text failures, on the public and admin listeners. Health
+probes and `fetch` requests keep their JSON.
 
 ## Responses
 
@@ -295,8 +296,8 @@ errors and preflights included:
   for the in-flight limit grants any origin, since it skips the origin check.
 
 The public and admin listeners also each have one `Content-Security-Policy`, which
-goes on every response: pages, JSON, redirects, downloads and errors (`ContentPolicy`, in
-`src/security/content.rs`). It is built once, at startup.
+goes on every response: pages, JSON, redirects, downloads and errors
+(`ContentPolicy`, in `src/security/content.rs`). It is built once, at startup.
 
 - **Auth's** loads the stylesheet, its typefaces and the scripts embedded under
   `/assets/`. It fetches only auth itself (`connect-src 'self'`), for the
