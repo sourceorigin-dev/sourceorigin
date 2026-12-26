@@ -509,13 +509,40 @@ client recognizes the return by a short-lived marker, so a much later return cou
 as a new action; a browser client by the session the return created, for a minute. The login check above also means a step-up sign-in never completes
 below its requirement.
 
+## Token exchange and introspection
+
+An API that calls another API for its user exchanges the access token it received
+for one addressed to that API (RFC 8693). An API that must know a token still
+works asks auth (RFC 7662). Both use the API's confidential client, and
+[calling another API for a user](../../user/apps/delegation.md) shows how to set
+one up. In Rust, `Issuer::api_client` makes such a client without a redirect URI.
+
+| Operation | Rust | TypeScript |
+| --- | --- | --- |
+| Exchange a token | `Client::exchange_token(&incoming, &target, scopes)` | `client.exchangeToken(incoming, target, scopes)` |
+| Check a token is active | `Client::is_active(&incoming)` | `client.isActive(incoming)` |
+
+Validate the incoming token first: neither call does.
+
+- **Exchange** sends the user's token as `subject_token`, the target as `resource`,
+  and `scope` when the caller names scopes. Without them, auth grants every
+  target scope that accepted mappings of the token's own scopes permit, except
+  sensitive ones. A successful reply must be an access token with at least one
+  scope, exactly the scopes asked for if any were, and no refresh or ID token. One
+  that isn't is a `network` error. A rejection is an `oauth` error.
+- **Introspection** posts the token to `introspection_endpoint` and reads only
+  `active` from the reply. An issuer whose metadata lists no such endpoint is a
+  `network` error.
+
+An exchanged token names who acts for the user in `act` (`Actor`), with earlier
+actors nested inside it (RFC 8693 §4.1). Rust reads it with
+`AccessToken::actor()`, and TypeScript from the token's `claims.act`.
+
 ## Forward compatibility
 
-Claims auth does not issue yet already have a shape, so applications can be written
-against them now:
-
-- `act` (`Actor`), nested for delegation chains (RFC 8693 §4.1).
-- `cnf.jkt` (`Confirmation`), for `DPoP`-bound tokens (RFC 9449).
+Auth does not issue `cnf.jkt` yet, which binds a token to a `DPoP` key (RFC 9449).
+It already has a shape (`Confirmation`), so applications can be written against it
+now.
 
 `acr` (`Acr`) and `amr` (`Amr`) are closed vocabularies, separate from auth's stored
 `AuthenticationMethod`, so new values need a new SDK version to be read. Until then
