@@ -24,7 +24,8 @@ own. It builds on the [security boundaries](boundaries.md); the
 - **An account holder,** acting on their own account. They may try to reach
   other accounts, or exceed what their account may do.
 - **A malicious or compromised app.** Any account can register an app in the
-  developer console, and an app receives tokens, claims and consent.
+  developer console, and anyone can where operators turned on open registration.
+  An app receives tokens, claims and consent.
 - **An administrator,** signed in to the dashboard on the tailnet with a passkey,
   or someone who took over an administrator's account.
 - **An operator,** or anyone with database access or a shell in an auth
@@ -39,7 +40,7 @@ own. It builds on the [security boundaries](boundaries.md); the
 | Threat | Mitigation |
 | --- | --- |
 | Guessing or phishing a credential | There are no passwords. Passkeys require user verification and are bound to auth's RP ID, so a phishing site cannot use them ([properties](properties.md)). |
-| Cross-site requests | Cookies are host-only, Secure and HttpOnly. JSON mutations need an allowed origin and the CSRF header, and page forms must come from auth's own pages (`check_browser` in `apps/auth/src/security/http.rs`). |
+| Cross-site requests | Cookies are host-only, Secure and HttpOnly. Mutations by scripts, such as the passkey ceremonies, need an allowed origin and the CSRF header, and page forms must come from the listener's own pages (`check_browser` in `apps/auth/src/security/http.rs`). The protocol endpoints and the unsubscribe page are exempt: their handlers check credentials and navigation themselves ([browser proof](../architecture/request-lifecycle.md#preflights-and-browser-proof)). |
 | Taking over a flow started elsewhere | WebAuthn ceremonies, provider redirects and pending social signups are bound to the browser that started them by a cookie ([properties](properties.md)). |
 | Brute force and floods from one source | Per-IP budgets per category, in PostgreSQL; never per account, so naming an account cannot lock its owner out ([handles](handles.md#threat-model)). |
 | Learning who has an account | Accepted: handles are public, and handle sign-in says whether one has an active account ([handles](handles.md)). |
@@ -61,13 +62,13 @@ own. It builds on the [security boundaries](boundaries.md); the
 | Threat | Mitigation |
 | --- | --- |
 | A code or token used by another app, or sent elsewhere | Exact redirect URIs, S256 PKCE for every public client and a secret for every confidential one, codes tried once, and tokens bound to their audience ([OIDC](../../user/reference/oidc.md#codes-tokens-and-consent)). |
-| An app impersonating another, or SourceOrigin | Console apps are never trusted, so the consent page shows unless the user already consented to the scopes asked, naming the host it returns to and labelling the app unverified with its owner's handle. `prompt=consent` forces it. Their names may not contain a well-known brand ([OIDC clients](../operations/clients.md)). |
+| An app impersonating another, or SourceOrigin | An app that an account registered, or that registered itself, starts untrusted, and only an administrator or operator can mark it trusted. While it is untrusted, the consent page shows unless the user already consented to the scopes asked, and `prompt=consent` forces it. Saved consent never covers a public client's private-use scheme, loopback port 80 or a loopback port it didn't register: the page shows each time, and `prompt=none` answers an error. The page names the redirect host or private-use scheme. It labels an app unverified when an account registered it, with that account's handle, or while it is under the open registration limits. In the console and at the registration endpoint, a name can't contain a brand on a fixed list (`RESERVED_BRANDS` in `crates/common/src/clients.rs`), or a look-alike of one; other brands pass ([OIDC clients](../operations/clients.md)). |
 | A code sent to someone else's device (RFC 8628 §5.4) | An attacker starts a device authorization and sends its user code, or its link, to a victim. The device page never approves from the link alone: the user signs in, then sees the app's name, the code, when the device asked and a warning to continue only for their own device, every time, whatever they approved before. The approval sends them a security alert, in their inbox and, whatever their preferences, by email to their verified primary address, and is recorded in their history. Reporting it ends every other session, the device's included, revokes every app's refresh tokens, and takes away the app's access. Access tokens already issued expire within five minutes. The device's session is listed, and ends, with their devices. |
 | Guessing a user code | A code has about 34.5 bits and lasts 10 minutes. Lookups need a signed-in session, and are limited to ten a minute per IP address and per session. |
 | An app keeping access | The owner, an administrator or an operator removes an app's access, which ends its refresh grants and outstanding codes. A public client's refresh token rotates, and replaying a spent one revokes the grant, unless it repeats the newest rotation within 10 seconds, which answers with the same new token. |
 | A logout URI aimed at the internal network | Deliveries go only over HTTPS to public addresses, and never follow a redirect ([outbound HTTP](../architecture/delivery-queue.md#outbound-http)). |
-| Registering apps in bulk | An account may hold 10 apps and register 20 a day ([OIDC clients](../operations/clients.md)). |
-| An app getting tokens for someone else's API | Only the apps an API's owner, an administrator or an operator lists get tokens for it, with the scopes listed. A confidential client's own token (client credentials) acts for no user and comes with no refresh or ID token. An owner registers or changes an API only after a passkey confirmation, and an administrator only after the dashboard's. An account may manage 10 ([registering an API](../../user/apps/apis.md)). |
+| Registering apps in bulk | An account may hold 10 apps and register 20 a day, those its registration tokens register included ([OIDC clients](../operations/clients.md)). An app registered through open registration, which is off by default, belongs to no account. Until an administrator or operator lifts its limits, it stays public, may only sign users in with the basic scopes, and is deleted once it goes 30 days without a token ([limits](../../user/apps/dynamic-registration.md#limits-of-open-registration)). Registration and registration management share one per-IP budget, with or without a token. |
+| An app getting tokens for someone else's API | An app requests tokens for an API directly only once the API's owner, an administrator or an operator gave it access, and only with the scopes given. Token exchange needs no such access: another API's client exchanges a user's token for the scopes that accepted mappings give the token's own, never one marked sensitive. A mapping between two owners' APIs must first be accepted for the calling API, by its owner, an administrator or an operator ([delegation](../../user/apps/delegation.md)). A confidential client's own token (client credentials) acts for no user and comes with no refresh or ID token. An owner registers or changes an API only after a passkey confirmation, and an administrator only after the dashboard's. An account may manage 10 ([registering an API](../../user/apps/apis.md)). |
 
 ### From administrators
 
@@ -115,10 +116,11 @@ Beyond these, database access is trusted: it can bind any passkey to any account
   provider's account that syncs it.
 - **Rate limits are per IP.** They slow one source, not an attacker with many
   addresses.
-- **An ID token ends its app's page sign-in.** A passkey sign-in on an app's
-  own page has no cookie at auth, so only its ID token can end it: whoever holds
-  that token, even expired, can sign that one session out through RP-initiated
-  logout. A session with a cookie ends only from its own browser
+- **An ID token ends its app's cookieless session.** A passkey sign-in on an
+  app's own page, and a device signed in with a code, have no cookie at auth, so
+  RP-initiated logout ends them by their ID token: whoever holds one auth can
+  verify, even after it expires, can sign that one session out. Logout ends a
+  session with a cookie only from its own browser
   ([logout](../architecture/oidc.md#logout)).
 - **An approved related origin is trusted.** Its page runs passkey sign-in for
   its client, without auth's pages; an administrator approves each origin, for

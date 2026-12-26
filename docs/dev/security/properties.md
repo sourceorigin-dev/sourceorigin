@@ -53,11 +53,11 @@ detail.
 - Sensitive changes (changing the handle, adding or removing a passkey, linking or unlinking a provider,
   adding, removing or changing the primary email address, registering an OIDC
   client or changing one in any way: its settings, enabling or disabling it,
-  rotating its secret or deleting it, registering an API or changing one in any
-  way, exporting the account's data, and scheduling its deletion) need a passkey
-  confirmation of the current
-  browser session from the last five minutes. A passkey sign-in counts; social
-  sign-in never does. The age counts from the confirmation and is never extended
+  rotating its secret or deleting it, creating or revoking a registration token,
+  registering an API or changing one in any way, exporting the account's data, and
+  scheduling its deletion) need a passkey confirmation of the current browser
+  session from the last five minutes. A passkey sign-in counts; social sign-in
+  never does. The age counts from the confirmation and is never extended
   by use, and it never applies to another session. Adding a passkey checks it
   when the ceremony starts, so a confirmation that lapses while the authenticator
   runs, which may take the ceremony's five minutes, does not discard the new
@@ -66,6 +66,11 @@ detail.
   `"code": "step_up_required"` and `max_age`. Reads, renaming a passkey,
   changing the display name and setting the profile picture need only ordinary
   login.
+- A client can also register itself and manage its registration, with no session
+  or passkey. It registers with an initial access token, or without one where
+  operators turned on open registration, and manages itself with the registration
+  access token it got back. Auth stores only the tokens' digests
+  ([letting an app register itself](../../user/apps/dynamic-registration.md)).
 - Matching verified email suggests linking; it never grants account access.
   Linking requires possession of the provider account and the target account's
   passkey confirmation. Explicit linking, started from settings, permits
@@ -85,7 +90,7 @@ detail.
   stays signed in while it refreshes at least every 30 days, for 365 days at
   most. An admin dashboard session lasts at most 12
   hours, ends after 30 minutes without a request, and starts only with a passkey
-  proved for it. Access tokens last five minutes. Refresh tokens
+  proved for it. Access tokens last at most five minutes. Refresh tokens
   stop when their central session expires or is revoked; a public client's rotate
   and detect reuse, except a repeat of the newest rotation within 10 seconds,
   which gets the same new token. Ending a
@@ -101,10 +106,13 @@ detail.
   token travels in the sign-in and consent URLs, as the authorization request it
   continues does, and only a session that meets the request's requirements
   finishes it. Auth cookies are host-only, Secure and HttpOnly.
-  Mutations require an exact allowed origin and CSRF header; OIDC back-channel
-  endpoints instead validate their protocol credentials. A form posted to one of
-  auth's server-rendered pages must come from auth's own pages: `Sec-Fetch-Site:
-  same-origin`, or the auth origin when the browser sends no `Sec-Fetch-Site`.
+  Scripted mutations require an exact allowed origin and CSRF header. The protocol
+  endpoints are exempt: their handlers check a client's credentials, a bearer token
+  where one is required, or, for authorization and logout, the request itself. Open
+  registration, where it is on, requires no credential.
+  A form posted to one of auth's server-rendered pages must come from auth's own
+  pages: `Sec-Fetch-Site: same-origin`, or the auth origin when the browser sends
+  no `Sec-Fetch-Site`.
   The one exception is `/unsubscribe`, which mail clients post to from anywhere
   (RFC 8058): its link's token is its credential, and it only turns one
   account's announcements' email off.
@@ -117,5 +125,5 @@ detail.
   them are deleted after 90 days. Readiness checks PostgreSQL and that the signing keys were reloaded in the last
   5 minutes; startup validates configured signing/provider
   secrets. Connections, requests, provider calls and shutdown have bounded timeouts,
-  and each listener refuses requests beyond 64 in flight (see [timeouts and
-  limits](../operations/deploying.md#timeouts-and-limits)).
+  and the public and admin listeners each refuse requests beyond 64 in flight, health
+  probes aside (see [timeouts and limits](../operations/deploying.md#timeouts-and-limits)).
