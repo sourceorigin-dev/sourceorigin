@@ -19,7 +19,7 @@ async fn overlapping_assertions_reject_old_counter_after_new_counter_commits() {
         .await;
     let older_assertion = fixture.assertion(&older);
     let newer_assertion = fixture.assertion(&newer);
-    let path = routes::passkey::AUTHENTICATE_FINISH;
+    let path = finish::AUTHENTICATE;
     let response = fixture
         .finish(path, &browser, &newer, &newer_assertion)
         .await;
@@ -89,9 +89,7 @@ async fn lagging_counter_copy_is_rejected_and_recorded() {
             .expect("advanced counter")
     );
     let (started, browser) = fixture.start_sign_in().await;
-    let response = fixture
-        .sign(routes::passkey::AUTHENTICATE_FINISH, &browser, &started)
-        .await;
+    let response = fixture.sign(finish::AUTHENTICATE, &browser, &started).await;
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     assert!(response.headers().get(header::SET_COOKIE).is_none());
     assert_eq!(

@@ -228,7 +228,7 @@ async fn only_another_passkey_undoes_a_recovery() {
     let response = scenario
         .keys
         .finish_named(
-            routes::passkey::ENROLL_FINISH,
+            finish::ENROLL,
             &cookies,
             &started,
             credential,
@@ -332,7 +332,7 @@ async fn the_owner_undoes_a_disabled_accounts_recovery() {
     assert_eq!(status, AccountStatus::Disabled, "still disabled");
     let response = scenario
         .keys
-        .sign(routes::passkey::AUTHENTICATE_FINISH, &browser, &started)
+        .sign(finish::AUTHENTICATE, &browser, &started)
         .await;
     assert!(response.status().is_client_error(), "sign-in refused");
     let cookie = response.headers().get(axum::http::header::SET_COOKIE);

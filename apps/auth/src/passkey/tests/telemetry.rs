@@ -15,12 +15,7 @@ impl Fixture {
                 .expect("signature")
                 .to_owned();
         let finished = self
-            .finish(
-                routes::passkey::AUTHENTICATE_FINISH,
-                &browser,
-                &started,
-                assertion,
-            )
+            .finish(finish::AUTHENTICATE, &browser, &started, assertion)
             .await;
         assert_eq!(finished.status(), StatusCode::NO_CONTENT);
         let session = Self::cookie(&finished);

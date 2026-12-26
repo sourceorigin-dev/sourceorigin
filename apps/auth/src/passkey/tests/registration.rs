@@ -11,13 +11,8 @@ impl Fixture {
         let (started, browser) = self.start("/webauthn/register/start", cookies, body).await;
         let credential = self.credential(&started);
         let cookies = format!("{cookies}; {browser}");
-        self.finish(
-            routes::passkey::REGISTER_FINISH,
-            &cookies,
-            &started,
-            credential,
-        )
-        .await
+        self.finish(finish::REGISTER, &cookies, &started, credential)
+            .await
     }
 }
 
@@ -211,7 +206,7 @@ async fn signup_trims_the_display_name_and_passkey_name() {
     let credential = fixture.credential(&started);
     let response = fixture
         .finish_named(
-            routes::passkey::REGISTER_FINISH,
+            finish::REGISTER,
             &browser,
             &started,
             credential,
@@ -257,13 +252,7 @@ async fn signup_refuses_a_control_character_name_with_the_whole_rule() {
     let (started, browser) = fixture.start("/webauthn/register/start", "", body).await;
     let credential = fixture.credential(&started);
     let refused = fixture
-        .finish_named(
-            routes::passkey::REGISTER_FINISH,
-            &browser,
-            &started,
-            credential,
-            "a\u{7}b",
-        )
+        .finish_named(finish::REGISTER, &browser, &started, credential, "a\u{7}b")
         .await;
     assert_eq!(refused.status(), StatusCode::BAD_REQUEST);
     assert_eq!(
@@ -306,13 +295,7 @@ async fn enrollment_refuses_a_101st_passkey() {
     let credential = fixture.credential(&started);
     let cookies = format!("{signed_in}; {browser}");
     let response = fixture
-        .finish_named(
-            routes::passkey::ENROLL_FINISH,
-            &cookies,
-            &started,
-            credential,
-            "One more",
-        )
+        .finish_named(finish::ENROLL, &cookies, &started, credential, "One more")
         .await;
     assert_eq!(response.status(), StatusCode::CONFLICT);
     assert_eq!(json(response).await["error"], REFUSED);

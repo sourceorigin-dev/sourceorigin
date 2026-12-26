@@ -38,6 +38,18 @@ mod sign_in;
 mod telemetry;
 mod validation;
 
+/// The URL each ceremony is finished at, spelled as `assets/passkey.js` posts to it.
+pub(crate) mod finish {
+    /// Finishes a sign-in.
+    pub(crate) const AUTHENTICATE: &str = "/webauthn/authenticate/finish";
+    /// Finishes a signup.
+    pub(crate) const REGISTER: &str = "/webauthn/register/finish";
+    /// Finishes a confirmation of the session.
+    pub(crate) const CONFIRM: &str = "/account/passkeys/confirm/finish";
+    /// Finishes the enrollment of another passkey.
+    pub(crate) const ENROLL: &str = "/account/passkeys/enroll/finish";
+}
+
 /// A software authenticator, capable of user verification and monotonic counters,
 /// and the ID of the one credential it holds, which an account picker's challenge
 /// lists for it.
@@ -201,8 +213,7 @@ impl Fixture {
     /// JSON and browser-binding cookie.
     pub(crate) async fn start_sign_in(&self) -> (Value, String) {
         let handle = json!({ "handle": self.username });
-        self.start(routes::passkey::AUTHENTICATE_START, "", handle)
-            .await
+        self.start("/webauthn/authenticate/start", "", handle).await
     }
     /// The body that finishes the ceremony `started` with `credential`.
     fn finishing(started: &Value, credential: impl Serialize) -> Value {
@@ -304,7 +315,7 @@ impl Fixture {
     async fn login_from(&mut self, session: &str) -> String {
         let (started, browser) = self.start_sign_in().await;
         let cookies = format!("{session}; {browser}");
-        let path = routes::passkey::AUTHENTICATE_FINISH;
+        let path = finish::AUTHENTICATE;
         let response = self.sign(path, &cookies, &started).await;
         assert_eq!(response.status(), StatusCode::NO_CONTENT);
         Self::cookie(&response)

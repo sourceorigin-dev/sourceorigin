@@ -48,12 +48,7 @@ async fn handle_sign_in_lists_no_credentials_and_refuses_another_accounts_passke
     assert!(allowed.as_array().is_none_or(Vec::is_empty), "{allowed}");
     let assertion = other.assertion(&started);
     let response = fixture
-        .finish(
-            routes::passkey::AUTHENTICATE_FINISH,
-            &browser,
-            &started,
-            assertion,
-        )
+        .finish(finish::AUTHENTICATE, &browser, &started, assertion)
         .await;
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     assert!(response.headers().get(header::SET_COOKIE).is_none());
@@ -86,12 +81,7 @@ async fn a_forged_assertion_doesnt_tell_which_handle_an_account_has() {
         let mut forged = fixture.assertion(&started);
         forged.response.user_handle = Some(other.user_id.as_uuid().as_bytes().to_vec().into());
         let response = fixture
-            .finish(
-                routes::passkey::AUTHENTICATE_FINISH,
-                &browser,
-                &started,
-                forged,
-            )
+            .finish(finish::AUTHENTICATE, &browser, &started, forged)
             .await;
         answers.push((response.status(), json(response).await));
     }
@@ -154,9 +144,7 @@ async fn passkey_sign_in_confirms_the_browsers_session() {
         .start("/account/passkeys/confirm/start", &cookie, json!({}))
         .await;
     let cookies = format!("{cookie}; {browser}");
-    let response = fixture
-        .sign(routes::passkey::CONFIRM_FINISH, &cookies, &started)
-        .await;
+    let response = fixture.sign(finish::CONFIRM, &cookies, &started).await;
     assert_eq!(response.status(), StatusCode::NO_CONTENT);
     assert_eq!(passkey(before.id).await, Some(newer), "confirmed by it");
 }
@@ -171,7 +159,7 @@ async fn sign_in_and_logout_span_replicas() {
     let (started, browser) = fixture.on(&replicas.a).start_sign_in().await;
     let finished = fixture
         .on(&replicas.b)
-        .sign(routes::passkey::AUTHENTICATE_FINISH, &browser, &started)
+        .sign(finish::AUTHENTICATE, &browser, &started)
         .await;
     assert_eq!(finished.status(), StatusCode::NO_CONTENT);
     let session = Fixture::cookie(&finished);
@@ -207,9 +195,7 @@ async fn signing_in_to_an_account_scheduled_for_deletion_offers_to_restore_it() 
         .on(&replicas.a)
         .start("/webauthn/authenticate/start", "", username.clone())
         .await;
-    let offered = fixture
-        .sign(routes::passkey::AUTHENTICATE_FINISH, &browser, &started)
-        .await;
+    let offered = fixture.sign(finish::AUTHENTICATE, &browser, &started).await;
     assert_eq!(offered.status(), StatusCode::NO_CONTENT);
     let offer = Fixture::cookie(&offered);
     assert!(
@@ -270,8 +256,6 @@ async fn signing_in_to_an_account_scheduled_for_deletion_offers_to_restore_it() 
         .set_status(fixture.user_id, AccountStatus::Disabled)
         .await
         .expect("disable");
-    let refused = fixture
-        .sign(routes::passkey::AUTHENTICATE_FINISH, &browser, &started)
-        .await;
+    let refused = fixture.sign(finish::AUTHENTICATE, &browser, &started).await;
     assert_eq!(refused.status(), StatusCode::UNAUTHORIZED);
 }

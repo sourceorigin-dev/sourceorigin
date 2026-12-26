@@ -6,7 +6,7 @@ use super::*;
 use crate::{
     AdminError, AdminService,
     admin::tests::{Harness, cli, operator},
-    passkey::tests::{Fixture, SoftKey},
+    passkey::tests::{Fixture, SoftKey, finish},
     security::{BrowserCookie, Credential},
     tests::{
         Browser, json, reason, recovery_links, recovery_reason, recovery_token, refresh_grant,
@@ -139,7 +139,7 @@ impl Scenario {
         let (started, browser) = self.keys.start_sign_in().await;
         let cookies = format!("{session}; {browser}");
         self.keys
-            .sign(routes::passkey::AUTHENTICATE_FINISH, &cookies, &started)
+            .sign(finish::AUTHENTICATE, &cookies, &started)
             .await
     }
 
@@ -151,9 +151,7 @@ impl Scenario {
             .start("/account/passkeys/confirm/start", cookie, json!({}))
             .await;
         let cookies = format!("{cookie}; {browser}");
-        self.keys
-            .sign(routes::passkey::CONFIRM_FINISH, &cookies, &started)
-            .await
+        self.keys.sign(finish::CONFIRM, &cookies, &started).await
     }
 
     /// The account's recovery that can still be undone, as the pages of the

@@ -22,12 +22,7 @@ async fn ceremonies_require_browser_binding_and_confirmation_belongs_to_one_sess
         ),
     ] {
         let response = fixture
-            .finish(
-                routes::passkey::AUTHENTICATE_FINISH,
-                &cookies,
-                &started,
-                &assertion,
-            )
+            .finish(finish::AUTHENTICATE, &cookies, &started, &assertion)
             .await;
         assert_eq!(response.status(), StatusCode::BAD_REQUEST);
         assert!(response.headers().get(header::SET_COOKIE).is_none());
@@ -69,9 +64,7 @@ async fn ceremonies_require_browser_binding_and_confirmation_belongs_to_one_sess
         .start("/account/passkeys/confirm/start", &social, json!({}))
         .await;
     let cookies = format!("{signed_in}; {browser}");
-    let response = fixture
-        .sign(routes::passkey::CONFIRM_FINISH, &cookies, &started)
-        .await;
+    let response = fixture.sign(finish::CONFIRM, &cookies, &started).await;
     assert_eq!(
         response.status(),
         StatusCode::BAD_REQUEST,
@@ -81,9 +74,7 @@ async fn ceremonies_require_browser_binding_and_confirmation_belongs_to_one_sess
         .start("/account/passkeys/confirm/start", &social, json!({}))
         .await;
     let cookies = format!("{social}; {browser}");
-    let response = fixture
-        .sign(routes::passkey::CONFIRM_FINISH, &cookies, &started)
-        .await;
+    let response = fixture.sign(finish::CONFIRM, &cookies, &started).await;
     assert_eq!(response.status(), StatusCode::NO_CONTENT);
     let stale = social;
     let social = Fixture::cookie(&response);
@@ -130,13 +121,7 @@ async fn ceremonies_require_browser_binding_and_confirmation_belongs_to_one_sess
     let credential = fixture.credential(&started);
     let cookies = format!("{social}; {browser}");
     let response = fixture
-        .finish_named(
-            routes::passkey::ENROLL_FINISH,
-            &cookies,
-            &started,
-            credential,
-            "Second",
-        )
+        .finish_named(finish::ENROLL, &cookies, &started, credential, "Second")
         .await;
     assert_eq!(response.status(), StatusCode::NO_CONTENT);
     fixture
