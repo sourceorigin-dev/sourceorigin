@@ -6,12 +6,13 @@ use crate::{
     oidc::{
         AUTHORIZATION_REQUEST_MINUTES, OAuthCode, OAuthError, OidcApplication, OpaqueToken,
         PUSHED_REQUEST_SECONDS, Reject, TokenPrefix,
+        form::{ClientForm, ClientRequest},
     },
     security::{RequestContext, Session},
 };
 use axum::{
-    Form, Json,
-    extract::{State, rejection::FormRejection},
+    Json,
+    extract::State,
     http::{HeaderMap, StatusCode},
 };
 use chrono::{Duration, Utc};
@@ -26,21 +27,27 @@ const UNKNOWN_REQUEST_URI: &str =
 /// pushed request's [`OpaqueToken`].
 const REQUEST_URI_PREFIX: &str = "urn:ietf:params:oauth:request_uri:";
 
+impl ClientRequest for AuthorizationParameters {
+    const NAME: &'static str = "pushed authorization request";
+
+    /// Always needed, as in any authorization request (RFC 6749 §4.1.1), even beside
+    /// HTTP Basic credentials.
+    fn client_id(&self) -> Result<Option<&str>, OAuthError> {
+        match self.client_id.as_deref() {
+            Some(client_id) => Ok(Some(client_id)),
+            None => Err(OAuthCode::InvalidRequest.reject("client_id is required")),
+        }
+    }
+}
+
 impl OidcApplication {
     /// Stores a request pushed by an authenticated client (RFC 9126 §2), validated
     /// as at the authorization endpoint, and returns the `request_uri` the browser
     /// brings there. Every error is JSON: nothing goes through the browser.
     pub(in crate::oidc) async fn push_authorization(
         State(app): State<Self>,
-        headers: HeaderMap,
-        form: Result<Form<AuthorizationParameters>, FormRejection>,
+        ClientForm { form: q, client }: ClientForm<AuthorizationParameters>,
     ) -> Result<(StatusCode, Json<PushedAuthorization>), OAuthError> {
-        let Form(q) =
-            form.map_err(|error| OAuthError::malformed("pushed authorization request", error))?;
-        let Some(client_id) = q.client_id.as_deref() else {
-            return Err(OAuthCode::InvalidRequest.reject("client_id is required"));
-        };
-        let client = app.authenticate_client(&headers, Some(client_id)).await?;
         if q.request_uri.is_some() {
             return Err(OAuthCode::InvalidRequest.reject("request_uri cannot be pushed"));
         }

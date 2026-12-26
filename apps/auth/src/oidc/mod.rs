@@ -8,6 +8,8 @@ mod authorize;
 mod device;
 /// Protocol errors and their HTTP responses.
 mod error;
+/// Forms posted with the client's credentials.
+mod form;
 /// The `id_token_hint` authorization and logout read alike.
 mod hint;
 /// Pushed requests completed by a passkey sign-in on an application's own page.

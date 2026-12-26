@@ -7,6 +7,7 @@
 use super::{
     AuthorizationStep, GrantType, OAuthCode, OAuthError, OidcApplication, OpaqueToken, Reject,
     Scopes, TokenPrefix,
+    form::{ClientForm, ClientRequest},
     policy::ClientPolicy,
     token::{ACCOUNT_DISABLED, SESSION_ENDED},
 };
@@ -14,11 +15,7 @@ use crate::{
     routes,
     security::{Budget, RequestContext, SESSION_LIFETIME_DAYS, Session, SessionError},
 };
-use axum::{
-    Form, Json,
-    extract::{State, rejection::FormRejection},
-    http::HeaderMap,
-};
+use axum::{Json, extract::State, http::HeaderMap};
 use chrono::{DateTime, Duration, Utc};
 use serde::Deserialize;
 use sourceorigin_common::{
@@ -147,6 +144,14 @@ pub(super) struct DeviceAuthorizationForm {
     resource: Option<String>,
 }
 
+impl ClientRequest for DeviceAuthorizationForm {
+    const NAME: &'static str = "device authorization request";
+
+    fn client_id(&self) -> Result<Option<&str>, OAuthError> {
+        Ok(self.client_id.as_deref())
+    }
+}
+
 /// The parameters of a device code grant (RFC 8628 §3.4).
 #[derive(Deserialize)]
 pub(super) struct DeviceRedemption {
@@ -223,14 +228,8 @@ impl OidcApplication {
     pub(super) async fn authorize_device(
         State(app): State<Self>,
         context: RequestContext,
-        headers: HeaderMap,
-        form: Result<Form<DeviceAuthorizationForm>, FormRejection>,
+        ClientForm { form, client }: ClientForm<DeviceAuthorizationForm>,
     ) -> Result<Json<DeviceAuthorization>, OAuthError> {
-        let Form(form) =
-            form.map_err(|error| OAuthError::malformed("device authorization request", error))?;
-        let client = app
-            .authenticate_client(&headers, form.client_id.as_deref())
-            .await?;
         Self::registered_for(&client, GrantType::DeviceCode)?;
         let (audience, scopes) = Scopes::requested(&form.scope, form.resource.as_deref(), &client)?;
         let scopes = scopes.into_stored();
