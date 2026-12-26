@@ -161,7 +161,9 @@ misbehaves without failing its health check:
    piquelctl env history sourceorigin production --limit 10
    ```
 
-2. Restore the one to return to:
+2. If the one to return to was built before `835aef14f` (23 December 2026),
+   [check that it is safe to restore](#check-an-earlier-release).
+3. Restore it:
 
    ```sh
    piquelctl env restore sourceorigin production <deployment-id>
@@ -171,9 +173,9 @@ A restore deploys the earlier deployment exactly as it ran, with its images,
 variables and secret versions. It runs no job, so the migrations applied since
 stay applied. Every migration keeps the release before it working, so restoring
 the previous deployment is safe unless a migration says otherwise in its own
-comments (see [database](../architecture/database.md)) or
-[the list below](#releases-that-are-unsafe-to-restore) does. Before restoring
-further back, read the migrations added since.
+comments (see [database](../architecture/database.md)). Before restoring
+further back, read the migrations added since, and
+[check the release](#check-an-earlier-release) if it is an old one.
 
 > **Warning:** a restore, and an automatic rollback, bring back the secret
 > versions the earlier deployment used. After rotating a secret, restore only a
@@ -187,52 +189,52 @@ which stops the deployment before its rollout, so production keeps running what
 it ran. Once a migration has run since that release, restore a deployment
 instead.
 
-### Releases that are unsafe to restore
+### Check an earlier release
 
-Some migrations make an earlier release unsafe without saying so in their
-comments. Before you restore a release this list names, run its query on
-production's database:
+Run this check before you restore a deployment built before `835aef14f`. Nobody
+can run it before an automatic rollback, so run it right after one that returned
+to such a deployment.
+
+Never restore `8d4e25de5` or `5946e13fb` once a later release has run, whatever
+the check returns. They don't check that the source API's owner accepted a
+delegation, even one made after the restore.
+
+For any other deployment, ask production's database, which this only reads:
 
 ```sh
-piquelctl app exec sourceorigin postgres --env production -- psql -U sourceorigin -d sourceorigin -c "<query>"
+piquelctl app exec sourceorigin postgres --env production -- psql -U sourceorigin -d sourceorigin -c "
+SELECT 'a project holds a name' AS unsafe WHERE EXISTS (
+  SELECT FROM handles WHERE project_id IS NOT NULL
+  AND (claimed_at IS NULL OR hold_until IS NULL OR hold_until > now()))
+UNION ALL SELECT 'a client redirects to a private-use URI' WHERE EXISTS (
+  SELECT FROM oidc_redirect_uris WHERE origin IS NULL)
+UNION ALL SELECT 'a client has the token exchange grant' WHERE EXISTS (
+  SELECT FROM oidc_clients
+  WHERE grant_types ? 'urn:ietf:params:oauth:grant-type:token-exchange')
+UNION ALL SELECT 'a client registered itself' WHERE EXISTS (
+  SELECT FROM oidc_clients WHERE created_via = 'registration' AND deleted_at IS NULL)
+UNION ALL SELECT 'an API has a delegation' WHERE EXISTS (
+  SELECT FROM resource_delegations)"
 ```
 
-The queries only read. They are plain SQL because `auth-service` has no command
-that answers them all. If one returns a row, don't restore the release: merge a
-fix and promote it instead.
+If it returns a row, or fails, don't restore the deployment, or don't stay on it
+after an automatic rollback: merge a fix and promote it instead. The check is
+stricter than some of these releases need, so that one query covers them all.
 
-- **Built before `1e082b23e`, once a project holds a name**
-  ([`0009_project_names.sql`](https://github.com/sourceorigin-dev/sourceorigin/blob/main/crates/database/migrations/0009_project_names.sql)).
-  That release doesn't know about projects. An operator can release a project's
-  name if an account used to hold it as a handle, and cleanup frees it a year
-  after that account's purge. A name no account ever held makes `handle released`
-  and the dashboard's **Handles** page fail.
+Each row says what an earlier release gets wrong:
 
-  ```sql
-  SELECT handle FROM handles WHERE project_id IS NOT NULL
-  ```
+| Row | What breaks |
+| --- | --- |
+| a project holds a name | Before `1e082b23e`, the name counts as a released handle, which can be freed, or makes the list of released handles fail. |
+| a client redirects to a private-use URI | Before `ef729e831`, saved consent skips the consent page for the client, and the client can't be updated. |
+| a client has the token exchange grant | Before `8d4e25de5`, the client can't be read, even if deleted: it stops working, and `client list`, the dashboard's **Clients** page and every account's **Security history** fail. |
+| a client registered itself | Before `835aef14f`, the grants it adds to its own registration aren't checked. Before `bba7c2cc0`, nor are the limits of open registration. |
+| an API has a delegation | In `8d4e25de5` and `5946e13fb`, it works before the source API's owner accepts it. In `8d4e25de5`, the consent page and **Connected apps** can also fail once one is accepted. |
 
-- **Built before `8d4e25de5`, once a client has the token exchange grant**
-  ([`0013_token_exchange.sql`](https://github.com/sourceorigin-dev/sourceorigin/blob/main/crates/database/migrations/0013_token_exchange.sql)).
-  That release can't read the client, even a deleted one. The client stops
-  working. `client list`, the dashboard's **Clients** page and every account's
-  **Security history** fail.
-
-  ```sql
-  SELECT id FROM oidc_clients WHERE grant_types ? 'urn:ietf:params:oauth:grant-type:token-exchange'
-  ```
-
-- **Built from `8d4e25de5` or `5946e13fb`, once an API offers another a
-  delegation**
-  ([`0014_delegation_names.sql`](https://github.com/sourceorigin-dev/sourceorigin/blob/main/crates/database/migrations/0014_delegation_names.sql)
-  and [`0015_delegation_acceptance.sql`](https://github.com/sourceorigin-dev/sourceorigin/blob/main/crates/database/migrations/0015_delegation_acceptance.sql)).
-  Both releases let an API use a delegation its owner hasn't accepted, which the
-  consent page and **Connected apps** don't show. In `8d4e25de5`, those two pages
-  also fail for an app whose access reaches another API through an accepted one.
-
-  ```sql
-  SELECT * FROM resource_delegations
-  ```
+The check covers the migrations from `0009` to `0017`. It doesn't cover earlier
+ones: releases before `556530f4b` and `e5d61d668`, from November 2026, can't read
+clients with the grants `0004` and `0006` added. A later migration that makes a
+restore unsafe says so in its own comments.
 
 ## Pick up a changed secret in production
 
