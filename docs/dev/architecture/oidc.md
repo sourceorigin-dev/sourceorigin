@@ -135,8 +135,10 @@ the same order as a refresh, and checks the token again under the client lock.
 through the same handler and removes the body. A successful `PUT` rotates
 the token and `DELETE` clears its digest.
 
-The SHA-256 digest of the entire initial access token identifies a row in
-`registration_tokens`. Registration locks its active owner, if any, before
+Origin Auth checks the Bearer header before opening a registration transaction.
+Only open registration accepts a missing header. The SHA-256 digest of the
+entire initial access token identifies a row in `registration_tokens`.
+Registration locks its active owner, if any, before
 checking the console quotas. The same transaction conditionally spends one
 use, checks expiry and revocation again, and links the client to its token.
 If another request spent the last use, the new client rolls back too.

@@ -111,7 +111,7 @@ pub(crate) struct RegisteredClient {
 
 impl RegistrationRequest {
     /// The settings of client `id` this request asks for, and its kind (RFC 7591
-    /// §2.1).
+    /// §2.1). An update may keep the grants the client already has in `current`.
     ///
     /// # Errors
     /// Fails with `invalid_client_metadata` if `response_types` isn't `["code"]`
@@ -137,7 +137,7 @@ impl RegistrationRequest {
             ) && !current.contains(grant)
         }) {
             return Err(OAuthCode::InvalidClientMetadata
-                .reject("only authorization_code and refresh_token can be added here"));
+                .reject("dynamic registration can add only authorization_code and refresh_token"));
         }
         let codes = grant_types.contains(&GrantType::AuthorizationCode);
         if self
@@ -266,27 +266,30 @@ impl OidcApplication {
         headers: HeaderMap,
         body: Result<Json<RegistrationRequest>, JsonRejection>,
     ) -> Result<(StatusCode, Json<RegisteredClient>), OAuthError> {
+        let digest = if app.open_registration && !headers.contains_key(header::AUTHORIZATION) {
+            None
+        } else {
+            let bearer = Self::bearer(&headers, "an initial access token")?;
+            Some(InitialAccessToken::digest_presented(bearer))
+        };
         let mut tx = app.database.begin().await?;
         let invalid = || Self::refused_token("the initial access token is not usable");
-        let (initial, owner, policy) =
-            if app.open_registration && !headers.contains_key(header::AUTHORIZATION) {
-                (None, None, RegistrationPolicy::Open)
-            } else {
-                let bearer = Self::bearer(&headers, "an initial access token")?;
-                let digest = InitialAccessToken::digest_presented(bearer);
-                let (id, owner) = tx
-                    .oidc()
-                    .initial_token(digest.as_bytes())
+        let (initial, owner, policy) = if let Some(digest) = digest {
+            let (id, owner) = tx
+                .oidc()
+                .initial_token(digest.as_bytes())
+                .await?
+                .ok_or_else(invalid)?;
+            if let Some(user) = owner {
+                tx.users()
+                    .find_active_by_id_for_update(user)
                     .await?
                     .ok_or_else(invalid)?;
-                if let Some(user) = owner {
-                    tx.users()
-                        .find_active_by_id_for_update(user)
-                        .await?
-                        .ok_or_else(invalid)?;
-                }
-                (Some(id), owner, RegistrationPolicy::Standard)
-            };
+            }
+            (Some(id), owner, RegistrationPolicy::Standard)
+        } else {
+            (None, None, RegistrationPolicy::Open)
+        };
         let request = RegistrationRequest::read(body)?;
         let random = Secret::generate()?;
         let id = ClientId::generated(random.as_bytes());
