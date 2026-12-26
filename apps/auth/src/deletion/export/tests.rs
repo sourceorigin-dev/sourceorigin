@@ -28,6 +28,7 @@ fn serializes_every_section_in_its_documented_shape() {
     let recovery = RecoveryId::new();
     let session = SessionId::new();
     let grant = TokenId::new();
+    let registration = TokenId::new();
     let event = EventId::new();
     let picture = PictureId::new();
     let (notification, newer) = (NotificationId::new(), NotificationId::new());
@@ -138,7 +139,20 @@ fn serializes_every_section_in_its_documented_shape() {
             created_at: at,
             revoked_at: None,
         }],
-        registration_tokens: vec![],
+        registration_tokens: vec![admin::RegistrationToken {
+            id: registration,
+            owner_id: Some(user),
+            owner_handle: Some("ada".parse().expect("handle")),
+            label: "Notes installer".into(),
+            remaining_uses: Some(0),
+            created_at: at,
+            expires_at: at + chrono::Duration::days(1),
+            revoked_at: None,
+            clients: vec![admin::TokenClient {
+                id: client.clone(),
+                name: "Notes".into(),
+            }],
+        }],
         clients: vec![Client {
             view: OwnedClientView {
                 id: client.clone(),
@@ -317,7 +331,16 @@ fn serializes_every_section_in_its_documented_shape() {
                 "created_at": time,
                 "revoked_at": null,
             }],
-            "registration_tokens": [],
+            "registration_tokens": [{
+                "id": registration,
+                "owner_id": user,
+                "label": "Notes installer",
+                "remaining_uses": 0,
+                "created_at": time,
+                "expires_at": "2026-10-23T09:30:00Z",
+                "revoked_at": null,
+                "clients": ["notes"],
+            }],
             "clients": [{
                 "id": "notes",
                 "display_name": "Notes",
