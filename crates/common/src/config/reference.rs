@@ -71,19 +71,18 @@ impl Documented {
     /// Renders the variable as a list item: its name, its description, and its
     /// default. A blank doc comment line starts a new paragraph.
     fn render(&self, out: &mut String) -> fmt::Result {
-        let mut paragraphs: Vec<String> = vec![String::new()];
-        for line in self.lines {
-            let line = line.strip_prefix(' ').unwrap_or(line).trim_end();
-            if line.is_empty() {
-                paragraphs.push(String::new());
-            } else if let Some(paragraph) = paragraphs.last_mut() {
-                if !paragraph.is_empty() {
-                    paragraph.push(' ');
-                }
-                paragraph.push_str(line);
-            }
-        }
-        paragraphs.retain(|paragraph| !paragraph.is_empty());
+        let mut paragraphs: Vec<String> = self
+            .lines
+            .split(|line| line.trim().is_empty())
+            .filter(|lines| !lines.is_empty())
+            .map(|lines| {
+                lines
+                    .iter()
+                    .map(|line| line.strip_prefix(' ').unwrap_or(line).trim_end())
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            })
+            .collect();
         if let Some(default) = self.default {
             let sentence = format!("Default: `{default}`.");
             match paragraphs.last_mut() {
@@ -94,15 +93,8 @@ impl Documented {
                 None => paragraphs.push(sentence),
             }
         }
-        write!(out, "- `{}`:", self.variable.name())?;
-        for (index, paragraph) in paragraphs.iter().enumerate() {
-            if index == 0 {
-                writeln!(out, " {paragraph}")?;
-            } else {
-                writeln!(out, "\n  {paragraph}")?;
-            }
-        }
-        Ok(())
+        let name = self.variable.name();
+        writeln!(out, "- `{name}`: {}", paragraphs.join("\n\n  "))
     }
 }
 
