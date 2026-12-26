@@ -7,7 +7,7 @@
  * script-less browser then holds.
  */
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { mailed, needsMail, signUp, withPasskeys } from './helpers';
+import { addAddress, needsMail, signUp, withPasskeys } from './helpers';
 
 /**
  * A page with JavaScript disabled, signed in to an account `handle` that a browser
@@ -60,11 +60,7 @@ test('an address is confirmed by pasting its link', async ({ browser }) => {
   needsMail();
   const page = await signedInWithoutScripts(browser, `noscript-${Date.now().toString(36)}`);
   const address = `noscript-${Date.now().toString(36)}@example.com`;
-  await page.goto('/settings/emails');
-  await page.getByRole('button', { name: 'Add an address', exact: true }).click();
-  await page.getByLabel('Email address', { exact: true }).fill(address);
-  await page.getByRole('button', { name: 'Send a confirmation link', exact: true }).click();
-  const link = await mailed(address, /https?:\/\/\S+\/settings\/emails\/verify#token=\S+/);
+  const link = await addAddress(page, address);
   await page.goto(link);
   // The page cannot read the link's fragment, so it asks for the link itself.
   await page.getByLabel('Link from the email', { exact: true }).fill(link);
