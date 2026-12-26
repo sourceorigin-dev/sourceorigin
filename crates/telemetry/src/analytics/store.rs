@@ -282,15 +282,10 @@ impl Store {
         }
         endpoint.set_path("/");
         endpoint.set_username("").ok();
-        Ok(Self::connect(&endpoint, user, password, database))
-    }
-
-    /// The client of `user` with `password`, to `database` at `endpoint`.
-    fn connect(endpoint: &Url, user: String, password: SecretString, database: String) -> Self {
         let client = clickhouse::Client::default()
             .with_url(endpoint.as_str())
             .with_database(&database);
-        Self::signed_in(client, user, password, database)
+        Ok(Self::signed_in(client, user, password, database))
     }
 
     /// `client`, which names the server and the database, as `user` with
@@ -530,15 +525,14 @@ impl Store {
             self.provision(writer, &format!("INSERT ON {database}.*"), None)
                 .await?;
         }
-        for table in tables.iter().chain(crate::export::TABLES) {
+        let tables = tables.iter().chain(crate::export::TABLES);
+        for table in tables.clone() {
             for statement in table.statements() {
                 self.execute(database, &statement, &statement).await?;
             }
         }
         if let Some(reader) = reader {
             let grants = tables
-                .iter()
-                .chain(crate::export::TABLES)
                 .map(|table| format!("SELECT ON {database}.{}, ", table.name))
                 .collect::<Vec<_>>()
                 .concat();
@@ -561,26 +555,20 @@ impl Store {
         let (name, database) = (&user.user, &self.database);
         let password = Self::quoted(user.password.expose_secret());
         let identified = format!("IDENTIFIED WITH sha256_password BY {password}");
-        let settings = limits.map_or_else(
-            || "SETTINGS NONE".to_owned(),
-            |limits| format!("SETTINGS {limits}"),
-        );
+        let settings = limits.unwrap_or("NONE");
+        let grant = format!("GRANT {grants} TO {name} WITH REPLACE OPTION");
         for (statement, shown) in [
             (
                 format!("CREATE USER IF NOT EXISTS {name} {identified}"),
                 format!("CREATE USER IF NOT EXISTS {name}"),
             ),
             (
-                format!("ALTER USER {name} {identified} {settings}"),
-                format!("ALTER USER {name} {settings}"),
+                format!("ALTER USER {name} {identified} SETTINGS {settings}"),
+                format!("ALTER USER {name} SETTINGS {settings}"),
             ),
-            (
-                format!("GRANT {grants} TO {name} WITH REPLACE OPTION"),
-                String::new(),
-            ),
+            (grant.clone(), grant),
         ] {
-            let shown = if shown.is_empty() { &statement } else { &shown };
-            self.execute(database, &statement, shown).await?;
+            self.execute(database, &statement, &shown).await?;
         }
         Ok(())
     }
