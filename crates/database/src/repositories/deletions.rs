@@ -260,9 +260,9 @@ impl AccountDeletionRepository<'_> {
     /// purges take turns, and record its last events afterwards.
     ///
     /// It deletes the rows that reference the account without cascading, its clients and their
-    /// sessions, the account itself (which cascades and releases its handles), its deliveries,
-    /// and last the personal data of every event it is the subject or actor of. The events stay,
-    /// holding only pseudonymous IDs.
+    /// sessions, its registration tokens, the account itself (which cascades and releases its
+    /// handles), its deliveries, and last the personal data of every event it is the subject or
+    /// actor of. The events stay, holding only pseudonymous IDs.
     ///
     /// # Errors
     ///
@@ -300,6 +300,7 @@ impl AccountDeletionRepository<'_> {
                 SELECT FROM announcement_recipients other
                 WHERE other.announcement_id = a.id AND other.user_id <> $1
             )",
+            "DELETE FROM registration_tokens WHERE owner_id = $1",
         );
         run!(
             self,

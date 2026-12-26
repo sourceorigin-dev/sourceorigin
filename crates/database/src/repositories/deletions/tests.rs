@@ -3,7 +3,7 @@ use super::*;
 use crate::{Database, DatabaseTransaction, EventRepository, RestoreToken, UserRepository};
 use chrono::Duration;
 use sourceorigin_common::{
-    AccountStatus, PasskeyId, Personal, Provider, SessionId, TokenId,
+    AccountStatus, ClientId, PasskeyId, Personal, Provider, SessionId, TokenId,
     events::{
         AccountEvent, Actor, AlertEvent, Browser, DomainEvent, EventContext, IdentityEvent,
         Platform, RequestOrigin, SessionEvent, UserAgentFamily,
@@ -403,6 +403,46 @@ async fn purge_leaves_nothing_that_references_or_identifies_the_account() {
     .await
     .expect("announcements");
     assert_eq!(kept, [shared.as_uuid(), everyone.as_uuid()]);
+}
+
+/// A live app that the account registered with its own registration token doesn't
+/// keep the account from being deleted: the purge deletes the app first, in the
+/// same transaction, and only its tombstone stays, without owner or token.
+#[tokio::test]
+#[ignore = "requires a disposable TEST_DATABASE_URL"]
+async fn an_app_its_own_token_registered_does_not_stop_the_purge() {
+    let pool = Database::test_pool().await;
+    let user = UserRepository::from_pool(&pool)
+        .insert_named("registrar")
+        .await;
+    let client: ClientId = format!("registered-{user}").parse().expect("client ID");
+    sqlx::raw_sql(&format!(
+        "INSERT INTO registration_tokens (id, owner_id, secret_digest, label, expires_at)
+        VALUES (uuidv7(), '{user}', sha256(uuid_send('{user}')), 'Purge', now() + interval '1 day');
+        INSERT INTO oidc_clients (id, display_name, allowed_scopes, owner_id, created_via, initial_token_id)
+        SELECT '{client}', 'Purge test', '[]', owner_id, 'registration', id
+        FROM registration_tokens WHERE owner_id = '{user}';"
+    ))
+    .execute(&pool)
+    .await
+    .expect("registered app");
+    let mut tx = DatabaseTransaction::new(pool.begin().await.expect("transaction"));
+    tx.oidc().delete_client(&client).await.expect("delete app");
+    assert!(tx.deletions().purge(user).await.expect("purge"));
+    tx.commit().await.expect("commit");
+    let tombstone = sqlx::query!(
+        r#"SELECT deleted_at IS NOT NULL AS "deleted!", owner_id, initial_token_id
+        FROM oidc_clients WHERE id = $1"#,
+        client.as_str(),
+    )
+    .fetch_one(&pool)
+    .await
+    .expect("tombstone");
+    assert!(tombstone.deleted);
+    assert_eq!(
+        (tombstone.owner_id, tombstone.initial_token_id),
+        (None, None)
+    );
 }
 
 /// A request that stores personal data about the account while it is being
