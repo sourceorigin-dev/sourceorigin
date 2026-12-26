@@ -4,11 +4,14 @@ use super::{
     CliError, Confirm, Console, Why,
     output::{Cell, Joined, report},
 };
-use crate::resources::ResourceEdit;
+use crate::{
+    AdminError,
+    resources::{ResourceEdit, ResourceRegistryError},
+};
 use clap::Subcommand;
 use sourceorigin_common::{
     ClientId,
-    admin::{Delegation, Offer, Resource, ResourceDetail},
+    admin::{Delegation, Resource, ResourceDetail},
     clients::{DisplayName, ScopeDescription},
     protocol::resource::{ResourceIdentifier, ResourceScope},
 };
@@ -313,13 +316,18 @@ impl ResourceCommand {
                 decline,
                 why,
             } => {
-                let offer = Offer {
-                    target: to,
+                service.find_resource(operator, &from).await?;
+                let found = service.find_resource(operator, &to).await;
+                let target = found.map_err(|error| match error {
+                    AdminError::Resource(ResourceRegistryError::Unknown) => {
+                        ResourceRegistryError::UnknownApi(to).into()
+                    }
+                    error => error,
+                })?;
+                let edit = ResourceEdit::Answer {
+                    target: target.id,
                     from_scope,
                     to_scope,
-                };
-                let edit = ResourceEdit::Answer {
-                    offer,
                     accept: !decline,
                 };
                 (from, edit, why, "Answered a delegation for")

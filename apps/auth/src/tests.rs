@@ -12,7 +12,7 @@ use crate::{
     },
     invitations::InvitationLinks,
     recovery::RecoveryLinks,
-    resources::{ResourceEdit, ResourceRegistry, ResourceRegistryError},
+    resources::{NewResource, ResourceEdit, ResourceRegistry, ResourceRegistryError},
     routes,
     security::{ApiError, BrowserCookie, Credential, RequestContext, Session},
 };
@@ -404,6 +404,31 @@ impl Browser {
             .await
             .expect("app registered");
         client.id
+    }
+
+    /// Registers an API at `identifier` for this browser's account, whose session
+    /// must be confirmed, defining `files:read`, and offers that scope to tokens
+    /// for the API at `source` carrying `notes:read`. Returns its ID.
+    pub(crate) async fn offer_files(
+        &self,
+        database: &Database,
+        identifier: &str,
+        source: &str,
+    ) -> ResourceId {
+        let service = AccountService::new(database.clone());
+        let owner = self.owner(database).await;
+        let new = NewResource::typed(identifier, "Files API").expect("resource");
+        let id = service.create_resource(&owner, &new).await.expect("API");
+        let api = service.owned_resource(owner, &id.to_string()).await;
+        let api = api.expect("the owner's");
+        for edit in [
+            ResourceEdit::put_scope("files:read", "Read your files"),
+            ResourceEdit::delegate(source, "notes:read", "files:read", false),
+        ] {
+            let edit = edit.expect("edit");
+            service.edit_resource(&api, edit).await.expect("offer");
+        }
+        id
     }
 
     /// A request from this browser, with its session cookie.

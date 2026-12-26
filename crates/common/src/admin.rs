@@ -509,8 +509,11 @@ impl Offer {
 
 /// An outgoing permission, with its target API's name and whether this API's
 /// owner accepted it: until then, exchange ignores it.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct OutgoingDelegation {
+    /// The target API, as an answer names it. Left out of its JSON.
+    #[serde(skip)]
+    pub target_id: ResourceId,
     /// The target API's name.
     pub target_name: String,
     /// The permission.
@@ -540,7 +543,7 @@ fn mapping_line(api: &ResourceIdentifier, from: &ResourceScope, to: &ResourceSco
 }
 
 /// A resource with its scopes and the clients it admits.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct ResourceDetail {
     /// The resource.
     #[serde(flatten)]
@@ -558,6 +561,21 @@ pub struct ResourceDetail {
 }
 
 impl ResourceDetail {
+    /// The permission the API `target` offers this one, from this one's scope
+    /// `from` to its scope `to`, accepted or not.
+    #[must_use]
+    pub fn offered(
+        &self,
+        target: ResourceId,
+        (from, to): (&ResourceScope, &ResourceScope),
+    ) -> Option<&OutgoingDelegation> {
+        self.outgoing.iter().find(|known| {
+            known.target_id == target
+                && known.offer.from_scope == *from
+                && known.offer.to_scope == *to
+        })
+    }
+
     /// Its API client as `<name> (<id>)`, or the text "None" when it has none.
     #[must_use]
     pub fn api_client(&self) -> String {

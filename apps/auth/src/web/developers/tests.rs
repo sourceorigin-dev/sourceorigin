@@ -6,11 +6,15 @@ use crate::{
     charted::DAY,
     clients::{AppInsights, ClientSettings, DayOfStep, Floored, NewClient, Noise},
     config::AuthConfig,
+    resources::ResourceEdit,
     routes::page::developers::{
         self, APP, APP_INSIGHTS, APP_SECRETS, APP_SETTINGS, HOME, NEW, RESOURCES,
     },
     security::BrowserCookie,
-    tests::{AUTH_ORIGIN, Browser, Replicas, change, cookie, html, policy, redirect},
+    tests::{
+        AUTH_ORIGIN, Browser, OWN_PAGE, Replicas, change, change_resources, cookie, html, policy,
+        redirect,
+    },
     web::tests::value_after,
 };
 use axum::{
@@ -660,6 +664,76 @@ async fn resources_are_registered_changed_and_deleted() {
     assert_missing(browser.visit(&replicas.a, &here).await, "Your APIs").await;
 }
 
+/// An answer posted from a page read earlier applies only to the API that page
+/// listed: once that API is deleted, another account's registered at the same
+/// identifier, offering the same scopes, waits for an answer of its own.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn answers_apply_to_the_api_the_page_listed() {
+    let replicas = Replicas::new().await;
+    let database = Replicas::database().await;
+    let browser = Browser::new_account(&database).await;
+    let source = format!("https://{}.example/api", browser.user_id);
+    let register = ResourcesChange::Register {
+        identifier: source.clone(),
+        display_name: "Notes API".into(),
+    };
+    let registered = browser.post(&replicas, RESOURCES, &register).await;
+    let here = redirect(&registered).to_owned();
+    let define = ResourceChange::DefineScope {
+        name: "notes:read".into(),
+        description: "Read your notes".into(),
+    };
+    browser.post(&replicas, &here, &define).await;
+    let id = here.rsplit('/').next().expect("ID").parse().expect("ID");
+    let accepted = async || {
+        let detail = database.resources().detail(id).await.expect("detail");
+        let outgoing = detail.expect("source").outgoing;
+        let accepted = outgoing.iter().map(|offer| offer.accepted);
+        accepted.collect::<Vec<_>>()
+    };
+    let listed = async || {
+        let page = html(browser.visit(&replicas.a, &here).await).await;
+        value_after(&page, r#"name="target" value=""#).to_owned()
+    };
+    let answer = async |target: &str, accept: bool| {
+        let mut fields = vec![
+            ("action", "answer"),
+            ("target", target),
+            ("from_scope", "notes:read"),
+            ("to_scope", "files:read"),
+        ];
+        fields.extend(accept.then_some(("accept", "on")));
+        browser
+            .submit(&replicas.b, &here, &fields, OWN_PAGE)
+            .await
+            .status()
+    };
+
+    let first = Browser::new_account(&database).await;
+    let files = format!("https://{}.example/api", first.user_id);
+    let deleted = first.offer_files(&database, &files, &source).await;
+    let earlier = listed().await;
+    change_resources(&database, async |resources| {
+        resources.edit(deleted, ResourceEdit::Delete).await
+    })
+    .await
+    .expect("delete");
+    let second = Browser::new_account(&database).await;
+    second.offer_files(&database, &files, &source).await;
+
+    for accept in [true, false] {
+        let status = answer(&earlier, accept).await;
+        assert_eq!(accepted().await, [false], "accept: {accept}, {status}");
+        assert_eq!(status, StatusCode::NOT_FOUND);
+    }
+    let now = listed().await;
+    for (accept, after) in [(true, vec![true]), (false, vec![])] {
+        assert_eq!(answer(&now, accept).await, StatusCode::SEE_OTHER);
+        assert_eq!(accepted().await, after);
+    }
+}
+
 /// Without a reader for the analytics database, an app's Insights tab says
 /// they aren't available.
 #[tokio::test]
@@ -935,7 +1009,7 @@ async fn registration_tokens_belong_to_the_confirmed_owner() {
                     ("expires", "90d"),
                     ("uses", "2"),
                 ],
-                crate::tests::OWN_PAGE,
+                OWN_PAGE,
             )
             .await
     };

@@ -190,7 +190,7 @@ impl ResourceRepository<'_> {
     }
 
     /// Lists the mappings other APIs offer `source`, accepted or not, with the
-    /// targets' names.
+    /// targets' IDs and names.
     pub(super) async fn outgoing(
         &mut self,
         source: ResourceId,
@@ -199,7 +199,8 @@ impl ResourceRepository<'_> {
             self,
             fetch_all,
             sqlx::query!(
-                r#"SELECT r.display_name AS target_name, r.identifier AS "target: ResourceIdentifier",
+                r#"SELECT r.id AS "target_id: ResourceId", r.display_name AS target_name,
+                r.identifier AS "target: ResourceIdentifier",
                 d.from_scope AS "from_scope: ResourceScope", d.to_scope AS "to_scope: ResourceScope",
                 d.accepted_at IS NOT NULL AS "accepted!"
             FROM resource_delegations d JOIN resources r ON r.id = d.to_resource_id
@@ -210,6 +211,7 @@ impl ResourceRepository<'_> {
         Ok(rows
             .into_iter()
             .map(|row| OutgoingDelegation {
+                target_id: row.target_id,
                 target_name: row.target_name,
                 offer: Offer {
                     target: row.target,

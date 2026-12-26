@@ -2,6 +2,11 @@
 //! granting and revoking a client's access, and deleting it.
 
 use super::*;
+use crate::{
+    resources::ResourceEdit,
+    tests::{api, change_resources},
+    web::tests::value_after,
+};
 
 /// An administrator registers an API, and a refused registration keeps what was
 /// typed. Its page then defines a scope, lets a client request it and renames
@@ -94,4 +99,63 @@ async fn resources_are_registered_changed_and_deleted_from_the_dashboard() {
     assert_eq!(redirect(&deleted), "/resources");
     let list = html(harness.visit(&dashboard, "/resources").await).await;
     assert!(!list.contains(&identifier), "{list}");
+}
+
+/// An offer's links on a resource's page answer only the API the page listed:
+/// once it is deleted, another registered at the same identifier, offering the
+/// same scopes, is answered from its own links, whose page names it.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn answers_apply_to_the_api_the_page_listed() {
+    let harness = Harness::new().await;
+    let database = &harness.database;
+    let admin = harness.admin().await;
+    let client = admin
+        .register_app(
+            database,
+            sourceorigin_common::clients::ClientKind::Public,
+            "https://notes.example",
+        )
+        .await;
+    let (id, source) = api(database, &client, "notes:read").await;
+    let page = format!("/resources/{id}");
+    let dashboard = harness.confirmed(&admin, &page, Utc::now()).await;
+    let accepted = async || {
+        let detail = database.resources().detail(id).await.expect("detail");
+        let outgoing = detail.expect("source").outgoing;
+        let accepted = outgoing.iter().map(|offer| offer.accepted);
+        accepted.collect::<Vec<_>>()
+    };
+    let link = async |answer: &str| {
+        let shown = html(harness.visit(&dashboard, &page).await).await;
+        let path = format!("{page}/offers/{answer}?");
+        let query = value_after(&shown, &path).replace("&amp;", "&");
+        format!("{path}{query}")
+    };
+
+    let first = Browser::new_account(database).await;
+    let files = format!("https://{}.example/api", first.user_id);
+    let deleted = first.offer_files(database, &files, source.as_str()).await;
+    let earlier = [link("accept").await, link("decline").await];
+    change_resources(database, async |resources| {
+        resources.edit(deleted, ResourceEdit::Delete).await
+    })
+    .await
+    .expect("delete");
+    let second = Browser::new_account(database).await;
+    second.offer_files(database, &files, source.as_str()).await;
+
+    for path in &earlier {
+        let status = harness.post(&dashboard, path, &[REASON]).await.status();
+        assert_eq!(accepted().await, [false], "{path}: {status}");
+        assert_eq!(status, StatusCode::NOT_FOUND);
+    }
+    for (answer, after) in [("accept", vec![true]), ("decline", vec![])] {
+        let path = link(answer).await;
+        let asked = html(harness.visit(&dashboard, &path).await).await;
+        assert!(asked.contains(&files), "{asked}");
+        let answered = harness.post(&dashboard, &path, &[REASON]).await;
+        assert_eq!(redirect(&answered), page);
+        assert_eq!(accepted().await, after);
+    }
 }

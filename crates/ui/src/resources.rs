@@ -8,7 +8,10 @@ use crate::{
     layout::{dialog, dialog_button, info, page_head},
 };
 use serde::{Deserialize, Serialize};
-use sourceorigin_common::admin::{Resource, ResourceDetail};
+use sourceorigin_common::{
+    ResourceId,
+    admin::{Resource, ResourceDetail},
+};
 use topcoat::{
     Result,
     view::{Child, View, component, view},
@@ -100,8 +103,8 @@ pub enum ResourceChange {
     },
     /// Accepts or declines, as the source API, a delegation another API offers.
     Answer {
-        /// The identifier of the API offering it.
-        target: String,
+        /// The API offering it.
+        target: ResourceId,
         /// Required scope on this API's token.
         from_scope: String,
         /// The scope offered there.
@@ -524,7 +527,7 @@ async fn outgoing_delegations<'a>(
                 for outgoing in &detail.outgoing {
                     let offer = &outgoing.offer;
                     let answer = |accept| ResourceChange::Answer {
-                        target: offer.target.to_string(), from_scope: offer.from_scope.to_string(),
+                        target: outgoing.target_id, from_scope: offer.from_scope.to_string(),
                         to_scope: offer.to_scope.to_string(), accept: Checkbox(accept),
                     };
                     let mapping = format!("{} {} to {}", outgoing.target_name, offer.from_scope, offer.to_scope);
