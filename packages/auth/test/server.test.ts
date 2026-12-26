@@ -46,11 +46,12 @@ const PENDING_COOKIE = '__Host-sourceorigin-notes-web-login-';
 const STEP_UP_COOKIE = '__Host-sourceorigin-notes-web-step-up';
 
 /**
- * A request from the app's own pages and one from another site; the `same-origin`
- * vectors hold every other combination of headers.
+ * Requests from the app's own pages, told by either header, and one from another site.
+ * The `same-origin` vectors hold every combination, for a `POST` without a session.
  */
 const ORIGINS: [Record<string, string>, boolean][] = [
   [{ 'sec-fetch-site': 'same-origin' }, true],
+  [{ origin: APP }, true],
   [{ 'sec-fetch-site': 'cross-site' }, false]
 ];
 
@@ -461,7 +462,8 @@ test('login returns to the page asked for, or home when return_to is refused', a
   const auth = await Auth.start();
   for (const [path, destination] of [
     ['/notes?page=2', '/notes?page=2'],
-    ['//evil.example', '/']
+    ['//evil.example', '/'],
+    ['/a#b', '/']
   ] as const) {
     const start = `/auth/login?${new URLSearchParams({ return_to: path }).toString()}`;
     const done = await new Browser(auth).signIn({}, start);
