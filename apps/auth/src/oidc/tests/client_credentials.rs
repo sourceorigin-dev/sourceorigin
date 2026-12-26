@@ -8,7 +8,7 @@ use crate::{
 };
 use sourceorigin_common::{
     clients::GrantTypes,
-    protocol::claims::{AccessTokenClaims, Audience, AuthenticationClaims, ProfileClaims},
+    protocol::claims::{Audience, AuthenticationClaims, ProfileClaims},
 };
 
 impl Flow {
@@ -36,16 +36,7 @@ impl Flow {
     async fn refused(&self, fields: &[(&str, &str)]) -> String {
         let response = self.own_token(fields, self.basic.as_deref()).await;
         assert_eq!(response.status(), StatusCode::BAD_REQUEST, "{fields:?}");
-        let error = json(response).await["error"].as_str().map(str::to_owned);
-        error.expect("an OAuth error")
-    }
-
-    /// The verified claims of the access token in `tokens`.
-    fn own_claims(&self, tokens: &Value) -> AccessTokenClaims {
-        let token = tokens["access_token"].as_str().expect("access token");
-        let keys = self.app.keys.current().expect("fresh keys");
-        keys.verify(token, &self.app.issuer, Utc::now())
-            .expect("verify access token")
+        Self::text(&json(response).await, "error").to_owned()
     }
 }
 
@@ -76,7 +67,7 @@ async fn a_client_gets_a_token_for_itself() {
     for absent in ["refresh_token", "id_token"] {
         assert!(tokens.get(absent).is_none(), "{absent}: {tokens}");
     }
-    let claims = flow.own_claims(&tokens);
+    let claims = flow.access(&tokens);
     assert_eq!(claims.scope.to_string(), "notes:read notes:write");
     assert_eq!(claims.sub, flow.client.id.as_str());
     assert_eq!(claims.client_id, flow.client.id);
@@ -93,14 +84,14 @@ async fn a_client_gets_a_token_for_itself() {
     assert_eq!(response.status(), StatusCode::OK);
     let narrowed = json(response).await;
     assert_eq!(narrowed["scope"], "notes:read");
-    let signed = flow.own_claims(&narrowed);
+    let signed = flow.access(&narrowed);
     assert_eq!(signed.aud, Audience::One(api.to_string()));
     assert_eq!(signed.scope.to_string(), "notes:read");
 
     let bearer = format!(
         "{} {}",
         AuthScheme::Bearer.as_str(),
-        tokens["access_token"].as_str().expect("access token")
+        Flow::text(&tokens, "access_token")
     );
     let response = flow
         .request(Method::POST, "/oidc/userinfo", &[], Some(&bearer))

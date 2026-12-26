@@ -13,20 +13,10 @@ use sourceorigin_database::{InsertPasskey, InsertRecovery};
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn acr_targets_and_grants_keep_their_authentication() {
     let mut flow = Flow::new(true, true).await;
-    let code = flow.code(REFRESH_SCOPES).await;
-    let (tokens, claims) = flow
-        .id_token(
-            flow.exchange(&code, Flow::verifier(), flow.basic.as_deref())
-                .await,
-        )
-        .await;
+    let (tokens, claims) = flow.tokens(REFRESH_SCOPES).await;
     assert_eq!(claims["acr"], Acr::PhishingResistant.as_str());
     assert_eq!(claims["amr"], json!(["pop", "mfa", "user"]));
-    let session = claims["sid"]
-        .as_str()
-        .expect("sid")
-        .parse()
-        .expect("session ID");
+    let session = Flow::text(&claims, "sid").parse().expect("session ID");
     flow.app
         .database
         .sessions()
@@ -37,12 +27,8 @@ async fn acr_targets_and_grants_keep_their_authentication() {
         )
         .await
         .expect("re-authenticate");
-    let (_, refreshed) = flow
-        .id_token(
-            flow.refresh(tokens["refresh_token"].as_str().expect("refresh token"))
-                .await,
-        )
-        .await;
+    let refreshed = flow.refresh(Flow::text(&tokens, "refresh_token")).await;
+    let (_, refreshed) = flow.id_token(refreshed).await;
     assert_eq!(refreshed["auth_time"], claims["auth_time"]);
     assert_eq!(refreshed["acr"], claims["acr"]);
 
@@ -76,12 +62,7 @@ async fn acr_targets_and_grants_keep_their_authentication() {
             )
             .await;
         let code = parameter(&flow.client_redirect(&response), "code");
-        let (_, claims) = flow
-            .id_token(
-                flow.exchange(&code, Flow::verifier(), flow.basic.as_deref())
-                    .await,
-            )
-            .await;
+        let (_, claims) = flow.id_token(flow.redeem(&code).await).await;
         assert_eq!(claims["acr"], Acr::Social.as_str(), "{acr_values}");
         assert_eq!(claims["amr"], json!(["fed"]));
     }
@@ -104,13 +85,9 @@ async fn a_probation_sign_in_short_of_the_target_answers_the_client() {
         .authorize_with(Method::GET, Scope::OpenId.as_str(), None, &phr)
         .await;
     let transaction = parameter(&location(&response), "transaction");
-    let resume = format!(
-        "{}?transaction={transaction}",
-        routes::oidc::AUTHORIZE_RESUME
-    );
 
     flow.sign_in_again(AuthenticationMethod::Federation).await;
-    let response = flow.request(Method::GET, &resume, &[], None).await;
+    let response = flow.resume(&transaction).await;
     assert_eq!(location(&response).path(), routes::page::LOGIN, "social");
 
     let database = flow.app.database.clone();
@@ -160,28 +137,20 @@ async fn a_probation_sign_in_short_of_the_target_answers_the_client() {
         .authorize_with(Method::GET, Scope::OpenId.as_str(), None, &phr)
         .await;
     let transaction = parameter(&location(&response), "transaction");
-    let resume = format!(
-        "{}?transaction={transaction}",
-        routes::oidc::AUTHORIZE_RESUME
-    );
     flow.cookie = before_the_request;
-    let response = flow.request(Method::GET, &resume, &[], None).await;
+    let response = flow.resume(&transaction).await;
     assert_eq!(location(&response).path(), routes::page::LOGIN, "not fresh");
 
     flow.cookie = probation_sign_in().await;
-    let response = flow.request(Method::GET, &resume, &[], None).await;
+    let response = flow.resume(&transaction).await;
     assert_eq!(
         parameter(&flow.client_redirect(&response), "error"),
         OAuthCode::UnmetAuthenticationRequirements.as_str()
     );
     let response = flow.authorize(Scope::OpenId.as_str(), Some("login")).await;
     let transaction = parameter(&location(&response), "transaction");
-    let resume = format!(
-        "{}?transaction={transaction}",
-        routes::oidc::AUTHORIZE_RESUME
-    );
     flow.cookie = probation_sign_in().await;
-    let response = flow.request(Method::GET, &resume, &[], None).await;
+    let response = flow.resume(&transaction).await;
     let asked = location(&response);
     assert_eq!(asked.path(), routes::page::LOGIN, "no target, no refusal");
     assert_eq!(parameter(&asked, "recovery"), "on", "the recovery question");

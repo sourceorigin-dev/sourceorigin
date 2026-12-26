@@ -27,29 +27,12 @@ async fn public_consent_pkce_claim_scoping_and_replay() {
         );
     }
     let code = flow.code(Scope::OpenId.as_str()).await;
-    let response = flow.exchange(&code, Flow::verifier(), None).await;
-    assert_eq!(response.status(), StatusCode::OK);
-    let tokens = json(response).await;
-    let claims: IdTokenClaims = flow
-        .app
-        .keys
-        .current()
-        .expect("fresh keys")
-        .verify(
-            tokens["id_token"]
-                .as_str()
-                .expect("token response contains an ID token"),
-            &flow.app.issuer,
-            Utc::now(),
-        )
-        .expect("verify scoped ID token");
-    assert_eq!(claims.nonce.as_deref(), Some("test-nonce"));
-    assert!(claims.profile.name.is_none());
-    assert!(claims.profile.email.is_none());
-    assert_eq!(
-        flow.exchange(&code, Flow::verifier(), None).await.status(),
-        StatusCode::BAD_REQUEST
-    );
+    let (_, claims) = flow.id_token(flow.redeem(&code).await).await;
+    assert_eq!(claims["nonce"], "test-nonce");
+    for unreleased in ["name", "email"] {
+        assert!(claims.get(unreleased).is_none(), "{claims}");
+    }
+    assert_eq!(flow.redeem(&code).await.status(), StatusCode::BAD_REQUEST);
     let response = flow
         .authorize(Scope::OpenId.as_str(), Some(Prompt::None.as_str()))
         .await;
@@ -125,13 +108,12 @@ async fn native_apps_come_back_on_any_loopback_port_or_their_own_scheme() {
     ] {
         flow.send_redirect_uri(requested);
         let code = flow.code(Scope::OpenId.as_str()).await;
-        flow.id_token(flow.exchange(&code, Flow::verifier(), None).await)
-            .await;
+        flow.id_token(flow.redeem(&code).await).await;
     }
     flow.send_redirect_uri("http://127.0.0.1:51004/callback");
     let code = flow.code(Scope::OpenId.as_str()).await;
     flow.send_redirect_uri("http://127.0.0.1:51005/callback");
-    Flow::assert_invalid_grant(flow.exchange(&code, Flow::verifier(), None).await).await;
+    Flow::assert_invalid_grant(flow.redeem(&code).await).await;
     for unregistered in [
         "http://127.0.0.1:51004/other",
         "http://[::1]:51004/callback",
@@ -162,13 +144,7 @@ async fn native_apps_come_back_on_any_loopback_port_or_their_own_scheme() {
         let page = location(&flow.authorize(Scope::OpenId.as_str(), None).await);
         assert_eq!(page.path(), routes::page::CONSENT, "{requested}");
         let transaction = parameter(&page, "transaction");
-        let decision = [
-            ("transaction", transaction.as_str()),
-            ("decision", APPROVE_CONSENT),
-        ];
-        let approved = flow
-            .request(Method::POST, routes::page::CONSENT, &decision, None)
-            .await;
+        let approved = flow.approve(&transaction).await;
         assert_eq!(approved.status(), StatusCode::OK, "{requested}");
         let response = flow
             .authorize(Scope::OpenId.as_str(), Some(Prompt::None.as_str()))
@@ -228,13 +204,7 @@ async fn authorization_hints_bind_initial_resumed_and_consent_requests() {
     let flow = Flow::new(false, true).await;
     let now = Utc::now().timestamp();
     let claims = json!({"iss":flow.app.issuer,"sub":flow.user_id,"aud":flow.client.id,"iat":now-600,"exp":now-300});
-    let hint = flow
-        .app
-        .keys
-        .current()
-        .expect("fresh keys")
-        .sign(TokenType::Id, &claims)
-        .expect("sign expired hint");
+    let hint = flow.hint(&claims);
     let response = flow
         .authorize_with(
             Method::GET,
@@ -250,13 +220,7 @@ async fn authorization_hints_bind_initial_resumed_and_consent_requests() {
     ] {
         let mut invalid = claims.clone();
         invalid[field] = value;
-        let hint = flow
-            .app
-            .keys
-            .current()
-            .expect("fresh keys")
-            .sign(TokenType::Id, &invalid)
-            .expect("sign invalid hint");
+        let hint = flow.hint(&invalid);
         let response = flow
             .authorize_with(
                 Method::GET,
@@ -272,13 +236,7 @@ async fn authorization_hints_bind_initial_resumed_and_consent_requests() {
     }
     let mut other = claims;
     other["sub"] = json!(UserId::new());
-    let hint = flow
-        .app
-        .keys
-        .current()
-        .expect("fresh keys")
-        .sign(TokenType::Id, &other)
-        .expect("sign other account hint");
+    let hint = flow.hint(&other);
     let response = flow
         .authorize_with(
             Method::GET,
@@ -302,23 +260,9 @@ async fn authorization_hints_bind_initial_resumed_and_consent_requests() {
     let login = location(&response);
     assert_eq!(login.path(), "/login");
     let transaction = parameter(&login, "transaction");
-    let response = flow
-        .request(
-            Method::GET,
-            &format!("/oauth/authorize/resume?transaction={transaction}"),
-            &[],
-            None,
-        )
-        .await;
+    let response = flow.resume(&transaction).await;
     assert_eq!(location(&response).path(), "/login");
-    let response = flow
-        .request(
-            Method::POST,
-            routes::page::CONSENT,
-            &[("transaction", &transaction), ("decision", APPROVE_CONSENT)],
-            None,
-        )
-        .await;
+    let response = flow.approve(&transaction).await;
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
 }
 
@@ -339,16 +283,7 @@ async fn a_consent_whose_session_ended_while_waiting_is_not_saved() {
         .expect("lock")
         .expect("user");
     let approving = flow.clone();
-    let decision = tokio::spawn(async move {
-        let form = [
-            ("transaction", transaction.as_str()),
-            ("decision", APPROVE_CONSENT),
-        ];
-        let response = approving
-            .request(Method::POST, routes::page::CONSENT, &form, None)
-            .await;
-        response.status()
-    });
+    let decision = tokio::spawn(async move { approving.approve(&transaction).await.status() });
     holder.until_blocked(1).await;
     let context = RequestContext::TEST.actor(Actor::Anonymous);
     holder
@@ -376,16 +311,8 @@ async fn a_consent_whose_session_ended_while_waiting_is_not_saved() {
 async fn pkce_is_optional_only_for_confidential_clients() {
     /// The scenario's authorization request without PKCE, followed to its code.
     async fn without_pkce(flow: &Flow) -> Url {
-        let mut url = flow.authorization_url(Scope::OpenId.as_str(), None, &[]);
-        let kept: Vec<_> = url
-            .query_pairs()
-            .into_owned()
-            .filter(|(name, _)| !name.starts_with("code_challenge"))
-            .collect();
-        url.query_pairs_mut().clear().extend_pairs(kept);
-        let uri = format!("{}?{}", url.path(), url.query().expect("query"));
-        flow.consent(flow.request(Method::GET, &uri, &[], None).await)
-            .await
+        let url = flow.altered_url(&[], &["code_challenge", "code_challenge_method"]);
+        flow.consent(flow.follow(&url).await).await
     }
     /// Exchanges `code` with the scenario's credentials and no verifier.
     async fn exchange_without_verifier(flow: &Flow, code: &str) -> Response {
@@ -410,13 +337,7 @@ async fn pkce_is_optional_only_for_confidential_clients() {
 
     let confidential = Flow::new(true, true).await;
     let downgraded = parameter(&without_pkce(&confidential).await, "code");
-    let basic = confidential.basic.as_deref();
-    Flow::assert_invalid_grant(
-        confidential
-            .exchange(&downgraded, Flow::verifier(), basic)
-            .await,
-    )
-    .await;
+    Flow::assert_invalid_grant(confidential.redeem(&downgraded).await).await;
     let code = parameter(&without_pkce(&confidential).await, "code");
     confidential
         .id_token(exchange_without_verifier(&confidential, &code).await)
@@ -430,26 +351,18 @@ async fn pkce_is_optional_only_for_confidential_clients() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn each_step_of_an_authorization_is_counted() {
-    let analytics = sourceorigin_telemetry::analytics::AnalyticsCapture::start();
+    let analytics = AnalyticsCapture::start();
     let flow = Flow::new(false, false).await;
     flow.code(Scope::OpenId.as_str()).await;
-    let rows = analytics.rows("authorization_steps");
-    let steps: Vec<&str> = rows
-        .iter()
-        .map(|row| row["step"].as_str().expect("a step"))
-        .collect();
+    let steps = flow.counted_steps(&analytics);
     assert_eq!(steps, ["requested", "consent", "authorized"]);
-    for row in &rows {
-        let columns: Vec<_> = row.as_object().expect("a row").keys().collect();
-        assert_eq!(columns, ["client", "step"]);
-    }
 }
 
 /// An account that left usage statistics counts no step of its sign-ins.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn an_account_that_left_usage_statistics_counts_no_step() {
-    let analytics = sourceorigin_telemetry::analytics::AnalyticsCapture::start();
+    let analytics = AnalyticsCapture::start();
     let flow = Flow::new(false, false).await;
     let left = flow
         .app

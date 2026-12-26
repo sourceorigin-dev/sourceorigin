@@ -48,28 +48,15 @@ impl Flow {
 
     /// Polls the token endpoint with `device_code`, as the scenario's client.
     async fn poll(&self, device_code: &str) -> Response {
-        let fields = [
-            ("grant_type", GrantType::DeviceCode.as_str()),
-            ("client_id", self.client.id.as_str()),
-            ("device_code", device_code),
-        ];
-        self.request(
-            Method::POST,
-            routes::oidc::TOKEN,
-            &fields,
-            self.basic.as_deref(),
-        )
-        .await
+        self.grant(GrantType::DeviceCode, &[("device_code", device_code)])
+            .await
     }
 
     /// The error code of a poll with `device_code`.
     async fn poll_error(&self, device_code: &str) -> String {
         let response = self.poll(device_code).await;
         assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-        json(response).await["error"]
-            .as_str()
-            .expect("an error code")
-            .to_owned()
+        Self::text(&json(response).await, "error").to_owned()
     }
 
     /// Posts the device page's form: the code typed, and the decision, if any.
@@ -82,13 +69,17 @@ impl Flow {
             .await
     }
 
+    /// Starts a device authorization its user approves, and returns the device code.
+    async fn approved_device(&self) -> String {
+        let started = self.device_authorization(REFRESH_SCOPES).await;
+        let user_code = Self::text(&started, "user_code");
+        self.device_page(user_code, Some("approve")).await;
+        Self::text(&started, "device_code").to_owned()
+    }
+
     /// Signs a device in with a code its user approves, and returns its tokens.
     async fn signed_in_device(&self) -> Value {
-        let started = self.device_authorization(REFRESH_SCOPES).await;
-        let user_code = started["user_code"].as_str().expect("user code");
-        self.device_page(user_code, Some("approve")).await;
-        let device_code = started["device_code"].as_str().expect("device code");
-        json(self.poll(device_code).await).await
+        json(self.poll(&self.approved_device().await).await).await
     }
 
     /// The active sessions of the scenario's account that are a device's.
@@ -127,8 +118,8 @@ async fn a_device_signs_in_once_its_user_approves() {
     let flow = device_flow(true).await;
     let started = flow.device_authorization(REFRESH_SCOPES).await;
     let (device_code, user_code) = (
-        started["device_code"].as_str().expect("device code"),
-        started["user_code"].as_str().expect("user code"),
+        Flow::text(&started, "device_code"),
+        Flow::text(&started, "user_code"),
     );
     assert_eq!(started["expires_in"], 600);
     assert_eq!(started["interval"], 5);
@@ -204,12 +195,11 @@ async fn a_device_signs_in_once_its_user_approves() {
 async fn a_refused_or_expired_device_code_says_so() {
     let flow = device_flow(false).await;
     let refused = flow.device_authorization(Scope::OpenId.as_str()).await;
-    let user_code = refused["user_code"].as_str().expect("user code");
+    let user_code = Flow::text(&refused, "user_code");
     let decided = html(flow.device_page(user_code, Some("deny")).await).await;
     assert!(decided.contains("Sign-in cancelled"), "{decided}");
     assert_eq!(
-        flow.poll_error(refused["device_code"].as_str().expect("device code"))
-            .await,
+        flow.poll_error(Flow::text(&refused, "device_code")).await,
         OAuthCode::AccessDenied.as_str()
     );
     assert!(flow.device_sessions().await.is_empty());
@@ -222,12 +212,11 @@ async fn a_refused_or_expired_device_code_says_so() {
         .await
         .expect("expire");
     assert_eq!(
-        flow.poll_error(expired["device_code"].as_str().expect("device code"))
-            .await,
+        flow.poll_error(Flow::text(&expired, "device_code")).await,
         OAuthCode::ExpiredToken.as_str()
     );
     let page = flow
-        .device_page(expired["user_code"].as_str().expect("user code"), None)
+        .device_page(Flow::text(&expired, "user_code"), None)
         .await;
     assert_eq!(page.status(), StatusCode::NOT_FOUND);
 }
@@ -237,21 +226,16 @@ async fn a_refused_or_expired_device_code_says_so() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn each_step_of_a_device_sign_in_is_counted() {
-    let analytics = sourceorigin_telemetry::analytics::AnalyticsCapture::start();
+    let analytics = AnalyticsCapture::start();
     let flow = device_flow(false).await;
     for decision in ["approve", "deny"] {
         let started = flow.device_authorization(Scope::OpenId.as_str()).await;
-        let user_code = started["user_code"].as_str().expect("user code");
+        let user_code = Flow::text(&started, "user_code");
         flow.device_page(user_code, None).await;
         flow.device_page(user_code, Some(decision)).await;
     }
-    let rows = analytics.rows("authorization_steps");
-    let steps: Vec<&str> = rows
-        .iter()
-        .map(|row| row["step"].as_str().expect("a step"))
-        .collect();
     assert_eq!(
-        steps,
+        flow.counted_steps(&analytics),
         [
             "requested",
             "consent",
@@ -261,11 +245,6 @@ async fn each_step_of_a_device_sign_in_is_counted() {
             "denied"
         ]
     );
-    for row in &rows {
-        assert_eq!(row["client"], flow.client.id.as_str());
-        let columns: Vec<_> = row.as_object().expect("a row").keys().collect();
-        assert_eq!(columns, ["client", "step"]);
-    }
 }
 
 /// An account that left usage statistics counts only its device's request for
@@ -273,7 +252,7 @@ async fn each_step_of_a_device_sign_in_is_counted() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn an_account_that_left_usage_statistics_counts_only_its_devices_request() {
-    let analytics = sourceorigin_telemetry::analytics::AnalyticsCapture::start();
+    let analytics = AnalyticsCapture::start();
     let flow = device_flow(false).await;
     let left = flow
         .app
@@ -283,21 +262,14 @@ async fn an_account_that_left_usage_statistics_counts_only_its_devices_request()
         .await;
     assert!(left.expect("left"));
     let started = flow.device_authorization(Scope::OpenId.as_str()).await;
-    let user_code = started["user_code"].as_str().expect("user code");
+    let user_code = Flow::text(&started, "user_code");
     for decision in [None, Some("approve")] {
         let page = flow.device_page(user_code, decision).await;
         assert_eq!(page.status(), StatusCode::OK);
     }
-    let polled = flow
-        .poll(started["device_code"].as_str().expect("device code"))
-        .await;
+    let polled = flow.poll(Flow::text(&started, "device_code")).await;
     assert_eq!(polled.status(), StatusCode::OK);
-    let rows = analytics.rows("authorization_steps");
-    let steps: Vec<&str> = rows
-        .iter()
-        .map(|row| row["step"].as_str().expect("a step"))
-        .collect();
-    assert_eq!(steps, ["requested"]);
+    assert_eq!(flow.counted_steps(&analytics), ["requested"]);
 }
 
 /// Only a client registered for the device grant starts a device authorization,
@@ -326,7 +298,7 @@ async fn device_codes_belong_to_their_client_and_grant() {
     );
 
     let started = flow.device_authorization(Scope::OpenId.as_str()).await;
-    let device_code = started["device_code"].as_str().expect("device code");
+    let device_code = Flow::text(&started, "device_code");
     assert_eq!(
         other.poll_error(device_code).await,
         OAuthCode::InvalidGrant.as_str()
@@ -344,14 +316,7 @@ async fn device_codes_belong_to_their_client_and_grant() {
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn a_device_and_its_approving_browser_sign_out_apart() {
     let mut flow = device_flow(false).await;
-    let started = flow.device_authorization(REFRESH_SCOPES).await;
-    let user_code = started["user_code"].as_str().expect("user code");
-    flow.device_page(user_code, Some("approve")).await;
-    let tokens = json(
-        flow.poll(started["device_code"].as_str().expect("device code"))
-            .await,
-    )
-    .await;
+    let tokens = flow.signed_in_device().await;
     let device = flow.device_sessions().await.pop().expect("device session");
     let (database, user_id) = (flow.app.database.clone(), flow.user_id);
     let end = async |scope: SessionScope| {
@@ -364,19 +329,13 @@ async fn a_device_and_its_approving_browser_sign_out_apart() {
     };
 
     end(SessionScope::AllExcept(device.id)).await;
-    let refreshed = flow
-        .refresh(tokens["refresh_token"].as_str().expect("refresh token"))
-        .await;
+    let refreshed = flow.refresh(Flow::text(&tokens, "refresh_token")).await;
     assert_eq!(refreshed.status(), StatusCode::OK);
     let rotated = json(refreshed).await;
 
     flow.sign_in_again(AuthenticationMethod::Passkey).await;
     end(SessionScope::One(device.id)).await;
-    Flow::assert_invalid_grant(
-        flow.refresh(rotated["refresh_token"].as_str().expect("rotated token"))
-            .await,
-    )
-    .await;
+    Flow::assert_invalid_grant(flow.refresh(Flow::text(&rotated, "refresh_token")).await).await;
     let page = flow
         .request(Method::GET, routes::page::DEVICE, &[], None)
         .await;
@@ -391,15 +350,8 @@ async fn a_device_and_its_approving_browser_sign_out_apart() {
 async fn a_device_stays_signed_in_while_it_refreshes_for_a_year_at_most() {
     for confidential in [false, true] {
         let flow = device_flow_of(confidential, true).await;
-        let started = flow.device_authorization(REFRESH_SCOPES).await;
-        let user_code = started["user_code"].as_str().expect("user code");
-        flow.device_page(user_code, Some("approve")).await;
-        let device_code = started["device_code"].as_str().expect("device code");
-        let tokens = json(flow.poll(device_code).await).await;
-        let mut token = tokens["refresh_token"]
-            .as_str()
-            .expect("refresh token")
-            .to_owned();
+        let tokens = flow.signed_in_device().await;
+        let mut token = Flow::text(&tokens, "refresh_token").to_owned();
         let device = flow.device_sessions().await.pop().expect("device session");
         let age = async || {
             let mut sessions = flow.app.database.sessions();
@@ -435,18 +387,10 @@ async fn a_device_stays_signed_in_while_it_refreshes_for_a_year_at_most() {
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn removing_the_app_stops_an_approved_device() {
     let flow = device_flow(true).await;
-    let started = flow.device_authorization(REFRESH_SCOPES).await;
-    let user_code = started["user_code"].as_str().expect("user code");
-    flow.device_page(user_code, Some("approve")).await;
-    let service = crate::account::AccountService::new(flow.app.database.clone());
-    let owner = flow.owner().await;
-    service
-        .remove_app(&crate::account::Subject::from(owner), &flow.client.id)
-        .await
-        .expect("remove");
+    let device_code = flow.approved_device().await;
+    flow.remove_app().await;
     assert_eq!(
-        flow.poll_error(started["device_code"].as_str().expect("device code"))
-            .await,
+        flow.poll_error(&device_code).await,
         OAuthCode::ExpiredToken.as_str()
     );
 }
@@ -459,17 +403,14 @@ async fn removing_the_app_stops_an_approved_device() {
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn polls_after_consent_was_withdrawn_change_nothing() {
     let flow = device_flow(false).await;
-    let started = flow.device_authorization(REFRESH_SCOPES).await;
-    let user_code = started["user_code"].as_str().expect("user code");
-    flow.device_page(user_code, Some("approve")).await;
+    let device_code = flow.approved_device().await;
     let approved = flow.device_sessions().await.pop().expect("device session");
     (flow.app.database.oidc())
         .revoke_consents(flow.user_id, Some(&flow.client.id))
         .await
         .expect("withdraw");
-    let device_code = started["device_code"].as_str().expect("device code");
     for poll in 1..=2 {
-        let refused = flow.poll(device_code).await;
+        let refused = flow.poll(&device_code).await;
         assert_eq!(refused.status(), StatusCode::BAD_REQUEST, "poll {poll}");
         let refused = json(refused).await;
         assert_eq!(
@@ -500,7 +441,7 @@ async fn polls_after_consent_was_withdrawn_change_nothing() {
 async fn a_device_signs_out_with_its_app() {
     let flow = device_flow(false).await;
     let tokens = flow.signed_in_device().await;
-    let token = tokens["refresh_token"].as_str().expect("refresh token");
+    let token = Flow::text(&tokens, "refresh_token");
     let fields = [("token", token), ("client_id", flow.client.id.as_str())];
     let revoked = (flow.request(Method::POST, routes::oidc::REVOKE, &fields, None)).await;
     assert_eq!(revoked.status(), StatusCode::OK);
@@ -519,11 +460,7 @@ async fn a_device_signs_out_with_its_app() {
         .await
         .expect("insert")
         .expect("another account's device");
-    let service = crate::account::AccountService::new(database.clone());
-    let owner = crate::account::Subject::from(flow.owner().await);
-    (service.remove_app(&owner, &flow.client.id))
-        .await
-        .expect("remove");
+    flow.remove_app().await;
     assert!(
         flow.device_sessions().await.is_empty(),
         "removing signs it out"
@@ -593,7 +530,7 @@ async fn a_device_signs_out_when_its_app_is_deleted() {
 async fn deletion_and_an_rp_logout_never_deadlock() {
     let flow = device_flow(false).await;
     let tokens = flow.signed_in_device().await;
-    let hint = tokens["id_token"].as_str().expect("ID token").to_owned();
+    let hint = Flow::text(&tokens, "id_token").to_owned();
     let database = flow.app.database.clone();
     let grants = database.tokens().list_for_user(flow.user_id).await;
     let family = grants.expect("grants")[0].id;
@@ -634,7 +571,7 @@ async fn a_device_approved_during_its_apps_deletion_is_refused() {
     let flow = device_flow(false).await;
     let database = flow.app.database.clone();
     let started = flow.device_authorization(REFRESH_SCOPES).await;
-    let user_code = started["user_code"].as_str().expect("user code").to_owned();
+    let user_code = Flow::text(&started, "user_code").to_owned();
 
     let mut holder = database.begin().await.expect("transaction");
     let client = flow.client.id.clone();
@@ -709,7 +646,7 @@ async fn reporting_a_device_approval_withdraws_its_consent() {
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn guessing_user_codes_is_throttled() {
     let flow = device_flow(false).await;
-    let analytics = sourceorigin_telemetry::analytics::AnalyticsCapture::start();
+    let analytics = AnalyticsCapture::start();
     for _ in 0..10 {
         let guess = flow.device_page("BCDF-GHJK", None).await;
         assert_eq!(guess.status(), StatusCode::NOT_FOUND);
