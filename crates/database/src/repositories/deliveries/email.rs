@@ -87,16 +87,11 @@ impl EmailMessage {
         user_id: UserId,
         tx: &mut DatabaseTransaction<'_>,
     ) -> Result<Vec<(EmailId, Self)>, DatabaseError> {
-        if !matches!(
-            event,
-            DomainEvent::Email(EmailEvent::Added { .. })
-                | DomainEvent::Recovery(RecoveryEvent::Started { revoke: None, .. })
-        ) {
-            return Ok(Vec::new());
-        }
-        let emails = tx.emails().list(user_id).await?;
         Ok(match event {
-            DomainEvent::Email(EmailEvent::Added { email_id, .. }) => emails
+            DomainEvent::Email(EmailEvent::Added { email_id, .. }) => tx
+                .emails()
+                .list(user_id)
+                .await?
                 .iter()
                 .filter(|email| email.id == *email_id && email.verified_at.is_none())
                 .map(|email| {
@@ -108,7 +103,10 @@ impl EmailMessage {
                 recovery_id,
                 revoke: None,
                 ..
-            }) => emails
+            }) => tx
+                .emails()
+                .list(user_id)
+                .await?
                 .iter()
                 .filter(|email| email.verified_at.is_some() && email.is_primary)
                 .map(|email| {
@@ -161,43 +159,20 @@ impl EmailMessage {
         tx: &mut DatabaseTransaction<'_>,
     ) -> Result<Vec<(EmailId, Self)>, DatabaseError> {
         let emails = tx.emails().list(notified.user_id).await?;
-        let affected = match event {
+        let (affected, recovery_id) = match event {
             DomainEvent::Email(EmailEvent::PrimaryChanged {
                 previous_email_id, ..
-            }) => *previous_email_id,
-            DomainEvent::Email(EmailEvent::Removed { email_id }) => Some(*email_id),
+            }) => (*previous_email_id, None),
+            DomainEvent::Email(EmailEvent::Removed { email_id }) => (Some(*email_id), None),
+            DomainEvent::Recovery(
+                RecoveryEvent::Started { recovery_id, .. }
+                | RecoveryEvent::Completed { recovery_id, .. },
+            ) => (None, Some(*recovery_id)),
             DomainEvent::Account(_)
             | DomainEvent::Session(_)
             | DomainEvent::Passkey(_)
             | DomainEvent::Identity(_)
             | DomainEvent::Email(EmailEvent::Added { .. } | EmailEvent::Verified { .. })
-            | DomainEvent::Grant(_)
-            | DomainEvent::RegistrationToken(_)
-            | DomainEvent::Invitation(_)
-            | DomainEvent::Administrator(_)
-            | DomainEvent::Profile(_)
-            | DomainEvent::Handle(_)
-            | DomainEvent::Client(_)
-            | DomainEvent::Resource(_)
-            | DomainEvent::Recovery(_)
-            | DomainEvent::Delivery(_)
-            | DomainEvent::RelatedOrigin(_)
-            | DomainEvent::Audit(_)
-            | DomainEvent::Messaging(_)
-            | DomainEvent::Alert(_)
-            | DomainEvent::NotificationPreference(_)
-            | DomainEvent::SigningKey(_) => None,
-        };
-        let recovery_id = match event {
-            DomainEvent::Recovery(
-                RecoveryEvent::Started { recovery_id, .. }
-                | RecoveryEvent::Completed { recovery_id, .. },
-            ) => Some(*recovery_id),
-            DomainEvent::Account(_)
-            | DomainEvent::Session(_)
-            | DomainEvent::Passkey(_)
-            | DomainEvent::Identity(_)
-            | DomainEvent::Email(_)
             | DomainEvent::Grant(_)
             | DomainEvent::RegistrationToken(_)
             | DomainEvent::Invitation(_)
@@ -213,9 +188,10 @@ impl EmailMessage {
             | DomainEvent::Messaging(_)
             | DomainEvent::Alert(_)
             | DomainEvent::NotificationPreference(_)
-            | DomainEvent::SigningKey(_) => None,
-        }
-        .filter(|_| notified.notification.action() == Some(NotificationAction::UndoRecovery));
+            | DomainEvent::SigningKey(_) => (None, None),
+        };
+        let recovery_id = recovery_id
+            .filter(|_| notified.notification.action() == Some(NotificationAction::UndoRecovery));
         let addressees = notified.notification.addressees();
         Ok(emails
             .into_iter()
