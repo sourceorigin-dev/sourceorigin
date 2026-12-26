@@ -8,7 +8,14 @@
  */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { administrator, needsDashboard, openDashboard, signedUp } from './helpers';
+import {
+  administrator,
+  fillApp,
+  needsDashboard,
+  openDashboard,
+  registerApi,
+  signedUp
+} from './helpers';
 
 // Each test checks many pages, twice.
 test.describe.configure({ timeout: 180_000 });
@@ -117,24 +124,11 @@ test("auth's pages, signed in", async ({ browser }) => {
     await expectAccessible(page, path);
   }
   // An API's page, with a scope and no app yet, which shows each of its lists.
-  await page.goto('/developers/resources');
   const api = `https://axe-${Date.now().toString(36)}.test/api`;
-  await page.getByRole('button', { name: 'Register an API', exact: true }).click();
-  await page.getByLabel('Identifier', { exact: true }).fill(api);
-  await page.getByLabel('Name', { exact: true }).fill('Notes API');
-  await page.getByRole('button', { name: 'Register API', exact: true }).click();
-  await page.getByRole('button', { name: 'Define a scope', exact: true }).click();
-  await page.getByLabel('Scope', { exact: true }).fill('notes:read');
-  await page.getByLabel('Description', { exact: true }).fill('Read your notes');
-  await page.getByRole('button', { name: 'Define scope', exact: true }).click();
-  await expect(page.getByText('Your changes were saved.')).toBeVisible();
+  await registerApi(page, api, 'Notes API', [['notes:read', 'Read your notes']]);
   await expectAccessible(page, "an API's page");
   // A new app's pages: its overview, insights and settings.
-  await page.goto('/developers/new');
-  await page.getByLabel('App name', { exact: true }).fill('Axe E2E');
-  await page
-    .getByRole('textbox', { name: 'Redirect URIs', exact: true })
-    .fill('https://axe-e2e.test/callback');
+  await fillApp(page, 'backend', 'Axe E2E', 'https://axe-e2e.test/callback');
   await page.getByRole('button', { name: 'Register app', exact: true }).click();
   await page.getByRole('link', { name: 'I saved it', exact: true }).click();
   const app = new URL(page.url()).pathname;

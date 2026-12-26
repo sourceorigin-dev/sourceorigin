@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { addPasskeys, signUp } from '../helpers';
+import { addPasskeys, fillApp, signUp } from '../helpers';
 import { handle, shoot } from './docs';
 
 /** The app the screenshots register. Nothing serves it: no one signs in to it. */
@@ -14,12 +14,7 @@ test('app settings and secrets', async ({ page, context }) => {
   await addPasskeys(context, page);
   await signUp(page, handle());
 
-  await page.goto('/developers/new');
-  await page.getByLabel('App name', { exact: true }).fill('Notes');
-  await page.getByLabel('Yes, a web app with a backend').check();
-  await page
-    .getByRole('textbox', { name: 'Redirect URIs', exact: true })
-    .fill(`${app}/auth/callback`);
+  await fillApp(page, 'backend', 'Notes', `${app}/auth/callback`);
   await page.getByRole('button', { name: 'Register app', exact: true }).click();
   await page.getByRole('link', { name: 'I saved it', exact: true }).click();
   await expect(page.locator('#client-id')).toBeVisible();

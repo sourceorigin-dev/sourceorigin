@@ -1,30 +1,17 @@
-import { expect, test, type Page } from '@playwright/test';
-import { addPasskeys, authorization, signedUp, signUp } from '../helpers';
+import { expect, test } from '@playwright/test';
+import {
+  addPasskeys,
+  authorization,
+  giveAccess,
+  registerApi,
+  fillApp,
+  signedUp,
+  signUp
+} from '../helpers';
 import { handle, shoot } from './docs';
 
 /** The app the screenshots register. Nothing serves it: they stop at its consent. */
 const app = 'https://reviews.example';
-
-/** Registers the API `name` at `identifier`, with `scopes` and their descriptions. */
-async function registerApi(
-  page: Page,
-  identifier: string,
-  name: string,
-  scopes: [string, string][]
-): Promise<void> {
-  await page.goto('/developers/resources');
-  await page.getByRole('button', { name: 'Register an API', exact: true }).click();
-  await page.getByLabel('Identifier', { exact: true }).fill(identifier);
-  await page.getByLabel('Name', { exact: true }).fill(name);
-  await page.getByRole('button', { name: 'Register API', exact: true }).click();
-  for (const [scope, description] of scopes) {
-    await page.getByRole('button', { name: 'Define a scope', exact: true }).click();
-    await page.getByLabel('Scope', { exact: true }).fill(scope);
-    await page.getByLabel('Description', { exact: true }).fill(description);
-    await page.getByRole('button', { name: 'Define scope', exact: true }).click();
-    await expect(page.getByText(description, { exact: true })).toBeVisible();
-  }
-}
 
 /**
  * The guide to calling another API for a user: an API with its API client set,
@@ -36,19 +23,11 @@ test('calling another API for a user', async ({ page, context, browser }) => {
   await addPasskeys(context, page);
   await signUp(page, handle());
 
-  await page.goto('/developers/new');
-  await page.getByLabel('App name', { exact: true }).fill('Reviews');
-  await page.getByLabel('No, it runs in the browser or on a device').check();
-  await page.getByRole('textbox', { name: 'Redirect URIs', exact: true }).fill(`${app}/callback`);
+  await fillApp(page, 'public', 'Reviews', `${app}/callback`);
   await page.getByRole('button', { name: 'Register app', exact: true }).click();
   const appId = (await page.locator('#client-id').textContent()) ?? '';
 
-  await page.goto('/developers/new');
-  await page.getByLabel('App name', { exact: true }).fill('Reviews API server');
-  await page.getByLabel('Yes, a web app with a backend').check();
-  await page
-    .getByRole('textbox', { name: 'Redirect URIs', exact: true })
-    .fill(`${app}/api/callback`);
+  await fillApp(page, 'backend', 'Reviews API server', `${app}/api/callback`);
   await page.getByRole('button', { name: 'Register app', exact: true }).click();
   const overview =
     (await page.getByRole('link', { name: 'I saved it', exact: true }).getAttribute('href')) ?? '';
@@ -60,11 +39,7 @@ test('calling another API for a user', async ({ page, context, browser }) => {
 
   const reviews = `https://${handle('reviews')}.example/api`;
   await registerApi(page, reviews, 'Reviews API', [['reviews:submit', 'Submit reviews for you']]);
-  await page.getByRole('button', { name: 'Give an app access', exact: true }).click();
-  await page.getByLabel('Client ID', { exact: true }).fill(appId);
-  await page.getByLabel('Scopes', { exact: true }).fill('reviews:submit');
-  await page.getByRole('button', { name: 'Grant access', exact: true }).click();
-  await expect(page.getByRole('button', { name: `Revoke the access of ${appId}` })).toBeVisible();
+  await giveAccess(page, appId, 'reviews:submit');
   await page.getByRole('button', { name: 'Set the API client', exact: true }).click();
   await page.getByLabel('API client ID', { exact: true }).fill(serverId);
   await page.getByRole('button', { name: 'Save API client', exact: true }).click();
@@ -87,8 +62,8 @@ test('calling another API for a user', async ({ page, context, browser }) => {
   await expect(bob.getByText('Waiting for its owner to accept')).toBeVisible();
 
   // An offer not yet accepted shows on no consent page.
-  const request = authorization(appId, `${app}/callback`, 'openid reviews:submit');
-  const consentPage = `${request.url}&resource=${encodeURIComponent(reviews)}`;
+  const scope = 'openid reviews:submit';
+  const consentPage = authorization(appId, `${app}/callback`, scope, reviews).url;
   await page.goto(consentPage);
   await expect(page.getByRole('heading', { name: 'Continue to Reviews?' })).toBeVisible();
   await expect(page.getByText('can also use other APIs as you')).toHaveCount(0);
