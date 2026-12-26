@@ -4,8 +4,10 @@
 
 use super::{
     ExportRepository, JsonArray, RepositoryExecutor,
+    dashboard::dashboard_sessions,
     notifications::{NotificationRecord, notifications},
     passkeys::passkeys,
+    sessions::known_devices,
 };
 use crate::{DatabaseError, StoredPasskey};
 use chrono::{DateTime, Utc};
@@ -176,13 +178,10 @@ impl ExportRepository<'_> {
         run!(
             self,
             fetch_all,
-            sqlx::query_as!(
-                KnownDevice,
-                r#"SELECT user_agent_family AS "device: UserAgentFamily",
-                    first_seen_at, last_seen_at
-                FROM known_devices
-                WHERE user_id = $1
-                ORDER BY last_seen_at DESC, first_seen_at DESC"#,
+            known_devices!(
+                "SELECT",
+                "FROM known_devices WHERE user_id = $1
+                ORDER BY last_seen_at DESC, first_seen_at DESC",
                 user_id.as_uuid(),
             )
         )
@@ -248,14 +247,12 @@ impl ExportRepository<'_> {
         run!(
             self,
             fetch_all,
-            sqlx::query_as!(
-                DashboardSession,
-                r#"SELECT d.session_id AS "session_id: SessionId", d.created_at AS signed_in_at,
-                    d.last_used_at, d.expires_at
-                FROM dashboard_sessions d
+            dashboard_sessions!(
+                "SELECT",
+                "FROM dashboard_sessions d
                 JOIN sessions s ON s.id = d.session_id
                 WHERE s.user_id = $1
-                ORDER BY d.created_at DESC"#,
+                ORDER BY d.created_at DESC",
                 user_id.as_uuid(),
             )
         )

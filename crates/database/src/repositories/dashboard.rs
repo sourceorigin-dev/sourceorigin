@@ -62,6 +62,19 @@ pub struct EndedDashboardSession {
     pub user_id: UserId,
 }
 
+/// A [`query_record!`] returning [`DashboardSession`]s, read as `d`.
+macro_rules! dashboard_sessions {
+    ($($query:tt)*) => {
+        query_record!(
+            DashboardSession,
+            r#"d.session_id AS "session_id: SessionId", d.created_at AS signed_in_at,
+            d.last_used_at, d.expires_at"#,
+            $($query)*
+        )
+    };
+}
+pub(crate) use dashboard_sessions;
+
 impl DashboardRepository<'_> {
     /// Lists `user_id`'s dashboard sessions still in use, newest first: their
     /// auth sessions are active, they have not reached their `expires_at`, and
@@ -78,16 +91,14 @@ impl DashboardRepository<'_> {
         run!(
             self,
             fetch_all,
-            sqlx::query_as!(
-                DashboardSession,
-                r#"SELECT d.session_id AS "session_id: SessionId", d.created_at AS signed_in_at,
-                    d.last_used_at, d.expires_at
-                FROM dashboard_sessions d
+            dashboard_sessions!(
+                "SELECT",
+                "FROM dashboard_sessions d
                 JOIN sessions s ON s.id = d.session_id
                 WHERE s.user_id = $1
                 AND s.revoked_at IS NULL AND s.expires_at > now()
                 AND d.expires_at > now() AND d.last_used_at > $2
-                ORDER BY d.created_at DESC"#,
+                ORDER BY d.created_at DESC",
                 user_id.as_uuid(),
                 idle_since,
             )

@@ -851,6 +851,18 @@ impl SessionRepository<'_> {
     }
 }
 
+/// A [`query_record!`] returning [`KnownDevice`]s, read without an alias.
+macro_rules! known_devices {
+    ($($query:tt)*) => {
+        query_record!(
+            KnownDevice,
+            r#"user_agent_family AS "device: UserAgentFamily", first_seen_at, last_seen_at"#,
+            $($query)*
+        )
+    };
+}
+pub(crate) use known_devices;
+
 /// The browsers each account has signed in from.
 impl SessionRepository<'_> {
     /// Remembers that the browser whose device cookie has the digest `digest`
@@ -895,15 +907,13 @@ impl SessionRepository<'_> {
         run!(
             self,
             fetch_all,
-            sqlx::query_as!(
-                KnownDevice,
-                r#"SELECT user_agent_family AS "device: UserAgentFamily",
-                    first_seen_at, last_seen_at
-                FROM known_devices
+            known_devices!(
+                "SELECT",
+                "FROM known_devices
                 -- The maintenance job deletes older ones; until it runs, they are
                 -- known no more, since their cookie expired.
                 WHERE user_id = $1 AND last_seen_at >= now() - interval '400 days'
-                ORDER BY last_seen_at DESC, first_seen_at DESC"#,
+                ORDER BY last_seen_at DESC, first_seen_at DESC",
                 user_id.as_uuid(),
             )
         )
