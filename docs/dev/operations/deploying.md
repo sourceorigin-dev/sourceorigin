@@ -171,7 +171,8 @@ A restore deploys the earlier deployment exactly as it ran, with its images,
 variables and secret versions. It runs no job, so the migrations applied since
 stay applied. Every migration keeps the release before it working, so restoring
 the previous deployment is safe unless a migration says otherwise in its own
-comments (see [database](../architecture/database.md)). Before restoring
+comments (see [database](../architecture/database.md)) or
+[the list below](#releases-that-are-unsafe-to-restore) does. Before restoring
 further back, read the migrations added since.
 
 > **Warning:** a restore, and an automatic rollback, bring back the secret
@@ -185,6 +186,53 @@ That job fails when the database holds a migration the release doesn't know,
 which stops the deployment before its rollout, so production keeps running what
 it ran. Once a migration has run since that release, restore a deployment
 instead.
+
+### Releases that are unsafe to restore
+
+Some migrations make an earlier release unsafe without saying so in their
+comments. Before you restore a release this list names, run its query on
+production's database:
+
+```sh
+piquelctl app exec sourceorigin postgres --env production -- psql -U sourceorigin -d sourceorigin -c "<query>"
+```
+
+The queries only read. They are plain SQL because `auth-service` has no command
+that answers them all. If one returns a row, don't restore the release: merge a
+fix and promote it instead.
+
+- **Built before `1e082b23e`, once a project holds a name**
+  ([`0009_project_names.sql`](https://github.com/sourceorigin-dev/sourceorigin/blob/main/crates/database/migrations/0009_project_names.sql)).
+  That release doesn't know about projects. An operator can release a project's
+  name if an account used to hold it as a handle, and cleanup frees it a year
+  after that account's purge. A name no account ever held makes `handle released`
+  and the dashboard's **Handles** page fail.
+
+  ```sql
+  SELECT handle FROM handles WHERE project_id IS NOT NULL
+  ```
+
+- **Built before `8d4e25de5`, once a client has the token exchange grant**
+  ([`0013_token_exchange.sql`](https://github.com/sourceorigin-dev/sourceorigin/blob/main/crates/database/migrations/0013_token_exchange.sql)).
+  That release can't read the client, even a deleted one. The client stops
+  working. `client list`, the dashboard's **Clients** page and every account's
+  **Security history** fail.
+
+  ```sql
+  SELECT id FROM oidc_clients WHERE grant_types ? 'urn:ietf:params:oauth:grant-type:token-exchange'
+  ```
+
+- **Built from `8d4e25de5` or `5946e13fb`, once an API offers another a
+  delegation**
+  ([`0014_delegation_names.sql`](https://github.com/sourceorigin-dev/sourceorigin/blob/main/crates/database/migrations/0014_delegation_names.sql)
+  and [`0015_delegation_acceptance.sql`](https://github.com/sourceorigin-dev/sourceorigin/blob/main/crates/database/migrations/0015_delegation_acceptance.sql)).
+  Both releases let an API use a delegation its owner hasn't accepted, which the
+  consent page and **Connected apps** don't show. In `8d4e25de5`, those two pages
+  also fail for an app whose access reaches another API through an accepted one.
+
+  ```sql
+  SELECT * FROM resource_delegations
+  ```
 
 ## Pick up a changed secret in production
 
