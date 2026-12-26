@@ -1,16 +1,16 @@
-//! `cargo xtask conventions`: SourceOrigin's own rules of its Rust code, which
-//! the engineering standard doesn't hold. `just standard` runs them after the
-//! standard's rules.
+//! `cargo xtask conventions`: SourceOrigin's own rule of its Rust code, which
+//! the engineering standard doesn't hold: the browser cookies auth's pages may
+//! name. `just standard` runs it after the standard's rules.
 
 use crate::Workspace;
 use anyhow::{Context, Result};
 use std::{
-    fmt, fs,
+    fs,
     path::{Path, PathBuf},
     process::ExitCode,
 };
 use syn::{
-    Attribute, Ident, ImplItem, Item, Meta, Token, TraitItem, UseTree,
+    Attribute, Ident, Item, Meta, Token, UseTree,
     punctuated::Punctuated,
     visit::{self, Visit},
 };
@@ -18,64 +18,18 @@ use syn::{
 #[cfg(test)]
 mod tests;
 
-/// A rule of SourceOrigin's Rust code outside tests.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Convention {
-    /// Auth's pages name no browser cookie but the ones they keep themselves,
-    /// nor rename `BrowserCookie`. A macro's arguments, which aren't Rust
-    /// syntax until it expands, and a type alias of `BrowserCookie` go unread.
-    PageCookies,
-}
-
-impl Convention {
-    /// The rule's name, which each violation ends with.
-    const fn name(self) -> &'static str {
-        match self {
-            Self::PageCookies => "page-cookies",
-        }
-    }
-
-    /// What to do instead.
-    const fn help(self) -> &'static str {
-        match self {
-            Self::PageCookies => {
-                "a page writes no browser cookie but the notice, the preferences (through \
-                 `BrowserCookie::set_preferences_on`) and the dashboard's reveal: the operation \
-                 it calls returns the cookie's change, such as a `FlowCookie` or `SignedOut`, \
-                 which the page applies to its response after the commit"
-            }
-        }
-    }
-}
-
-/// Where a file breaks a convention.
-#[derive(Debug)]
-struct Violation {
-    /// The file, relative to the checkout.
-    file: PathBuf,
-    /// Its line.
-    line: usize,
-    /// The convention it breaks.
-    convention: Convention,
-}
-
-impl fmt::Display for Violation {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "{}:{}: {} ({})",
-            self.file.display(),
-            self.line,
-            self.convention.help(),
-            self.convention.name()
-        )
-    }
-}
+/// What a violation prints after its file and line: what to do instead, then
+/// the convention's name.
+const HELP: &str = "a page writes no browser cookie but the notice, the preferences (through \
+                    `BrowserCookie::set_preferences_on`) and the dashboard's reveal: the operation \
+                    it calls returns the cookie's change, such as a `FlowCookie` or `SignedOut`, \
+                    which the page applies to its response after the commit (page-cookies)";
 
 impl Workspace {
-    /// Checks every Rust file here that git doesn't ignore against
+    /// Checks every Rust file of auth's pages that git doesn't ignore against
     /// SourceOrigin's conventions, outside the files that hold only tests,
     /// printing each violation and failing the process when there is one.
+    /// Errors when git can't list the files, or one can't be read or parsed.
     pub(crate) fn check_conventions(&self) -> Result<ExitCode> {
         let mut files = Vec::new();
         let listed = self.git(&[
@@ -85,11 +39,11 @@ impl Workspace {
             "--exclude-standard",
             "--deduplicate",
             "--",
-            "*.rs",
+            "apps/auth/src/web/*.rs",
         ])?;
         for file in listed.lines().map(PathBuf::from) {
             let path = self.checkout.root().join(&file);
-            if !path.exists() || Source::is_test_path(&file) {
+            if !path.exists() || Page::is_test_path(&file) {
                 continue;
             }
             let text =
@@ -100,73 +54,54 @@ impl Workspace {
         }
         let test_modules: Vec<PathBuf> = files
             .iter()
-            .flat_map(|(file, syntax)| Source::test_modules(file, syntax))
+            .flat_map(|(file, syntax)| Page::test_modules(file, syntax))
             .collect();
-        let mut violations = Vec::new();
+        let mut violations = 0;
         for (file, syntax) in &files {
-            if Source::in_test_module(file, &test_modules) {
+            if Page::in_test_module(file, &test_modules) {
                 continue;
             }
-            violations.extend(
-                Source::check(syntax, file.starts_with(Source::PAGES))
-                    .into_iter()
-                    .map(|(line, convention)| Violation {
-                        file: file.clone(),
-                        line,
-                        convention,
-                    }),
-            );
+            for line in Page::check(syntax) {
+                eprintln!("{}:{line}: {HELP}", file.display());
+                violations += 1;
+            }
         }
-        for violation in &violations {
-            eprintln!("{violation}");
-        }
-        if violations.is_empty() {
+        if violations == 0 {
             return Ok(ExitCode::SUCCESS);
         }
         eprintln!(
-            "{} violations of SourceOrigin's conventions (tools/xtask/src/conventions)",
-            violations.len()
+            "{violations} violations of SourceOrigin's conventions (tools/xtask/src/conventions)"
         );
         Ok(ExitCode::FAILURE)
     }
 }
 
-/// One file's syntax, as the conventions read it.
-struct Source {
-    /// Whether the file is one of auth's pages, under [`Self::PAGES`].
-    page: bool,
-    /// The line and convention of each violation found so far.
-    found: Vec<(usize, Convention)>,
+/// Visits one of auth's pages, recording where it names a `BrowserCookie`
+/// variant outside [`Self::COOKIES`] or renames `BrowserCookie`. A macro's
+/// arguments and a type alias of `BrowserCookie` go unread.
+struct Page {
+    /// The line of each violation found so far.
+    found: Vec<usize>,
 }
 
-impl Source {
-    /// Auth's pages, which only name the cookies of [`Self::PAGE_COOKIES`].
-    const PAGES: &str = "apps/auth/src/web";
+impl Page {
     /// The `BrowserCookie` variants a page writes itself.
-    const PAGE_COOKIES: [&str; 2] = ["Notice", "DashboardReveal"];
+    const COOKIES: [&str; 2] = ["Notice", "DashboardReveal"];
 
-    /// The line and convention of each violation in the file `syntax`,
-    /// outside its tests, which is one of auth's pages when `page` is set.
-    fn check(syntax: &syn::File, page: bool) -> Vec<(usize, Convention)> {
-        let mut source = Self {
-            page,
-            found: Vec::new(),
-        };
+    /// The line of each violation in the page `syntax`, outside its tests.
+    fn check(syntax: &syn::File) -> Vec<usize> {
+        let mut page = Self { found: Vec::new() };
         if !Self::is_test(&syntax.attrs) {
-            source.visit_file(syntax);
+            page.visit_file(syntax);
         }
-        source.found
+        page.found
     }
 
     /// The modules `file` declares in their own files only for tests, or all
     /// it declares when it is test code itself, each as the path of its file
     /// without `.rs`, which its children's files sit under.
     fn test_modules<'a>(file: &Path, syntax: &'a syn::File) -> impl Iterator<Item = PathBuf> + 'a {
-        let owns_directory = file
-            .file_name()
-            .and_then(|name| name.to_str())
-            .is_some_and(|name| matches!(name, "mod.rs" | "lib.rs" | "main.rs"));
-        let directory = if owns_directory {
+        let directory = if file.file_name().is_some_and(|name| name == "mod.rs") {
             file.parent().unwrap_or(file).to_path_buf()
         } else {
             file.with_extension("")
@@ -243,33 +178,13 @@ impl Source {
         }
     }
 
-    /// The attributes of `item`, or none for the kinds of item tests never
-    /// hold alone.
-    fn item_attrs(item: &Item) -> &[Attribute] {
-        match item {
-            Item::Const(syn::ItemConst { attrs, .. })
-            | Item::Enum(syn::ItemEnum { attrs, .. })
-            | Item::Fn(syn::ItemFn { attrs, .. })
-            | Item::Impl(syn::ItemImpl { attrs, .. })
-            | Item::Macro(syn::ItemMacro { attrs, .. })
-            | Item::Mod(syn::ItemMod { attrs, .. })
-            | Item::Static(syn::ItemStatic { attrs, .. })
-            | Item::Struct(syn::ItemStruct { attrs, .. })
-            | Item::Trait(syn::ItemTrait { attrs, .. })
-            | Item::Type(syn::ItemType { attrs, .. })
-            | Item::Use(syn::ItemUse { attrs, .. }) => attrs,
-            _ => &[],
-        }
-    }
-
     /// Records `variant`, a `BrowserCookie` variant a page names, unless the
     /// page keeps that cookie itself.
     fn page_cookie(&mut self, variant: &Ident) {
         if variant.to_string().starts_with(char::is_uppercase)
-            && !Self::PAGE_COOKIES.iter().any(|kept| variant == kept)
+            && !Self::COOKIES.iter().any(|kept| variant == kept)
         {
-            self.found
-                .push((variant.span().start().line, Convention::PageCookies));
+            self.found.push(variant.span().start().line);
         }
     }
 
@@ -278,43 +193,17 @@ impl Source {
     fn imported_page_cookies(&mut self, tree: &UseTree) {
         match tree {
             UseTree::Name(name) => self.page_cookie(&name.ident),
-            UseTree::Rename(rename) if rename.ident == "self" => self
-                .found
-                .push((rename.rename.span().start().line, Convention::PageCookies)),
+            UseTree::Rename(rename) if rename.ident == "self" => {
+                self.found.push(rename.rename.span().start().line);
+            }
             UseTree::Rename(rename) => self.page_cookie(&rename.ident),
             UseTree::Group(group) => {
                 for tree in &group.items {
                     self.imported_page_cookies(tree);
                 }
             }
-            UseTree::Glob(glob) => self
-                .found
-                .push((glob.star_token.span.start().line, Convention::PageCookies)),
+            UseTree::Glob(glob) => self.found.push(glob.star_token.span.start().line),
             UseTree::Path(_) => {}
-        }
-    }
-
-    /// The attributes of `item`, or none for the kinds of item tests never
-    /// hold alone.
-    fn impl_item_attrs(item: &ImplItem) -> &[Attribute] {
-        match item {
-            ImplItem::Const(syn::ImplItemConst { attrs, .. })
-            | ImplItem::Fn(syn::ImplItemFn { attrs, .. })
-            | ImplItem::Macro(syn::ImplItemMacro { attrs, .. })
-            | ImplItem::Type(syn::ImplItemType { attrs, .. }) => attrs,
-            _ => &[],
-        }
-    }
-
-    /// The attributes of `item`, or none for the kinds of item tests never
-    /// hold alone.
-    fn trait_item_attrs(item: &TraitItem) -> &[Attribute] {
-        match item {
-            TraitItem::Const(syn::TraitItemConst { attrs, .. })
-            | TraitItem::Fn(syn::TraitItemFn { attrs, .. })
-            | TraitItem::Macro(syn::TraitItemMacro { attrs, .. })
-            | TraitItem::Type(syn::TraitItemType { attrs, .. }) => attrs,
-            _ => &[],
         }
     }
 }
@@ -331,26 +220,27 @@ macro_rules! skip_tests {
     )+};
 }
 
-impl<'ast> Visit<'ast> for Source {
-    fn visit_item(&mut self, item: &'ast Item) {
-        if !Self::is_test(Self::item_attrs(item)) {
-            visit::visit_item(self, item);
-        }
-    }
-
-    fn visit_impl_item(&mut self, item: &'ast ImplItem) {
-        if !Self::is_test(Self::impl_item_attrs(item)) {
-            visit::visit_impl_item(self, item);
-        }
-    }
-
-    fn visit_trait_item(&mut self, item: &'ast TraitItem) {
-        if !Self::is_test(Self::trait_item_attrs(item)) {
-            visit::visit_trait_item(self, item);
-        }
-    }
-
+impl<'ast> Visit<'ast> for Page {
     skip_tests!(
+        visit_item_const: syn::ItemConst,
+        visit_item_enum: syn::ItemEnum,
+        visit_item_fn: syn::ItemFn,
+        visit_item_impl: syn::ItemImpl,
+        visit_item_macro: syn::ItemMacro,
+        visit_item_mod: syn::ItemMod,
+        visit_item_static: syn::ItemStatic,
+        visit_item_struct: syn::ItemStruct,
+        visit_item_trait: syn::ItemTrait,
+        visit_item_type: syn::ItemType,
+        visit_item_use: syn::ItemUse,
+        visit_impl_item_const: syn::ImplItemConst,
+        visit_impl_item_fn: syn::ImplItemFn,
+        visit_impl_item_macro: syn::ImplItemMacro,
+        visit_impl_item_type: syn::ImplItemType,
+        visit_trait_item_const: syn::TraitItemConst,
+        visit_trait_item_fn: syn::TraitItemFn,
+        visit_trait_item_macro: syn::TraitItemMacro,
+        visit_trait_item_type: syn::TraitItemType,
         visit_field: syn::Field,
         visit_variant: syn::Variant,
         visit_local: syn::Local,
@@ -359,8 +249,7 @@ impl<'ast> Visit<'ast> for Source {
 
     fn visit_path(&mut self, path: &'ast syn::Path) {
         let mut segments = path.segments.iter().rev();
-        if self.page
-            && let (Some(variant), Some(cookie)) = (segments.next(), segments.next())
+        if let (Some(variant), Some(cookie)) = (segments.next(), segments.next())
             && cookie.ident == "BrowserCookie"
         {
             self.page_cookie(&variant.ident);
@@ -369,16 +258,15 @@ impl<'ast> Visit<'ast> for Source {
     }
 
     fn visit_use_path(&mut self, path: &'ast syn::UsePath) {
-        if self.page && path.ident == "BrowserCookie" {
+        if path.ident == "BrowserCookie" {
             self.imported_page_cookies(&path.tree);
         }
         visit::visit_use_path(self, path);
     }
 
     fn visit_use_rename(&mut self, rename: &'ast syn::UseRename) {
-        if self.page && rename.ident == "BrowserCookie" {
-            self.found
-                .push((rename.rename.span().start().line, Convention::PageCookies));
+        if rename.ident == "BrowserCookie" {
+            self.found.push(rename.rename.span().start().line);
         }
         visit::visit_use_rename(self, rename);
     }
