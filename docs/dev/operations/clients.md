@@ -369,7 +369,9 @@ new registrations once you give a reason. Existing clients keep working.
 Use the CLI to assign a token to an account. Leave out `--owner` to issue
 an operator token whose clients have no owner. An account's clients appear
 in its console and count against its limits. Omit `--uses` for unlimited
-registrations until expiry. The longest lifetime is 90 days.
+registrations until expiry. The longest lifetime is 90 days. When an account
+owns the token, its history shows the reason you give for creating or
+revoking it.
 
 ```sh
 auth-service registration-token create --owner alice --label "Notes" --expires 7d --uses 1 --reason "Provision Notes"
