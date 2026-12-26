@@ -66,8 +66,8 @@ impl Api {
 }
 
 impl Flow {
-    /// Requests an exchange as `client` for `target` at the original issuer, of an
-    /// access token unless `extra` holds a `subject_token_type`.
+    /// Requests an exchange as `client` for `target` at the original issuer, with the
+    /// `extra` fields. `subject_token_type` defaults to the access token type.
     async fn delegate(
         &self,
         client: &Self,
@@ -282,21 +282,20 @@ async fn exchange_rejects_wrong_clients_scopes_and_ended_sessions() {
     assert_eq!(visible[0].target, target.uri.as_str());
     assert_eq!(visible[0].to_scope, "notes:read");
     let id_token = "urn:ietf:params:oauth:token-type:id_token";
-    let mut faults = Vec::new();
-    for fault in [
-        ("actor_token_type", ACCESS_TOKEN_TYPE),
-        ("actor_token", "x"),
-        ("audience", target.uri.as_str()),
-        ("requested_token_type", id_token),
+    let faults = [
         ("subject_token_type", id_token),
-    ] {
-        faults.push(fault);
-        let refused = exchange(actor, &faults).await;
+        ("requested_token_type", id_token),
+        ("audience", target.uri.as_str()),
+        ("actor_token", "x"),
+        ("actor_token_type", ACCESS_TOKEN_TYPE),
+    ];
+    for sent in faults.chunks(1).chain([&faults[..]]) {
+        let refused = exchange(actor, sent).await;
         assert_eq!(refused["error"], "invalid_request");
         let description = refused["error_description"].as_str().expect("description");
         assert!(
-            description.starts_with(&format!("{} ", fault.0)),
-            "{description}"
+            description.starts_with(&format!("{} ", sent[0].0)),
+            "{sent:?}: {description}"
         );
     }
     assert_eq!(
