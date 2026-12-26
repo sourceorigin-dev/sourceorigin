@@ -2,73 +2,99 @@
 
 use super::*;
 
+/// How the router answers a request.
+#[derive(Clone, Copy)]
+enum Answer {
+    /// Served, with a CORS grant for exactly the request's origin.
+    Granted,
+    /// Served, without a CORS grant.
+    Ungranted,
+    /// Refused, as the CSRF header is missing.
+    CsrfMissing,
+    /// Refused, as the origin is missing or not approved.
+    Denied,
+}
+
 /// Exercises exact-origin, CSRF and public-client boundaries across endpoint families.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn router_enforces_exact_browser_origins_csrf_and_public_client_cors_boundaries() {
+    use Answer::{CsrfMissing, Denied, Granted, Ungranted};
     let fixture = SecurityFixture::new().await;
-    let own = "https://auth.sourceorigin.dev";
-    let response = fixture
-        .request(
-            Method::POST,
-            "/account/passkeys/confirm/start",
-            Some(own),
-            true,
-        )
-        .await;
-    assert_eq!(response.status(), StatusCode::ACCEPTED);
-    SecurityFixture::exact_cors(&response, own);
-    let response = fixture
-        .request(
-            Method::POST,
-            "/account/passkeys/confirm/start",
-            Some(own),
-            false,
-        )
+    let own = Some("https://auth.sourceorigin.dev");
+    let client = Some("https://external.example");
+    let web = Some("https://sourceorigin.dev");
+    let evil = Some("https://evil.example");
+    let null = Some("null");
+    let lookalike = Some("https://auth.sourceorigin.dev.evil.example");
+    let other_port = Some("https://auth.sourceorigin.dev:444");
+    let insecure = Some("http://auth.sourceorigin.dev");
+    let confirm = "/account/passkeys/confirm/start";
+    let sign_in = "/webauthn/authenticate/start";
+    for (method, path, origin, csrf, answer) in [
+        (Method::POST, confirm, own, true, Granted),
+        (Method::POST, confirm, own, false, CsrfMissing),
+        (Method::POST, confirm, None, true, Denied),
+        (Method::POST, confirm, null, true, Denied),
+        (Method::POST, confirm, evil, true, Denied),
+        (Method::POST, confirm, web, true, Denied),
+        (Method::POST, confirm, lookalike, true, Denied),
+        (Method::POST, confirm, other_port, true, Denied),
+        (Method::POST, confirm, insecure, true, Denied),
+        (Method::GET, confirm, client, true, Denied),
+        (Method::POST, confirm, client, true, Denied),
+        (Method::OPTIONS, confirm, client, true, Denied),
+        (Method::OPTIONS, confirm, own, false, Granted),
+        (Method::OPTIONS, confirm, None, false, Denied),
+        (Method::OPTIONS, confirm, null, false, Denied),
+        (Method::OPTIONS, confirm, evil, false, Denied),
+        (Method::OPTIONS, confirm, web, false, Denied),
+        (Method::POST, sign_in, own, true, Granted),
+        (Method::POST, sign_in, web, true, Denied),
+        (Method::POST, "/oauth/token", client, false, Granted),
+        (Method::OPTIONS, "/oauth/token", client, false, Granted),
+        (Method::POST, "/oauth/revoke", client, false, Granted),
+        (Method::GET, "/oidc/userinfo", client, false, Granted),
+        (Method::POST, "/oidc/userinfo", client, false, Granted),
+        (Method::POST, "/oauth/authorize", client, false, Ungranted),
+        (Method::GET, "/oidc/logout", client, false, Ungranted),
+    ] {
+        let case = format!("{method} {path} from {origin:?}, csrf={csrf}");
+        let served = if method == Method::OPTIONS {
+            StatusCode::NO_CONTENT
+        } else {
+            StatusCode::ACCEPTED
+        };
+        let status = match answer {
+            Granted | Ungranted => served,
+            CsrfMissing | Denied => StatusCode::FORBIDDEN,
+        };
+        let response = fixture.request(method, path, origin, csrf).await;
+        assert_eq!(response.status(), status, "{case}");
+        match answer {
+            Granted => SecurityFixture::exact_cors(&response, origin.expect("an origin")),
+            Ungranted => assert!(
+                !response
+                    .headers()
+                    .contains_key(header::ACCESS_CONTROL_ALLOW_ORIGIN),
+                "{case}"
+            ),
+            CsrfMissing => {}
+            Denied => SecurityFixture::denied(&response),
+        }
+    }
+
+    let preflight = fixture
+        .request(Method::OPTIONS, "/oauth/token", client, false)
         .await;
     assert_eq!(
-        response.status(),
-        StatusCode::FORBIDDEN,
-        "approved origin still needs CSRF header"
+        preflight.headers()[header::ACCESS_CONTROL_ALLOW_HEADERS],
+        "content-type, authorization"
     );
-    for origin in [
-        None,
-        Some("null"),
-        Some("https://evil.example"),
-        Some("https://sourceorigin.dev"),
-        Some("https://auth.sourceorigin.dev.evil.example"),
-        Some("https://auth.sourceorigin.dev:444"),
-        Some("http://auth.sourceorigin.dev"),
-    ] {
-        let response = fixture
-            .request(
-                Method::POST,
-                "/account/passkeys/confirm/start",
-                origin,
-                true,
-            )
-            .await;
-        SecurityFixture::denied(&response);
-    }
-    let response = fixture
-        .request(
-            Method::POST,
-            "/webauthn/authenticate/start",
-            Some("https://sourceorigin.dev"),
-            true,
-        )
-        .await;
-    SecurityFixture::denied(&response);
-    let response = fixture
-        .request(
-            Method::POST,
-            "/webauthn/authenticate/start",
-            Some(own),
-            true,
-        )
-        .await;
-    assert_eq!(response.status(), StatusCode::ACCEPTED);
-
+    assert_eq!(
+        preflight.headers()[header::ACCESS_CONTROL_ALLOW_METHODS],
+        "GET, POST, OPTIONS"
+    );
     for path in [
         "/.well-known/openid-configuration",
         "/.well-known/oauth-authorization-server",
@@ -93,103 +119,6 @@ async fn router_enforces_exact_browser_origins_csrf_and_public_client_cors_bound
             );
         }
     }
-    for (method, path) in [
-        (Method::POST, "/oauth/token"),
-        (Method::POST, "/oauth/revoke"),
-        (Method::GET, "/oidc/userinfo"),
-        (Method::POST, "/oidc/userinfo"),
-    ] {
-        let response = fixture
-            .request(method, path, Some("https://external.example"), false)
-            .await;
-        assert_eq!(response.status(), StatusCode::ACCEPTED, "{path}");
-        SecurityFixture::exact_cors(&response, "https://external.example");
-    }
-    let response = fixture
-        .request(
-            Method::POST,
-            "/oauth/authorize",
-            Some("https://external.example"),
-            false,
-        )
-        .await;
-    assert_eq!(response.status(), StatusCode::ACCEPTED);
-    assert!(
-        response
-            .headers()
-            .get(header::ACCESS_CONTROL_ALLOW_ORIGIN)
-            .is_none()
-    );
-    for method in [Method::GET, Method::POST, Method::OPTIONS] {
-        let response = fixture
-            .request(
-                method,
-                "/account/passkeys/confirm/start",
-                Some("https://external.example"),
-                true,
-            )
-            .await;
-        SecurityFixture::denied(&response);
-    }
-    let response = fixture
-        .request(
-            Method::OPTIONS,
-            "/account/passkeys/confirm/start",
-            Some(own),
-            false,
-        )
-        .await;
-    assert_eq!(response.status(), StatusCode::NO_CONTENT);
-    SecurityFixture::exact_cors(&response, own);
-    let response = fixture
-        .request(
-            Method::OPTIONS,
-            "/oauth/token",
-            Some("https://external.example"),
-            false,
-        )
-        .await;
-    assert_eq!(response.status(), StatusCode::NO_CONTENT);
-    SecurityFixture::exact_cors(&response, "https://external.example");
-    assert_eq!(
-        response.headers()[header::ACCESS_CONTROL_ALLOW_HEADERS],
-        "content-type, authorization"
-    );
-    assert_eq!(
-        response.headers()[header::ACCESS_CONTROL_ALLOW_METHODS],
-        "GET, POST, OPTIONS"
-    );
-    for origin in [
-        None,
-        Some("null"),
-        Some("https://evil.example"),
-        Some("https://sourceorigin.dev"),
-    ] {
-        let response = fixture
-            .request(
-                Method::OPTIONS,
-                "/account/passkeys/confirm/start",
-                origin,
-                false,
-            )
-            .await;
-        SecurityFixture::denied(&response);
-    }
-    let response = fixture
-        .request(
-            Method::GET,
-            "/oidc/logout",
-            Some("https://external.example"),
-            false,
-        )
-        .await;
-    assert_eq!(response.status(), StatusCode::ACCEPTED);
-    assert!(
-        response
-            .headers()
-            .get(header::ACCESS_CONTROL_ALLOW_ORIGIN)
-            .is_none()
-    );
 }
 
 /// A page's report of itself is taken only from auth's own pages, with the CSRF

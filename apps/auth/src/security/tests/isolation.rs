@@ -5,13 +5,6 @@ use super::*;
 use crate::security::{FormTarget, FormTargets, content::ContentPolicy};
 use sourceorigin_common::protocol::isolation;
 
-/// Decorates `response` as [`HttpSecurity::protect`] does on the given CORS `grant`.
-fn decorated(response: impl IntoResponse, grant: Option<CorsGrant>) -> Response {
-    let mut response = response.into_response();
-    HttpSecurity::decorate(&mut response, grant);
-    response
-}
-
 /// Every response keeps other sites' pages from holding a window on it and from
 /// using powerful features but passkeys and the clipboard; only public responses
 /// may be embedded by other sites.

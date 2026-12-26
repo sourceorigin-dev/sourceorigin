@@ -5,6 +5,31 @@ use super::*;
 use crate::routes::{audit, directory, federation, passkey, recovery, telemetry};
 use crate::tests::Replicas;
 
+impl SecurityFixture {
+    /// Spends the whole token budget of the client at `ip`.
+    async fn spend_token_budget(&self, ip: IpAddr) {
+        let bucket = Digest::sha256(format!("token:{ip}").as_bytes());
+        for _ in 0..REQUESTS_PER_MINUTE {
+            self.policy
+                .database
+                .security()
+                .allow_request(
+                    bucket.as_bytes(),
+                    REQUESTS_PER_MINUTE,
+                    std::time::Duration::from_mins(1),
+                )
+                .await
+                .expect("spend token budget");
+        }
+    }
+}
+
+/// A stub token endpoint answering `202` to what `policy` lets through.
+fn token_route(policy: &HttpSecurity) -> Router {
+    let routes = Router::new().route("/oauth/token", any(|| async { StatusCode::ACCEPTED }));
+    SecurityFixture::protected(routes, policy)
+}
+
 /// The request deadline also bounds waiting for a locked rate-limit bucket.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
@@ -17,17 +42,9 @@ async fn rate_limit_deadline_includes_a_blocked_database_query() {
         .allow_request(bucket.as_bytes(), 120, std::time::Duration::from_mins(1))
         .await
         .expect("hold bucket lock");
-    let token_route = |policy: HttpSecurity| {
-        Router::new()
-            .route("/oauth/token", any(|| async { StatusCode::ACCEPTED }))
-            .layer(middleware::from_fn_with_state(
-                policy,
-                HttpSecurity::protect,
-            ))
-    };
     let mut short = fixture.policy.clone();
     short.request_timeout = std::time::Duration::from_secs(1);
-    fixture.router = token_route(short);
+    fixture.router = token_route(&short);
     let response = tokio::time::timeout(
         Database::TEST_WAIT,
         fixture.request(Method::POST, "/oauth/token", None, false),
@@ -36,7 +53,7 @@ async fn rate_limit_deadline_includes_a_blocked_database_query() {
     .expect("whole request is bounded");
     assert_eq!(response.status(), StatusCode::GATEWAY_TIMEOUT);
     transaction.rollback().await.expect("release lock");
-    fixture.router = token_route(fixture.policy.clone());
+    fixture.router = token_route(&fixture.policy);
     assert_eq!(
         fixture
             .request(Method::POST, "/oauth/token", None, false)
@@ -53,13 +70,10 @@ async fn rate_limit_deadline_includes_a_blocked_database_query() {
 async fn a_full_listener_refuses_requests_with_503() {
     let mut fixture = SecurityFixture::new().await;
     fixture.policy.in_flight = Arc::new(tokio::sync::Semaphore::new(1));
-    fixture.router = Router::new()
+    let routes = Router::new()
         .route("/oauth/token", any(|| async { StatusCode::ACCEPTED }))
-        .route(service::READY, any(|| async { StatusCode::OK }))
-        .layer(middleware::from_fn_with_state(
-            fixture.policy.clone(),
-            HttpSecurity::protect,
-        ));
+        .route(service::READY, any(|| async { StatusCode::OK }));
+    fixture.router = SecurityFixture::protected(routes, &fixture.policy);
     let busy = fixture
         .policy
         .in_flight
@@ -137,20 +151,7 @@ async fn budgets_are_separate_and_unknown_paths_do_not_consume_them() {
             .status(),
         StatusCode::ACCEPTED
     );
-    let bucket = Digest::sha256(format!("token:{}", fixture.peer.ip()).as_bytes());
-    for _ in 0..REQUESTS_PER_MINUTE {
-        fixture
-            .policy
-            .database
-            .security()
-            .allow_request(
-                bucket.as_bytes(),
-                REQUESTS_PER_MINUTE,
-                std::time::Duration::from_mins(1),
-            )
-            .await
-            .expect("fill token budget");
-    }
+    fixture.spend_token_budget(fixture.peer.ip()).await;
     assert_eq!(
         fixture
             .request(Method::POST, "/oauth/token", None, false)
@@ -215,22 +216,10 @@ async fn replicas_share_one_budget() {
 async fn trusted_proxy_clients_have_independent_budgets() {
     let mut fixture = SecurityFixture::new().await;
     fixture.policy.trusted_proxies = Arc::new(vec![IpNet::from(fixture.peer.ip())]);
-    let bucket = Digest::sha256(b"token:192.0.2.17");
-    for _ in 0..120 {
-        fixture
-            .policy
-            .database
-            .security()
-            .allow_request(bucket.as_bytes(), 120, std::time::Duration::from_mins(1))
-            .await
-            .expect("fill first client's budget");
-    }
-    let router = Router::new()
-        .route("/oauth/token", any(|| async { StatusCode::ACCEPTED }))
-        .layer(middleware::from_fn_with_state(
-            fixture.policy,
-            HttpSecurity::protect,
-        ));
+    fixture
+        .spend_token_budget(IpAddr::from([192, 0, 2, 17]))
+        .await;
+    let router = token_route(&fixture.policy);
     for (client, expected) in [
         ("192.0.2.17", StatusCode::TOO_MANY_REQUESTS),
         ("192.0.2.18", StatusCode::ACCEPTED),
