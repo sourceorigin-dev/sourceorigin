@@ -28,8 +28,10 @@ const HELP: &str = "a page writes no browser cookie but the notice, the preferen
 impl Workspace {
     /// Checks every Rust file of auth's pages that git doesn't ignore against
     /// SourceOrigin's conventions, outside the files that hold only tests,
-    /// printing each violation and failing the process when there is one.
-    /// Errors when git can't list the files, or one can't be read or parsed.
+    /// printing each violation and failing the process when there is one. The
+    /// files directly in `apps/auth/src` are read only for the test modules they
+    /// declare. Errors when git can't list the files, or one can't be read or
+    /// parsed.
     pub(crate) fn check_conventions(&self) -> Result<ExitCode> {
         let mut files = Vec::new();
         let listed = self.git(&[
@@ -39,6 +41,7 @@ impl Workspace {
             "--exclude-standard",
             "--deduplicate",
             "--",
+            ":(glob)apps/auth/src/*.rs",
             "apps/auth/src/web/*.rs",
         ])?;
         for file in listed.lines().map(PathBuf::from) {
@@ -58,7 +61,7 @@ impl Workspace {
             .collect();
         let mut violations = 0;
         for (file, syntax) in &files {
-            if Page::in_test_module(file, &test_modules) {
+            if !file.starts_with(Page::DIRECTORY) || Page::in_test_module(file, &test_modules) {
                 continue;
             }
             for line in Page::check(syntax) {
@@ -85,6 +88,8 @@ struct Page {
 }
 
 impl Page {
+    /// The directory of auth's pages.
+    const DIRECTORY: &str = "apps/auth/src/web";
     /// The `BrowserCookie` variants a page writes itself.
     const COOKIES: [&str; 2] = ["Notice", "DashboardReveal"];
 
@@ -101,7 +106,11 @@ impl Page {
     /// it declares when it is test code itself, each as the path of its file
     /// without `.rs`, which its children's files sit under.
     fn test_modules<'a>(file: &Path, syntax: &'a syn::File) -> impl Iterator<Item = PathBuf> + 'a {
-        let directory = if file.file_name().is_some_and(|name| name == "mod.rs") {
+        let owns_directory = file
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| matches!(name, "mod.rs" | "lib.rs" | "main.rs"));
+        let directory = if owns_directory {
             file.parent().unwrap_or(file).to_path_buf()
         } else {
             file.with_extension("")
