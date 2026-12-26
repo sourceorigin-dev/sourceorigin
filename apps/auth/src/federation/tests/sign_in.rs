@@ -2,6 +2,7 @@
 //! re-authenticating the browser's existing session.
 
 use super::*;
+use crate::tests::cookie;
 use sourceorigin_database::InsertExternalIdentity;
 
 impl TestApp {
@@ -32,17 +33,8 @@ impl TestApp {
     }
     /// The session cookie pair `response` sets.
     fn session_cookie(response: &Response) -> String {
-        response
-            .headers()
-            .get_all(header::SET_COOKIE)
-            .iter()
-            .map(|value| value.to_str().expect("cookie"))
-            .find(|cookie| cookie.starts_with(BrowserCookie::Session.as_str()))
-            .expect("session cookie")
-            .split(';')
-            .next()
-            .expect("cookie pair")
-            .to_owned()
+        let (value, _) = cookie(response, BrowserCookie::Session);
+        format!("{}={value}", BrowserCookie::Session.as_str())
     }
 }
 
@@ -132,13 +124,7 @@ async fn social_sign_in_reauthenticates_only_unconfirmed_sessions() {
 
     let (confirmed, cookie) = test.session(owner, true).await;
     let response = test.callback_from(Some(&cookie)).await;
-    assert_eq!(response.status(), StatusCode::SEE_OTHER);
-    assert!(
-        response.headers()[header::LOCATION]
-            .to_str()
-            .expect("location")
-            .contains("error=passkey_required")
-    );
+    TestApp::refused(&response, "passkey_required");
     assert_eq!(
         test.active(&cookie).await.expect("untouched session").id,
         confirmed

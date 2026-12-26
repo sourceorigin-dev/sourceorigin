@@ -36,42 +36,19 @@ fn return_destinations_and_browser_bindings_are_strict() {
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn provider_mock_callback_requires_browser_state_and_stays_pending() {
     let test = TestApp::new().await;
-    let router = test.routes();
     let (state, cookie) = test.start(DEFAULT_RETURN_TO).await;
     let path = format!("/login/github/callback?code=mock-code&state={state}");
-    let response = router
-        .clone()
-        .oneshot(TestApp::request(
-            Method::GET,
-            &path,
-            None,
-            &serde_json::Value::Null,
-        ))
-        .await
-        .expect("unbound callback");
+    let response = test.visit(&path, None).await;
     assert_eq!(TestApp::refused(&response, "social_expired"), None);
-    let forged = router
-        .clone()
-        .oneshot(TestApp::request(
-            Method::GET,
+    let forged = test
+        .visit(
             "/login/github/callback?code=mock-code&state=forged",
             Some(&cookie),
-            &serde_json::Value::Null,
-        ))
-        .await
-        .expect("forged callback");
+        )
+        .await;
     TestApp::refused(&forged, "social_expired");
     assert!(forged.headers().get(header::SET_COOKIE).is_none());
-    let response = router
-        .clone()
-        .oneshot(TestApp::request(
-            Method::GET,
-            &path,
-            Some(&cookie),
-            &serde_json::Value::Null,
-        ))
-        .await
-        .expect("callback");
+    let response = test.visit(&path, Some(&cookie)).await;
     assert_eq!(response.status(), StatusCode::SEE_OTHER);
     assert_eq!(response.headers()[header::LOCATION], "/login?social=signup");
     assert!(
@@ -84,15 +61,7 @@ async fn provider_mock_callback_requires_browser_state_and_stays_pending() {
                 .expect("cookie")
                 .starts_with("__Host-sourceorigin_session="))
     );
-    let response = router
-        .oneshot(TestApp::request(
-            Method::GET,
-            &path,
-            Some(&cookie),
-            &serde_json::Value::Null,
-        ))
-        .await
-        .expect("replay");
+    let response = test.visit(&path, Some(&cookie)).await;
     TestApp::refused(&response, "social_expired");
 }
 
@@ -107,7 +76,6 @@ async fn failed_provider_preserves_stored_continuation_and_consumes_state() {
         .expect("GitHub facts")
         .token
         .push_str("/missing");
-    let router = test.routes();
     let destination = "/oauth/authorize/resume?transaction=trusted-transaction";
     for (callback_query, error) in [
         ("error=access_denied", "social_cancelled"),
@@ -119,44 +87,13 @@ async fn failed_provider_preserves_stored_continuation_and_consumes_state() {
         let path = format!(
             "/login/github/callback?{callback_query}&state={state}&return_to=https://evil.example"
         );
-        let response = router
-            .clone()
-            .oneshot(TestApp::request(
-                Method::GET,
-                &path,
-                Some(&cookie),
-                &serde_json::Value::Null,
-            ))
-            .await
-            .expect("cancel");
+        let response = test.visit(&path, Some(&cookie)).await;
         assert_eq!(response.status(), StatusCode::SEE_OTHER);
-        let target = Url::parse(
-            response.headers()[header::LOCATION]
-                .to_str()
-                .expect("location"),
-        )
-        .expect("target");
+        let target = location(&response);
         assert_eq!(target.origin(), test.app.origin.as_url().origin());
-        assert!(
-            target
-                .query_pairs()
-                .any(|(key, value)| key == "return_to" && value == destination)
-        );
-        assert!(
-            target
-                .query_pairs()
-                .any(|(key, value)| key == "error" && value == error)
-        );
-        let response = router
-            .clone()
-            .oneshot(TestApp::request(
-                Method::GET,
-                &path,
-                Some(&cookie),
-                &serde_json::Value::Null,
-            ))
-            .await
-            .expect("replay");
+        assert_eq!(parameter(&target, "return_to"), destination);
+        assert_eq!(parameter(&target, "error"), error);
+        let response = test.visit(&path, Some(&cookie)).await;
         TestApp::refused(&response, "social_expired");
     }
 }
