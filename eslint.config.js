@@ -2,21 +2,14 @@
 // workspace. Formatting is Prettier's job, so conflicting style rules are off.
 import js from '@eslint/js';
 import prettier from 'eslint-config-prettier';
-import { defineConfig } from 'eslint/config';
+import { defineConfig, includeIgnoreFile } from 'eslint/config';
 import ts from 'typescript-eslint';
 
 export default defineConfig(
+  includeIgnoreFile(`${import.meta.dirname}/.gitignore`),
+  // A developer's own agent files, and the generated ones.
   {
-    ignores: [
-      'target/',
-      'test-results/',
-      'playwright-report/',
-      '.claude/',
-      '.dev/',
-      'packages/*/dist/',
-      'packages/auth/src/protocol.ts',
-      'packages/sourceorigin/src/protocol.ts'
-    ]
+    ignores: ['.claude/', 'packages/auth/src/protocol.ts', 'packages/sourceorigin/src/protocol.ts']
   },
   js.configs.recommended,
   ts.configs.strictTypeChecked,
