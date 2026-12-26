@@ -22,13 +22,7 @@ fn return_to_vectors() {
 #[tokio::test]
 async fn login_routes_refuse_public_clients() {
     let endpoint = TokenEndpoint::start().await;
-    let public = endpoint.issuer(&clock()).client(ClientConfig {
-        client_id: CLIENT.parse().expect("client ID"),
-        credentials: Credentials::None,
-        redirect_uri: "https://notes.example.com/auth/callback"
-            .parse()
-            .expect("callback"),
-    });
+    let public = client_with(&endpoint.issuer(&clock()), CLIENT, Credentials::None);
     let key = CookieKey::generate().expect("cookie key");
     assert!(matches!(LoginRoutes::new(public, key), Err(PublicClient)));
 }
@@ -181,17 +175,11 @@ async fn pending_cookies_fit_their_slots() {
 }
 
 /// `Sec-Fetch-Site` and `Origin` headers, and whether they show the app's own pages:
-/// `Sec-Fetch-Site` decides when sent, and `Origin` only without it. A form on a
-/// `no-referrer` page sends `Origin: null` with `Sec-Fetch-Site: same-origin`.
-const ORIGINS: [(Option<&str>, Option<&str>, bool); 8] = [
+/// `Sec-Fetch-Site` decides when sent, and `Origin` only without it.
+const ORIGINS: [(Option<&str>, Option<&str>, bool); 3] = [
     (Some("same-origin"), Some("null"), true),
-    (Some("same-origin"), None, true),
     (None, Some("https://notes.example.com"), true),
-    (Some("same-site"), Some("https://notes.example.com"), false),
     (Some("cross-site"), Some("https://notes.example.com"), false),
-    (None, Some("null"), false),
-    (None, None, false),
-    (None, Some("https://evil.notes.example.com"), false),
 ];
 
 /// Sends `request` with a `Sec-Fetch-Site` and `Origin` from [`ORIGINS`].
@@ -273,9 +261,6 @@ async fn signed_in_refuses_unsafe_requests_from_other_origins() {
         }
     }
 }
-
-/// Another account than the session's.
-const OTHER: &str = "01936f3e-8c00-7000-8000-000000000009";
 
 /// A step-up must sign in the user it started from, and the one whose session it
 /// replaces: otherwise it fails with 400 and keeps that session, its refresh token

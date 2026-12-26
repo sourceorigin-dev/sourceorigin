@@ -118,7 +118,7 @@ async fn scoped_write_rejects_a_read_only_token() {
 /// answered 503 without a challenge, so the client retries instead of signing out.
 #[tokio::test]
 async fn unavailable_keys_answer_503() {
-    let server = KeyServer::start(Vec::new(), None).await;
+    let server = KeyServer::start(Vec::new(), "").await;
     let clock = Case::named("tokens", "access-valid").clock();
     let issuer = Issuer::with_keys(
         metadata(),
