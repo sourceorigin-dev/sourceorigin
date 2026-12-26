@@ -9,7 +9,7 @@
 
 use super::{Login, SessionCookie, SignedIn, layer::RequestSession};
 use crate::{
-    OAuthError, TokenError,
+    OAuthError, RefreshToken, TokenError,
     axum::StoredLogin,
     protocol::oauth::{ErrorCode, ErrorResponse},
 };
@@ -62,16 +62,19 @@ impl Login {
         headers: &HeaderMap,
         request: &RequestSession,
     ) -> Result<Option<SignedIn>, Unavailable> {
+        let ended = || {
+            request.set_cookie(Self::clear_cookie(&self.cookies.session));
+            Ok(None)
+        };
         let mut login = match self.open_session(headers) {
             SessionCookie::Absent => return Ok(None),
-            SessionCookie::Ended => {
-                request.set_cookie(Self::clear_cookie(&self.cookies.session));
-                return Ok(None);
-            }
+            SessionCookie::Ended => return ended(),
             SessionCookie::Open(login) => *login,
         };
-        if login.refresh_token().is_some() && login.expires_at() <= self.now() + REFRESH_MARGIN {
-            match self.refresh(&login).await {
+        if let Some(refresh_token) = login.refresh_token()
+            && login.expires_at() <= self.now() + REFRESH_MARGIN
+        {
+            match self.refresh(&login, refresh_token).await {
                 Refresh::Refreshed(refreshed) => {
                     let refreshed = *refreshed;
                     match self.session_cookie(&refreshed) {
@@ -85,16 +88,12 @@ impl Login {
                 }
                 Refresh::Kept if login.expires_at() <= self.now() => return Err(Unavailable),
                 Refresh::Kept => {}
-                Refresh::Ended => {
-                    request.set_cookie(Self::clear_cookie(&self.cookies.session));
-                    return Ok(None);
-                }
+                Refresh::Ended => return ended(),
             }
         }
         let now = self.now();
         if login.ends_at() <= now {
-            request.set_cookie(Self::clear_cookie(&self.cookies.session));
-            return Ok(None);
+            return ended();
         }
         Ok(Some(SignedIn {
             login,
@@ -103,11 +102,8 @@ impl Login {
         }))
     }
 
-    /// Refreshes the session's access token.
-    async fn refresh(&self, login: &StoredLogin) -> Refresh {
-        let Some(refresh_token) = login.refresh_token() else {
-            return Refresh::Kept;
-        };
+    /// Refreshes the access token of `login` with its `refresh_token`.
+    async fn refresh(&self, login: &StoredLogin, refresh_token: &RefreshToken) -> Refresh {
         let refreshing = self.client.refresh(refresh_token, login.claims());
         let Ok(refreshed) = tokio::time::timeout(REFRESH_DEADLINE, refreshing).await else {
             tracing::warn!("session refresh timed out");
