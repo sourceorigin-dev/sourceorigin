@@ -4,11 +4,13 @@ This page follows one HTTP request through auth-service, from the listener to th
 response. Read it before adding a route, so the route gets the right origin,
 CSRF, rate and cache policy without code of its own.
 
+On the public and admin listeners, a request passes through these layers:
+
 ```text
 TCP listener (HTTP/1.1, peer address attached, 10 s header and write timeouts)
  └─ HttpTelemetry::trace            span, access log, requests row, X-Trace-Id
      └─ HttpSecurity::protect       30 s deadline around everything below
-         ├─ in-flight limit         64 requests per listener, else 503
+         ├─ in-flight limit         64 requests on each listener, else 503
          ├─ host check              admin listener only
          ├─ origin check            Origin header against the endpoint's class
          ├─ preflight               OPTIONS answered here
@@ -42,10 +44,12 @@ The admin router is `AuthConfig::admin_router`: only the dashboard's pages
 (`AdminApplication` in `src/web/admin`), under a security layer of its own.
 
 The project catalog's router is `ProjectNames::routes`
-(`src/handles/projects.rs`), on a private listener that only the catalog calls
-([reserving a project name](database.md#reserve-a-project-name)). It has none of
-the security layer below. It checks the catalog's bearer secret before reading a
-body, runs four requests at once and gives each the same 30-second deadline.
+(`src/handles/projects.rs`), on a private listener for the SourceOrigin catalog
+([reserving a project name](database.md#reserve-a-project-name)). It is wrapped in
+`HttpTelemetry`, but not in the security layer below. Its own middleware checks
+the catalog's bearer secret before reading a body. It then runs at most four
+requests at once, answers `503` to one beyond them, and `503` to one that takes
+over 30 seconds. Bodies are limited to 64 KiB.
 
 The public and admin routers are wrapped the same way, outermost first:
 `HttpTelemetry`, then `HttpSecurity::protect`, then a `DefaultBodyLimit`: 64 KiB
@@ -63,25 +67,24 @@ span named after its method and route template, an access log line and a
 `requests` [analytics](analytics.md) row with its status and duration. A 5xx
 response marks the span failed and carries its trace ID in `X-Trace-Id`. The
 admin listener labels all of it `sourceorigin.listener = "admin"`, and its rows'
-`listener`. The health probes log at debug level only, and record no span or
+`listener`, and the catalog's listener does the same with `catalog`. The health probes log at debug level only, and record no span or
 row.
 [Telemetry](telemetry.md) covers the rest.
 
 ## The security layer
 
 `HttpSecurity::protect` (`src/security/http.rs`) runs every check and the handler
-under one 30-second deadline; a request past it answers `504`. Each listener has
-its own `HttpSecurity`: `HttpSecurity::new` for the public one, whose own origin is
+under one 30-second deadline; a request past it answers `504`. The public
+and admin listeners each have their own `HttpSecurity`: `HttpSecurity::new` for the public one, whose own origin is
 auth's, and `HttpSecurity::admin` for the dashboard's.
 
 ### In-flight limit
 
-Each listener runs at most 64 requests at once (`HttpSecurity::admit`). The next
-one answers `503` with `Retry-After: 1` at once, before any check that could
+The public and admin listeners each run at most 64 requests at once
+(`HttpSecurity::admit`). The next one answers `503` with `Retry-After: 1` at once, before any check that could
 query the database, so a flood is refused instead of queueing for the pool. It
 records a `throttled` [analytics](analytics.md) row with the category `overloaded`, and any origin may read
-the refusal. The public and admin listeners each have their own limit, and
-health probes take no slot.
+the refusal. Health probes take no slot.
 
 ### Endpoint classes
 
@@ -137,10 +140,12 @@ An `OPTIONS` request is answered `204` if its origin is allowed, and `403`
 otherwise. Then `check_browser` applies the CSRF rule of the endpoint's class:
 
 - **Protocol endpoints** (`OAuthBackChannel`, `UserInfo`, `Registration`,
-  `Authorize`, `Logout`) and `Unsubscribe` are exempt: their handlers check client
-  credentials, bearer tokens, registration tokens or their own hints, and mail
-  clients post an email's one-click unsubscribe from anywhere, with its link's
-  token as the credential.
+  `Authorize`, `Logout`) and `Unsubscribe` are exempt. Their handlers check what
+  each needs: client credentials, bearer tokens or their own hints. Registering a
+  client takes an initial access token, or nothing where open registration is on,
+  and managing one takes its registration access token. Mail clients post an
+  email's one-click unsubscribe from anywhere, with its link's token as the
+  credential.
 - **Pages and the dashboard** take any navigation, but a form only from their own
   origin's pages, by `BrowserRequest::is_same_origin`
   (`sourceorigin_common::protocol::same_origin`): `Sec-Fetch-Site: same-origin` when the
@@ -259,7 +264,7 @@ page:
 
 Its status and headers, such as `Retry-After`, stay. That covers the security
 layer's refusals, unknown paths, a JSON route a browser opens as a page, and
-Topcoat's plain-text failures, on both listeners. Health probes and `fetch`
+Topcoat's plain-text failures, on the public and admin listeners. Health probes and `fetch`
 requests keep their JSON.
 
 ## Responses
@@ -289,8 +294,8 @@ errors and preflights included:
   its class takes. Either may then read `X-Trace-Id` and `Retry-After`. A refusal
   for the in-flight limit grants any origin, since it skips the origin check.
 
-Each listener also has one `Content-Security-Policy`, which goes on every
-response: pages, JSON, redirects, downloads and errors (`ContentPolicy`, in
+The public and admin listeners also each have one `Content-Security-Policy`, which
+goes on every response: pages, JSON, redirects, downloads and errors (`ContentPolicy`, in
 `src/security/content.rs`). It is built once, at startup.
 
 - **Auth's** loads the stylesheet, its typefaces and the scripts embedded under
