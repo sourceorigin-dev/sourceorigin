@@ -106,7 +106,7 @@ detail.
   token travels in the sign-in and consent URLs, as the authorization request it
   continues does, and only a session that meets the request's requirements
   finishes it. Auth cookies are host-only, Secure and HttpOnly.
-  Mutations require an exact allowed origin and CSRF header. The protocol
+  Scripted mutations require an exact allowed origin and CSRF header. The protocol
   endpoints are exempt: their handlers check a client's credentials, a bearer token
   where one is required, or, for authorization and logout, the request itself. Open
   registration, where it is on, requires no credential.
