@@ -89,7 +89,7 @@ async fn a_full_listener_refuses_requests_with_503() {
         .await;
     assert_eq!(refused.status(), StatusCode::SERVICE_UNAVAILABLE);
     assert_eq!(refused.headers()[header::RETRY_AFTER], "1");
-    SecurityFixture::exact_cors(&refused, "https://external.example");
+    SecurityFixture::exact_cors(&refused, "https://external.example", "full listener");
     assert!(
         refused
             .headers()

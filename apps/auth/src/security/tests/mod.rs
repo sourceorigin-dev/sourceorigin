@@ -182,37 +182,50 @@ impl SecurityFixture {
             .await
             .expect("response")
     }
+    /// `response`'s first `name` header, if it has one and it is text.
+    fn header(response: &Response, name: impl header::AsHeaderName) -> Option<&str> {
+        response
+            .headers()
+            .get(name)
+            .and_then(|value| value.to_str().ok())
+    }
     /// Checks CORS reflects exactly the approved origin, without the browser's
-    /// cookies.
-    fn exact_cors(response: &Response, origin: &str) {
-        assert_eq!(
-            response.headers()[header::ACCESS_CONTROL_ALLOW_ORIGIN],
-            origin
-        );
+    /// cookies. A failure names `case`.
+    fn exact_cors(response: &Response, origin: &str, case: &str) {
+        let granted = Self::header(response, header::ACCESS_CONTROL_ALLOW_ORIGIN);
+        assert_eq!(granted, Some(origin), "{case}");
         assert!(
             !response
                 .headers()
-                .contains_key(header::ACCESS_CONTROL_ALLOW_CREDENTIALS)
+                .contains_key(header::ACCESS_CONTROL_ALLOW_CREDENTIALS),
+            "{case}"
         );
-        assert_eq!(response.headers()[header::VARY], "Origin");
-        assert_ne!(response.headers()[header::ACCESS_CONTROL_ALLOW_ORIGIN], "*");
+        assert_eq!(
+            Self::header(response, header::VARY),
+            Some("Origin"),
+            "{case}"
+        );
+        assert_ne!(granted, Some("*"), "{case}");
     }
     /// Checks rejected origins receive browser isolation headers and no CORS grant.
-    fn denied(response: &Response) {
-        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    /// A failure names `case`.
+    fn denied(response: &Response, case: &str) {
+        assert_eq!(response.status(), StatusCode::FORBIDDEN, "{case}");
         assert!(
-            response
+            !response
                 .headers()
-                .get(header::ACCESS_CONTROL_ALLOW_ORIGIN)
-                .is_none()
+                .contains_key(header::ACCESS_CONTROL_ALLOW_ORIGIN),
+            "{case}"
         );
         assert_eq!(
-            response.headers()[header::CACHE_CONTROL],
-            "no-store, no-transform"
+            Self::header(response, header::CACHE_CONTROL),
+            Some("no-store, no-transform"),
+            "{case}"
         );
         assert_eq!(
-            response.headers()[header::X_CONTENT_TYPE_OPTIONS],
-            "nosniff"
+            Self::header(response, header::X_CONTENT_TYPE_OPTIONS),
+            Some("nosniff"),
+            "{case}"
         );
     }
 }

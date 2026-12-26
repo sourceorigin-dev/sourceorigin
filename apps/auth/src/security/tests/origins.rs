@@ -22,7 +22,8 @@ async fn router_enforces_exact_browser_origins_csrf_and_public_client_cors_bound
     use Answer::{CsrfMissing, Denied, Granted, Ungranted};
     let fixture = SecurityFixture::new().await;
     let own = Some("https://auth.sourceorigin.dev");
-    let client = Some("https://external.example");
+    let external = "https://external.example";
+    let client = Some(external);
     let web = Some("https://sourceorigin.dev");
     let evil = Some("https://evil.example");
     let null = Some("null");
@@ -52,7 +53,6 @@ async fn router_enforces_exact_browser_origins_csrf_and_public_client_cors_bound
         (Method::POST, sign_in, own, true, Granted),
         (Method::POST, sign_in, web, true, Denied),
         (Method::POST, "/oauth/token", client, false, Granted),
-        (Method::OPTIONS, "/oauth/token", client, false, Granted),
         (Method::POST, "/oauth/revoke", client, false, Granted),
         (Method::GET, "/oidc/userinfo", client, false, Granted),
         (Method::POST, "/oidc/userinfo", client, false, Granted),
@@ -72,7 +72,9 @@ async fn router_enforces_exact_browser_origins_csrf_and_public_client_cors_bound
         let response = fixture.request(method, path, origin, csrf).await;
         assert_eq!(response.status(), status, "{case}");
         match answer {
-            Granted => SecurityFixture::exact_cors(&response, origin.expect("an origin")),
+            Granted => {
+                SecurityFixture::exact_cors(&response, origin.expect("an origin"), &case);
+            }
             Ungranted => assert!(
                 !response
                     .headers()
@@ -80,13 +82,15 @@ async fn router_enforces_exact_browser_origins_csrf_and_public_client_cors_bound
                 "{case}"
             ),
             CsrfMissing => {}
-            Denied => SecurityFixture::denied(&response),
+            Denied => SecurityFixture::denied(&response, &case),
         }
     }
 
     let preflight = fixture
         .request(Method::OPTIONS, "/oauth/token", client, false)
         .await;
+    assert_eq!(preflight.status(), StatusCode::NO_CONTENT);
+    SecurityFixture::exact_cors(&preflight, external, "token preflight");
     assert_eq!(
         preflight.headers()[header::ACCESS_CONTROL_ALLOW_HEADERS],
         "content-type, authorization"
@@ -140,7 +144,7 @@ async fn only_auth_pages_report_themselves() {
         Some("https://sourceorigin.dev"),
     ] {
         let response = fixture.request(Method::POST, page, origin, true).await;
-        SecurityFixture::denied(&response);
+        SecurityFixture::denied(&response, &format!("origin {origin:?}"));
     }
 }
 
