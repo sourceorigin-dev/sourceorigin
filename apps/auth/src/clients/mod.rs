@@ -478,9 +478,24 @@ impl<'a, 't> ClientRegistry<'a, 't> {
     /// Fails if the client does not exist or was already deleted, or the database
     /// fails.
     pub(crate) async fn delete(&mut self, id: &ClientId) -> Result<(), ClientRegistryError> {
+        self.delete_if(id, async |_| Ok(())).await
+    }
+
+    /// Locks client deletions, then the client's device accounts, unrevoked
+    /// refresh families and the client itself. Deletes client `id` only if
+    /// `authorize` succeeds in the same transaction.
+    ///
+    /// # Errors
+    /// Returns the authorization error or any error from [`Self::delete`].
+    pub(crate) async fn delete_if<E: From<ClientRegistryError>>(
+        &mut self,
+        id: &ClientId,
+        authorize: impl AsyncFnOnce(&mut DatabaseTransaction<'_>) -> Result<(), E>,
+    ) -> Result<(), E> {
         let devices = self.lock_for_deletion(std::slice::from_ref(id)).await?;
         self.locked(id).await?;
-        self.delete_locked(id, devices).await
+        authorize(self.tx).await?;
+        self.delete_locked(id, devices).await.map_err(E::from)
     }
 
     /// Deletes one ownerless open registration unused since `before`. Takes the

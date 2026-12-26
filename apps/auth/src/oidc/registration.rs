@@ -368,9 +368,8 @@ impl OidcApplication {
     }
 
     /// Deletes client `id` (RFC 7592 §2.3) as the developer console does: it stops
-    /// working at once, and its ID is never registered again. Once the token is
-    /// checked, it locks client deletions, then the accounts of the client's
-    /// devices, then the client.
+    /// working at once, and its ID is never registered again. Checks the token
+    /// before taking any locks and again once the registry locks the client.
     pub(super) async fn delete_registration(
         State(app): State<Self>,
         context: RequestContext,
@@ -384,12 +383,12 @@ impl OidcApplication {
             &presented,
         )?;
         let mut tx = app.database.begin().await?;
-        tx.oidc().lock_client_deletions().await?;
-        tx.sessions()
-            .lock_device_accounts(std::slice::from_ref(&id))
+        let mut clients = ClientRegistry::new(&mut tx, context.client(&id));
+        clients
+            .delete_if(&id, async |tx| {
+                Self::matches(tx.oidc().registration_token(id.as_str()).await?, &presented)
+            })
             .await?;
-        Self::verify(&mut tx, &id, &presented).await?;
-        (ClientRegistry::new(&mut tx, context.client(&id)).delete(&id)).await?;
         tx.commit().await?;
         Ok(StatusCode::NO_CONTENT)
     }

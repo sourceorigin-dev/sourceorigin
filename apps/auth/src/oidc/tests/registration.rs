@@ -285,6 +285,40 @@ async fn open_registration_keeps_its_limits() {
     grant().await.expect("granted once lifted");
 }
 
+/// A refresh holding its family can still read the client while a registration
+/// deletion waits for that family.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn registration_deletion_waits_for_refresh_before_locking_the_client() {
+    let registrar = Registrar::new(true).await;
+    let (_, registered) = registrar.register(&public()).await;
+    let database = &registrar.app.database;
+    let mut client = crate::tests::registration(ClientKind::Public, "https://dcr.example");
+    client.id = serde_json::from_value(registered["client_id"].clone()).expect("client ID");
+    database
+        .oidc()
+        .update_client(&client)
+        .await
+        .expect("lift limits");
+    let user = Browser::new_account(database).await;
+    let family = TokenId::new();
+    crate::tests::refresh_grant(database, user.user_id, user.session_id, &client.id, family).await;
+    let mut refresh = database.begin().await.expect("transaction");
+    refresh.tokens().lock_family(family).await.expect("family");
+    let ((status, body), ()) =
+        tokio::join!(registrar.manage(Method::DELETE, &registered, None), async {
+            refresh.until_blocked(1).await;
+            refresh
+                .oidc()
+                .share_client(&client.id)
+                .await
+                .expect("read")
+                .expect("client");
+            refresh.commit().await.expect("commit");
+        });
+    assert_eq!(status, StatusCode::NO_CONTENT, "{body}");
+}
+
 /// Closed registration challenges missing and unknown credentials.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
