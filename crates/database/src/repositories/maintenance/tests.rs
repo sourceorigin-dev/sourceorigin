@@ -50,7 +50,8 @@ async fn digest_usage_counts_device_authorizations() {
 /// after they were last seen, notifications and an announcement's recipients a
 /// year after it arrives, with an announcement to chosen accounts left without
 /// one, and a purged account's handles a year after its purge, which released
-/// them. Newer ones stay.
+/// them. Registration tokens go 90 days after they are revoked or expire,
+/// whichever came first, and the clients they registered stay. Newer ones stay.
 #[tokio::test]
 #[ignore = "requires a disposable TEST_DATABASE_URL"]
 async fn ended_records_go_after_their_retention() {
@@ -86,6 +87,21 @@ async fn ended_records_go_after_their_retention() {
             ('new', FALSE, interval '364 days')) v (label, everyone, age);
         INSERT INTO announcement_recipients (announcement_id, user_id)
         SELECT id, '{user}' FROM announcements WHERE body = '{user}';
+        INSERT INTO registration_tokens
+            (id, owner_id, secret_digest, label, created_at, expires_at, revoked_at, remaining_uses)
+        SELECT uuidv7(), '{user}', sha256(convert_to(label || '{user}', 'UTF8')), label,
+            now() - created, now() - created + interval '2160 hours' - early, now() - revoked, uses
+        FROM (VALUES
+            ('old revoked', interval '100 days', interval '0', interval '91 days', NULL::integer),
+            ('old expired', interval '100 days', interval '81 days', interval '1 day', 0),
+            ('new revoked', interval '100 days', interval '0', interval '89 days', NULL),
+            ('new expired', interval '100 days', interval '79 days', NULL, 0),
+            ('usable', interval '89 days', interval '0', NULL, 1)
+        ) v (label, created, early, revoked, uses);
+        INSERT INTO oidc_clients
+            (id, display_name, allowed_scopes, owner_id, initial_token_id)
+        SELECT 'token-' || id, label, '[]', '{user}', id
+        FROM registration_tokens WHERE owner_id = '{user}' AND label IN ('old expired', 'usable');
         DELETE FROM users WHERE id = '{purged}';"
     ))
     .execute(&pool)
@@ -115,6 +131,10 @@ async fn ended_records_go_after_their_retention() {
             UNION ALL SELECT 'recipient of ' || a.subject FROM announcement_recipients r
             JOIN announcements a ON a.id = r.announcement_id
             WHERE r.user_id = $1 AND a.body = $1::text
+            UNION ALL SELECT 'token ' || label FROM registration_tokens WHERE owner_id = $1
+            UNION ALL SELECT 'client of ' || display_name || CASE
+                WHEN initial_token_id IS NULL THEN ', unlinked' ELSE '' END
+            FROM oidc_clients WHERE owner_id = $1 AND enabled
             UNION ALL SELECT 'handle ' || handle FROM handles WHERE handle = $2
             ORDER BY 1"#,
             user.as_uuid(),
@@ -151,13 +171,18 @@ async fn ended_records_go_after_their_retention() {
         [
             "announcement new",
             "announcement old to everyone",
+            "client of old expired, unlinked",
+            "client of usable",
             "device new",
             purged_handle.as_str(),
             "identity new",
             "notification new",
             "passkey new",
             "recipient of new",
-            "recovery new"
+            "recovery new",
+            "token new expired",
+            "token new revoked",
+            "token usable"
         ]
     );
     sqlx::query!(
@@ -173,12 +198,17 @@ async fn ended_records_go_after_their_retention() {
         [
             "announcement new",
             "announcement old to everyone",
+            "client of old expired, unlinked",
+            "client of usable",
             "device new",
             "identity new",
             "notification new",
             "passkey new",
             "recipient of new",
-            "recovery new"
+            "recovery new",
+            "token new expired",
+            "token new revoked",
+            "token usable"
         ]
     );
 }
