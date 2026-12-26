@@ -4,7 +4,9 @@
 mod access;
 /// Initial access tokens for dynamic client registration.
 mod registration;
-pub(crate) use registration::{InvalidRegistrationToken, NewRegistrationToken};
+pub(crate) use registration::{
+    InvalidRegistrationToken, MAX_USABLE_REGISTRATION_TOKENS, NewRegistrationToken,
+};
 /// Accounts: finding, viewing, disabling and deleting them, their sessions and
 /// their handles.
 mod accounts;

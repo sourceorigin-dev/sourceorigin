@@ -26,6 +26,7 @@ mod keys;
 mod messages;
 mod mutations;
 mod reads;
+mod registration;
 
 /// A scenario account and its signed-in session.
 #[derive(Clone, Copy)]
