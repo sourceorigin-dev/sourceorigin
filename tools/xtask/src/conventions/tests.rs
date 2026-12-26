@@ -1,4 +1,4 @@
-use super::{Convention, Source};
+use super::Page;
 
 #[test]
 fn a_page_names_only_the_cookies_it_keeps() {
@@ -10,14 +10,5 @@ fn a_page_names_only_the_cookies_it_keeps() {
                 BrowserCookie::set_preferences_on(response, &change);\n    \
                 BrowserCookie::Session.clear_on(response);\n}\n";
     let syntax = syn::parse_file(text).expect("the source parses");
-    assert_eq!(
-        Source::check(&syntax, true),
-        [
-            (1, Convention::PageCookies),
-            (2, Convention::PageCookies),
-            (3, Convention::PageCookies),
-            (8, Convention::PageCookies)
-        ]
-    );
-    assert_eq!(Source::check(&syntax, false), []);
+    assert_eq!(Page::check(&syntax), [1, 2, 3, 8]);
 }
