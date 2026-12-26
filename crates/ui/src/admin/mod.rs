@@ -698,9 +698,9 @@ changes! {
     /// Revoking an initial access token.
     RevokeRegistrationToken {
         title: "Revoke this registration token",
-        description: "No new clients can register with this token. Existing clients keep working.",
+        description: "No new clients can register with this token. Existing clients keep working. If an account owns the token, its history shows the reason.",
         button: "Revoke",
-        reason: Some(OWNER_REASON),
+        reason: Some(REASON),
         danger: true,
     },
     /// Revoking an invitation.
