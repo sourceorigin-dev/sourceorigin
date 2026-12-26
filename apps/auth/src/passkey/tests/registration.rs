@@ -10,11 +10,12 @@ impl Fixture {
     async fn register(&self, cookies: &str, body: Value) -> Response {
         let (started, browser) = self.start("/webauthn/register/start", cookies, body).await;
         let credential = self.credential(&started);
-        self.request(
-            "/webauthn/register/finish",
-            Method::POST,
-            &format!("{cookies}; {browser}"),
-            json!({"ceremony_id":started["ceremony_id"],"credential":credential}),
+        let cookies = format!("{cookies}; {browser}");
+        self.finish(
+            routes::passkey::REGISTER_FINISH,
+            &cookies,
+            &started,
+            credential,
         )
         .await
     }
@@ -208,13 +209,14 @@ async fn signup_trims_the_display_name_and_passkey_name() {
     let body = json!({"handle": handle, "display_name": "  Alice  "});
     let (started, browser) = fixture.start("/webauthn/register/start", "", body).await;
     let credential = fixture.credential(&started);
-    let finish = json!({
-        "ceremony_id": started["ceremony_id"],
-        "credential": credential,
-        "friendly_name": "  Laptop  ",
-    });
     let response = fixture
-        .request("/webauthn/register/finish", Method::POST, &browser, finish)
+        .finish_named(
+            routes::passkey::REGISTER_FINISH,
+            &browser,
+            &started,
+            credential,
+            "  Laptop  ",
+        )
         .await;
     assert_eq!(response.status(), StatusCode::NO_CONTENT);
     let alice = user(&handle).await;
@@ -253,13 +255,15 @@ async fn signup_refuses_a_control_character_name_with_the_whole_rule() {
 
     let body = json!({"handle": handle, "display_name": "Alice"});
     let (started, browser) = fixture.start("/webauthn/register/start", "", body).await;
-    let finish = json!({
-        "ceremony_id": started["ceremony_id"],
-        "credential": fixture.credential(&started),
-        "friendly_name": "a\u{7}b",
-    });
+    let credential = fixture.credential(&started);
     let refused = fixture
-        .request("/webauthn/register/finish", Method::POST, &browser, finish)
+        .finish_named(
+            routes::passkey::REGISTER_FINISH,
+            &browser,
+            &started,
+            credential,
+            "a\u{7}b",
+        )
         .await;
     assert_eq!(refused.status(), StatusCode::BAD_REQUEST);
     assert_eq!(
@@ -300,12 +304,14 @@ async fn enrollment_refuses_a_101st_passkey() {
     assert_eq!(refused.status(), StatusCode::CONFLICT);
     assert_eq!(json(refused).await["error"], REFUSED);
     let credential = fixture.credential(&started);
+    let cookies = format!("{signed_in}; {browser}");
     let response = fixture
-        .request(
-            "/account/passkeys/enroll/finish",
-            Method::POST,
-            &format!("{signed_in}; {browser}"),
-            json!({"ceremony_id":started["ceremony_id"],"friendly_name":"One more","credential":credential}),
+        .finish_named(
+            routes::passkey::ENROLL_FINISH,
+            &cookies,
+            &started,
+            credential,
+            "One more",
         )
         .await;
     assert_eq!(response.status(), StatusCode::CONFLICT);

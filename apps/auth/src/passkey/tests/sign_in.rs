@@ -43,21 +43,16 @@ async fn handle_sign_in_refuses_a_handle_without_an_account_at_once() {
 async fn handle_sign_in_lists_no_credentials_and_refuses_another_accounts_passkey() {
     let mut fixture = Fixture::new().await;
     let mut other = Fixture::new().await;
-    let (started, browser) = fixture
-        .start(
-            routes::passkey::AUTHENTICATE_START,
-            "",
-            json!({ "handle": fixture.username }),
-        )
-        .await;
+    let (started, browser) = fixture.start_sign_in().await;
     let allowed = &started["public_key"]["publicKey"]["allowCredentials"];
     assert!(allowed.as_array().is_none_or(Vec::is_empty), "{allowed}");
+    let assertion = other.assertion(&started);
     let response = fixture
-        .request(
+        .finish(
             routes::passkey::AUTHENTICATE_FINISH,
-            Method::POST,
             &browser,
-            json!({"ceremony_id": started["ceremony_id"], "credential": other.assertion(&started)}),
+            &started,
+            assertion,
         )
         .await;
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
@@ -91,11 +86,11 @@ async fn a_forged_assertion_doesnt_tell_which_handle_an_account_has() {
         let mut forged = fixture.assertion(&started);
         forged.response.user_handle = Some(other.user_id.as_uuid().as_bytes().to_vec().into());
         let response = fixture
-            .request(
+            .finish(
                 routes::passkey::AUTHENTICATE_FINISH,
-                Method::POST,
                 &browser,
-                json!({"ceremony_id": started["ceremony_id"], "credential": forged}),
+                &started,
+                forged,
             )
             .await;
         answers.push((response.status(), json(response).await));
@@ -158,14 +153,9 @@ async fn passkey_sign_in_confirms_the_browsers_session() {
     let (started, browser) = fixture
         .start("/account/passkeys/confirm/start", &cookie, json!({}))
         .await;
-    let assertion = fixture.assertion(&started);
+    let cookies = format!("{cookie}; {browser}");
     let response = fixture
-        .request(
-            "/account/passkeys/confirm/finish",
-            Method::POST,
-            &format!("{cookie}; {browser}"),
-            json!({"ceremony_id":started["ceremony_id"],"credential":assertion}),
-        )
+        .sign(routes::passkey::CONFIRM_FINISH, &cookies, &started)
         .await;
     assert_eq!(response.status(), StatusCode::NO_CONTENT);
     assert_eq!(passkey(before.id).await, Some(newer), "confirmed by it");
@@ -178,20 +168,10 @@ async fn passkey_sign_in_confirms_the_browsers_session() {
 async fn sign_in_and_logout_span_replicas() {
     let mut fixture = Fixture::new().await;
     let replicas = Replicas::new().await;
-    let username = json!({"handle":fixture.username});
-    let (started, browser) = fixture
-        .on(&replicas.a)
-        .start("/webauthn/authenticate/start", "", username)
-        .await;
-    let assertion = fixture.assertion(&started);
+    let (started, browser) = fixture.on(&replicas.a).start_sign_in().await;
     let finished = fixture
         .on(&replicas.b)
-        .request(
-            "/webauthn/authenticate/finish",
-            Method::POST,
-            &browser,
-            json!({"ceremony_id":started["ceremony_id"],"credential":assertion}),
-        )
+        .sign(routes::passkey::AUTHENTICATE_FINISH, &browser, &started)
         .await;
     assert_eq!(finished.status(), StatusCode::NO_CONTENT);
     let session = Fixture::cookie(&finished);
@@ -220,33 +200,15 @@ async fn sign_in_and_logout_span_replicas() {
 async fn signing_in_to_an_account_scheduled_for_deletion_offers_to_restore_it() {
     let mut fixture = Fixture::new().await;
     let replicas = Replicas::new().await;
-    let mut tx = fixture.app.database.begin().await.expect("transaction");
-    tx.users()
-        .set_status(fixture.user_id, AccountStatus::Deleting)
-        .await
-        .expect("status");
-    tx.deletions()
-        .schedule(
-            fixture.user_id,
-            chrono::Utc::now() + chrono::Duration::days(30),
-        )
-        .await
-        .expect("schedule");
-    tx.commit().await.expect("commit");
+    fixture.schedule_deletion().await;
 
     let username = json!({"username": fixture.username});
     let (started, browser) = fixture
         .on(&replicas.a)
         .start("/webauthn/authenticate/start", "", username.clone())
         .await;
-    let assertion = fixture.assertion(&started);
     let offered = fixture
-        .request(
-            "/webauthn/authenticate/finish",
-            Method::POST,
-            &browser,
-            json!({"ceremony_id": started["ceremony_id"], "credential": assertion}),
-        )
+        .sign(routes::passkey::AUTHENTICATE_FINISH, &browser, &started)
         .await;
     assert_eq!(offered.status(), StatusCode::NO_CONTENT);
     let offer = Fixture::cookie(&offered);
@@ -308,14 +270,8 @@ async fn signing_in_to_an_account_scheduled_for_deletion_offers_to_restore_it() 
         .set_status(fixture.user_id, AccountStatus::Disabled)
         .await
         .expect("disable");
-    let assertion = fixture.assertion(&started);
     let refused = fixture
-        .request(
-            "/webauthn/authenticate/finish",
-            Method::POST,
-            &browser,
-            json!({"ceremony_id": started["ceremony_id"], "credential": assertion}),
-        )
+        .sign(routes::passkey::AUTHENTICATE_FINISH, &browser, &started)
         .await;
     assert_eq!(refused.status(), StatusCode::UNAUTHORIZED);
 }

@@ -1,15 +1,13 @@
 //! Telemetry of a sign-in and code exchange exports no secret.
 
 use super::*;
+use crate::tests::{location, parameter};
 
 impl Fixture {
     /// Signs in with the passkey, and returns the session cookie pair and every
     /// secret the ceremony carried: its cookie and ID, the challenge and signature.
     async fn login_with_secrets(&mut self) -> (String, Vec<String>) {
-        let username = json!({"handle": self.username});
-        let (started, browser) = self
-            .start("/webauthn/authenticate/start", "", username)
-            .await;
+        let (started, browser) = self.start_sign_in().await;
         let assertion = self.assertion(&started);
         let signature =
             serde_json::to_value(&assertion).expect("assertion")["response"]["signature"]
@@ -17,11 +15,11 @@ impl Fixture {
                 .expect("signature")
                 .to_owned();
         let finished = self
-            .request(
-                "/webauthn/authenticate/finish",
-                Method::POST,
+            .finish(
+                routes::passkey::AUTHENTICATE_FINISH,
                 &browser,
-                json!({"ceremony_id": started["ceremony_id"], "credential": assertion}),
+                &started,
+                assertion,
             )
             .await;
         assert_eq!(finished.status(), StatusCode::NO_CONTENT);
@@ -79,18 +77,7 @@ impl Fixture {
         .await
         .expect("response");
         assert_eq!(authorized.status(), StatusCode::SEE_OTHER);
-        let redirect = Url::parse(
-            authorized.headers()[header::LOCATION]
-                .to_str()
-                .expect("location"),
-        )
-        .expect("redirect");
-        let code = redirect
-            .query_pairs()
-            .find(|(name, _)| name == "code")
-            .expect("code")
-            .1
-            .into_owned();
+        let code = parameter(&location(&authorized), "code");
         let form = url::form_urlencoded::Serializer::new(String::new())
             .extend_pairs([
                 ("grant_type", "authorization_code"),

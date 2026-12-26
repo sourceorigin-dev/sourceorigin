@@ -9,13 +9,7 @@ use sourceorigin_common::events::SessionEvent;
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn overlapping_assertions_reject_old_counter_after_new_counter_commits() {
     let mut fixture = Fixture::new().await;
-    let (older, browser) = fixture
-        .start(
-            "/webauthn/authenticate/start",
-            "",
-            json!({"handle":fixture.username}),
-        )
-        .await;
+    let (older, browser) = fixture.start_sign_in().await;
     let (newer, _) = fixture
         .start(
             "/webauthn/authenticate/start",
@@ -25,33 +19,18 @@ async fn overlapping_assertions_reject_old_counter_after_new_counter_commits() {
         .await;
     let older_assertion = fixture.assertion(&older);
     let newer_assertion = fixture.assertion(&newer);
-    let newer_body = json!({"ceremony_id":newer["ceremony_id"],"credential":newer_assertion});
+    let path = routes::passkey::AUTHENTICATE_FINISH;
     let response = fixture
-        .request(
-            "/webauthn/authenticate/finish",
-            Method::POST,
-            &browser,
-            newer_body.clone(),
-        )
+        .finish(path, &browser, &newer, &newer_assertion)
         .await;
     assert_eq!(response.status(), StatusCode::NO_CONTENT);
     let response = fixture
-        .request(
-            "/webauthn/authenticate/finish",
-            Method::POST,
-            &browser,
-            json!({"ceremony_id":older["ceremony_id"],"credential":older_assertion}),
-        )
+        .finish(path, &browser, &older, older_assertion)
         .await;
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     assert!(response.headers().get(header::SET_COOKIE).is_none());
     let response = fixture
-        .request(
-            "/webauthn/authenticate/finish",
-            Method::POST,
-            &browser,
-            newer_body,
-        )
+        .finish(path, &browser, &newer, newer_assertion)
         .await;
     assert_eq!(
         response.status(),
@@ -109,21 +88,9 @@ async fn lagging_counter_copy_is_rejected_and_recorded() {
             .await
             .expect("advanced counter")
     );
-    let (started, browser) = fixture
-        .start(
-            "/webauthn/authenticate/start",
-            "",
-            json!({"handle":fixture.username}),
-        )
-        .await;
-    let assertion = fixture.assertion(&started);
+    let (started, browser) = fixture.start_sign_in().await;
     let response = fixture
-        .request(
-            "/webauthn/authenticate/finish",
-            Method::POST,
-            &browser,
-            json!({"ceremony_id":started["ceremony_id"],"credential":assertion}),
-        )
+        .sign(routes::passkey::AUTHENTICATE_FINISH, &browser, &started)
         .await;
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     assert!(response.headers().get(header::SET_COOKIE).is_none());

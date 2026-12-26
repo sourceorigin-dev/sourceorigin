@@ -15,12 +15,7 @@ use crate::{
 async fn a_probation_passkey_signs_in_anew_and_never_confirms() {
     let mut scenario = Scenario::new().await;
     let token = scenario.recover().await;
-    let social = Browser::sign_in_with(
-        scenario.database(),
-        scenario.user(),
-        AuthenticationMethod::Federation,
-    )
-    .await;
+    let social = scenario.keys.social_sign_in().await;
     let response = scenario.enroll_from(&token, &social.cookie).await;
     assert_eq!(response.status(), StatusCode::NO_CONTENT);
     let cookie = Fixture::cookie(&response);
@@ -36,12 +31,7 @@ async fn a_probation_passkey_signs_in_anew_and_never_confirms() {
     let recovered = scenario.latest().await.passkey_id.expect("its passkey");
     scenario.swap();
 
-    let social = Browser::sign_in_with(
-        scenario.database(),
-        scenario.user(),
-        AuthenticationMethod::Federation,
-    )
-    .await;
+    let social = scenario.keys.social_sign_in().await;
     let response = scenario.login(&social.cookie).await;
     assert_eq!(response.status(), StatusCode::NO_CONTENT);
     let renewed = Fixture::cookie(&response);
