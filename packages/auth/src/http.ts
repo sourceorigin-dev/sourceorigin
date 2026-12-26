@@ -2,10 +2,10 @@
  * Requests to auth's endpoints: the SDK's transport policy, bounded bodies, and
  * errors that name the URL.
  */
-import { asciiLowercase, readUnsigned } from './challenge.ts';
 import { AuthError } from './error.ts';
 import { parseBytes } from './json.ts';
 import { MAX_RESPONSE_BYTES, REQUEST_DEADLINE } from './protocol.ts';
+import { asciiLowercase, readUnsigned } from './text.ts';
 
 /**
  * What {@link Http.within} resolves to when its deadline passes first.
