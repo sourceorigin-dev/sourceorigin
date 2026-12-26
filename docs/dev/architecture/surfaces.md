@@ -449,10 +449,14 @@ whose pencils link the dashboard's own pages for the name and the handle.
 
 ## Contracts
 
-Third-party applications integrate only through open standards: OIDC, OAuth and
-their registration, discovery and token RFCs. The JSON routes under `/account/`
-are first-party: only auth's own pages call them, and they change together in
-this repository.
+Third-party applications sign people in through open standards: OIDC, OAuth and
+their registration, discovery and token RFCs. Auth has two APIs of its own
+beside them. `/accounts` gives anyone the public profiles of the accounts they
+name by ID, and `/webauthn/related/*` signs users in with a passkey on the
+approved origins of trusted apps. sourceorigin.dev serves the
+[platform API](platform.md) too, for apps with access to it. The JSON routes
+under `/account/` are first-party: only auth's own pages call them, and they
+change together in this repository.
 
 ## Recovering auth
 

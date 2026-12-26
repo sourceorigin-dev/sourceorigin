@@ -21,8 +21,8 @@ TCP listener (HTTP/1.1, peer address attached, 10 s header and write timeouts)
 
 ## Listeners and routers
 
-`Command::serve` (`apps/auth/src/cli/serve.rs`) binds the public
-listener and, when the dashboard is configured, the admin listener.
+`Command::serve` (`apps/auth/src/cli/serve.rs`) binds the public listener, and
+the admin and project catalog listeners when each is configured.
 `Command::listen` serves each router over HTTP/1.1 with hyper, and attaches the
 TCP peer's address to every request (`ConnectInfo<SocketAddr>`). A client must
 send a request's headers within 10 seconds, which also closes an idle kept-alive
@@ -41,9 +41,16 @@ layer all read, so they cannot disagree.
 The admin router is `AuthConfig::admin_router`: only the dashboard's pages
 (`AdminApplication` in `src/web/admin`), under a security layer of its own.
 
-Both routers are wrapped the same way, outermost first: `HttpTelemetry`, then
-`HttpSecurity::protect`, then a `DefaultBodyLimit`: 64 KiB on the public
-listener, and 512 KiB on the admin listener, which an announcement's text needs.
+The project catalog's router is `ProjectNames::routes`
+(`src/handles/projects.rs`), on a private listener that only the catalog calls
+([reserving a project name](database.md#reserve-a-project-name)). It has none of
+the security layer below. It checks the catalog's bearer secret before reading a
+body, runs four requests at once and gives each the same 30-second deadline.
+
+The public and admin routers are wrapped the same way, outermost first:
+`HttpTelemetry`, then `HttpSecurity::protect`, then a `DefaultBodyLimit`: 64 KiB
+on the public listener, and 512 KiB on the admin listener, which an
+announcement's text needs.
 The settings' profile page takes a picture upload on top of its 64 KiB. The
 layers run after routing, so they know the route template a request matched
 (`MatchedPath`).
@@ -84,8 +91,9 @@ read:
 
 | Class | Routes | Allowed origins | Rate category |
 | --- | --- | --- | --- |
-| `OAuthBackChannel` | token, revocation, PAR, device authorization | auth, enabled public clients' redirect origins | `token` |
+| `OAuthBackChannel` | token, introspection, revocation, PAR, device authorization | auth, enabled public clients' redirect origins | `token` |
 | `UserInfo` | userinfo | auth, enabled public clients' redirect origins | `userinfo` |
+| `Registration` | `/oauth/register`, and `/oauth/register/{client_id}`, where a client manages its registration | auth | `registration` |
 | `Discovery` | discovery, `/.well-known/oauth-authorization-server`, JWKS, `/.well-known/webauthn` | any | none |
 | `Checkpoints` | audit checkpoints | any | `audit` |
 | `Picture` | `/pictures/{id}` | any | `picture` |
@@ -128,10 +136,11 @@ every replica.
 An `OPTIONS` request is answered `204` if its origin is allowed, and `403`
 otherwise. Then `check_browser` applies the CSRF rule of the endpoint's class:
 
-- **Protocol endpoints** (`OAuthBackChannel`, `UserInfo`, `Authorize`, `Logout`)
-  and `Unsubscribe` are exempt: their handlers check client credentials, bearer
-  tokens or their own hints, and mail clients post an email's one-click
-  unsubscribe from anywhere, with its link's token as the credential.
+- **Protocol endpoints** (`OAuthBackChannel`, `UserInfo`, `Registration`,
+  `Authorize`, `Logout`) and `Unsubscribe` are exempt: their handlers check client
+  credentials, bearer tokens, registration tokens or their own hints, and mail
+  clients post an email's one-click unsubscribe from anywhere, with its link's
+  token as the credential.
 - **Pages and the dashboard** take any navigation, but a form only from their own
   origin's pages, by `BrowserRequest::is_same_origin`
   (`sourceorigin_common::protocol::same_origin`): `Sec-Fetch-Site: same-origin` when the
@@ -278,7 +287,7 @@ errors and preflights included:
 - **CORS**, once the origin check allowed the request's origin: `*` for public
   documents, or the exact origin with `Vary: Origin` and the methods and headers
   its class takes. Either may then read `X-Trace-Id` and `Retry-After`. A refusal
-for the in-flight limit grants any origin, since it skips the origin check.
+  for the in-flight limit grants any origin, since it skips the origin check.
 
 Each listener also has one `Content-Security-Policy`, which goes on every
 response: pages, JSON, redirects, downloads and errors (`ContentPolicy`, in
