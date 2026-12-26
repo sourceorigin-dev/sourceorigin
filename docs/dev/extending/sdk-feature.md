@@ -123,18 +123,17 @@ use `fetch` and WebCrypto only.
 
 ## 6. Pin it with vectors
 
-Add cases to the generator, `crates/crypto/tests/sdk_vectors.rs`, in the method of
-their category, such as `tokens` or `id_tokens`. A case gives the inputs, a fixed
-`now`, and either the parsed value or the expected error's category and reason.
-Then:
+Add cases to the generator, `crates/crypto/tests/sdk_vectors/`, in the module of
+their category, such as `access_tokens` or `id_tokens`. A case gives the inputs,
+a fixed `now`, and either the parsed value or the expected error's category and
+reason. Then:
 
 ```console
 just sdk-vectors
 ```
 
 It rewrites `tests/sdk-vectors`, which both SDKs' tests read. A new category of
-cases also needs its method called from `sdk_vectors_are_current`, its directory
-in `Vectors::finish`, its row in the
+cases also needs its method called from `sdk_vectors_are_current`, its row in the
 [vectors' README](https://github.com/sourceorigin-dev/sourceorigin/blob/main/tests/sdk-vectors/README.md),
 and a runner in each SDK: `crates/auth-sdk/src/tests.rs` and
 `packages/auth/test/vectors.test.ts`.
