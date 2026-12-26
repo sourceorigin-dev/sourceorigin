@@ -43,6 +43,10 @@ downloaded".
 - the apps you gave access to, with what each may read, and their access
   grants,
 - the apps you registered in the developer console, deleted ones included,
+- your [registration tokens](../apps/dynamic-registration.md#create-an-initial-access-token):
+  their IDs and labels, when each was created, expires and was revoked, how many
+  registrations it has left, and the client IDs of the apps registered with it,
+  but never the token itself,
 - the APIs you registered there, with their scopes and the apps you gave access
   to them,
 - the recoveries support started for your account,

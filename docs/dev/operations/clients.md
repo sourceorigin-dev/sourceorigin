@@ -385,9 +385,9 @@ than 10 are usable. Operator tokens have no limit.
 Only creation shows the `pqit_` token. Pass it privately to the app that
 will register. Expired, exhausted and revoked tokens remain in the list until
 cleanup deletes them, 90 days after they are revoked or expire, whichever
-comes first. An exhausted token stays until 90 days after its expiry. Clients
-registered with a deleted token keep working. Purging an account deletes its
-tokens.
+comes first. For an exhausted token, that is 90 days after its expiry, unless
+you revoke it earlier from the CLI. Clients registered with a deleted token keep
+working. Purging an account deletes its tokens.
 
 ### Open registration
 
