@@ -295,9 +295,10 @@ async fn one_open_recovery_per_account() {
     let user = db.users().insert_named("recover").await;
     let first = start(db, user, Duration::hours(1)).await;
     owner.expire(first).await;
-    let digest = [7; 64];
+    let id = RecoveryId::new();
+    let digest = id.as_uuid().as_bytes().repeat(2);
     let second = InsertRecovery {
-        id: RecoveryId::new(),
+        id,
         user_id: user,
         secret_digest: &digest,
         expires_at: Utc::now() + Duration::hours(1),
