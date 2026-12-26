@@ -28,11 +28,9 @@ fn a_page_beside_a_test_module_of_main_rs_is_checked() {
 }
 
 #[test]
-fn a_test_module_declared_beside_the_pages_is_skipped() {
-    let files = [
-        ("web.rs", "#[cfg(test)]\nmod fixture;\n"),
-        ("web/fixture.rs", VIOLATION),
-    ];
+fn a_file_beside_the_pages_and_the_test_module_it_declares_are_skipped() {
+    let web = format!("#[cfg(test)]\nmod fixture;\n{VIOLATION}");
+    let files = [("web.rs", web.as_str()), ("web/fixture.rs", VIOLATION)];
     assert_eq!(check_sources("web-rs", &files), ExitCode::SUCCESS);
 }
 

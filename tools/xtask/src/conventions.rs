@@ -29,9 +29,9 @@ impl Workspace {
     /// Checks every Rust file of auth's pages that git doesn't ignore against
     /// SourceOrigin's conventions, outside the files that hold only tests,
     /// printing each violation and failing the process when there is one. The
-    /// files directly in `apps/auth/src` are read only for the test modules they
-    /// declare. Errors when git can't list the files, or one can't be read or
-    /// parsed.
+    /// files directly in a directory above the pages, up to the repository's
+    /// root, are read only for the test modules they declare. Errors when git
+    /// can't list the files, or one can't be read or parsed.
     pub(crate) fn check_conventions(&self) -> Result<ExitCode> {
         let mut files = Vec::new();
         let listed = self.git(&[
@@ -41,6 +41,9 @@ impl Workspace {
             "--exclude-standard",
             "--deduplicate",
             "--",
+            ":(glob)*.rs",
+            ":(glob)apps/*.rs",
+            ":(glob)apps/auth/*.rs",
             ":(glob)apps/auth/src/*.rs",
             "apps/auth/src/web/*.rs",
         ])?;
@@ -103,8 +106,9 @@ impl Page {
     }
 
     /// The modules `file` declares in their own files only for tests, or all
-    /// it declares when it is test code itself, each as the path of its file
-    /// without `.rs`, which its children's files sit under.
+    /// it declares when it is test code itself, each as the conventional path of
+    /// its file without `.rs`, which its children's files sit under: `#[path]`
+    /// goes unread.
     fn test_modules<'a>(file: &Path, syntax: &'a syn::File) -> impl Iterator<Item = PathBuf> + 'a {
         let owns_directory = file
             .file_name()
