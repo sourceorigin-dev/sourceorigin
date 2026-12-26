@@ -360,11 +360,72 @@ export async function mailed(address: string, pattern: RegExp): Promise<string> 
   return newest;
 }
 
+/** The developer console's choices for whether a new app has a backend, and so a secret. */
+const backends = {
+  backend: 'Yes, a web app with a backend',
+  public: 'No, it runs in the browser or on a device'
+};
+
+/** Fills in the developer console's form for a new app, `name`, on `page`. */
+export async function fillApp(
+  page: Page,
+  kind: keyof typeof backends,
+  name: string,
+  redirectUri: string
+): Promise<void> {
+  await page.goto('/developers/new');
+  await page.getByLabel('App name', { exact: true }).fill(name);
+  await page.getByLabel(backends[kind]).check();
+  await page.getByRole('textbox', { name: 'Redirect URIs', exact: true }).fill(redirectUri);
+}
+
+/** Defines `scope`, described by `description`, on the API whose page `page` shows. */
+export async function defineScope(page: Page, scope: string, description: string): Promise<void> {
+  await page.getByRole('button', { name: 'Define a scope', exact: true }).click();
+  await page.getByLabel('Scope', { exact: true }).fill(scope);
+  await page.getByLabel('Description', { exact: true }).fill(description);
+  await page.getByRole('button', { name: 'Define scope', exact: true }).click();
+  await expect(page.getByText(description, { exact: true })).toBeVisible();
+}
+
+/**
+ * Registers the API `name` at `identifier` in the developer console, with
+ * `scopes` and their descriptions, and leaves `page` on the API's page.
+ */
+export async function registerApi(
+  page: Page,
+  identifier: string,
+  name: string,
+  scopes: [string, string][]
+): Promise<void> {
+  await page.goto('/developers/resources');
+  await page.getByRole('button', { name: 'Register an API', exact: true }).click();
+  await page.getByLabel('Identifier', { exact: true }).fill(identifier);
+  await page.getByLabel('Name', { exact: true }).fill(name);
+  await page.getByRole('button', { name: 'Register API', exact: true }).click();
+  for (const [scope, description] of scopes) await defineScope(page, scope, description);
+}
+
+/** Lets the app `client` request `scopes`, separated by spaces, of the API whose page `page` shows. */
+export async function giveAccess(page: Page, client: string, scopes: string): Promise<void> {
+  await page.getByRole('button', { name: 'Give an app access', exact: true }).click();
+  await page.getByLabel('Client ID', { exact: true }).fill(client);
+  await page.getByLabel('Scopes', { exact: true }).fill(scopes);
+  await page.getByRole('button', { name: 'Grant access', exact: true }).click();
+  await expect(page.getByRole('button', { name: `Revoke the access of ${client}` })).toBeVisible();
+}
+
 /**
  * An authorization code request of `client` back to `redirectUri`, for `scope`,
- * with a PKCE challenge whose `verifier` redeems its code, and a `nonce`.
+ * and for the API `resource` if given, with a PKCE challenge whose `verifier`
+ * redeems its code, and a `nonce`.
  */
-export function authorization(client: string, redirectUri: string, scope = 'openid profile') {
+export function authorization(
+  client: string,
+  redirectUri: string,
+  scope = 'openid profile',
+  resource?: string
+) {
   const verifier = randomBytes(32).toString('base64url');
   const nonce = randomBytes(16).toString('base64url');
   const url = new URL('/oauth/authorize', authUrl);
@@ -376,7 +437,8 @@ export function authorization(client: string, redirectUri: string, scope = 'open
     code_challenge: createHash('sha256').update(verifier).digest('base64url'),
     code_challenge_method: 'S256',
     state: randomBytes(16).toString('base64url'),
-    nonce
+    nonce,
+    ...(resource === undefined ? {} : { resource })
   }).toString();
   return { url: url.href, verifier, nonce };
 }

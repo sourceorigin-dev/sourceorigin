@@ -5,7 +5,17 @@
  * for the API. A cancelled passkey prompt leaves an icon's button as it was.
  */
 import { expect, test } from '@playwright/test';
-import { addPasskeys, authorization, authUrl, consent, serveClient, signUp } from './helpers';
+import {
+  addPasskeys,
+  authorization,
+  authUrl,
+  consent,
+  defineScope,
+  fillApp,
+  giveAccess,
+  serveClient,
+  signUp
+} from './helpers';
 
 /** The app the test registers. No server runs it: the test serves its pages itself. */
 const client = 'https://apis-e2e.test';
@@ -22,10 +32,7 @@ test('an API is registered with a scope, and an app given access gets tokens for
   await signUp(page, `apis-${run}`);
   const api = `https://apis-${run}.test/api`;
 
-  await page.goto('/developers/new');
-  await page.getByLabel('App name', { exact: true }).fill('APIs E2E');
-  await page.getByLabel('No, it runs in the browser or on a device').check();
-  await page.getByRole('textbox', { name: 'Redirect URIs', exact: true }).fill(redirectUri);
+  await fillApp(page, 'public', 'APIs E2E', redirectUri);
   await page.getByRole('button', { name: 'Register app', exact: true }).click();
   const id = (await page.locator('#client-id').textContent()) ?? '';
 
@@ -45,22 +52,15 @@ test('an API is registered with a scope, and an app given access gets tokens for
   await expect(page.getByText('The API was registered.')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Notes API', level: 1 })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Define a scope', exact: true }).click();
-  await page.getByLabel('Scope', { exact: true }).fill('notes:read');
-  await page.getByLabel('Description', { exact: true }).fill('Read your notes');
-  await page.getByRole('button', { name: 'Define scope', exact: true }).click();
+  await defineScope(page, 'notes:read', 'Read your notes');
   await expect(page.getByText('Your changes were saved.')).toBeVisible();
-  await page.getByRole('button', { name: 'Give an app access', exact: true }).click();
-  await page.getByLabel('Client ID', { exact: true }).fill(id);
-  await page.getByLabel('Scopes', { exact: true }).fill('notes:read');
-  await page.getByRole('button', { name: 'Grant access', exact: true }).click();
+  await giveAccess(page, id, 'notes:read');
   await expect(page.getByText('Your changes were saved.')).toBeVisible();
-  await expect(page.getByRole('button', { name: `Revoke the access of ${id}` })).toBeVisible();
 
   // The app asks for a token for the API: the consent page names it and says what
   // the scope allows, and the access token is for the API.
-  const { url, verifier } = authorization(id, redirectUri, 'openid notes:read');
-  await page.goto(`${url}&resource=${encodeURIComponent(api)}`);
+  const { url, verifier } = authorization(id, redirectUri, 'openid notes:read', api);
+  await page.goto(url);
   await expect(
     page.getByRole('heading', { name: 'APIs E2E will use Notes API as you' })
   ).toBeVisible();
@@ -110,7 +110,7 @@ test('an API is registered with a scope, and an app given access gets tokens for
   await expect(revoke).toBeFocused();
   await revoke.click();
   await expect(page.getByText('No app has access yet.')).toBeVisible();
-  await page.goto(`${authorization(id, redirectUri).url}&resource=${encodeURIComponent(api)}`);
+  await page.goto(authorization(id, redirectUri, undefined, api).url);
   await page.waitForURL((url) => url.origin === client);
   expect(new URL(page.url()).searchParams.get('error')).toBe('invalid_target');
 });

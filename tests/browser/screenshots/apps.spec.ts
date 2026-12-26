@@ -1,5 +1,13 @@
 import { type APIRequestContext, expect, test } from '@playwright/test';
-import { addPasskeys, authorization, authUrl, signUp } from '../helpers';
+import {
+  addPasskeys,
+  authorization,
+  authUrl,
+  fillApp,
+  giveAccess,
+  registerApi,
+  signUp
+} from '../helpers';
 import { analyticsQuery, handle, registerDesktop, shoot } from './docs';
 
 /** The app the screenshots register. Nothing serves it: they stop at its consent. */
@@ -57,10 +65,7 @@ test('accounts and apps', async ({ page, context }) => {
   await registerDesktop(page);
   await shoot(page, 'apps/registration-tokens');
 
-  await page.goto('/developers/new');
-  await page.getByLabel('App name', { exact: true }).fill('Notes');
-  await page.getByLabel('No, it runs in the browser or on a device').check();
-  await page.getByRole('textbox', { name: 'Redirect URIs', exact: true }).fill(`${app}/callback`);
+  await fillApp(page, 'public', 'Notes', `${app}/callback`);
   await shoot(
     page,
     'apps/new-app',
@@ -105,31 +110,15 @@ test('accounts and apps', async ({ page, context }) => {
   // An API the account registers, with a scope the app may request, then the
   // consent page of the app asking for a token for it.
   const api = `https://${handle('notes')}.example/api`;
-  await page.goto('/developers/resources');
-  await page.getByRole('button', { name: 'Register an API', exact: true }).click();
-  await page.getByLabel('Identifier', { exact: true }).fill(api);
-  await page.getByLabel('Name', { exact: true }).fill('Notes API');
-  await page.getByRole('button', { name: 'Register API', exact: true }).click();
-  for (const [scope, description] of [
+  await registerApi(page, api, 'Notes API', [
     ['notes:read', 'Read your notes'],
     ['notes:write', 'Change your notes']
-  ]) {
-    await page.getByRole('button', { name: 'Define a scope', exact: true }).click();
-    await page.getByLabel('Scope', { exact: true }).fill(scope);
-    await page.getByLabel('Description', { exact: true }).fill(description);
-    await page.getByRole('button', { name: 'Define scope', exact: true }).click();
-    await expect(page.getByText(description, { exact: true })).toBeVisible();
-  }
-  await page.getByRole('button', { name: 'Give an app access', exact: true }).click();
-  await page.getByLabel('Client ID', { exact: true }).fill(id);
-  await page.getByLabel('Scopes', { exact: true }).fill('notes:read notes:write');
-  await page.getByRole('button', { name: 'Grant access', exact: true }).click();
-  await expect(page.getByRole('button', { name: `Revoke the access of ${id}` })).toBeVisible();
+  ]);
+  await giveAccess(page, id, 'notes:read notes:write');
   await page.goto(page.url());
   await shoot(page, 'apps/api', page.locator('main'));
 
-  const request = authorization(id, `${app}/callback`, 'openid notes:read notes:write');
-  await page.goto(`${request.url}&resource=${encodeURIComponent(api)}`);
+  await page.goto(authorization(id, `${app}/callback`, 'openid notes:read notes:write', api).url);
   await expect(
     page.getByRole('heading', { name: 'Notes will use Notes API as you' })
   ).toBeVisible();
