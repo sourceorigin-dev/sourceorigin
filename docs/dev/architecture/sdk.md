@@ -525,10 +525,11 @@ one up. In Rust, `Issuer::api_client` makes such a client without a redirect URI
 Validate the incoming token first: neither call does.
 
 - **Exchange** sends the user's token as `subject_token`, the target as `resource`,
-  and `scope` when the caller names scopes. Without them, auth grants every scope
-  of the target that the token's own scopes map to. The reply must be an access
-  token with at least one scope, exactly the scopes asked for if any were, and no
-  refresh or ID token. Any other reply is a `network` error.
+  and `scope` when the caller names scopes. Without them, auth grants every
+  target scope that accepted mappings of the token's own scopes permit, except
+  sensitive ones. A successful reply must be an access token with at least one
+  scope, exactly the scopes asked for if any were, and no refresh or ID token. One
+  that isn't is a `network` error. A rejection is an `oauth` error.
 - **Introspection** posts the token to `introspection_endpoint` and reads only
   `active` from the reply. An issuer whose metadata lists no such endpoint is a
   `network` error.
