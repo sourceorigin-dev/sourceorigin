@@ -47,6 +47,52 @@ export const TOKEN_URL = `${ISSUER}/oauth/token`;
 /** The callback of the vectors' client, `notes-web`. */
 export const REDIRECT_URI = 'https://client.example.com/callback';
 
+/** The text body of a request, as the SDK sends every one. */
+export const text = (init: RequestInit) => (typeof init.body === 'string' ? init.body : '');
+
+/** An RSA key a fake auth signs tokens with. */
+export class Signer {
+  readonly #keys: CryptoKeyPair;
+  readonly #jwk: JsonWebKey;
+
+  private constructor(keys: CryptoKeyPair, jwk: JsonWebKey) {
+    this.#keys = keys;
+    this.#jwk = jwk;
+  }
+
+  /** A signer with a fresh key. */
+  static async generate(): Promise<Signer> {
+    const keys = await crypto.subtle.generateKey(
+      {
+        name: 'RSASSA-PKCS1-v1_5',
+        modulusLength: 2048,
+        publicExponent: new Uint8Array([1, 0, 1]),
+        hash: 'SHA-256'
+      },
+      true,
+      ['sign', 'verify']
+    );
+    return new Signer(keys, await crypto.subtle.exportKey('jwk', keys.publicKey));
+  }
+
+  /** The key set publishing the key as `kid`. */
+  jwks(kid: string) {
+    return { keys: [{ ...this.#jwk, kid, use: 'sig', alg: 'RS256' }] };
+  }
+
+  /** A compact JWS of `claims`, whose header names `typ` and `kid`. */
+  async sign(typ: string, kid: string, claims: object): Promise<string> {
+    const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
+    const input = `${part({ alg: 'RS256', typ, kid })}.${part(claims)}`;
+    const signature = await crypto.subtle.sign(
+      'RSASSA-PKCS1-v1_5',
+      this.#keys.privateKey,
+      new TextEncoder().encode(input)
+    );
+    return `${input}.${Buffer.from(signature).toString('base64url')}`;
+  }
+}
+
 /** A fake `fetch` answering each URL with its route's response to the request, counting requests. */
 export class FakeFetch {
   readonly requests: { url: string; init: RequestInit }[] = [];
@@ -78,9 +124,8 @@ export class FakeFetch {
   sent(url: string): { form: Record<string, string>; headers: Headers } | undefined {
     const request = this.requests.findLast((candidate) => candidate.url === url);
     if (request === undefined) return undefined;
-    const body = typeof request.init.body === 'string' ? request.init.body : '';
     return {
-      form: Object.fromEntries(new URLSearchParams(body)),
+      form: Object.fromEntries(new URLSearchParams(text(request.init))),
       headers: new Headers(request.init.headers)
     };
   }
