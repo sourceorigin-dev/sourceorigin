@@ -13,6 +13,10 @@ mod error;
 mod exclusive;
 /// What database tests start from.
 #[cfg(any(test, feature = "test-util"))]
+#[expect(
+    clippy::expect_used,
+    reason = "test-only fixtures; each documents when it panics under `# Panics`"
+)]
 mod fixtures;
 /// What every table holds about the people behind accounts.
 mod inventory;

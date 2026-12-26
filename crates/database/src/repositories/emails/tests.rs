@@ -26,19 +26,17 @@ async fn verified_email_updates_preserve_and_release_ownership() {
     .execute(&mut *tx)
     .await
     .expect("email");
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "The `SET` clause is the loop's variable"
-    )]
     for update in [
-        "verified_at=verified_at",
-        "verified_at=now()+interval '1 second'",
+        sqlx::query!(
+            "UPDATE user_emails SET verified_at=verified_at WHERE id=$1",
+            email
+        ),
+        sqlx::query!(
+            "UPDATE user_emails SET verified_at=now()+interval '1 second' WHERE id=$1",
+            email
+        ),
     ] {
-        sqlx::query(&format!("UPDATE user_emails SET {update} WHERE id=$1"))
-            .bind(email)
-            .execute(&mut *tx)
-            .await
-            .expect("update verification");
+        update.execute(&mut *tx).await.expect("update verification");
         let owner = sqlx::query_scalar!(
             "SELECT user_id FROM verified_email_ownership WHERE normalized_email=$1",
             &address,
