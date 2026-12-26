@@ -6,7 +6,7 @@
  * with remembered consent.
  */
 import { expect, test } from '@playwright/test';
-import { addPasskeys, authorization, authUrl, serveClient, signUp } from './helpers';
+import { addPasskeys, atCallback, authorization, authUrl, serveClient, signUp } from './helpers';
 
 /**
  * The `browser-e2e` public client's origin. No server runs it: the test serves its
@@ -22,7 +22,6 @@ test('browser OIDC consent and SSO for a public client', async ({ page, context 
   await signUp(page, username, 'Synced passkey');
 
   const redirectUri = `${client}/callback`;
-  const atCallback = (url: URL) => url.origin === client && url.pathname === '/callback';
   const request = authorization('browser-e2e', redirectUri, 'openid profile email');
   const authorize = new URL(request.url);
   const state = authorize.searchParams.get('state') ?? '';
@@ -48,7 +47,7 @@ test('browser OIDC consent and SSO for a public client', async ({ page, context 
   await sent;
   await page.mouse.click(x, y);
   clickedTwice.resolve(undefined);
-  await page.waitForURL(atCallback);
+  await page.waitForURL(atCallback(client));
   expect(decisions).toBe(1);
   // No route may stay: Playwright would answer the client's CORS preflights itself.
   await page.unroute(consent);
@@ -110,7 +109,7 @@ test('browser OIDC consent and SSO for a public client', async ({ page, context 
   authorize.searchParams.set('prompt', 'none');
   authorize.searchParams.set('state', `${state}-sso`);
   await page.goto(authorize.href);
-  await page.waitForURL(atCallback);
+  await page.waitForURL(atCallback(client));
   const sso = new URL(page.url());
   expect(sso.searchParams.get('state')).toBe(`${state}-sso`);
   expect(sso.searchParams.get('iss')).toBe(authUrl);

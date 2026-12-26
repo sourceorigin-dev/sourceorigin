@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test, type BrowserContext, type CDPSession, type Page } from '@playwright/test';
 import type * as Browser from '../../packages/auth/src/browser.ts';
 import type * as Core from '../../packages/auth/src/index.ts';
-import { addPasskeys, authUrl, serveClient, signUp } from './helpers';
+import { addPasskeys, atCallback, authUrl, serveClient, signUp } from './helpers';
 
 /**
  * The `browser-e2e-inline` trusted public client, approved for passkey sign-in on its
@@ -27,8 +27,6 @@ const sdk = Object.fromEntries(
     .filter((name) => name.endsWith('.js'))
     .map((name) => [`/sdk/${name}`, fileURLToPath(new URL(name, dist))])
 );
-
-const atCallback = (url: URL) => url.origin === client && url.pathname === '/callback';
 
 /** What the page reports of its session: the user, and the tokens it holds in memory. */
 type Reported = { username: string | undefined; tokens: string[] } | null;
@@ -140,7 +138,7 @@ test('the browser client signs in with a redirect, and restores with prompt=none
   const requests = new Requests(page);
   await page.goto(`${client}/notes`);
   await inPage(page, 'login', { scopes: ['profile'] });
-  await page.waitForURL(atCallback);
+  await page.waitForURL(atCallback(client));
   const signedIn = await inPage(page, 'callback');
   expect(signedIn?.username).toBe(handle);
   // Back where the login left from, without the code.
@@ -150,7 +148,7 @@ test('the browser client signs in with a redirect, and restores with prompt=none
   // Tokens live in memory only: after a reload, auth's session signs in again silently.
   await page.reload();
   await inPage(page, 'restore', { scopes: ['profile'] });
-  await page.waitForURL(atCallback);
+  await page.waitForURL(atCallback(client));
   const restored = await inPage(page, 'restore');
   expect(restored?.username).toBe(handle);
   expect(page.url()).toBe(`${client}/notes`);
@@ -194,7 +192,7 @@ test('the passkey sign-in falls back to auth, never reusing a claimed request', 
   await inPage(page, 'passkey-fallback', { scopes: ['profile'], prompt: 'consent' });
   await expect(page.getByRole('heading', { name: /^Continue to / })).toBeVisible();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await page.waitForURL(atCallback);
+  await page.waitForURL(atCallback(client));
   expect((await inPage(page, 'callback'))?.username).toBe(handle);
   expect(requests.prompts).toEqual(['consent']);
   expect(requests.authorized).toEqual(requests.started);
@@ -204,7 +202,7 @@ test('the passkey sign-in falls back to auth, never reusing a claimed request', 
   requests = new Requests(page);
   await page.goto(`${client}/notes`);
   await inPage(page, 'passkey-fallback', { scopes: ['profile'] });
-  await page.waitForURL(atCallback);
+  await page.waitForURL(atCallback(client));
   expect((await inPage(page, 'callback'))?.username).toBe(handle);
   expect(requests.prompts).toHaveLength(2);
   expect(requests.started).toHaveLength(1);
@@ -219,7 +217,7 @@ test('the passkey sign-in falls back to auth, never reusing a claimed request', 
   requests = new Requests(page);
   await page.goto(`${client}/notes`);
   await inPage(page, 'passkey-fallback', { scopes: ['profile'] });
-  await page.waitForURL(atCallback);
+  await page.waitForURL(atCallback(client));
   expect((await inPage(page, 'callback'))?.username).toBe(handle);
   expect(requests.prompts).toHaveLength(1);
   expect(requests.started).toEqual([]);

@@ -6,13 +6,12 @@
  * out. Skipped without `E2E_RECOVER`.
  */
 import { expect, test } from '@playwright/test';
-import { execFileSync } from 'node:child_process';
-import { signedUp, withPasskeys } from './helpers';
+import { cli, signedUp, withPasskeys } from './helpers';
 
 // A command that starts a recovery of the account named by the arguments appended
 // to it, e.g. `just auth user recover` or
 // `piquelctl preview exec … -- auth-service --operator <you> user recover`.
-const recover = process.env.E2E_RECOVER;
+const recover = process.env.E2E_RECOVER ?? '';
 
 /** Runs against a deployment whose CLI the test can run, such as CI or a preview. */
 test('a recovery link adds a passkey, and the owner undoes it with an older one', async ({
@@ -24,11 +23,7 @@ test('a recovery link adds a passkey, and the owner undoes it with an older one'
 
   // Support starts a recovery, which signs the owner out everywhere and prints the
   // link. Without a terminal, the command needs `--yes`.
-  const printed = execFileSync(
-    'sh',
-    ['-c', `${recover ?? ''} ${handle} --reason 'Browser test' --yes`],
-    { encoding: 'utf8' }
-  );
+  const printed = cli(recover, handle, '--reason', 'Browser test', '--yes');
   const link = /https?:\/\/\S+\/recover#token=\S+/.exec(printed)?.[0];
   if (!link) throw new Error('The command printed no recovery link.');
 
