@@ -6,7 +6,8 @@ use std::net::{IpAddr, Ipv6Addr};
 
 impl TestApp {
     /// Attaches the pending signup `pending` names, found by the browser's `headers`,
-    /// to `user`'s new account, as a signup from an IP address unique to `user` does.
+    /// to `user`'s new account. The email verification limits count it under an IP
+    /// address unique to `user`, which keeps those of the tests apart.
     /// Returns the profile picture the provider reported, if any.
     async fn attach(
         &self,
