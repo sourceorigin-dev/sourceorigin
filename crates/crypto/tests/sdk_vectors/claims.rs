@@ -49,7 +49,7 @@ impl Vectors {
     }
 
     /// Claims of the logout token auth sends when the fixture session ends, signed
-    /// 10 seconds before [`NOW`].
+    /// 10 seconds before [`NOW`](super::NOW).
     pub(super) fn logout_claims() -> LogoutTokenClaims {
         LogoutTokenClaims {
             iss: ISSUER.into(),

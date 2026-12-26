@@ -1,4 +1,4 @@
-//! Cases for what login accepts of a browser's request: its origin and `return_to`.
+//! Cases for what an app checks of a browser's request: its origin and `return_to`.
 
 use super::{Case, Expected, Vectors};
 use serde_json::json;

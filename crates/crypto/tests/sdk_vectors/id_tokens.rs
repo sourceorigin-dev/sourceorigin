@@ -13,7 +13,7 @@ use sourceorigin_common::{
 
 impl Vectors {
     /// ID token cases, checked against the pending login's nonce and `max_age`. The
-    /// fixture session signed in an hour before [`NOW`].
+    /// fixture session signed in an hour before [`NOW`](super::NOW).
     pub(super) fn id_tokens(&mut self) {
         let jwks = self.jwks(&[OLD_KID, NEW_KID]);
         let id = Self::id_claims();

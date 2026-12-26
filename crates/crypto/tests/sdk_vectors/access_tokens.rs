@@ -22,7 +22,8 @@ const WEAK_KID: &str = "key-weak";
 const WEAK_MODULUS: &str = "vif7rlXGNRP659r3qzSkhKuklfEcv2Wblz9UyHGx6HCjCuS0RmCLBvaJbW2ok47RCp1DddBovwMfCVmxSzfctbm7I9-juCc5LbOeyS3BZSkTZ10FQerfQFF179XlMOM3Bi7rC7REoWNU_jOvkMzTkZXXMxP-T8phpuEaYxTtJE0";
 
 impl Vectors {
-    /// Access token cases: one failing check each, in the documented validation order.
+    /// Access token cases: tokens the SDK accepts, and tokens it refuses, each with
+    /// the error it reports.
     pub(super) fn access_tokens(&mut self) {
         let during = self.jwks(&[OLD_KID, NEW_KID]);
         let access = Self::access_claims();

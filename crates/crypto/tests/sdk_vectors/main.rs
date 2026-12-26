@@ -74,9 +74,9 @@ struct Case {
 enum Expected {
     /// The operation succeeds with this value.
     Ok(Value),
-    /// The operation fails with this error: an [`SdkError`], with auth's
-    /// [`ErrorResponse`] for a denied authorization, or, for cookie keys, the
-    /// refusal's code and length.
+    /// The operation fails with this error: an [`SdkError`], with auth's error
+    /// response for a denied authorization, or, for cookie keys, the refusal's
+    /// code and length.
     Error(Value),
 }
 
