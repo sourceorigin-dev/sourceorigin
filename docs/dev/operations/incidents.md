@@ -154,6 +154,117 @@ Revoking the token stops new registrations. Check the clients listed on
 its row and disable any you don't recognize. Issue a replacement only if
 more apps still need to register.
 
+## A leaked registration access token
+
+### How you notice
+
+A token starting with `sorat_` appears where it shouldn't, such as in a
+repository or a log. Or a client's own requests to manage its registration start
+failing with `invalid_token`: someone else changed it with the token, which
+replaced it.
+
+The token manages one client. Whoever holds it can change the client's redirect
+URIs, so that its sign-ins send codes to them, or delete the client.
+
+### What to do
+
+1. Find the client, with whoever reported the token. Keep the token itself out
+   of commands, logs and the incident report.
+2. Revoke the token:
+
+   ```sh
+   auth-service client revoke-registration-access <client-id> --reason "Token leaked"
+   ```
+
+   On the dashboard, open the client and select **Revoke registration access
+   token**. For an account's client, its owner can do the same under **Danger
+   zone** on its **Settings** tab in the developer console.
+
+   This also revokes a token that someone got by changing the registration with
+   the leaked one. The client keeps signing users in.
+3. Check whether the token changed the registration:
+
+   ```sh
+   auth-service --json audit list --kind client_updated
+   auth-service client show <client-id>
+   ```
+
+   The list holds every client's changes, newest first, 50 to a page. This
+   client's have its ID in `event.data.client_id`. Go through the pages with
+   `--page <n>`, up to `paging.pages`, until the events are older than the first
+   possible leak or the client's registration.
+
+   A change whose actor is the client itself was made with the token. Ask the
+   app's owner which of them they made. Read the list even when the redirect URIs
+   look right: whoever holds the token can change them, then change them back.
+   Each change names the settings that changed, but not their earlier values.
+
+   If the app's owner made every change, you are done. Otherwise, go on.
+4. Disable the client, before you repair it. If the **Status** in `client show`
+   says it is disabled or suspended already, note it for the last step:
+
+   ```sh
+   auth-service client disable <client-id> --reason "Token leaked"
+   ```
+
+   At once, nobody can sign in through the client, exchange a code or use a
+   refresh token. This revokes nothing: refresh tokens work again once the
+   client is enabled, and access tokens last until they expire, within five
+   minutes.
+5. Put the app's own redirect URIs back and remove the unknown ones, in one
+   command:
+
+   ```sh
+   auth-service client update <client-id> --add-redirect-uri <app-uri> \
+       --remove-redirect-uri <unknown-uri> --reason "Token leaked"
+   ```
+
+   A client with the authorization code grant needs a redirect URI, so removing
+   its only one is refused. Compare the other settings `client show` lists with
+   what the app's owner expects, and correct them the same way.
+6. End what was issued since the first change its owner didn't make:
+
+   - **Codes** need nothing more. They expire within two minutes, and one sent to
+     a redirect URI you removed is refused.
+   - **Access tokens** can't be revoked. Wait five minutes after disabling the
+     client.
+   - **Refresh tokens** keep working after the client is enabled, even those from
+     a redirect URI you removed. List the sign-ins, page by page as in step 3,
+     until they are older than that first change. Collect the `subject`, the
+     account, of each whose `event.data.client_id` is the client's, once each, and
+     remove the client's access to each account:
+
+     ```sh
+     auth-service --json audit list --kind grant_issued
+     auth-service account <user-id> apps remove <client-id> --reason "Token leaked"
+     ```
+
+     The second command fails with `app not connected` for an account with nothing
+     to remove. The account's owner sees the removal and its reason in their
+     security history, and an untrusted client asks for consent again.
+   - **The app's own sessions** are the app's to end. Ask its owner to end those
+     started since that change: someone may have signed in to the app with a code
+     sent to them.
+
+   If there are too many accounts, [delete the
+   client](clients.md#disable-suspend-or-delete-a-client) instead, which revokes
+   all its refresh tokens for good, and register the app again.
+7. Once the steps above are done, enable the client. Skip this if it was already
+   disabled or suspended before the incident, or if you deleted it in step 6:
+
+   ```sh
+   auth-service client enable <client-id> --reason "Registration repaired"
+   ```
+
+The client can't get another registration access token. You or its owner change
+its settings from now on, or the app registers again as a new client.
+
+### Check that it's over
+
+- `auth-service client show <client-id>` says the client has no **Registration
+  access token**, and lists only the app's own redirect URIs.
+- The app signs users in.
+
 ## A leaked client secret
 
 ### How you notice

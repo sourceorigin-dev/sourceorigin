@@ -25,7 +25,7 @@ impl AdminService {
     }
 
     /// Describes one OIDC client, deleted or not, with the lifetimes of its
-    /// secrets.
+    /// secrets and whether it has a registration access token.
     pub(crate) async fn client_detail(
         &self,
         operator: &Operator,
@@ -161,6 +161,19 @@ impl AdminService {
     ) -> Result<ClientSecret, AdminError> {
         self.change_clients(operator, reason, async |clients| {
             Ok(clients.rotate_secret(id, grace).await?)
+        })
+        .await
+    }
+
+    /// Revokes client `id`'s registration access token. The client keeps working.
+    pub(crate) async fn revoke_registration_access(
+        &self,
+        operator: &Operator,
+        id: &ClientId,
+        reason: Reason,
+    ) -> Result<(), AdminError> {
+        self.change_clients(operator, reason, async |clients| {
+            Ok(clients.revoke_registration_access(id).await?)
         })
         .await
     }

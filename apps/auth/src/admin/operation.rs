@@ -75,6 +75,8 @@ operations! {
         DeleteClient,
         /// Give a confidential client a new secret.
         RotateClientSecret,
+        /// Revoke a client's registration access token.
+        RevokeRegistrationAccess,
         /// List the APIs registered as resources.
         ListResources,
         /// Show one resource, with its scopes and the clients it admits.

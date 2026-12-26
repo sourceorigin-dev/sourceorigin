@@ -202,8 +202,9 @@ async fn clients_are_registered_changed_and_suspended_from_the_dashboard() {
 }
 
 /// A page whose change the registry could only refuse says so in place of its
-/// form: a public client's secrets page, and every change page of a deleted
-/// client. Registering a taken ID says it is taken.
+/// form: a public client's secrets page, revoking the registration access of a
+/// client without any, and every change page of a deleted client. Registering a
+/// taken ID says it is taken.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn pages_that_could_only_fail_refuse_at_once() {
@@ -240,6 +241,13 @@ async fn pages_that_could_only_fail_refuse_at_once() {
 
     let secret = format!("{client}/secret");
     refused(&secret, StatusCode::BAD_REQUEST, "is public").await;
+    let revoke = format!("{client}/revoke-registration-access");
+    let says = "has no registration access token";
+    refused(&revoke, StatusCode::CONFLICT, says).await;
+    let posted = post(&revoke, &[REASON]).await;
+    assert_eq!(posted.status(), StatusCode::CONFLICT);
+    let posted = html(posted).await;
+    assert!(posted.contains(says), "{posted}");
     assert_eq!(
         redirect(&post(&format!("{client}/delete"), &[REASON]).await),
         "/clients"
@@ -253,6 +261,7 @@ async fn pages_that_could_only_fail_refuse_at_once() {
         "unsuspend",
         "delete",
         "secret",
+        "revoke-registration-access",
     ] {
         refused(
             &format!("{client}/{change}"),
@@ -261,6 +270,52 @@ async fn pages_that_could_only_fail_refuse_at_once() {
         )
         .await;
     }
+}
+
+/// A client's page says whether it has a registration access token. An
+/// administrator revokes it with a reason, recorded as theirs.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn an_administrator_revokes_a_registration_access_token() {
+    let harness = Harness::new().await;
+    let admin = harness.admin().await;
+    let client = crate::tests::registration(
+        sourceorigin_common::clients::ClientKind::Public,
+        "https://self.example",
+    );
+    crate::tests::change(&harness.database, async |clients| {
+        let owner = sourceorigin_common::clients::ClientOwner::Registration(None);
+        clients.create(owner, &client, None).await?;
+        clients.issue_registration_token(&client.id).await
+    })
+    .await
+    .expect("self-registered client");
+    let overview = format!("/clients/{}/overview", client.id);
+    let revoke = format!("/clients/{}/revoke-registration-access", client.id);
+    let dashboard = harness.confirmed(&admin, &revoke, Utc::now()).await;
+    let page = html(harness.visit(&dashboard, &overview).await).await;
+    assert!(page.contains(&revoke), "{page}");
+
+    let refused = harness.post(&dashboard, &revoke, &[]).await;
+    assert_eq!(refused.status(), StatusCode::BAD_REQUEST);
+    let page = html(harness.visit(&dashboard, &overview).await).await;
+    assert!(page.contains(&revoke), "{page}");
+    let revoked = harness.post(&dashboard, &revoke, &[REASON]).await;
+    assert_eq!(redirect(&revoked), overview);
+    let page = html(harness.visit(&dashboard, &overview).await).await;
+    assert!(!page.contains(&revoke), "{page}");
+    let revocation = DomainEvent::Client(ClientEvent::RegistrationAccessRevoked {
+        client_id: client.id.clone(),
+    });
+    let actor = harness
+        .actor_of("client_registration_access_revoked", |event| {
+            *event == revocation
+        })
+        .await;
+    assert!(
+        matches!(actor, Some(Actor::Admin { user_id, .. }) if user_id == admin.user_id),
+        "{actor:?}"
+    );
 }
 
 /// A client whose ID is `new` has its overview like any other, apart from the

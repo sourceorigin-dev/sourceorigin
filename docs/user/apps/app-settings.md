@@ -61,6 +61,25 @@ too, or delete the app.
 The page says **The app was enabled.** Users' refresh tokens work again, and
 users who consented aren't asked again.
 
+## Revoke the registration access token
+
+An app that [registered itself](dynamic-registration.md) has a registration
+access token, which starts with `sorat_`. Whoever holds it can change the app's
+settings, redirect URIs included, or delete the app. Revoke it if it leaked, or
+if the app no longer needs it.
+
+> **Warning:** revoking the token can't be undone, and the app can't get another
+> one. From then on, you change its settings here.
+
+1. Under **Danger zone**, find **Registration access token**. It says **None**
+   when the app has no token.
+2. Select **Revoke**.
+
+The page says **The app's registration access token was revoked.** The app keeps
+working: its users stay signed in, and its client secret and settings stay as
+they are. If the token leaked, check the **Redirect URIs** too, and remove any
+you don't recognize: someone may have changed them with the token.
+
 ## Delete an app
 
 > **Warning:** deleting an app can't be undone, and its client ID is never

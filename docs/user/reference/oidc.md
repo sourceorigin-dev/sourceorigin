@@ -75,7 +75,9 @@ A client registers itself by posting its metadata as JSON to `/oauth/register`
 `registration_client_uri` it gets back, with its `registration_access_token`
 as a Bearer token (RFC 7592). `GET` returns the same token. `HEAD` checks it
 and returns no body. A successful `PUT` replaces the token and `DELETE`
-invalidates it.
+invalidates it. Once the token is
+[revoked](../apps/dynamic-registration.md#revoke-a-leaked-token), each of them
+answers `401` with `invalid_token`.
 
 With an initial access token, `grant_types` can include `authorization_code`
 and `refresh_token`. Send the initial access token as a Bearer credential

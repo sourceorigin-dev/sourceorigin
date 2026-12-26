@@ -151,7 +151,8 @@ impl Insights {
     }
 }
 
-/// An app's settings, disabling and deleting it.
+/// An app's settings, disabling it, revoking its registration access token and
+/// deleting it.
 pub(in crate::web) struct AppSettings;
 
 impl AccountPage for AppSettings {
@@ -171,7 +172,9 @@ impl AccountPage for AppSettings {
                 deleting: Checkbox(true),
                 draft: None,
             },
-            AppChange::Disable {} | AppChange::Enable {} => AppSettingsState::default(),
+            AppChange::Disable {}
+            | AppChange::Enable {}
+            | AppChange::RevokeRegistrationAccess {} => AppSettingsState::default(),
         }
     }
 
@@ -198,6 +201,10 @@ impl AccountPage for AppSettings {
                 web.account.set_client_enabled(&app, true).await?;
                 Notice::ClientEnabled
             }
+            AppChange::RevokeRegistrationAccess {} => {
+                web.account.revoke_registration_access(&app).await?;
+                Notice::ClientRegistrationAccessRevoked
+            }
             AppChange::Delete {} => {
                 web.account.delete_client(&app).await?;
                 return Ok(Applied::Moved {
@@ -220,10 +227,12 @@ impl AccountPage for AppSettings {
         let client = app.client();
         let page = developers::of(APP_SETTINGS, &client.id);
         let row = ClientRow::from(client);
+        let registration_access = web.account.registration_access(&app).await?;
         let view = view! { cx =>
             sourceorigin_ui::app_settings(
                 page: &page,
                 client: row,
+                registration_access: registration_access,
                 state: &state,
                 confirmed: reader.is_recent(),
                 error: outcome.1.field_error(),

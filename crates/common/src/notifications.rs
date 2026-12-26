@@ -338,7 +338,8 @@ impl DomainEvent {
                 | ClientEvent::Suspended { .. }
                 | ClientEvent::SuspensionLifted { .. }
                 | ClientEvent::Deleted { .. }
-                | ClientEvent::SecretRotated { .. },
+                | ClientEvent::SecretRotated { .. }
+                | ClientEvent::RegistrationAccessRevoked { .. },
             )
             | Self::RelatedOrigin(
                 RelatedOriginEvent::Approved { .. } | RelatedOriginEvent::Removed { .. },

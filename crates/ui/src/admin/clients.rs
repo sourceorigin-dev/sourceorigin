@@ -236,6 +236,8 @@ pub struct ClientChanges {
     pub delete: Action,
     /// Rotating a confidential client's secret.
     pub secret: Option<String>,
+    /// Revoking its registration access token, if it has one.
+    pub registration_access: Option<Action>,
 }
 
 /// One client, as its page shows it.
@@ -247,6 +249,8 @@ pub struct ClientPage<'a> {
     pub trusted: bool,
     /// Whether it registered itself openly, and keeps open registration's limits.
     pub open: bool,
+    /// Whether a registration access token manages its registration.
+    pub registration_access: bool,
     /// The resources it may request tokens for, beside itself.
     pub resources: &'a [ClientResource],
     /// The account that manages it, and its page; none for operators'.
@@ -513,6 +517,7 @@ async fn client_facts<'a>(
             <dt>"Pushed requests"</dt><dd>(if client.require_pushed_authorization_requests { "Required" } else { "Optional" })</dd>
             <dt>"Consent screen"</dt><dd>(if page.trusted { "Skipped: trusted" } else { "Shown" })</dd>
             <dt>"Registration limits"</dt><dd>(if page.open { "Open: public, sign-in scopes only, no API access, until lifted" } else { "None" })</dd>
+            <dt>"Registration access token"</dt><dd>(if page.registration_access { "Active: its holder can change or delete this registration" } else { "None" })</dd>
             <dt>"Registered"</dt><dd>moment(at: page.created_at)</dd>
             <dt>"Changed"</dt><dd>moment(at: page.updated_at)</dd>
             <dt>"Last used"</dt>
@@ -528,7 +533,8 @@ async fn client_facts<'a>(
 }
 
 /// The `changes` the dashboard makes to `client`: its settings, then disabling
-/// or enabling it, suspending it or lifting its suspension, and deleting it.
+/// or enabling it, suspending it or lifting its suspension, revoking its
+/// registration access token, if it has one, and deleting it.
 #[component]
 async fn client_actions<'a>(
     /// The client.
@@ -548,6 +554,9 @@ async fn client_actions<'a>(
                 confirm(action: &changes.suspension, change: Change::UnsuspendClient)
             } else {
                 confirm(action: &changes.suspension, change: Change::SuspendClient)
+            }
+            if let Some(action) = &changes.registration_access {
+                confirm(action: action, change: Change::RevokeRegistrationAccess)
             }
             confirm(action: &changes.delete, change: Change::DeleteClient)
         </div>

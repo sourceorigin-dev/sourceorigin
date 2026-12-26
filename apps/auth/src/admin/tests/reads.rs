@@ -161,6 +161,7 @@ impl AdminOperation {
             | Self::UnsuspendClient
             | Self::DeleteClient
             | Self::RotateClientSecret
+            | Self::RevokeRegistrationAccess
             | Self::CreateResource
             | Self::RenameResource
             | Self::DefineResourceScope

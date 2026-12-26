@@ -637,7 +637,8 @@ impl Client {
 }
 
 /// One OIDC client as its page and `client show` show it: the client as listed,
-/// with its kind, when it was registered and changed, and its secrets.
+/// with its kind, when it was registered and changed, whether it manages its own
+/// registration, and its secrets.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ClientDetail {
     /// The client, as the list shows it.
@@ -649,6 +650,8 @@ pub struct ClientDetail {
     pub created_at: DateTime<Utc>,
     /// When its registration last changed.
     pub updated_at: DateTime<Utc>,
+    /// Whether a registration access token manages its registration (RFC 7592).
+    pub registration_access: bool,
     /// A confidential client's secrets, oldest first, expired ones included.
     pub secrets: Vec<SecretLifetime>,
 }

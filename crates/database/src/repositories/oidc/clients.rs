@@ -434,8 +434,27 @@ impl OidcRepository<'_> {
         Ok(())
     }
 
+    /// Clears the digest of client `id`'s registration access token, so the token
+    /// stops working. Returns whether the client had one.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DatabaseError`] if the query fails.
+    pub async fn clear_registration_token(&mut self, id: &ClientId) -> Result<bool, DatabaseError> {
+        run!(
+            self,
+            changed_one,
+            sqlx::query!(
+                "UPDATE oidc_clients SET registration_token_digest = NULL
+                WHERE id = $1 AND registration_token_digest IS NOT NULL",
+                id.as_str(),
+            )
+        )
+    }
+
     /// The SHA-256 digest of client `id`'s registration access token, or `None`
-    /// if it has none: it did not register itself, was deleted, or is unknown.
+    /// if it has none: it did not register itself, its token was revoked, it was
+    /// deleted, or is unknown.
     ///
     /// # Errors
     ///
@@ -454,7 +473,7 @@ impl OidcRepository<'_> {
 
     /// Share-locks client `id` until the transaction ends and returns the digest
     /// of its registration access token. Returns `None` if the client did not
-    /// register itself, was deleted or is unknown.
+    /// register itself, its token was revoked, it was deleted or is unknown.
     ///
     /// # Errors
     ///
@@ -970,10 +989,12 @@ impl OidcRepository<'_> {
             return Ok(None);
         };
         let secrets = self.client_secrets(id).await?;
+        let registration_access = self.registration_token(id.as_str()).await?.is_some();
         Ok(Some(ClientDetail {
             kind: client.kind,
             created_at: client.created_at,
             updated_at: client.updated_at,
+            registration_access,
             client: client.into(),
             secrets: secrets.into_iter().map(Into::into).collect(),
         }))

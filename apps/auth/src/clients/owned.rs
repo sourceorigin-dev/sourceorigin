@@ -405,6 +405,16 @@ impl AccountService {
         Ok(secrets.into_iter().map(Into::into).collect())
     }
 
+    /// Whether an owner's client has a registration access token, which manages its
+    /// registration.
+    pub(crate) async fn registration_access(
+        &self,
+        owned: &OwnedClient,
+    ) -> Result<bool, AccountError> {
+        let id = owned.client.id.as_str();
+        Ok(self.database.oidc().registration_token(id).await?.is_some())
+    }
+
     /// Runs `change` on the client registry in one transaction, attributed to
     /// `owner`, once they confirmed with a passkey under the account lock, and
     /// commits it. The registry records each change's event itself.
@@ -514,6 +524,18 @@ impl AccountService {
         .await
     }
 
+    /// Revokes the registration access token of an owner's client, once they
+    /// confirmed with a passkey. The client keeps working.
+    pub(crate) async fn revoke_registration_access(
+        &self,
+        owned: &OwnedClient,
+    ) -> Result<(), AccountError> {
+        self.change_clients(&owned.owner, async |clients| {
+            clients.revoke_registration_access(&owned.client.id).await
+        })
+        .await
+    }
+
     /// Deletes an owner's client for good, once they confirmed with a
     /// passkey: it stops working at once, and its ID is never used again. Client
     /// deletions, then the accounts of the client's devices, are locked before the
@@ -581,6 +603,9 @@ impl From<ClientRegistryError> for ApiError {
             }
             ClientRegistryError::Public(_) => {
                 Self::bad_request("This client is public, so it has no secret to rotate.")
+            }
+            ClientRegistryError::NoRegistrationAccess(_) => {
+                Self::conflict("This app has no registration access token.")
             }
             ClientRegistryError::QuotaExceeded => Self::conflict(format!(
                 "You can have at most {MAX_OWNED_CLIENTS} clients. Delete one to register another."

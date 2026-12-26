@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE oidc_clients SET registration_token_digest = NULL\n                WHERE id = $1 AND registration_token_digest IS NOT NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3f1ec7f59ce3cc0827d93d5318b2ad7055b3bfadeb9a00cbce11563ed3df32ac"
+}

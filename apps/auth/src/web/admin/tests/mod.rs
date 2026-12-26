@@ -26,7 +26,7 @@ use sourceorigin_common::{
     AccountStatus, Handle, PictureId, TokenId, UserId,
     admin::EventSearch,
     email::NormalizedEmail,
-    events::{Actor, DomainEvent},
+    events::{Actor, ClientEvent, DomainEvent},
     notifications::Notification,
 };
 use sourceorigin_database::{Channel, Database, EventFilter, NewDelivery, SigningKeyState};

@@ -10,7 +10,7 @@ use crate::{
         self, APP, APP_INSIGHTS, APP_SECRETS, APP_SETTINGS, HOME, NEW, RESOURCES,
     },
     security::BrowserCookie,
-    tests::{AUTH_ORIGIN, Browser, Replicas, cookie, html, policy, redirect},
+    tests::{AUTH_ORIGIN, Browser, Replicas, change, cookie, html, policy, redirect},
     web::tests::value_after,
 };
 use axum::{
@@ -261,6 +261,58 @@ async fn public_apps_are_registered_then_deleted() {
     assert_missing(browser.visit(&replicas.a, &overview).await, "Your apps").await;
 }
 
+/// An app's settings say whether it has a registration access token, and revoke
+/// it. Revoking one the app no longer has, as from a page opened before, says so.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn an_owner_revokes_an_apps_registration_access_token() {
+    let replicas = Replicas::new().await;
+    let database = Replicas::database().await;
+    let browser = Browser::new_account(&database).await;
+    let id = browser
+        .register_app(&database, ClientKind::Public, "https://self.example")
+        .await;
+    let settings = developers::of(APP_SETTINGS, &id);
+    let button = r#"aria-label="Revoke the registration access token""#;
+    let page = html(browser.visit(&replicas.a, &settings).await).await;
+    assert!(
+        page.contains("None: this app can't change its own settings."),
+        "{page}"
+    );
+    assert!(!page.contains(button), "{page}");
+
+    change(&database, async |clients| {
+        clients.issue_registration_token(&id).await
+    })
+    .await
+    .expect("registration access token");
+    let page = html(browser.visit(&replicas.a, &settings).await).await;
+    assert!(page.contains(button), "{page}");
+    let revoke = AppChange::RevokeRegistrationAccess {};
+    let revoked = browser.post(&replicas, &settings, &revoke).await;
+    assert_eq!(redirect(&revoked), settings);
+    let page = html(
+        browser
+            .following(&revoked)
+            .visit(&replicas.a, &settings)
+            .await,
+    )
+    .await;
+    assert!(
+        page.contains("The app's registration access token was revoked."),
+        "{page}"
+    );
+    assert!(!page.contains(button), "{page}");
+
+    let again = browser.post(&replicas, &settings, &revoke).await;
+    assert_eq!(again.status(), StatusCode::CONFLICT);
+    let page = html(again).await;
+    assert!(
+        page.contains("This app has no registration access token."),
+        "{page}"
+    );
+}
+
 /// Every page of another account's app, or of an app no account has, is missing,
 /// read or posted to, and nothing changes the app.
 #[tokio::test]
@@ -276,6 +328,11 @@ async fn other_accounts_apps_are_missing() {
             "https://theirs.example",
         )
         .await;
+    change(&database, async |clients| {
+        clients.issue_registration_token(&theirs).await
+    })
+    .await
+    .expect("registration access token");
     let browser = Browser::new_account(&database).await;
     let unknown = "c_unknown".parse().expect("client ID");
     for id in [&theirs, &unknown] {
@@ -291,6 +348,9 @@ async fn other_accounts_apps_are_missing() {
             )
             .await;
         }
+        let revoke = AppChange::RevokeRegistrationAccess {};
+        let path = developers::of(APP_SETTINGS, id);
+        assert_missing(browser.post(&replicas, &path, &revoke).await, "Your apps").await;
         let rotate = SecretsChange::Rotate { grace: None };
         let path = developers::of(APP_SECRETS, id);
         assert_missing(browser.post(&replicas, &path, &rotate).await, "Your apps").await;
@@ -302,6 +362,8 @@ async fn other_accounts_apps_are_missing() {
         .expect("lookup")
         .expect("their app");
     assert!(client.deleted_at.is_none());
+    let token = database.oidc().registration_token(theirs.as_str()).await;
+    assert!(token.expect("digest").is_some());
     let secrets = database
         .oidc()
         .client_secrets(&theirs)

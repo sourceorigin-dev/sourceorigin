@@ -135,6 +135,12 @@ the same order as a refresh, and checks the token again under the client lock.
 through the same handler and removes the body. A successful `PUT` rotates
 the token and `DELETE` clears its digest.
 
+`ClientRegistry::revoke_registration_access` clears the digest too, under the
+client's write lock and without locking refresh families. An update made with
+the token either commits first, and the token it issued is revoked, or finds no
+digest and is refused. A `DELETE` that passed its first check is refused the
+same way.
+
 Origin Auth checks the Bearer header before opening a registration transaction.
 Only open registration accepts a missing header. The SHA-256 digest of the
 entire initial access token identifies a row in `registration_tokens`.

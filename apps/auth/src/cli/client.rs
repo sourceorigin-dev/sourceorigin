@@ -30,7 +30,8 @@ pub(super) enum ClientCommand {
     Apply(ApplyClient),
     /// List every client, deleted ones included.
     List,
-    /// Show a client's registration and its secrets' lifetimes.
+    /// Show a client's registration, its secrets' lifetimes and whether it has a
+    /// registration access token.
     Show {
         /// The client's ID.
         id: ClientId,
@@ -102,6 +103,19 @@ pub(super) enum ClientCommand {
         #[command(flatten)]
         why: Why,
         /// Confirmation, which `--grace 0` needs.
+        #[command(flatten)]
+        confirm: Confirm,
+    },
+    /// Revoke the registration access token of a client that registered itself:
+    /// whoever holds it can no longer read, change or delete the registration, and
+    /// the client can't get another one. The client keeps working.
+    RevokeRegistrationAccess {
+        /// The client's ID.
+        id: ClientId,
+        /// Why.
+        #[command(flatten)]
+        why: Why,
+        /// Confirmation.
         #[command(flatten)]
         confirm: Confirm,
     },
@@ -252,6 +266,20 @@ impl ClientCommand {
                 why,
                 confirm,
             } => Self::rotate_secret(console, &id, grace, why.reason, &confirm).await,
+            Self::RevokeRegistrationAccess { id, why, confirm } => {
+                confirm.ask(
+                    out,
+                    &format!(
+                        "Revoke client {id}'s registration access token: the client can no longer manage its registration, and can't get another token"
+                    ),
+                )?;
+                service
+                    .revoke_registration_access(operator, &id, why.reason)
+                    .await?;
+                out.info(format_args!(
+                    "Revoked the registration access token of client {id}."
+                ))
+            }
             Self::Origin(command) => command.run(console).await,
         }
     }
@@ -331,6 +359,7 @@ report!(ClientDetail, self, out, {
         ("Grant types", Cell::new(Joined(&client.grant_types, ", "))),
         ("Trusted", client.trusted.into()),
         ("Registration policy", Cell::new(client.registration_policy)),
+        ("Registration access token", self.registration_access.into()),
         (
             "Requires PAR",
             client.require_pushed_authorization_requests.into(),

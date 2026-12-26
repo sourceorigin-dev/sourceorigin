@@ -530,7 +530,7 @@ Commands:
 - [`auth-service client create`](#auth-service-client-create): Register a client. A confidential client's secret is printed once.
 - [`auth-service client apply`](#auth-service-client-apply): Register a client, or update it to match, with the secret its deployment generated: for clients a deployment manages, from its deployment job. Records nothing when the client already matches.
 - [`auth-service client list`](#auth-service-client-list): List every client, deleted ones included.
-- [`auth-service client show`](#auth-service-client-show): Show a client's registration and its secrets' lifetimes.
+- [`auth-service client show`](#auth-service-client-show): Show a client's registration, its secrets' lifetimes and whether it has a registration access token.
 - [`auth-service client update`](#auth-service-client-update): Change a client's registration; what is not given keeps its value.
 - [`auth-service client disable`](#auth-service-client-disable): Stop a client from authorizing and from getting tokens with any grant.
 - [`auth-service client delete`](#auth-service-client-delete): Delete a client: it stops working at once, its refresh tokens, secrets and consents go, the devices signed in to it are signed out, and its ID can never be registered again.
@@ -538,6 +538,7 @@ Commands:
 - [`auth-service client suspend`](#auth-service-client-suspend): Block a client: it is disabled, and its owner cannot enable it again until `unsuspend`.
 - [`auth-service client unsuspend`](#auth-service-client-unsuspend): Lift a client's suspension. It stays disabled until enabled.
 - [`auth-service client rotate-secret`](#auth-service-client-rotate-secret): Print a new secret for a confidential client. Earlier secrets keep working during the grace period, while the client switches to the new one.
+- [`auth-service client revoke-registration-access`](#auth-service-client-revoke-registration-access): Revoke the registration access token of a client that registered itself: whoever holds it can no longer read, change or delete the registration, and the client can't get another one. The client keeps working.
 - [`auth-service client origin`](#auth-service-client-origin): Approve, remove or list the origins whose pages may sign users in with their passkeys, without sending them to auth's pages.
 
 ## `auth-service client create`
@@ -611,7 +612,7 @@ Options:
 
 ## `auth-service client show`
 
-Show a client's registration and its secrets' lifetimes.
+Show a client's registration, its secrets' lifetimes and whether it has a registration access token.
 
 ```text
 auth-service client show [OPTIONS] <ID>
@@ -766,6 +767,25 @@ Arguments:
 Options:
 
 - `--grace <GRACE>`: How long earlier secrets keep working, e.g. 30m, 24h or 7d; 0 revokes them now, which asks first. Default: `24h`.
+- `--reason <REASON>`: Why, recorded with the change: 1 to 500 characters. Required.
+- `--yes`: Do not ask for confirmation. Required when standard input is not a terminal.
+- `--operator <NAME>`: Who runs the command, as its events record them, such as your handle. Defaults to `AUTH_OPERATOR`, then `$USER`; administrative commands need one.
+- `--json`: Print the result as JSON for scripts, and every message, prompt and failure as one JSON object per line on standard error, among the service's log lines: read only the lines that start with `{`. A result has the shape of the view the admin dashboard shows, where it has one.
+
+## `auth-service client revoke-registration-access`
+
+Revoke the registration access token of a client that registered itself: whoever holds it can no longer read, change or delete the registration, and the client can't get another one. The client keeps working.
+
+```text
+auth-service client revoke-registration-access [OPTIONS] --reason <REASON> <ID>
+```
+
+Arguments:
+
+- `<ID>`: The client's ID.
+
+Options:
+
 - `--reason <REASON>`: Why, recorded with the change: 1 to 500 characters. Required.
 - `--yes`: Do not ask for confirmation. Required when standard input is not a terminal.
 - `--operator <NAME>`: Who runs the command, as its events record them, such as your handle. Defaults to `AUTH_OPERATOR`, then `$USER`; administrative commands need one.
