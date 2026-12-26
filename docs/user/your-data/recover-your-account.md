@@ -55,7 +55,8 @@ then, you can't:
 - link or unlink GitHub or Google sign-in,
 - add or remove an email address, or change the primary one,
 - change your handle,
-- register or change apps or APIs in the developer console,
+- register or change apps or APIs in the developer console, or create or revoke
+  registration tokens there,
 - [download your data](export-your-data.md) or
   [delete your account](delete-your-account.md),
 - use apps that ask for a passkey confirmation.

@@ -43,6 +43,8 @@ downloaded".
 - the apps you gave access to, with what each may read, and their access
   grants,
 - the apps you registered in the developer console, deleted ones included,
+- your registration tokens, without the tokens themselves, and the apps each
+  registered,
 - the APIs you registered there, with their scopes and the apps you gave access
   to them,
 - the recoveries support started for your account,

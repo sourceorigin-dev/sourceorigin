@@ -107,6 +107,7 @@ app then asks for consent again at its next sign-in.
 | A server that answers standard `Request`s with `Response`s: Node, Bun, Cloudflare Workers, Hono, SvelteKit | `@sourceorigin/auth/server`: [signing in with TypeScript](sign-in-typescript.md) |
 | A page with no server | `@sourceorigin/auth/browser`: [browser apps](browser-apps.md) |
 | An API that accepts access tokens | Either SDK: [protecting an API](protect-an-api.md) |
+| A desktop app or command-line tool that can open a browser | Either SDK: [native and command-line apps](native-apps.md) |
 | A command-line tool, TV app or other device without a browser | Plain HTTPS requests, which no SDK runs: [signing in on a device](device-sign-in.md) |
 | A worker or job that calls an API as itself | Plain HTTPS requests, which no SDK runs: [calling an API as your app](service-tokens.md) |
 | Anything else, such as a mobile app | Any OpenID Connect library, with the issuer `https://auth.sourceorigin.dev` |

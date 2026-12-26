@@ -19,7 +19,8 @@ Each device shows:
 - its browser and system, such as **Firefox on Windows**, marked **This
   device** for the browser you are using. A device you
   [signed in with a code](signing-in.md#sign-in-on-a-device-with-a-code) is
-  named after its app instead, such as **Notes on a device**,
+  named after its app instead, such as **Notes on a device**. A passkey sign-in
+  on an app's own page has a row of its own, named after its browser,
 - how it signed in: **Passkey**, **Social sign-in**, or both. A device signed
   in with a code shows how the browser that approved it had signed in,
 - the network address of its last activity, and when that was, such as
