@@ -1,6 +1,5 @@
 /** Compact JWS parsing and the signing key cache. */
 import * as base64 from './base64.ts';
-import { asciiLowercase } from './challenge.ts';
 import { AuthError } from './error.ts';
 import { Http, type HttpOptions, type Reply } from './http.ts';
 import * as json from './json.ts';
@@ -20,6 +19,7 @@ import {
   MIN_MODULUS_BITS,
   type TokenType
 } from './protocol.ts';
+import { asciiLowercase } from './text.ts';
 import type { Clock } from './time.ts';
 
 /** The protected header of a compact JWS. */

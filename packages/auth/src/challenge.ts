@@ -5,6 +5,7 @@
 import { ACR, type Acr, type BearerChallenge, type StepUpRequirement } from './protocol.ts';
 import { includes } from './json.ts';
 import { Scopes } from './scope.ts';
+import { asciiLowercase, readUnsigned } from './text.ts';
 
 /** The authentication scheme of every challenge here. */
 const SCHEME = 'bearer';
@@ -21,11 +22,6 @@ export function lossyDescription(text: string): string {
     if (character === '"') return "'";
     return DESCRIPTION.test(character) ? character : '?';
   }).join('');
-}
-
-/** Lowercases ASCII letters only, as HTTP's case-insensitive comparisons do. */
-export function asciiLowercase(value: string): string {
-  return value.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
 }
 
 /**
@@ -48,18 +44,6 @@ function quote(value: string): string {
  */
 export function readAcrValues(value: string): Acr | undefined {
   return value.split(/[\t\n\f\r ]+/).find((acr) => includes(ACR, acr));
-}
-
-/**
- * @internal `value` as Rust parses an unsigned integer up to `max`: ASCII digits after
- * an optional `+`, leading zeros included.
- */
-export function readUnsigned(value: string, max: bigint): number | undefined {
-  const digits = /^\+?([0-9]+)$/.exec(value)?.[1];
-  if (digits === undefined) return undefined;
-  const significant = digits.replace(/^0+/, '') || '0';
-  if (significant.length > max.toString().length || BigInt(significant) > max) return undefined;
-  return Number(significant);
 }
 
 /** A `max_age` in seconds: a `u32`, as Rust parses it. */
