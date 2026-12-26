@@ -43,7 +43,7 @@ pub use http::{HttpTelemetry, RequestServed};
 pub use serde as __serde;
 pub use sourceorigin_common::SendTraced;
 
-use analytics::{Store, Writer as AnalyticsWriter};
+use analytics::Writer as AnalyticsWriter;
 use export::{LogRows, Source, SpanRows};
 use opentelemetry::{KeyValue, trace::TraceContextExt};
 use opentelemetry_appender_tracing::layer::OpenTelemetryTracingBridge;
@@ -155,21 +155,7 @@ impl Telemetry {
             .map_err(TelemetryError::InvalidLogFilter)?;
         http::SERVICE.set(service).ok();
         let resource = Self::resource(service);
-        let attribute = |key: &'static str| {
-            resource
-                .get(&key.into())
-                .map_or_else(String::new, |value| value.as_str().into_owned())
-        };
-        let source = Store::from_environment()
-            .map_err(ExportError::from)
-            .and_then(|store| {
-                store
-                    .map(|store| {
-                        Source::new(store, &attribute(SERVICE_NAME), &attribute(INSTANCE_ID))
-                    })
-                    .transpose()
-            });
-        let (source, unavailable) = match source {
+        let (source, unavailable) = match Source::from_environment(&resource) {
             Ok(source) => (source, None),
             Err(error) if export == Export::Optional => (None, Some(error)),
             Err(error) => return Err(error.into()),
