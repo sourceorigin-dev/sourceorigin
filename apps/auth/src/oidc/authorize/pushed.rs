@@ -30,8 +30,8 @@ const REQUEST_URI_PREFIX: &str = "urn:ietf:params:oauth:request_uri:";
 impl ClientRequest for AuthorizationParameters {
     const NAME: &'static str = "pushed authorization request";
 
-    /// Always needed, as in any authorization request (RFC 6749 §4.1.1), even beside
-    /// HTTP Basic credentials.
+    /// The form's `client_id`. A missing one is refused with `invalid_request`, even
+    /// beside HTTP Basic credentials (RFC 6749 §4.1.1).
     fn client_id(&self) -> Result<Option<&str>, OAuthError> {
         match self.client_id.as_deref() {
             Some(client_id) => Ok(Some(client_id)),

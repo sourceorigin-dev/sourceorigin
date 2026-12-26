@@ -1,4 +1,4 @@
-//! Forms that a client posts to authenticate itself.
+//! Forms that a client posts with its credentials.
 
 use super::{OAuthError, OidcApplication};
 use axum::{
