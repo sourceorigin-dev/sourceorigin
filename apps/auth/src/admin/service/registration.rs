@@ -14,6 +14,10 @@ use sourceorigin_common::{
 use sourceorigin_crypto::InitialAccessToken;
 use sourceorigin_database::{DatabaseError, DatabaseTransaction};
 
+/// Usable registration tokens an account may have at once. Revoking one, its
+/// expiry or its last use frees its place.
+pub(crate) const MAX_USABLE_REGISTRATION_TOKENS: u32 = 10;
+
 /// Why a registration token could not be issued.
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum InvalidRegistrationToken {
@@ -86,12 +90,26 @@ impl NewRegistrationToken {
         Self::new(label, expires, uses)
     }
 
-    /// Stores the digest for `owner` and returns the only copy of the token and its event.
+    /// Locks the account of `owner`, if any, stores the digest for it and returns
+    /// the only copy of the token and its event. Fails with
+    /// [`AdminError::UserNotFound`] if the account is unknown or inactive, or
+    /// [`AdminError::RegistrationTokenQuotaExceeded`] if it already has
+    /// [`MAX_USABLE_REGISTRATION_TOKENS`] usable tokens.
     async fn issue(
         self,
         tx: &mut DatabaseTransaction<'_>,
         owner: Option<UserId>,
     ) -> Result<(InitialAccessToken, DomainEvent), AdminError> {
+        if let Some(owner) = owner {
+            tx.users()
+                .find_active_by_id_for_update(owner)
+                .await?
+                .ok_or(AdminError::UserNotFound)?;
+            let usable = tx.oidc().count_usable_initial_tokens(owner).await?;
+            if usable >= u64::from(MAX_USABLE_REGISTRATION_TOKENS) {
+                return Err(AdminError::RegistrationTokenQuotaExceeded);
+            }
+        }
         let token_id = TokenId::new();
         let token = InitialAccessToken::generate(token_id)?;
         let digest = token.digest();
@@ -125,7 +143,8 @@ impl AdminService {
 
     /// Returns a new operator token or, for a CLI request with `owner`, locks the
     /// active account and returns its new token. Rejects an owner supplied by a
-    /// dashboard session or an unknown or inactive account.
+    /// dashboard session, an unknown or inactive account, or one that already has
+    /// [`MAX_USABLE_REGISTRATION_TOKENS`] usable tokens.
     pub(crate) async fn create_registration_token(
         &self,
         operator: &Operator,
@@ -133,16 +152,10 @@ impl AdminService {
         new: NewRegistrationToken,
         reason: Reason,
     ) -> Result<InitialAccessToken, AdminError> {
-        let mut tx = self.database.begin().await?;
-        if let Some(user) = owner {
-            if operator.session().is_some() {
-                return Err(InvalidRegistrationToken::Owner.into());
-            }
-            tx.users()
-                .find_active_by_id_for_update(user)
-                .await?
-                .ok_or(AdminError::UserNotFound)?;
+        if owner.is_some() && operator.session().is_some() {
+            return Err(InvalidRegistrationToken::Owner.into());
         }
+        let mut tx = self.database.begin().await?;
         let (token, event) = new.issue(&mut tx, owner).await?;
         Self::finish(tx, operator, &reason, owner, vec![event]).await?;
         Ok(token)
@@ -197,7 +210,8 @@ impl AccountService {
     }
 
     /// Locks the owner's account and session and requires recent passkey
-    /// confirmation. Returns the new initial access token.
+    /// confirmation. Returns the new initial access token, or an error if the
+    /// account already has [`MAX_USABLE_REGISTRATION_TOKENS`] usable ones.
     pub(crate) async fn create_registration_token(
         &self,
         owner: &Owner,
