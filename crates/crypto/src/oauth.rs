@@ -89,3 +89,6 @@ impl ClientSecret {
         Ok(Self(value.into()))
     }
 }
+
+#[cfg(test)]
+mod tests;
