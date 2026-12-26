@@ -7,7 +7,7 @@ use sourceorigin_standard::{
     CommandExt as _,
     release::{self, Version},
 };
-use std::{fmt::Write as _, fs};
+use std::{collections::BTreeMap, fmt::Write as _, fs};
 
 /// A release of the workspace version, from `HEAD`.
 pub(crate) struct Release<'a> {
@@ -45,15 +45,9 @@ impl<'a> Release<'a> {
         let previous = previous.as_deref();
         self.semver(previous)?;
         let tag = self.version.tag();
-        let notes = self
-            .workspace
-            .checkout
-            .root()
-            .join(format!("target/release-notes-{tag}.md"));
-        if let Some(directory) = notes.parent() {
-            fs::create_dir_all(directory)
-                .with_context(|| format!("create {}", directory.display()))?;
-        }
+        let target = self.workspace.checkout.root().join("target");
+        fs::create_dir_all(&target).with_context(|| format!("create {}", target.display()))?;
+        let notes = target.join(format!("release-notes-{tag}.md"));
         fs::write(&notes, self.notes(previous)?)
             .with_context(|| format!("write {}", notes.display()))?;
         println!("the release notes are in {}", notes.display());
@@ -171,12 +165,12 @@ impl<'a> Release<'a> {
         let log =
             self.workspace
                 .git(&["log", "--first-parent", "--reverse", "--format=%s", &range])?;
-        let mut sections = Section::ALL.map(|section| (section, String::new()));
+        let mut sections = BTreeMap::<Section, String>::new();
         for subject in log.lines() {
             let (section, line) = Section::parse_subject(subject);
-            writeln!(sections[section as usize].1, "- {line}")?;
+            writeln!(sections.entry(section).or_default(), "- {line}")?;
         }
-        for (section, lines) in sections.iter().filter(|(_, lines)| !lines.is_empty()) {
+        for (section, lines) in sections {
             write!(notes, "\n## {}\n\n{lines}", section.title())?;
         }
         Ok(notes)
@@ -184,7 +178,7 @@ impl<'a> Release<'a> {
 }
 
 /// A section of the release notes, in their order.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Section {
     /// Titles marked breaking, as `feat(sdk)!: …`.
     Breaking,
@@ -197,9 +191,6 @@ enum Section {
 }
 
 impl Section {
-    /// Every section, in the order the notes list them.
-    const ALL: [Self; 4] = [Self::Breaking, Self::Features, Self::Fixes, Self::Other];
-
     /// The section's heading in the release notes.
     fn title(self) -> &'static str {
         match self {
