@@ -2,17 +2,7 @@
   "$schema": "https://unpkg.com/knip@6.43.0/schema.json",
   "workspaces": {
     ".": {
-      "entry": [
-        "packages/sourceorigin/src/protocol.ts",
-        "apps/auth/assets/passkey.js",
-        "apps/auth/assets/picture.js",
-        "apps/auth/assets/dashboard.js",
-        "apps/auth/assets/search.js",
-        "apps/auth/assets/copy.js",
-        "apps/auth/assets/client-form.js",
-        "apps/auth/assets/tips.js",
-        "apps/auth/assets/vitals.js"
-      ]
+      "entry": ["packages/sourceorigin/src/protocol.ts", "apps/auth/assets/*.js"]
     },
     "packages/auth": {
       "entry": ["examples/browser.ts", "examples/resource.ts"]
