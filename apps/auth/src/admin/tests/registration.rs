@@ -123,7 +123,19 @@ async fn an_account_has_at_most_ten_usable_registration_tokens() {
             holder.until_blocked(2).await;
             holder.commit().await.expect("commit");
         });
-    assert!(own.is_ok() != operator.is_ok(), "{own:?}, {operator:?}");
+    assert!(
+        matches!(
+            (&own, &operator),
+            (Ok(_), Err(AdminError::RegistrationTokenQuotaExceeded))
+                | (
+                    Err(AccountError::Operator(
+                        AdminError::RegistrationTokenQuotaExceeded
+                    )),
+                    Ok(_)
+                )
+        ),
+        "{own:?}, {operator:?}"
+    );
     issuer.assert_full("at the limit").await;
 
     let other = Browser::new_account(database).await;
