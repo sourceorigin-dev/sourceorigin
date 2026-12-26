@@ -1,7 +1,10 @@
 //! JWT policy, tampering, protected-header trust boundaries and key selection.
 use super::*;
 use serde_json::{Value, json};
-use sourceorigin_common::protocol::{claims::AccessTokenClaims, registered::ClaimsError};
+use sourceorigin_common::protocol::{
+    claims::{AccessTokenClaims, Audience, AuthenticationClaims, ProfileClaims},
+    registered::ClaimsError,
+};
 
 /// The issuer every token here names.
 const ISSUER: &str = "https://auth.example";
@@ -265,9 +268,19 @@ fn rsa_configuration_boundaries() {
 #[test]
 fn exported_keys_verify_the_original_keys_tokens() {
     let key = Rs256Key::generate("persistent").expect("RSA key");
-    let claims = claims(&json!({}));
+    let claims = IdTokenClaims {
+        iss: ISSUER.into(),
+        sub: "user".into(),
+        aud: Audience::One("client".into()),
+        azp: None,
+        iat: now(),
+        exp: now() + chrono::TimeDelta::minutes(5),
+        nbf: None,
+        nonce: None,
+        authentication: AuthenticationClaims::default(),
+        profile: ProfileClaims::default(),
+    };
     let token = key.sign(TokenType::Id, &claims).expect("sign");
-    let signed: IdTokenClaims = serde_json::from_value(claims).expect("ID token claims");
     let pem = key.private_key_pem().expect("export PEM");
     let der = key.private_key_der().expect("export DER");
     for restored in [
@@ -277,7 +290,7 @@ fn exported_keys_verify_the_original_keys_tokens() {
         assert_eq!(restored.jwks(), key.jwks());
         let verified =
             SigningKeySet::single(restored).verify::<IdTokenClaims>(&token, ISSUER, now());
-        assert_eq!(verified.expect("verify"), signed);
+        assert_eq!(verified.expect("verify"), claims);
     }
     let unrelated = SigningKeySet::single(Rs256Key::generate("persistent").expect("RSA key"));
     assert!(matches!(
