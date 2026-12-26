@@ -304,3 +304,6 @@ impl From<NoteVerifier> for NoteVerifiers {
         Self(vec![verifier])
     }
 }
+
+#[cfg(test)]
+mod tests;

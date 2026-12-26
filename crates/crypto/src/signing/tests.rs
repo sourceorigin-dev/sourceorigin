@@ -66,9 +66,23 @@ fn verifies_types_signatures_issuers_and_times_at_the_given_time() {
     }
     let mut no_exp = claims(&json!({}));
     no_exp.as_object_mut().expect("claims").remove("exp");
-    let (token, hint) = verify(&no_exp);
-    assert!(matches!(token, Err(CryptoError::InvalidClaims(_))));
-    assert!(matches!(hint, Err(CryptoError::InvalidClaims(_))));
+    for claims in [
+        no_exp,
+        claims(&json!({"exp": null})),
+        claims(&json!({"exp": "not a timestamp"})),
+        claims(&json!({"iat": null})),
+        claims(&json!({"iat": "not a timestamp"})),
+    ] {
+        let (token, hint) = verify(&claims);
+        assert!(
+            matches!(token, Err(CryptoError::InvalidClaims(_))),
+            "{claims}"
+        );
+        assert!(
+            matches!(hint, Err(CryptoError::InvalidClaims(_))),
+            "{claims}"
+        );
+    }
 
     let token = keys
         .sign(TokenType::Access, &claims(&json!({})))
@@ -87,13 +101,21 @@ fn verifies_types_signatures_issuers_and_times_at_the_given_time() {
         keys.verify::<AccessTokenClaims>(tampered, ISSUER, now()),
         Err(CryptoError::Signature)
     ));
-    assert!(matches!(
-        keys.verify::<AccessTokenClaims>("header.payload", ISSUER, now()),
-        Err(CryptoError::MalformedToken(crate::Malformed(
-            "the token is not three segments",
-            None
-        )))
-    ));
+    let oversized = "x".repeat(16385);
+    for (malformed, reason) in [
+        ("", "the token is not three segments"),
+        ("one.two", "the token is not three segments"),
+        ("a.b.c.d", "the token is not three segments"),
+        (&oversized, "the token exceeds 16 KiB"),
+    ] {
+        assert!(
+            matches!(
+                keys.verify::<AccessTokenClaims>(malformed, ISSUER, now()),
+                Err(CryptoError::MalformedToken(crate::Malformed(found, None))) if found == reason
+            ),
+            "{reason}"
+        );
+    }
 }
 
 /// Even correctly RSA-signed inputs cannot choose an algorithm, type, key or critical extension.
@@ -199,4 +221,67 @@ fn private_key_pem_writes_back_the_pem_it_was_read_from() {
     let exported = key.private_key_pem().expect("export PEM");
     assert_eq!(exported.as_str(), pem);
     assert_eq!(exported.capacity(), exported.len());
+}
+
+/// A JWK thumbprint matches RFC 7638's example, and names the key whatever its ID.
+#[test]
+fn thumbprints_match_rfc() {
+    let jwk = Jwk {
+        alg: None,
+        e: "AQAB".to_owned(),
+        key_ops: None,
+        kid: "example".to_owned(),
+        kty: KeyType::Rsa,
+        n: "0vx7agoebGcQSuuPiLJXZptN9nndrQmbXEps2aiAFbWhM78LhWx4cbbfAAtVT86zwu1RK7aPFFxuhDR1L6tSoc_BJECPebWKRXjBZCiFV4n3oknjhMstn64tZ_2W-5JsGY4Hc5n9yBXArwl93lqt7_RN5w6Cf0h4QyQ5v-65YGjQR0_FDW2QvzqY368QQMicAtaSqzs8KJZgnYb9c7d0zgdAZHzu6qMQvRL5hajrn1n91CbOpbISD08qNLyrdkt-bFTWhAI4vMQFh6WeZu0fM4lFd2NcRwr3XPksINHaQ-G_xBniIqbw0Ls1jF44-csFCur-kEgU8awapJzKnqDKgw".to_owned(),
+        key_use: None,
+    };
+    let thumbprint = |jwk: Jwk| PublicKey::from_jwk(jwk).expect("key").thumbprint();
+    let example = thumbprint(jwk.clone());
+    assert_eq!(
+        example.encoded(),
+        "NzbLsXh8uDCcd-6MNwXF4W_7noWXFZAfHkxZsRGC9Xs"
+    );
+    let renamed = Jwk {
+        kid: "renamed".to_owned(),
+        ..jwk
+    };
+    assert_eq!(thumbprint(renamed), example);
+}
+
+/// Text that is not PEM, a key ID with whitespace and an undersized key are refused.
+#[test]
+fn rsa_configuration_boundaries() {
+    assert!(Rs256Key::from_pem("key", "not PEM").is_err());
+    assert!(Rs256Key::generate("has whitespace").is_err());
+    let small = include_str!("../../../../tests/sdk-vectors/keys/key-weak.pem");
+    assert!(matches!(
+        Rs256Key::from_pem("small", small),
+        Err(CryptoError::Key(rejected)) if rejected.to_string() == "TooSmall"
+    ));
+}
+
+/// A key restored from its PEM or DER export publishes the same key and verifies
+/// the original's tokens, which another key of the same ID refuses.
+#[test]
+fn exported_keys_verify_the_original_keys_tokens() {
+    let key = Rs256Key::generate("persistent").expect("RSA key");
+    let claims = claims(&json!({}));
+    let token = key.sign(TokenType::Id, &claims).expect("sign");
+    let signed: IdTokenClaims = serde_json::from_value(claims).expect("ID token claims");
+    let pem = key.private_key_pem().expect("export PEM");
+    let der = key.private_key_der().expect("export DER");
+    for restored in [
+        Rs256Key::from_pem("persistent", &pem).expect("restore PEM"),
+        Rs256Key::from_der("persistent", &der).expect("restore DER"),
+    ] {
+        assert_eq!(restored.jwks(), key.jwks());
+        let verified =
+            SigningKeySet::single(restored).verify::<IdTokenClaims>(&token, ISSUER, now());
+        assert_eq!(verified.expect("verify"), signed);
+    }
+    let unrelated = SigningKeySet::single(Rs256Key::generate("persistent").expect("RSA key"));
+    assert!(matches!(
+        unrelated.verify::<IdTokenClaims>(&token, ISSUER, now()),
+        Err(CryptoError::Signature)
+    ));
 }

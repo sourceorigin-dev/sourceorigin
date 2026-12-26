@@ -66,3 +66,26 @@ impl Pkce {
         Secret::parse(challenge).is_ok()
     }
 }
+
+#[cfg(all(test, feature = "server"))]
+mod tests {
+    //! The example of RFC 7636, and its syntax rules.
+    use super::*;
+
+    /// PKCE verification matches RFC 7636 appendix B and enforces verifier syntax.
+    #[test]
+    fn pkce_matches_rfc() {
+        let verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
+        let challenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
+        Pkce::verify(verifier, challenge).expect("should be accepted");
+        assert!(Pkce::verify(verifier, "incorrect").is_err());
+        assert!(Pkce::valid_challenge(challenge));
+        assert!(!Pkce::valid_challenge("short"));
+        for verifier in ["short".to_owned(), "x".repeat(129), "!".repeat(43)] {
+            assert!(matches!(
+                Pkce::verify(&verifier, &Pkce::challenge(&verifier)),
+                Err(CryptoError::PkceVerifier)
+            ));
+        }
+    }
+}
