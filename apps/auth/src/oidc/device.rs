@@ -319,15 +319,11 @@ impl OidcApplication {
             .await?
             .allows_device(&pending.scopes, &pending.audience)
             .map_err(|refusal| refusal.reject(OAuthCode::InvalidRequest))?;
-        let registered_by = match pending.client_owner_id {
-            Some(owner) => Some(self.handle(owner).await?.ok_or_else(Self::unregistered)?),
-            None => None,
-        };
-        let account = self
-            .handle(session.user_id)
-            .await?
-            .ok_or(SessionError::Missing)?;
-        let resource = self.granted(&pending.audience, &pending.scopes).await?;
+        let registered_by = self.registrant(pending.client_owner_id).await?;
+        let account = self.account(&session).await?;
+        let resource = (self.database.resources())
+            .granted(&pending.audience, &pending.scopes)
+            .await?;
         let consent =
             AuthorizationStep::consent(&self.database, &context, Some(session.user_id), false)
                 .await;
@@ -387,26 +383,24 @@ impl OidcApplication {
                     .await?
                     .allows_device(&pending.scopes, &pending.audience)
                     .map_err(|refusal| refusal.reject(OAuthCode::InvalidRequest))?;
-                self.approve_device(&mut tx, context, &session, &pending.client_id, &pending)
-                    .await?;
+                Self::approve_device(&mut tx, context, &session, &pending).await?;
             }
         }
         tx.commit().await?;
         Ok(DeviceLookup::Found(pending.client_display_name))
     }
 
-    /// Approves `pending` for `client` as `session`'s account, inside `tx`: saves
+    /// Approves `pending` as `session`'s account, inside `tx`: saves
     /// and records the consent, creates the device's session, which lasts no
     /// longer than the device code until the device collects its tokens, and
     /// records the approval, whose alert alone tells the owner.
     async fn approve_device(
-        &self,
         tx: &mut DatabaseTransaction<'_>,
         context: RequestContext,
         session: &StoredSession,
-        client: &ClientId,
         pending: &PendingDeviceAuthorization,
     ) -> Result<(), OAuthError> {
+        let client = &pending.client_id;
         tx.oidc()
             .save_consent(session.user_id, client, &pending.audience, &pending.scopes)
             .await?;

@@ -2,7 +2,7 @@
 //! it and again when its form confirms it, and the end of the sessions it names.
 
 use super::{
-    MAX_STATE_BYTES, OAuthCode, OAuthError, OidcApplication, Reject,
+    OAuthCode, OAuthError, OidcApplication, Reject,
     hint::{HintError, IdTokenHint},
 };
 use crate::{
@@ -105,10 +105,7 @@ impl OidcApplication {
     /// refuse the request, but an expired one is accepted. An unregistered
     /// `post_logout_redirect_uri`, or one naming no client, is refused.
     async fn validate_logout(&self, q: &LogoutQuery) -> Result<LogoutRequest, OAuthError> {
-        if q.state.as_ref().is_some_and(|s| s.len() > MAX_STATE_BYTES) {
-            return Err(OAuthCode::InvalidRequest
-                .reject(format!("state must be at most {MAX_STATE_BYTES} bytes")));
-        }
+        Self::bounded_state(q.state.as_deref())?;
         let (hint, unverified) = match q
             .id_token_hint
             .as_deref()

@@ -658,6 +658,15 @@ impl OidcApplication {
         Ok((decode(id), decode(secret)))
     }
 
+    /// Refuses a `state` too long to send back to the client.
+    fn bounded_state(state: Option<&str>) -> Result<(), OAuthError> {
+        if state.is_some_and(|state| state.len() > MAX_STATE_BYTES) {
+            return Err(OAuthCode::InvalidRequest
+                .reject(format!("state must be at most {MAX_STATE_BYTES} bytes")));
+        }
+        Ok(())
+    }
+
     /// Auth's page at `page`, with `query`, where an OAuth flow sends the browser.
     fn page(&self, page: &str, query: &impl Query) -> Result<Url, OAuthError> {
         Ok(Url::parse(&format!("{}{}", self.issuer, query.on(page)?))?)

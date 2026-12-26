@@ -86,7 +86,7 @@ impl AuthorizationParameters {
         self.response_type()?;
         OidcApplication::registered_for(client, GrantType::AuthorizationCode)?;
         let pkce_challenge = self.pkce(client)?;
-        self.state()?;
+        OidcApplication::bounded_state(self.state.as_deref())?;
         let (audience, scopes) = Scopes::requested(&self.scope, self.resource.as_deref(), client)?;
         self.nonce()?;
         self.max_age()?;
@@ -174,20 +174,6 @@ impl AuthorizationParameters {
             })? {
             ResponseType::Code => Ok(()),
         }
-    }
-
-    /// Bounds `state`, which comes back with the result, so it is checked before
-    /// any error goes back with it.
-    pub(super) fn state(&self) -> Result<(), OAuthError> {
-        if self
-            .state
-            .as_ref()
-            .is_some_and(|state| state.len() > MAX_STATE_BYTES)
-        {
-            return Err(OAuthCode::InvalidRequest
-                .reject(format!("state must be at most {MAX_STATE_BYTES} bytes")));
-        }
-        Ok(())
     }
 
     /// The PKCE challenge the code exchange must answer (RFC 7636): an `S256`
