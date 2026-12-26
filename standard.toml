@@ -44,3 +44,7 @@ scopes = [
 ]
 issue-prefix = "ORI-"
 approvers = ["PiquelChips"]
+frozen-files = [
+    "crates/database/migrations/*.sql",
+    "crates/database/platform-migrations/*.sql",
+]

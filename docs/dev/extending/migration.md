@@ -35,12 +35,14 @@ latest migration on `main`, such as `0002_recovery_codes.sql`. Numbers count up
 from `0001` with no gap or repeat, which `migration_versions_are_unique_and_contiguous`
 checks. If another branch merges a migration first, rebase and renumber yours.
 
-Never edit a migration once it is on `main`: a later change is a new file.
+Once a migration is on `main`, the `frozen-files` pull request check fails any
+change to it: a later change is a new file.
 
 ## 2. Say what it does, and why
 
 Open the file with SQL comments that say what the migration changes, why, and
-why the previous release keeps working:
+why the previous release keeps working. `frozen-files` fails a new migration
+that doesn't start with a comment:
 
 ```sql
 -- The language an account's emails are written in, as a BCP 47 tag the owner
