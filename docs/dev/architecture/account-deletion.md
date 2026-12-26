@@ -196,6 +196,7 @@ five minutes (`MaintenanceRepository::purge_expired_auth_state`):
 | Personal data of events: IP, device, reasons, `Personal` values | 90 days after the event |
 | Revoked passkeys, unlinked identities | 90 days after they end |
 | Recoveries | 90 days after they are undone or settle, or their unused link is cancelled or expires, whichever comes first |
+| Registration tokens, operators' included | 90 days after they are revoked or expire, whichever comes first |
 | Ended sessions, with their IP addresses | a day after they end, or once no refresh grant or code needs them: about 31 days at most |
 | Known devices, with their browser and platform | 400 days after they were last seen |
 | Notifications | a year after they arrive |

@@ -377,9 +377,17 @@ auth-service registration-token list --owner alice
 auth-service registration-token revoke "$id" --reason "Installer retired"
 ```
 
+An account can have 10 usable tokens, whether it creates them in the console
+or you create them with `--owner`. A revoked, expired or used-up token doesn't
+count. An account with more keeps them all, and can get another once fewer
+than 10 are usable. Operator tokens have no limit.
+
 Only creation shows the `pqit_` token. Pass it privately to the app that
-will register. Expired, exhausted and revoked tokens remain in the list.
-Purging an account deletes its tokens.
+will register. Expired, exhausted and revoked tokens remain in the list until
+cleanup deletes them, 90 days after they are revoked or expire, whichever
+comes first. An exhausted token stays until 90 days after its expiry. Clients
+registered with a deleted token keep working. Purging an account deletes its
+tokens.
 
 ### Open registration
 

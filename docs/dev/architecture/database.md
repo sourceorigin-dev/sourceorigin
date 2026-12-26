@@ -139,6 +139,9 @@ Important invariants:
   registrations. The quota counts both by `owner_id`, regardless of `created_via`.
   Purging an account clears the owner on its tombstones. The database refuses
   to clear the owner on a live client, so delete those clients first.
+- Creating a registration token for an account, in the console or from the CLI,
+  locks the account, then counts its usable tokens, so concurrent creations
+  cannot exceed the quota.
 - Reading a dynamic registration with `GET` or `HEAD` takes a shared lock on
   the client while checking its registration access token and reading the
   configuration. Other readers can proceed. Updates and deletions still take

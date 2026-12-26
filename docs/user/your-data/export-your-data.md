@@ -74,6 +74,8 @@ is deleted on its own:
 
 - passkeys you removed, GitHub or Google accounts you unlinked, and account
   recoveries, 90 days after they end,
+- [registration tokens](../apps/dynamic-registration.md#create-an-initial-access-token)
+  you created, 90 days after they are revoked or expire,
 - signed-out devices, within a day or two, or a month at most,
 - browsers your account knows, once unused for 400 days,
 - the IP address and browser of each security history entry, after 90 days,
