@@ -64,23 +64,23 @@ fn rejects_invalid_headers() {
     }
 }
 
-/// Checks case-insensitive scheme matching without changing credential bytes.
+/// Credentials are what follows their scheme, in any case, and one or more spaces
+/// (RFC 9110 §11.4), byte for byte. Another scheme, or nothing after the scheme
+/// but spaces, gives `None`.
 #[test]
-fn authentication_schemes_are_case_insensitive() {
-    assert_eq!(AuthScheme::Bearer.credentials("bEaReR a.B"), Some("a.B"));
-    assert_eq!(AuthScheme::Basic.credentials("BASIC Zm9v"), Some("Zm9v"));
-    assert_eq!(AuthScheme::Basic.credentials("Bearer Zm9v"), None);
-    assert_eq!(AuthScheme::Bearer.credentials("Bearer"), None);
-}
-
-/// Checks that credentials may follow the scheme after more than one space (RFC 9110 §11.4),
-/// and that spaces alone are no credentials.
-#[test]
-fn authentication_schemes_allow_several_spaces() {
-    assert_eq!(AuthScheme::Bearer.credentials("Bearer   a.B"), Some("a.B"));
-    assert_eq!(AuthScheme::Basic.credentials("Basic  Zm9v"), Some("Zm9v"));
-    assert_eq!(AuthScheme::Bearer.credentials("Bearer   "), None);
-    assert_eq!(AuthScheme::Basic.credentials("basic  "), None);
+fn credentials_follow_their_scheme() {
+    for (scheme, value, credentials) in [
+        (AuthScheme::Bearer, "bEaReR a.B", Some("a.B")),
+        (AuthScheme::Bearer, "Bearer   a.B", Some("a.B")),
+        (AuthScheme::Bearer, "Bearer", None),
+        (AuthScheme::Bearer, "Bearer   ", None),
+        (AuthScheme::Basic, "BASIC Zm9v", Some("Zm9v")),
+        (AuthScheme::Basic, "Basic  Zm9v", Some("Zm9v")),
+        (AuthScheme::Basic, "Bearer Zm9v", None),
+        (AuthScheme::Basic, "basic  ", None),
+    ] {
+        assert_eq!(scheme.credentials(value), credentials, "{value:?}");
+    }
 }
 
 /// Reads only visible ASCII, spaces and tabs, as `HeaderValue::to_str` does, and
