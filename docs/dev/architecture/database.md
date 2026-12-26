@@ -158,6 +158,11 @@ Important invariants:
   deleting a client or an account locks them first. So every such change
   share-locks `LockKey::ClientDeletion` before anything else, the account
   included, and never runs during a deletion.
+- Deleting a registration token unlinks its clients, so cleanup locks tokens
+  before clients, while purging an account locks its clients before its tokens.
+  Cleanup's statement therefore share-locks `LockKey::ClientDeletion` before it
+  picks tokens, without waiting: during a deletion it picks none, and a later
+  batch deletes them.
 - Removing an app from an account's settings, under the account lock, revokes
   the app's refresh families of the account, then deletes its consents, as a
   client's deletion orders them, then expires its outstanding codes. Code

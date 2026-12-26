@@ -51,11 +51,16 @@ async fn digest_usage_counts_device_authorizations() {
 /// year after it arrives, with an announcement to chosen accounts left without
 /// one, and a purged account's handles a year after its purge, which released
 /// them. Registration tokens go 90 days after they are revoked or expire,
-/// whichever came first, and the clients they registered stay. Newer ones stay.
+/// whichever came first, and the clients they registered stay. During a client
+/// deletion, which locks clients before their tokens, cleanup leaves the tokens
+/// rather than wait. Newer ones stay.
 #[tokio::test]
 #[ignore = "requires a disposable TEST_DATABASE_URL"]
 async fn ended_records_go_after_their_retention() {
-    let pool = Database::test_pool().await;
+    let database = Database::isolated(Database::test_config(3))
+        .await
+        .expect("isolated database");
+    let pool = database.pool.clone();
     let user = UserRepository::from_pool(&pool)
         .insert_named("retained")
         .await;
@@ -151,6 +156,18 @@ async fn ended_records_go_after_their_retention() {
             .await
             .expect("cleanup")
     };
+    let client = database.oidc().list_owned_clients(user).await;
+    let client = (client.expect("clients").into_iter())
+        .find(|client| client.display_name == "old expired")
+        .expect("the ended token's client");
+    let mut deletion = database.begin().await.expect("transaction");
+    let locked = deletion.oidc().lock_client_deletions().await;
+    locked.expect("client deletions");
+    let locked = deletion.oidc().lock_client(&client.id).await;
+    locked.expect("client");
+    maintenance().await;
+    assert!(remaining().await.contains(&"token old expired".to_owned()));
+    deletion.rollback().await.expect("rollback");
     maintenance().await;
     let kept = sqlx::query_scalar!(
         "SELECT id FROM announcements WHERE body = $1 AND subject = 'old to everyone'",
