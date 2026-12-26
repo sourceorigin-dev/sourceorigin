@@ -99,12 +99,14 @@ own page, and never sends the browser to an unverified URI. Once it has, the err
 goes back to the redirect URI with `iss`, and `state` only if the request had one.
 Auth checks `state` is at most 512 bytes before sending any error back with it.
 
-At the token, revocation, pushed authorization and device authorization
-endpoints, `invalid_client`
-answers `401` with a `WWW-Authenticate: Basic` challenge when the request sent an
-`Authorization` header, and `400` when it sent none. `UserInfo` reads
-the token from `Authorization: Bearer` only, as the SDKs do. It challenges a
-missing token (no header, or another scheme) at `401` without an error code, a
+When client authentication fails at the token, introspection, revocation, pushed
+authorization or device authorization endpoint, `invalid_client` answers `401`
+with a `WWW-Authenticate: Basic` challenge if the request sent an `Authorization`
+header, and `400` if it sent none. [Introspection](#introspection) also refuses
+some clients that authenticated.
+
+`UserInfo` reads the token from `Authorization: Bearer` only, as the SDKs do. It
+challenges a missing token (no header, or another scheme) at `401` without an error code, a
 malformed header (`Bearer` without a token, or more than one `Authorization`
 header) with `invalid_request` at `400`, a rejected token with `invalid_token` at
 `401`, and a token without the `openid` scope with `insufficient_scope` at `403`. Token responses carry
@@ -131,11 +133,11 @@ token stays out of URLs. Auth answers with its own page asking the user to
 confirm, which posts the request back. Auth then signs the browser out and sends
 it to the registered `post_logout_redirect_uri` with any `state`. The hint may
 be an expired ID token. With a verified `id_token_hint`, it also ends the
-session the hint's `sid` names if it is a passkey sign-in on the app's own page,
-which has no cookie at auth. Any other session ends only from its own browser,
-so an ID token ends no more than the sign-in on the app's page it was issued
-for. A hint auth can't verify doesn't block the logout: the user can still sign
-out, but the browser stays on auth's sign-in page. The page says so, and also
+session the hint's `sid` names if that session has no cookie at auth: a passkey
+sign-in on the app's own page, or a device the app signed in with a code. Logout
+ends any other session only from its own browser, so an ID token ends no more
+than the sign-in it was issued for. A hint auth can't verify doesn't block the
+logout: the user can still sign out, but the browser stays on auth's sign-in page. The page says so, and also
 when the hint names another account than the one signed in. Every app that
 received tokens from an ended session, and registered a [back-channel logout
 URI](../apps/back-channel-logout.md), is told.
@@ -275,8 +277,9 @@ A resource's confidential client posts `token` to `/oauth/introspect` with
 HTTP Basic credentials ([RFC 7662](https://www.rfc-editor.org/rfc/rfc7662)).
 An optional `token_type_hint` is ignored. A valid access token for that API
 returns `active: true` and its claims. Other tokens, including those for another
-audience, return only `{"active":false}`. A client without a resource binding
-gets `invalid_client`. Local JWT validation alone cannot see revocation.
+audience, return only `{"active":false}`. A client that
+authenticates but isn't an API's confidential client gets `invalid_client` at
+`400`, without a challenge. Local JWT validation alone cannot see revocation.
 
 ## Authentication claims
 

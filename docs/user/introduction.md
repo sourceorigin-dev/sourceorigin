@@ -118,14 +118,21 @@ Connect, with the Rust SDK (`sourceorigin-auth`), the TypeScript SDK
 - [Signing in with Rust](apps/sign-in-rust.md),
   [signing in with TypeScript](apps/sign-in-typescript.md) and
   [browser apps](apps/browser-apps.md) sign users in with the SDKs.
+- [Native and command-line apps](apps/native-apps.md) sign users in through the
+  system browser.
 - [Signing in on a device without a browser](apps/device-sign-in.md) signs
   users in to a command-line tool or a TV app with a code.
 - [Registering an API](apps/apis.md),
   [calling an API as your app](apps/service-tokens.md) and
   [protecting an API](apps/protect-an-api.md) cover access tokens for your
-  own APIs.
+  own APIs, and [calling another API for a user](apps/delegation.md) covers
+  calls from one API to the next.
+- [Letting an app register itself](apps/dynamic-registration.md) is for an app
+  you can't register ahead of time, such as an MCP client.
 - [Naming accounts from their IDs](apps/account-lookup.md) gives the name to
   show beside an account ID you keep.
+- [Calling the SourceOrigin platform API](apps/platform.md) uses a signed-in
+  user's access token.
 - [Passkey sign-in on your own pages](apps/passkey-sign-in.md) signs users in
   to SourceOrigin's own apps with their passkeys, without leaving the app.
 - [Developing on your machine](apps/local-development.md) and
