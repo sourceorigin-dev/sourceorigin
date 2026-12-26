@@ -99,11 +99,14 @@ own page, and never sends the browser to an unverified URI. Once it has, the err
 goes back to the redirect URI with `iss`, and `state` only if the request had one.
 Auth checks `state` is at most 512 bytes before sending any error back with it.
 
-At the token, introspection, revocation, pushed authorization and device
-authorization endpoints, `invalid_client` answers `401` with a
-`WWW-Authenticate: Basic` challenge when the request sent an `Authorization`
-header, and `400` when it sent none. `UserInfo` reads the token from `Authorization: Bearer` only, as the SDKs do. It challenges a
-missing token (no header, or another scheme) at `401` without an error code, a
+When client authentication fails at the token, introspection, revocation, pushed
+authorization or device authorization endpoint, `invalid_client` answers `401`
+with a `WWW-Authenticate: Basic` challenge if the request sent an `Authorization`
+header, and `400` if it sent none. [Introspection](#introspection) also refuses
+some clients that authenticated.
+
+`UserInfo` reads the token from `Authorization: Bearer` only, as the SDKs do. It
+challenges a missing token (no header, or another scheme) at `401` without an error code, a
 malformed header (`Bearer` without a token, or more than one `Authorization`
 header) with `invalid_request` at `400`, a rejected token with `invalid_token` at
 `401`, and a token without the `openid` scope with `insufficient_scope` at `403`. Token responses carry
@@ -274,8 +277,9 @@ A resource's confidential client posts `token` to `/oauth/introspect` with
 HTTP Basic credentials ([RFC 7662](https://www.rfc-editor.org/rfc/rfc7662)).
 An optional `token_type_hint` is ignored. A valid access token for that API
 returns `active: true` and its claims. Other tokens, including those for another
-audience, return only `{"active":false}`. A client without a resource binding
-gets `invalid_client`. Local JWT validation alone cannot see revocation.
+audience, return only `{"active":false}`. A client that
+authenticates but isn't an API's confidential client gets `invalid_client` at
+`400`, without a challenge. Local JWT validation alone cannot see revocation.
 
 ## Authentication claims
 

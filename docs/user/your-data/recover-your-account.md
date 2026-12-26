@@ -56,7 +56,8 @@ then, you can't:
 - add or remove an email address, or change the primary one,
 - change your handle,
 - register or change apps or APIs in the developer console, or create or revoke
-  registration tokens there,
+  [registration tokens](../apps/dynamic-registration.md#create-an-initial-access-token)
+  there,
 - [download your data](export-your-data.md) or
   [delete your account](delete-your-account.md),
 - use apps that ask for a passkey confirmation.
