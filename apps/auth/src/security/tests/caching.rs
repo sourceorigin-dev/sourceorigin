@@ -2,13 +2,6 @@
 
 use super::*;
 
-/// Decorates `response` as [`HttpSecurity::protect`] does on the given CORS `grant`.
-fn decorated(response: impl IntoResponse, grant: Option<CorsGrant>) -> Response {
-    let mut response = response.into_response();
-    HttpSecurity::decorate(&mut response, grant);
-    response
-}
-
 /// The CORS grant of an approved origin, such as a public client's.
 fn client() -> CorsGrant {
     CorsGrant::Client(HeaderValue::from_static("https://external.example"))

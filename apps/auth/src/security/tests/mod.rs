@@ -20,10 +20,10 @@ use ipnet::IpNet;
 use sourceorigin_common::{
     AuthenticationMethod, SessionId, UserId,
     clients::{ClientKind, ClientOwner},
-    events::{Actor, Browser, Platform, RevocationReason, UserAgentFamily},
+    events::{Browser, Platform, UserAgentFamily},
 };
 use sourceorigin_crypto::Digest;
-use sourceorigin_database::{Database, SessionScope, StoredSession};
+use sourceorigin_database::{Database, StoredSession};
 use std::{
     net::{IpAddr, Ipv6Addr, SocketAddr},
     sync::Arc,
@@ -64,13 +64,8 @@ impl RequestContext {
 /// Asserts that `response` asks the frontend to confirm the session with a passkey
 /// at most [`CONFIRMATION_MAX_AGE`] seconds old, in the stable JSON shape.
 pub(crate) async fn assert_step_up_required(response: Response) {
-    assert_eq!(response.status(), StatusCode::FORBIDDEN);
-    let body: serde_json::Value = serde_json::from_slice(
-        &axum::body::to_bytes(response.into_body(), 4096)
-            .await
-            .expect("body"),
-    )
-    .expect("JSON");
+    let (status, body) = crate::tests::reply(response).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
     assert_eq!(
         body,
         serde_json::json!({
@@ -144,13 +139,17 @@ impl SecurityFixture {
             4321,
         );
         Self {
-            router: router.layer(middleware::from_fn_with_state(
-                policy.clone(),
-                HttpSecurity::protect,
-            )),
+            router: Self::protected(router, &policy),
             peer,
             policy,
         }
+    }
+    /// `routes` behind the production middleware, enforcing `policy`.
+    fn protected(routes: Router, policy: &HttpSecurity) -> Router {
+        routes.layer(middleware::from_fn_with_state(
+            policy.clone(),
+            HttpSecurity::protect,
+        ))
     }
     /// Sends a request with selected browser proof and explicit peer metadata.
     async fn request(
@@ -183,37 +182,50 @@ impl SecurityFixture {
             .await
             .expect("response")
     }
+    /// `response`'s first `name` header, if it has one and it is text.
+    fn header(response: &Response, name: impl header::AsHeaderName) -> Option<&str> {
+        response
+            .headers()
+            .get(name)
+            .and_then(|value| value.to_str().ok())
+    }
     /// Checks CORS reflects exactly the approved origin, without the browser's
-    /// cookies.
-    fn exact_cors(response: &Response, origin: &str) {
-        assert_eq!(
-            response.headers()[header::ACCESS_CONTROL_ALLOW_ORIGIN],
-            origin
-        );
+    /// cookies. A failure names `case`.
+    fn exact_cors(response: &Response, origin: &str, case: &str) {
+        let granted = Self::header(response, header::ACCESS_CONTROL_ALLOW_ORIGIN);
+        assert_eq!(granted, Some(origin), "{case}");
         assert!(
             !response
                 .headers()
-                .contains_key(header::ACCESS_CONTROL_ALLOW_CREDENTIALS)
+                .contains_key(header::ACCESS_CONTROL_ALLOW_CREDENTIALS),
+            "{case}"
         );
-        assert_eq!(response.headers()[header::VARY], "Origin");
-        assert_ne!(response.headers()[header::ACCESS_CONTROL_ALLOW_ORIGIN], "*");
+        assert_eq!(
+            Self::header(response, header::VARY),
+            Some("Origin"),
+            "{case}"
+        );
+        assert_ne!(granted, Some("*"), "{case}");
     }
     /// Checks rejected origins receive browser isolation headers and no CORS grant.
-    fn denied(response: &Response) {
-        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    /// A failure names `case`.
+    fn denied(response: &Response, case: &str) {
+        assert_eq!(response.status(), StatusCode::FORBIDDEN, "{case}");
         assert!(
-            response
+            !response
                 .headers()
-                .get(header::ACCESS_CONTROL_ALLOW_ORIGIN)
-                .is_none()
+                .contains_key(header::ACCESS_CONTROL_ALLOW_ORIGIN),
+            "{case}"
         );
         assert_eq!(
-            response.headers()[header::CACHE_CONTROL],
-            "no-store, no-transform"
+            Self::header(response, header::CACHE_CONTROL),
+            Some("no-store, no-transform"),
+            "{case}"
         );
         assert_eq!(
-            response.headers()[header::X_CONTENT_TYPE_OPTIONS],
-            "nosniff"
+            Self::header(response, header::X_CONTENT_TYPE_OPTIONS),
+            Some("nosniff"),
+            "{case}"
         );
     }
 }
@@ -223,6 +235,13 @@ fn site() -> url::Origin {
     url::Url::parse("https://auth.sourceorigin.dev")
         .expect("URL")
         .origin()
+}
+
+/// Decorates `response` as [`HttpSecurity::protect`] does on the given CORS `grant`.
+fn decorated(response: impl IntoResponse, grant: Option<CorsGrant>) -> Response {
+    let mut response = response.into_response();
+    HttpSecurity::decorate(&mut response, grant);
+    response
 }
 
 /// A browser asks for Global Privacy Control with `Sec-GPC: 1`, and only that.
