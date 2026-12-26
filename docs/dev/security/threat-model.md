@@ -24,7 +24,8 @@ own. It builds on the [security boundaries](boundaries.md); the
 - **An account holder,** acting on their own account. They may try to reach
   other accounts, or exceed what their account may do.
 - **A malicious or compromised app.** Any account can register an app in the
-  developer console, and an app receives tokens, claims and consent.
+  developer console, and anyone can where operators turned on open registration.
+  An app receives tokens, claims and consent.
 - **An administrator,** signed in to the dashboard on the tailnet with a passkey,
   or someone who took over an administrator's account.
 - **An operator,** or anyone with database access or a shell in an auth
@@ -61,13 +62,13 @@ own. It builds on the [security boundaries](boundaries.md); the
 | Threat | Mitigation |
 | --- | --- |
 | A code or token used by another app, or sent elsewhere | Exact redirect URIs, S256 PKCE for every public client and a secret for every confidential one, codes tried once, and tokens bound to their audience ([OIDC](../../user/reference/oidc.md#codes-tokens-and-consent)). |
-| An app impersonating another, or SourceOrigin | Console apps are never trusted, so the consent page shows unless the user already consented to the scopes asked, naming the host it returns to and labelling the app unverified with its owner's handle. `prompt=consent` forces it. Their names may not contain a well-known brand ([OIDC clients](../operations/clients.md)). |
+| An app impersonating another, or SourceOrigin | An app that an account registered, or that registered itself without a token, is never trusted, so the consent page shows unless the user already consented to the scopes asked. It names the host it returns to and labels the app unverified, with its owner's handle when it has one. `prompt=consent` forces it. These apps' names may not contain a well-known brand ([OIDC clients](../operations/clients.md)). |
 | A code sent to someone else's device (RFC 8628 §5.4) | An attacker starts a device authorization and sends its user code, or its link, to a victim. The device page never approves from the link alone: the user signs in, then sees the app's name, the code, when the device asked and a warning to continue only for their own device, every time, whatever they approved before. The approval sends them a security alert, in their inbox and, whatever their preferences, by email to their verified primary address, and is recorded in their history. Reporting it ends every other session, the device's included, revokes every app's refresh tokens, and takes away the app's access. Access tokens already issued expire within five minutes. The device's session is listed, and ends, with their devices. |
 | Guessing a user code | A code has about 34.5 bits and lasts 10 minutes. Lookups need a signed-in session, and are limited to ten a minute per IP address and per session. |
 | An app keeping access | The owner, an administrator or an operator removes an app's access, which ends its refresh grants and outstanding codes. A public client's refresh token rotates, and replaying a spent one revokes the grant, unless it repeats the newest rotation within 10 seconds, which answers with the same new token. |
 | A logout URI aimed at the internal network | Deliveries go only over HTTPS to public addresses, and never follow a redirect ([outbound HTTP](../architecture/delivery-queue.md#outbound-http)). |
-| Registering apps in bulk | An account may hold 10 apps and register 20 a day ([OIDC clients](../operations/clients.md)). |
-| An app getting tokens for someone else's API | Only the apps an API's owner, an administrator or an operator lists get tokens for it, with the scopes listed. A confidential client's own token (client credentials) acts for no user and comes with no refresh or ID token. An owner registers or changes an API only after a passkey confirmation, and an administrator only after the dashboard's. An account may manage 10 ([registering an API](../../user/apps/apis.md)). |
+| Registering apps in bulk | An account may hold 10 apps and register 20 a day, those its registration tokens register included ([OIDC clients](../operations/clients.md)). Open registration, off by default, belongs to no account: it spends a per-IP budget of its own, its apps are public and limited to basic sign-in, and one that gets no token for 30 days is deleted ([limits](../../user/apps/dynamic-registration.md#limits-of-open-registration)). |
+| An app getting tokens for someone else's API | Only the apps an API's owner, an administrator or an operator lists get tokens for it, with the scopes listed. Another API exchanges a user's token for one to it only through a delegation, which the calling API's owner must accept when the two APIs' owners differ, and never for a scope marked sensitive ([delegation](../../user/apps/delegation.md)). A confidential client's own token (client credentials) acts for no user and comes with no refresh or ID token. An owner registers or changes an API only after a passkey confirmation, and an administrator only after the dashboard's. An account may manage 10 ([registering an API](../../user/apps/apis.md)). |
 
 ### From administrators
 
@@ -115,11 +116,11 @@ Beyond these, database access is trusted: it can bind any passkey to any account
   provider's account that syncs it.
 - **Rate limits are per IP.** They slow one source, not an attacker with many
   addresses.
-- **An ID token ends its app's page sign-in.** A passkey sign-in on an app's
-  own page has no cookie at auth, so only its ID token can end it: whoever holds
-  that token, even expired, can sign that one session out through RP-initiated
-  logout. A session with a cookie ends only from its own browser
-  ([logout](../architecture/oidc.md#logout)).
+- **An ID token ends its app's cookieless session.** A passkey sign-in on an
+  app's own page, and a device signed in with a code, have no cookie at auth, so
+  RP-initiated logout ends them by their ID token: whoever holds it, even expired,
+  can sign that one session out. Logout ends a session with a cookie only from its
+  own browser ([logout](../architecture/oidc.md#logout)).
 - **An approved related origin is trusted.** Its page runs passkey sign-in for
   its client, without auth's pages; an administrator approves each origin, for
   trusted clients only ([passkey sign-in](../../user/apps/passkey-sign-in.md)).
