@@ -87,6 +87,20 @@ pub enum OAuthError {
 }
 
 impl OAuthError {
+    /// The [`Self::UnexpectedResponse`] for `endpoint` answering `status`. `source` is
+    /// why the body did not parse, or `None` when it parsed but cannot be used.
+    fn unexpected(
+        endpoint: &'static str,
+        status: StatusCode,
+        source: Option<serde_json::Error>,
+    ) -> Self {
+        Self::UnexpectedResponse {
+            endpoint,
+            status: status.as_u16(),
+            source,
+        }
+    }
+
     /// The shared SDK error code.
     #[must_use]
     pub const fn code(&self) -> SdkError {
@@ -726,22 +740,10 @@ impl Client {
         let mut url = metadata.authorization_endpoint.clone();
         match &metadata.pushed_authorization_request_endpoint {
             Some(endpoint) => {
-                let push = async {
-                    let reply = self.post(endpoint, &parameters).await?;
-                    let pushed: PushedAuthorization =
-                        Self::read("pushed authorization", &reply, StatusCode::CREATED)?;
-                    if pushed.request_uri.is_empty()
-                        || pushed.request_uri.contains(char::is_whitespace)
-                    {
-                        return Err(OAuthError::UnexpectedResponse {
-                            endpoint: "pushed authorization",
-                            status: reply.status.as_u16(),
-                            source: None,
-                        });
-                    }
-                    Ok(pushed)
-                };
-                let pushed = push.await.map_err(LoginError::Push)?;
+                let pushed = self
+                    .push(endpoint, &parameters)
+                    .await
+                    .map_err(LoginError::Push)?;
                 url.query_pairs_mut()
                     .extend_pairs([client_id, ("request_uri", pushed.request_uri.as_str())]);
             }
@@ -784,12 +786,7 @@ impl Client {
             .tokens(response, Some(&pending.nonce), pending.step_up.max_age)
             .await?;
         let Some(id_token) = &tokens.id_token else {
-            return Err(OAuthError::UnexpectedResponse {
-                endpoint: "token",
-                status: StatusCode::OK.as_u16(),
-                source: None,
-            }
-            .into());
+            return Err(OAuthError::unexpected("token", StatusCode::OK, None).into());
         };
         id_token
             .require_authentication(pending.step_up, self.issuer().now())
@@ -871,11 +868,7 @@ impl<Callback> Client<Callback> {
             || response.scope.is_empty()
             || scopes.is_some_and(|asked| asked != &response.scope)
         {
-            return Err(OAuthError::UnexpectedResponse {
-                endpoint: "token",
-                status: StatusCode::OK.as_u16(),
-                source: None,
-            });
+            return Err(OAuthError::unexpected("token", StatusCode::OK, None));
         }
         self.tokens(response, None, None).await
     }
@@ -1036,6 +1029,22 @@ impl<Callback> Client<Callback> {
         LogoutToken::from_claims(claims)
     }
 
+    /// Pushes an authorization request's `parameters` to `endpoint` (RFC 9126 §2),
+    /// returning the reference auth answers with.
+    async fn push(
+        &self,
+        endpoint: &Url,
+        parameters: &[(&str, &str)],
+    ) -> Result<PushedAuthorization, OAuthError> {
+        const ENDPOINT: &str = "pushed authorization";
+        let reply = self.post(endpoint, parameters).await?;
+        let pushed: PushedAuthorization = Self::read(ENDPOINT, &reply, StatusCode::CREATED)?;
+        if pushed.request_uri.is_empty() || pushed.request_uri.contains(char::is_whitespace) {
+            return Err(OAuthError::unexpected(ENDPOINT, reply.status, None));
+        }
+        Ok(pushed)
+    }
+
     /// Posts a grant to the token endpoint.
     async fn token_request(&self, form: &[(&str, &str)]) -> Result<TokenResponse, OAuthError> {
         let url = &self.issuer().metadata().token_endpoint;
@@ -1070,28 +1079,18 @@ impl<Callback> Client<Callback> {
         reply: &Reply,
         success: StatusCode,
     ) -> Result<T, OAuthError> {
-        let status = reply.status.as_u16();
+        let unexpected = |source| OAuthError::unexpected(endpoint, reply.status, Some(source));
         if reply.status == success {
-            return serde_json::from_slice(&reply.body).map_err(|source| {
-                OAuthError::UnexpectedResponse {
-                    endpoint,
-                    status,
-                    source: Some(source),
-                }
-            });
+            return serde_json::from_slice(&reply.body).map_err(unexpected);
         }
-        match serde_json::from_slice(&reply.body) {
-            Ok(response) => Err(OAuthError::Rejected {
+        Err(match serde_json::from_slice(&reply.body) {
+            Ok(response) => OAuthError::Rejected {
                 endpoint,
-                status,
+                status: reply.status.as_u16(),
                 response,
-            }),
-            Err(source) => Err(OAuthError::UnexpectedResponse {
-                endpoint,
-                status,
-                source: Some(source),
-            }),
-        }
+            },
+            Err(source) => unexpected(source),
+        })
     }
 
     /// Checks a token response and validates its ID token.
@@ -1102,11 +1101,7 @@ impl<Callback> Client<Callback> {
         max_age: Option<u32>,
     ) -> Result<Tokens, OAuthError> {
         if !AuthScheme::Bearer.matches(&response.token_type) {
-            return Err(OAuthError::UnexpectedResponse {
-                endpoint: "token",
-                status: StatusCode::OK.as_u16(),
-                source: None,
-            });
+            return Err(OAuthError::unexpected("token", StatusCode::OK, None));
         }
         let id_token = match &response.id_token {
             Some(token) => Some(

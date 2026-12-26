@@ -1,6 +1,6 @@
 //! The routes' handlers: starting a login, completing it, and both logouts.
 
-use super::{Login, ReturnTo, SessionCookie};
+use super::{Login, ReturnTo};
 use crate::{
     Acr, AuthorizeRequest, CallbackParams, LoginError, RefreshToken, StepUpRequirement, TokenError,
     axum::{StoredLogin, seal::SealError, session::PendingAuthorization},
@@ -84,10 +84,11 @@ impl Login {
             }
         };
         let name = login.cookies.pending(pending.state());
-        let subject = match login.open_session(&headers) {
-            SessionCookie::Open(session) if query.step_up => Some(session.subject().to_owned()),
-            _ => None,
-        };
+        let subject = login
+            .open_session(&headers)
+            .live()
+            .filter(|_| query.step_up)
+            .map(|session| session.subject().to_owned());
         let mut pending = PendingAuthorization {
             login: pending,
             return_to,
@@ -206,10 +207,7 @@ impl Login {
         let Some(stored) = StoredLogin::new(tokens, self.now() + self.lifetime) else {
             return StatusCode::BAD_GATEWAY.into_response();
         };
-        let previous = match self.open_session(headers) {
-            SessionCookie::Open(previous) => Some(previous),
-            _ => None,
-        };
+        let previous = self.open_session(headers).live();
         let replaced = previous.as_ref().map(|previous| previous.subject());
         if pending.step_up
             && [pending.subject.as_deref(), replaced]
@@ -305,7 +303,7 @@ impl Login {
                 .into_response();
         }
         let mut destination = login.home.as_str().to_owned();
-        if let SessionCookie::Open(session) = login.open_session(&headers) {
+        if let Some(session) = login.open_session(&headers).live() {
             if let Some(refresh_token) = session.refresh_token()
                 && !login.revoke(refresh_token).await
             {

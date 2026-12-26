@@ -432,6 +432,16 @@ pub(super) enum SessionCookie {
     Open(Box<StoredLogin>),
 }
 
+impl SessionCookie {
+    /// The live session, if the cookie holds one.
+    fn live(self) -> Option<Box<StoredLogin>> {
+        match self {
+            Self::Open(login) => Some(login),
+            Self::Absent | Self::Ended => None,
+        }
+    }
+}
+
 /// A session that could not be put in its cookie.
 #[derive(Debug, thiserror::Error)]
 pub(super) enum SessionCookieError {
