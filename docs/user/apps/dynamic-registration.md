@@ -39,6 +39,11 @@ name to open its overview. An app you delete appears as **Deleted app**.
 To stop further registrations, select **Revoke** and confirm with your
 passkey if asked. Existing apps and their management tokens keep working.
 
+An account can have 10 usable tokens at once. A token stops counting when you
+revoke it, when it expires or when it has no uses left. Origin Auth deletes a
+token 90 days after it is revoked or expires, whichever comes first. Apps
+registered with it keep working.
+
 ## Register your app
 
 If you have an initial access token, add
@@ -164,6 +169,9 @@ deleted in the console does, and its client ID is never given out again.
 
 ## Troubleshooting
 
+- **"an account may have at most 10 usable registration tokens; revoke one to
+  create another":** revoke a token you no longer need, or wait for one to
+  expire or run out of uses.
 - **`401` with `invalid_token` when registering:** you need
   a valid initial access token. A supplied token must work even in open mode.
   Register the app in the [developer console](register-an-app.md).
