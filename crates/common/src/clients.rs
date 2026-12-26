@@ -854,22 +854,16 @@ crate::str_enum! {
     /// The limits a client is registered under, stored with it. Every write of its
     /// registration keeps to them ([`Self::check`]), whoever makes it. Only an
     /// operator or administrator lifts them, by setting [`Self::Standard`].
+    #[derive(Default)]
     pub enum RegistrationPolicy {
         /// No limits beyond those of whoever registers or changes it.
+        #[default]
         Standard = "standard",
         /// It registered itself without a token, in open mode: a public client,
         /// never trusted, with the authorization code grant alone, only the
         /// scopes in [`RegistrationPolicy::OPEN_SCOPES`] and no access to any
         /// resource.
         Open = "open",
-    }
-}
-
-impl Default for RegistrationPolicy {
-    /// [`Self::Standard`], the policy of every client that did not register
-    /// itself openly.
-    fn default() -> Self {
-        Self::Standard
     }
 }
 

@@ -30,19 +30,12 @@ impl SendTraced for RequestBuilder {
             http.response.status_code = Empty,
         );
         let response = client.execute(request).instrument(span.clone()).await;
-        match &response {
-            Ok(response) => {
-                span.record(
-                    "http.response.status_code",
-                    i64::from(response.status().as_u16()),
-                );
-                if response.status().is_client_error() || response.status().is_server_error() {
-                    span.record("otel.status_code", "ERROR");
-                }
-            }
-            Err(_) => {
-                span.record("otel.status_code", "ERROR");
-            }
+        let status = response.as_ref().ok().map(Response::status);
+        if let Some(status) = status {
+            span.record("http.response.status_code", i64::from(status.as_u16()));
+        }
+        if status.is_none_or(|status| status.is_client_error() || status.is_server_error()) {
+            span.record("otel.status_code", "ERROR");
         }
         response
     }
