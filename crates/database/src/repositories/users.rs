@@ -35,8 +35,44 @@ pub struct StoredUser {
 /// A [`query_record!`] over accounts `u`, with their current handle `h` and, while
 /// active, picture `p`: it returns [`StoredUser`]s, or with `admin` first the
 /// [`User`]s administrators see. `$rest` follows the joins, e.g.
-/// `users!("WHERE u.id = $1", id)`.
+/// `users!("WHERE u.id = $1", id)`. With `count` first it is a
+/// `sqlx::query_scalar!` counting the accounts, and `$rest` can't use `p`.
+///
+/// `matching` after `admin` or `count` keeps the accounts a search finds, e.g.
+/// `users!(count matching, query, pattern, administrators)`: `$1` is the query,
+/// `$2` its [`UserRepository::escaped`] form and `$3` whether to keep
+/// administrators only. `$rest` is then optional and follows the `WHERE`
+/// clause, with its own arguments from `$4`.
 macro_rules! users {
+    ($rows:ident matching $($rest:literal)? $(, $arg:expr)* $(,)?) => {
+        users!(
+            $rows "WHERE (
+                $1 = ''
+                OR u.id::text = lower($1)
+                OR h.handle ILIKE ('%' || $2 || '%')
+                OR u.display_name ILIKE ('%' || $2 || '%')
+                OR EXISTS (
+                    SELECT FROM user_emails e
+                    WHERE e.user_id = u.id
+                    AND e.normalized_email ILIKE ('%' || $2 || '%')
+                )
+            )
+            AND (
+                NOT $3
+                OR EXISTS (SELECT FROM administrators a WHERE a.user_id = u.id)
+            ) " $(+ $rest)?
+            $(, $arg)*
+        )
+    };
+    (count $rest:literal $(+ $more:literal)* $(, $arg:expr)* $(,)?) => {
+        sqlx::query_scalar!(
+            r#"SELECT count(*) AS "count!: Unsigned"
+            FROM users u
+            JOIN handles h ON h.user_id = u.id AND h.released_at IS NULL "#
+                + $rest $(+ $more)*
+            $(, $arg)*
+        )
+    };
     (admin $($query:tt)*) => {
         users!(
             @ User,
@@ -45,7 +81,7 @@ macro_rules! users {
             $($query)*
         )
     };
-    (@ $record:ident, $columns:literal, $rest:literal $(, $arg:expr)* $(,)?) => {
+    (@ $record:ident, $columns:literal, $rest:literal $(+ $more:literal)* $(, $arg:expr)* $(,)?) => {
         query_record!(
             $record,
             $columns,
@@ -53,7 +89,7 @@ macro_rules! users {
             "FROM users u
             JOIN handles h ON h.user_id = u.id AND h.released_at IS NULL
             LEFT JOIN profile_pictures p ON p.user_id = u.id AND u.status = 'active' "
-                + $rest
+                + $rest $(+ $more)*
             $(, $arg)*
         )
     };
@@ -399,29 +435,7 @@ impl UserRepository<'_> {
         Ok(run!(
             self,
             fetch_one,
-            sqlx::query_scalar!(
-                r#"SELECT count(*) AS "count!: Unsigned"
-                FROM users u
-                JOIN handles h ON h.user_id = u.id AND h.released_at IS NULL
-                WHERE (
-                    $1 = ''
-                    OR u.id::text = lower($1)
-                    OR h.handle ILIKE ('%' || $2 || '%')
-                    OR u.display_name ILIKE ('%' || $2 || '%')
-                    OR EXISTS (
-                        SELECT FROM user_emails e
-                        WHERE e.user_id = u.id
-                        AND e.normalized_email ILIKE ('%' || $2 || '%')
-                    )
-                )
-                AND (
-                    NOT $3
-                    OR EXISTS (SELECT FROM administrators a WHERE a.user_id = u.id)
-                )"#,
-                query,
-                pattern,
-                administrators,
-            )
+            users!(count matching, query, pattern, administrators)
         )?
         .into())
     }
@@ -449,22 +463,7 @@ impl UserRepository<'_> {
             self,
             fetch_all,
             users!(
-                admin "WHERE (
-                    $1 = ''
-                    OR u.id::text = lower($1)
-                    OR h.handle ILIKE ('%' || $2 || '%')
-                    OR u.display_name ILIKE ('%' || $2 || '%')
-                    OR EXISTS (
-                        SELECT FROM user_emails e
-                        WHERE e.user_id = u.id
-                        AND e.normalized_email ILIKE ('%' || $2 || '%')
-                    )
-                )
-                AND (
-                    NOT $5
-                    OR EXISTS (SELECT FROM administrators a WHERE a.user_id = u.id)
-                )
-                ORDER BY
+                admin matching "ORDER BY
                     CASE
                         WHEN $1 = '' THEN 0
                         WHEN u.id::text = lower($1) OR h.handle = lower($1) THEN 0
@@ -478,12 +477,12 @@ impl UserRepository<'_> {
                         ELSE 4
                     END,
                     h.handle, u.id
-                LIMIT $3 OFFSET $4",
+                LIMIT $4 OFFSET $5",
                 query,
                 pattern,
+                administrators,
                 i64::from(limit),
                 i64::try_from(offset).unwrap_or(i64::MAX),
-                administrators,
             )
         )
     }
