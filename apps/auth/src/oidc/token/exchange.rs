@@ -4,7 +4,7 @@ use super::{
     AccessGrant, AccessTokenClaims, Audience, ClientId, ClientPolicy, DatabaseTransaction,
     DomainEvent, EventContext, Form, GrantEvent, HeaderMap, Json, OAuthCode, OAuthError,
     OidcApplication, Reject, Scopes, State, TokenId, TokenResponse, TokenType, UserId, Utc,
-    oauth::ExchangeTokenType,
+    oauth::{ACCESS_TOKEN_TYPE, ExchangeTokenType},
 };
 use serde::{Deserialize, Serialize};
 use sourceorigin_common::{admin::Resource, clients::ClientKind, protocol::claims::Actor};
@@ -76,21 +76,29 @@ pub(super) struct Exchange {
 }
 
 impl Exchange {
-    /// Rejects unsupported token types, actors and audience selection.
+    /// Rejects unsupported token types, actors and audience selection, naming the
+    /// first parameter at fault.
     fn validate(&self) -> Result<(), OAuthError> {
-        if self.subject_token_type != ExchangeTokenType::Access
-            || self
-                .requested_token_type
-                .is_some_and(|kind| kind != ExchangeTokenType::Access)
-            || self.audience.is_some()
-            || self.actor_token.is_some()
-            || self.actor_token_type.is_some()
+        let description = if self.subject_token_type != ExchangeTokenType::Access {
+            format!("subject_token_type must be {ACCESS_TOKEN_TYPE}")
+        } else if self
+            .requested_token_type
+            .is_some_and(|kind| kind != ExchangeTokenType::Access)
         {
-            return Err(OAuthCode::InvalidRequest.reject(
-                "exchange accepts only access tokens, one resource and the authenticated client as actor",
-            ));
-        }
-        Ok(())
+            format!("requested_token_type must be {ACCESS_TOKEN_TYPE}, or left out")
+        } else if self.audience.is_some() {
+            "audience is not supported; name the target API in resource".to_owned()
+        } else if self.actor_token.is_some() {
+            "actor_token is not supported; leave it out, as the authenticated client is the actor"
+                .to_owned()
+        } else if self.actor_token_type.is_some() {
+            "actor_token_type is not supported; leave it out, as the authenticated client is the \
+             actor"
+                .to_owned()
+        } else {
+            return Ok(());
+        };
+        Err(OAuthCode::InvalidRequest.reject(description))
     }
 
     /// The permitted scopes, narrowed only if every requested scope is available.
