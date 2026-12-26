@@ -223,19 +223,16 @@ async fn only_another_passkey_undoes_a_recovery() {
         .keys
         .start("/account/passkeys/enroll/start", &confirmed, json!({}))
         .await;
-    let body = json!({
-        "ceremony_id": started["ceremony_id"],
-        "credential": scenario.keys.credential(&started),
-        "friendly_name": "Added during probation",
-    });
+    let credential = scenario.keys.credential(&started);
     let cookies = format!("{confirmed}; {browser}");
     let response = scenario
         .keys
-        .request(
-            "/account/passkeys/enroll/finish",
-            Method::POST,
+        .finish_named(
+            finish::ENROLL,
             &cookies,
-            body,
+            &started,
+            credential,
+            "Added during probation",
         )
         .await;
     assert_eq!(response.status(), StatusCode::NO_CONTENT);
@@ -285,13 +282,9 @@ async fn undoing_an_unused_link_only_cancels_it() {
     let replaced = scenario.latest().await.id;
     let (started, browser) = scenario.undo_start(replaced).await.expect("undo");
     let token = scenario.recover().await;
-    let body = json!({
-        "ceremony_id": started["ceremony_id"],
-        "credential": scenario.keys.assertion(&started),
-    });
     let response = scenario
         .keys
-        .request(routes::recovery::UNDO_FINISH, Method::POST, &browser, body)
+        .sign(routes::recovery::UNDO_FINISH, &browser, &started)
         .await;
     assert_eq!(
         response.status(),
@@ -312,11 +305,7 @@ async fn the_owner_undoes_a_disabled_accounts_recovery() {
     let token = scenario.recover().await;
     scenario.enroll(&token).await;
     let recovery = scenario.latest().await.id;
-    let body = json!({ "handle": scenario.keys.username });
-    let login = scenario
-        .keys
-        .start("/webauthn/authenticate/start", "", body)
-        .await;
+    let (started, browser) = scenario.keys.start_sign_in().await;
     let disabled = scenario
         .database()
         .users()
@@ -341,19 +330,9 @@ async fn the_owner_undoes_a_disabled_accounts_recovery() {
         .await;
     let status = user.expect("lookup").expect("user").status;
     assert_eq!(status, AccountStatus::Disabled, "still disabled");
-    let (started, browser) = login;
-    let body = json!({
-        "ceremony_id": started["ceremony_id"],
-        "credential": scenario.keys.assertion(&started),
-    });
     let response = scenario
         .keys
-        .request(
-            "/webauthn/authenticate/finish",
-            Method::POST,
-            &browser,
-            body,
-        )
+        .sign(finish::AUTHENTICATE, &browser, &started)
         .await;
     assert!(response.status().is_client_error(), "sign-in refused");
     let cookie = response.headers().get(axum::http::header::SET_COOKIE);

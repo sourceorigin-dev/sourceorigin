@@ -18,6 +18,7 @@ use axum::{
     body::Body,
     http::{Method, Request},
 };
+use serde::Serialize;
 use serde_json::{Value, json};
 use sourceorigin_common::{
     AccountStatus, AuthenticationMethod, Handle, TokenId, events::SignInFailure,
@@ -36,6 +37,18 @@ mod related_pages;
 mod sign_in;
 mod telemetry;
 mod validation;
+
+/// The URL each ceremony is finished at, spelled as `assets/passkey.js` posts to it.
+pub(crate) mod finish {
+    /// Finishes a sign-in.
+    pub(crate) const AUTHENTICATE: &str = "/webauthn/authenticate/finish";
+    /// Finishes a signup.
+    pub(crate) const REGISTER: &str = "/webauthn/register/finish";
+    /// Finishes a confirmation of the session.
+    pub(crate) const CONFIRM: &str = "/account/passkeys/confirm/finish";
+    /// Finishes the enrollment of another passkey.
+    pub(crate) const ENROLL: &str = "/account/passkeys/enroll/finish";
+}
 
 /// A software authenticator, capable of user verification and monotonic counters,
 /// and the ID of the one credential it holds, which an account picker's challenge
@@ -196,6 +209,62 @@ impl Fixture {
         let cookie = Self::cookie(&response);
         (json(response).await, cookie)
     }
+    /// Starts a sign-in with the seeded account's handle, and returns its challenge
+    /// JSON and browser-binding cookie.
+    pub(crate) async fn start_sign_in(&self) -> (Value, String) {
+        let handle = json!({ "handle": self.username });
+        self.start("/webauthn/authenticate/start", "", handle).await
+    }
+    /// The body that finishes the ceremony `started` with `credential`.
+    fn finishing(started: &Value, credential: impl Serialize) -> Value {
+        json!({ "ceremony_id": started["ceremony_id"], "credential": credential })
+    }
+    /// Finishes the ceremony `started` at `path` with `credential`, sending only
+    /// `cookies`, which must hold the ceremony's binding cookie for it to succeed.
+    pub(crate) async fn finish(
+        &self,
+        path: &str,
+        cookies: &str,
+        started: &Value,
+        credential: impl Serialize,
+    ) -> Response {
+        let body = Self::finishing(started, credential);
+        self.request(path, Method::POST, cookies, body).await
+    }
+    /// [`Self::finish`], with the software credential's assertion.
+    pub(crate) async fn sign(&mut self, path: &str, cookies: &str, started: &Value) -> Response {
+        let assertion = self.assertion(started);
+        self.finish(path, cookies, started, assertion).await
+    }
+    /// [`Self::finish`], naming the passkey the ceremony adds `name`.
+    pub(crate) async fn finish_named(
+        &self,
+        path: &str,
+        cookies: &str,
+        started: &Value,
+        credential: impl Serialize,
+        name: &str,
+    ) -> Response {
+        let mut body = Self::finishing(started, credential);
+        body["friendly_name"] = name.into();
+        self.request(path, Method::POST, cookies, body).await
+    }
+    /// Schedules the seeded account's deletion, 30 days from now.
+    async fn schedule_deletion(&self) {
+        let mut tx = self.database().begin().await.expect("transaction");
+        tx.users()
+            .set_status(self.user_id, AccountStatus::Deleting)
+            .await
+            .expect("status");
+        tx.deletions()
+            .schedule(
+                self.user_id,
+                chrono::Utc::now() + chrono::Duration::days(30),
+            )
+            .await
+            .expect("schedule");
+        tx.commit().await.expect("commit");
+    }
     /// Extracts the cookie pair from a response for the next simulated browser request.
     pub(crate) fn cookie(response: &Response) -> String {
         response.headers()[header::SET_COOKIE]
@@ -244,22 +313,10 @@ impl Fixture {
     /// Completes an identified login in a browser holding the `session` cookie pair,
     /// if any, and returns the session cookie it sets.
     async fn login_from(&mut self, session: &str) -> String {
-        let (started, browser) = self
-            .start(
-                "/webauthn/authenticate/start",
-                "",
-                json!({"handle":self.username}),
-            )
-            .await;
-        let assertion = self.assertion(&started);
-        let response = self
-            .request(
-                "/webauthn/authenticate/finish",
-                Method::POST,
-                &format!("{session}; {browser}"),
-                json!({"ceremony_id":started["ceremony_id"],"credential":assertion}),
-            )
-            .await;
+        let (started, browser) = self.start_sign_in().await;
+        let cookies = format!("{session}; {browser}");
+        let path = finish::AUTHENTICATE;
+        let response = self.sign(path, &cookies, &started).await;
         assert_eq!(response.status(), StatusCode::NO_CONTENT);
         Self::cookie(&response)
     }
@@ -290,8 +347,7 @@ impl Fixture {
     /// cookies, ceremony binding included.
     pub(crate) async fn prove(&mut self, start: &str, cookie: &str) -> (String, String) {
         let (started, browser) = self.start(start, cookie, json!({})).await;
-        let credential = self.assertion(&started);
-        let assertion = json!({"ceremony_id": started["ceremony_id"], "credential": credential});
+        let assertion = Self::finishing(&started, self.assertion(&started));
         (assertion.to_string(), format!("{cookie}; {browser}"))
     }
     /// Proves a handoff to the admin dashboard with the signing key, as the
