@@ -3,7 +3,7 @@
 use super::{Database, DatabaseConfig, Limit, MIGRATOR, RuntimeRole, Scope};
 use crate::{DatabaseConnectionError, DatabaseError, LockKey};
 use sqlx::{PgConnection, Postgres, postgres::PgArguments, query::Query};
-use std::time::Duration;
+use std::{collections::HashSet, time::Duration};
 use uuid::Uuid;
 
 /// TCP needs verified TLS or an explicit `sslmode=disable`, loopback included; a
@@ -240,17 +240,20 @@ async fn cleanup_keeps_redeemed_codes_while_their_session_is_live() {
     assert_eq!(link().await, None, "an ended session releases its code");
 }
 
-/// Migration versions count up from 1 with no gaps or repeats. Two branches
-/// that each add the next migration under different names fail here once the
-/// second is rebased, instead of failing every database test at runtime.
+/// No two migrations of a directory share a version, which `SQLx` accepts until
+/// it applies the second.
 #[test]
-fn migration_versions_are_unique_and_contiguous() {
-    for (expected, migration) in (1..).zip(MIGRATOR.iter()) {
-        assert_eq!(
-            migration.version, expected,
-            "migration {} ({}) should be numbered {expected:04}; renumber it after the latest migration on main",
-            migration.version, migration.description,
-        );
+fn migration_versions_are_unique() {
+    for migrator in [&MIGRATOR, &crate::platform::MIGRATOR] {
+        let mut versions = HashSet::new();
+        for migration in migrator.iter() {
+            assert!(
+                versions.insert(migration.version),
+                "another migration has version {}; give {:?} a new one",
+                migration.version,
+                migration.description,
+            );
+        }
     }
 }
 

@@ -63,7 +63,7 @@ static STREAMING: Semaphore = Semaphore::const_new(STREAMS);
 const VIEWS: &str = DomainEvent::Account(AccountEvent::Viewed {}).kind();
 
 /// Everything auth stores about an account, read from one snapshot and streamed
-/// as one document: `{"format": "sourceorigin.account-export", "version": 12, …,
+/// as one document: `{"format": "sourceorigin.account-export", "version": VERSION, …,
 /// "events": […]}`.
 pub(crate) struct AccountExport {
     /// Every section but the events, read when the export starts.

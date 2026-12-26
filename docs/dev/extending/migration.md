@@ -7,7 +7,7 @@ apply them in.
 
 ## What you'll have at the end
 
-- A numbered SQL file in `crates/database/migrations`, which `auth-service
+- An SQL file in `crates/database/migrations`, which `auth-service
   migrate` applies before a deploy's new release starts.
 - A schema the previous release keeps working against while it still serves.
 - The runtime role's grants covering the change.
@@ -28,21 +28,28 @@ every migration: a deploy runs `migrate`, then the previous release keeps
 serving against the new schema until the new one is healthy, so every migration
 must keep that release working.
 
-## 1. Number it
+## 1. Create it
 
-Create `crates/database/migrations/<NNNN>_<name>.sql`, numbered one after the
-latest migration on `main`, such as `0002_recovery_codes.sql`. Numbers count up
-from `0001` with no gap or repeat, which `migration_versions_are_unique_and_contiguous`
-checks. If another branch merges a migration first, rebase and renumber yours.
+```console
+sqlx migrate add -t --source crates/database/migrations recovery_codes
+```
+
+This creates `crates/database/migrations/<YYYYMMDDHHMMSS>_recovery_codes.sql`,
+whose version is the current UTC time. Versions sort as numbers, so these come
+after the first migrations, which are numbered from `0001`.
+
+A new database applies migrations in version order. A database that already has
+later ones still applies yours, after them. So if your migration needs one that
+merged while you worked, give yours a later version.
 
 Once a migration is on `main`, the `frozen-files` pull request check fails any
 change to it: a later change is a new file.
 
 ## 2. Say what it does, and why
 
-Open the file with SQL comments that say what the migration changes, why, and
-why the previous release keeps working. `frozen-files` fails a new migration
-that doesn't start with a comment:
+Replace the comment `sqlx` wrote with ones that say what the migration changes,
+why, and why the previous release keeps working. `frozen-files` fails a new
+migration that doesn't start with a comment:
 
 ```sql
 -- The language an account's emails are written in, as a BCP 47 tag the owner
@@ -143,7 +150,7 @@ query or the cache holds a query the code no longer uses.
 A migration that changes existing rows gets a test of its own: it migrates a
 scratch schema up to the migration before it, writes rows in the old shape,
 applies the migration and checks the result. It finds the migration in
-`MIGRATOR` by its name, so renumbering needs no change. The database crate has
+`MIGRATOR` by its name, so a new version needs no change. The database crate has
 no helper for this: write one that runs `MIGRATOR`'s migrations up to the one
 before yours on a scratch schema.
 

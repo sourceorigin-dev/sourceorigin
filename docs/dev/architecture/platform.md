@@ -64,8 +64,8 @@ login. You can skip this step for `GET /api/v1/me`.
 2. Add the handler with `#[utoipa::path]` and register it with `routes!` in
    `contract`. Derive `ToSchema` and test-only `ts_rs::TS` on response types.
    Include each declaration in `api/tests.rs`.
-3. Put typed queries in `crates/database/src/platform.rs`. Number migrations
-   independently in `crates/database/platform-migrations`. Qualify tables
+3. Put typed queries in `crates/database/src/platform.rs`. [Add migrations](../extending/migration.md#1-create-it) in
+   `crates/database/platform-migrations`. Qualify tables
    with `platform.` and grant the runtime role only the access it needs
    in `src/connection/platform_grants.sql`.
 4. Run `just db prepare` after SQL changes and `just docs reference` to
