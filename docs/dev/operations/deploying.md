@@ -197,7 +197,8 @@ to such a deployment.
 
 Never restore `8d4e25de5` or `5946e13fb` once a later release has run, whatever
 the check returns. They don't check that the source API's owner accepted a
-delegation, even one made after the restore.
+delegation, even one made after the restore. In `8d4e25de5`, the consent page and
+**Connected apps** can also fail once one is accepted.
 
 For any other deployment, ask production's database, which this only reads:
 
@@ -212,9 +213,7 @@ UNION ALL SELECT 'a client has the token exchange grant' WHERE EXISTS (
   SELECT FROM oidc_clients
   WHERE grant_types ? 'urn:ietf:params:oauth:grant-type:token-exchange')
 UNION ALL SELECT 'a client registered itself' WHERE EXISTS (
-  SELECT FROM oidc_clients WHERE created_via = 'registration' AND deleted_at IS NULL)
-UNION ALL SELECT 'an API has a delegation' WHERE EXISTS (
-  SELECT FROM resource_delegations)"
+  SELECT FROM oidc_clients WHERE created_via = 'registration' AND deleted_at IS NULL)"
 ```
 
 If it returns a row, or fails, don't restore the deployment, or don't stay on it
@@ -229,7 +228,6 @@ Each row says what an earlier release gets wrong:
 | a client redirects to a private-use URI | Before `ef729e831`, saved consent skips the consent page for the client, and the client can't be updated. |
 | a client has the token exchange grant | Before `8d4e25de5`, the client can't be read, even if deleted: it stops working, and `client list`, the dashboard's **Clients** page and every account's **Security history** fail. |
 | a client registered itself | Before `835aef14f`, the grants it adds to its own registration aren't checked. Before `bba7c2cc0`, nor are the limits of open registration. |
-| an API has a delegation | In `8d4e25de5` and `5946e13fb`, it works before the source API's owner accepts it. In `8d4e25de5`, the consent page and **Connected apps** can also fail once one is accepted. |
 
 The check covers the migrations from `0009` to `0017`. It doesn't cover earlier
 ones: releases before `556530f4b` and `e5d61d668`, from November 2026, can't read
