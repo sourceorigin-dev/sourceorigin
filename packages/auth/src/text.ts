@@ -6,7 +6,7 @@ export function asciiLowercase(value: string): string {
 }
 
 /**
- * `value` as Rust parses an unsigned integer up to `max`: ASCII digits after
+ * @internal `value` as Rust parses an unsigned integer up to `max`: ASCII digits after
  * an optional `+`, leading zeros included.
  */
 export function readUnsigned(value: string, max: bigint): number | undefined {
