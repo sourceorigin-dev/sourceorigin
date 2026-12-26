@@ -66,7 +66,8 @@ impl Api {
 }
 
 impl Flow {
-    /// Requests an exchange as `client` for `target` at the original issuer.
+    /// Requests an exchange as `client` for `target` at the original issuer, with the
+    /// `extra` fields. `subject_token_type` defaults to the access token type.
     async fn delegate(
         &self,
         client: &Self,
@@ -81,9 +82,11 @@ impl Flow {
                 "subject_token",
                 token["access_token"].as_str().expect("token"),
             ),
-            ("subject_token_type", ACCESS_TOKEN_TYPE),
             ("resource", target.uri.as_str()),
         ];
+        if extra.iter().all(|(name, _)| *name != "subject_token_type") {
+            fields.push(("subject_token_type", ACCESS_TOKEN_TYPE));
+        }
         fields.extend_from_slice(extra);
         json(
             self.request(
@@ -278,18 +281,27 @@ async fn exchange_rejects_wrong_clients_scopes_and_ended_sessions() {
     assert_eq!(visible.len(), 1);
     assert_eq!(visible[0].target, target.uri.as_str());
     assert_eq!(visible[0].to_scope, "notes:read");
-    for field in [
+    let id_token = "urn:ietf:params:oauth:token-type:id_token";
+    let faults = [
+        ("subject_token_type", id_token),
+        ("requested_token_type", id_token),
+        ("audience", target.uri.as_str()),
         ("actor_token", "x"),
         ("actor_token_type", ACCESS_TOKEN_TYPE),
-        ("audience", target.uri.as_str()),
-        (
-            "requested_token_type",
-            "urn:ietf:params:oauth:token-type:id_token",
-        ),
-        ("resource", target.uri.as_str()),
-    ] {
-        assert_eq!(exchange(actor, &[field]).await["error"], "invalid_request");
+    ];
+    for sent in faults.chunks(1).chain([&faults[..]]) {
+        let refused = exchange(actor, sent).await;
+        assert_eq!(refused["error"], "invalid_request");
+        let description = refused["error_description"].as_str().expect("description");
+        assert!(
+            description.starts_with(&format!("{} ", sent[0].0)),
+            "{sent:?}: {description}"
+        );
     }
+    assert_eq!(
+        exchange(actor, &[("resource", target.uri.as_str())]).await["error"],
+        "invalid_request"
+    );
     for scope in ["", "notes:write", "notes:read notes:write", "openid"] {
         assert_eq!(
             exchange(actor, &[("scope", scope)]).await["error"],
