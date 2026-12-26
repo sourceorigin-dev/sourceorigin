@@ -22,13 +22,7 @@ fn return_to_vectors() {
 #[tokio::test]
 async fn login_routes_refuse_public_clients() {
     let endpoint = TokenEndpoint::start().await;
-    let public = endpoint.issuer(&clock()).client(ClientConfig {
-        client_id: CLIENT.parse().expect("client ID"),
-        credentials: Credentials::None,
-        redirect_uri: "https://notes.example.com/auth/callback"
-            .parse()
-            .expect("callback"),
-    });
+    let public = client_with(&endpoint.issuer(&clock()), CLIENT, Credentials::None);
     let key = CookieKey::generate().expect("cookie key");
     assert!(matches!(LoginRoutes::new(public, key), Err(PublicClient)));
 }
@@ -273,9 +267,6 @@ async fn signed_in_refuses_unsafe_requests_from_other_origins() {
         }
     }
 }
-
-/// Another account than the session's.
-const OTHER: &str = "01936f3e-8c00-7000-8000-000000000009";
 
 /// A step-up must sign in the user it started from, and the one whose session it
 /// replaces: otherwise it fails with 400 and keeps that session, its refresh token
