@@ -7,8 +7,10 @@ import ts from 'typescript-eslint';
 
 export default defineConfig(
   includeIgnoreFile(`${import.meta.dirname}/.gitignore`),
-  // Generated.
-  { ignores: ['packages/auth/src/protocol.ts', 'packages/sourceorigin/src/protocol.ts'] },
+  // A developer's own agent files, and the generated ones.
+  {
+    ignores: ['.claude/', 'packages/auth/src/protocol.ts', 'packages/sourceorigin/src/protocol.ts']
+  },
   js.configs.recommended,
   ts.configs.strictTypeChecked,
   ts.configs.stylisticTypeChecked,
