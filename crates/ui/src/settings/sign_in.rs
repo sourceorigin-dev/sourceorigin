@@ -163,8 +163,6 @@ async fn passkey_list<'a>(
                 </h2>
                 if audience.owns() {
                     info(text: "Saved with your device or password manager. Keep a second one so you can always get back in.")
-                }
-                if audience.owns() {
                     dialog_button(id: ADD_DIALOG, kind: Icon::Plus, name: "Add a passkey", class: "tip-end")
                 }
             </header>
