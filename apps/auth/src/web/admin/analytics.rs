@@ -24,7 +24,7 @@ pub(super) async fn analytics(cx: &Cx) -> Result<Response> {
         .await?
         .map(|analytics| Box::new(analytics.report()));
     let view = view! { cx => sourceorigin_ui::admin_analytics(page: page) };
-    Box::pin(App::render(cx, StatusCode::OK, "Analytics", view)).await
+    App::render(cx, StatusCode::OK, "Analytics", view).await
 }
 
 impl Analytics {

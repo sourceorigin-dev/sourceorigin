@@ -54,5 +54,5 @@ pub(super) async fn verify(cx: &Cx, form: Option<Form<IgnoredAny>>) -> Result<Re
             refusal: refusal.as_deref(),
         )
     };
-    Box::pin(App::render(cx, StatusCode::OK, "Audit", view)).await
+    App::render(cx, StatusCode::OK, "Audit", view).await
 }

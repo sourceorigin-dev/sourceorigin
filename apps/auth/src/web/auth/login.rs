@@ -723,7 +723,9 @@ impl WebApplication {
                 alert: alert,
             )
         };
-        Ok(Box::pin(self.render_as(cx, status, title, &targets, reach, view)).await?)
+        Ok(self
+            .render_as(cx, status, title, &targets, reach, view)
+            .await?)
     }
 }
 

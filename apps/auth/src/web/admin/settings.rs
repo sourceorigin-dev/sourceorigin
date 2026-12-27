@@ -96,15 +96,7 @@ pub(super) async fn sign_in(cx: &Cx, body: Body) -> Result<Response> {
         ..AccountRows::default()
     };
     let refusal = refused.as_deref();
-    Box::pin(App::account_page(
-        cx,
-        admin,
-        user,
-        Some(Tab::SignIn),
-        rows,
-        refusal,
-    ))
-    .await
+    App::account_page(cx, admin, user, Some(Tab::SignIn), rows, refusal).await
 }
 
 /// `/users/{account}/profile`: the account's page with the dialog removing its
@@ -139,15 +131,7 @@ pub(super) async fn profile(cx: &Cx, body: Body) -> Result<Response> {
         ..AccountRows::default()
     };
     let refusal = refused.as_deref();
-    Box::pin(App::account_page(
-        cx,
-        admin,
-        user,
-        Some(Tab::Profile),
-        rows,
-        refusal,
-    ))
-    .await
+    App::account_page(cx, admin, user, Some(Tab::Profile), rows, refusal).await
 }
 
 /// `/users/{account}/emails`: the account's page with a row of its addresses
@@ -174,15 +158,7 @@ pub(super) async fn emails(cx: &Cx, body: Body) -> Result<Response> {
         ..AccountRows::default()
     };
     let refusal = refused.as_deref();
-    Box::pin(App::account_page(
-        cx,
-        admin,
-        user,
-        Some(Tab::Emails),
-        rows,
-        refusal,
-    ))
-    .await
+    App::account_page(cx, admin, user, Some(Tab::Emails), rows, refusal).await
 }
 
 /// `/users/{account}/apps`: the account's page with one of the apps that keep
@@ -209,15 +185,7 @@ pub(super) async fn apps(cx: &Cx, body: Body) -> Result<Response> {
         ..AccountRows::default()
     };
     let refusal = refused.as_deref();
-    Box::pin(App::account_page(
-        cx,
-        admin,
-        user,
-        Some(Tab::Apps),
-        rows,
-        refusal,
-    ))
-    .await
+    App::account_page(cx, admin, user, Some(Tab::Apps), rows, refusal).await
 }
 
 /// `/users/{account}/history`: the account's security history, as its owner
@@ -254,7 +222,7 @@ pub(super) async fn history(cx: &Cx) -> Result<Response> {
     let rows = &rows;
     let tip = page.tip();
     let section = view! { cx => sourceorigin_ui::history(rows: rows, holds: holds, page: page) };
-    Box::pin(App::reading(cx, Tab::History, Some(tip), section)).await
+    App::reading(cx, Tab::History, Some(tip), section).await
 }
 
 /// `/users/{account}/notifications`: the account's inbox, as its owner sees
@@ -287,7 +255,7 @@ pub(super) async fn notifications(cx: &Cx) -> Result<Response> {
     };
     let rows = &rows;
     let section = view! { cx => sourceorigin_ui::inbox(rows: rows, page: page) };
-    Box::pin(App::reading(cx, Tab::Notifications, None, section)).await
+    App::reading(cx, Tab::Notifications, None, section).await
 }
 
 /// `/users/{account}/handle`: gives the account a new handle, such as one that
