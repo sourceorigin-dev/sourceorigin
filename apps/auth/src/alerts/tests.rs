@@ -79,9 +79,8 @@ async fn an_alert_that_cleared_is_not_seen_again() {
     let before = recorded(&database).await;
     assert!(!seen().await, "cleared");
     assert_eq!(recorded(&database).await, before, "nothing recorded");
-    let mut tx = database.begin().await.expect("transaction");
-    let current = tx.alerts().current(AlertKind::AuditChainBroken).await;
-    assert_eq!(current.expect("current"), None, "nothing raised");
+    let current = Alerts::stored(&database, AlertKind::AuditChainBroken).await;
+    assert_eq!(current, None, "nothing raised");
 }
 
 /// Raising what the current alert says only marks it seen again; raising
@@ -91,16 +90,7 @@ async fn an_alert_that_cleared_is_not_seen_again() {
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn the_current_alert_changes_only_with_its_condition() {
     let database = Harness::isolated().await.database;
-    let current = async || {
-        let mut tx = database.begin().await.expect("transaction");
-        let current = tx
-            .alerts()
-            .current(AlertKind::AuditChainBroken)
-            .await
-            .expect("current");
-        tx.commit().await.expect("commit");
-        current
-    };
+    let current = async || Alerts::stored(&database, AlertKind::AuditChainBroken).await;
     found(&database, None).await;
     assert_eq!(current().await, None);
 
@@ -261,15 +251,9 @@ async fn an_alert_of_a_newer_version_reads_as_unknown() {
     let database = Harness::isolated().await.database;
     found(&database, Some(broken(5))).await;
     let current = async || {
-        let mut tx = database.begin().await.expect("transaction");
-        let current = tx
-            .alerts()
-            .current(AlertKind::AuditChainBroken)
+        Alerts::stored(&database, AlertKind::AuditChainBroken)
             .await
-            .expect("current")
-            .expect("current alert");
-        tx.commit().await.expect("commit");
-        current
+            .expect("current alert")
     };
     let newer = current().await;
     database

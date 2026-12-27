@@ -82,4 +82,30 @@ impl<'t, 'c> Alerts<'t, 'c> {
 }
 
 #[cfg(test)]
+impl Alerts<'_, '_> {
+    /// The current alert of `kind` on `database`, if any. Waits for a transaction
+    /// changing alerts to end.
+    pub(crate) async fn stored(
+        database: &sourceorigin_database::Database,
+        kind: AlertKind,
+    ) -> Option<StoredAlert> {
+        let mut tx = database.begin().await.expect("transaction");
+        let current = tx.alerts().current(kind).await.expect("current");
+        tx.commit().await.expect("commit");
+        current
+    }
+
+    /// What the current alert of `kind` on `database` says, if any, read as
+    /// [`Self::stored`] does. Panics when this release cannot read it.
+    pub(crate) async fn current(
+        database: &sourceorigin_database::Database,
+        kind: AlertKind,
+    ) -> Option<Alert> {
+        Self::stored(database, kind)
+            .await
+            .map(|current| current.alert.expect("an alert this release reads"))
+    }
+}
+
+#[cfg(test)]
 mod tests;
