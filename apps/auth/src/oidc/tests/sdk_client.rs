@@ -143,7 +143,7 @@ impl Flow {
             .await
             .expect("client credentials grant");
         let fields = [("resource", resource)];
-        json(self.grant(GrantType::ClientCredentials, &fields).await).await
+        json(self.own_token(&fields, self.basic.as_deref()).await).await
     }
 }
 

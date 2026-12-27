@@ -24,7 +24,7 @@ impl Flow {
     }
 
     /// Asks for the client's own token with `fields`, authenticating with `basic`.
-    async fn own_token(&self, fields: &[(&str, &str)], basic: Option<&str>) -> Response {
+    pub(super) async fn own_token(&self, fields: &[(&str, &str)], basic: Option<&str>) -> Response {
         let mut form = vec![("grant_type", GrantType::ClientCredentials.as_str())];
         form.extend_from_slice(fields);
         self.request(Method::POST, "/oauth/token", &form, basic)

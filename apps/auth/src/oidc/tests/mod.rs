@@ -239,10 +239,7 @@ impl Flow {
     }
     /// Resumes the pending authorization `transaction`, as after signing in.
     async fn resume(&self, transaction: &str) -> Response {
-        let uri = format!(
-            "{}?transaction={transaction}",
-            routes::oidc::AUTHORIZE_RESUME
-        );
+        let uri = format!("/oauth/authorize/resume?transaction={transaction}");
         self.request(Method::GET, &uri, &[], None).await
     }
     /// Approves the pending authorization `transaction`, as the consent page's form does.
@@ -386,13 +383,8 @@ impl Flow {
             ("client_id", self.client.id.as_str()),
         ];
         form.extend_from_slice(fields);
-        self.request(
-            Method::POST,
-            routes::oidc::TOKEN,
-            &form,
-            self.basic.as_deref(),
-        )
-        .await
+        self.request(Method::POST, "/oauth/token", &form, self.basic.as_deref())
+            .await
     }
     /// Signs in for `scopes`, which include `openid`, and returns the token response
     /// with the ID token's claims.
@@ -442,7 +434,10 @@ impl Flow {
         rows.iter()
             .map(|row| {
                 let step = Self::text(row, "step");
-                assert_eq!(*row, json!({"client": self.client.id, "step": step}));
+                assert_eq!(
+                    *row,
+                    json!({"client": self.client.id.as_str(), "step": step})
+                );
                 step.to_owned()
             })
             .collect()
