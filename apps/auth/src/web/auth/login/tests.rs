@@ -19,7 +19,7 @@ use sourceorigin_common::{
     clients::{ClientKind, ClientRegistration},
     protocol::claims::Acr,
 };
-use sourceorigin_crypto::Secret;
+use sourceorigin_crypto::{Digest, Secret};
 use sourceorigin_database::{Database, PendingFederation};
 use sourceorigin_ui::{Checkbox, LoginChange, LoginQuery, PendingDestination, Query};
 use url::Position;
@@ -85,10 +85,15 @@ impl<'a> Pending<'a> {
         browser.with_cookie(BrowserCookie::FederationPending, &self.cookie)
     }
 
-    /// Whether the sign-in still waits.
+    /// The digest auth looks the sign-in up by, from the browser's cookie.
+    fn digest(&self) -> Digest {
+        Secret::parse(&self.cookie).expect("secret").digest()
+    }
+
+    /// Whether the sign-in the browser's cookie names still waits.
     async fn waits(&self) -> bool {
-        let digest = &self.evidence.browser_digest;
-        let pending = self.database.federation().pending(digest).await;
+        let digest = self.digest();
+        let pending = self.database.federation().pending(digest.as_bytes()).await;
         pending.expect("lookup").is_some()
     }
 
@@ -579,7 +584,7 @@ async fn social_signup_names_its_evidence_and_keeps_where_it_goes() {
 
     database
         .federation()
-        .cancel_pending(&pending.evidence.browser_digest)
+        .cancel_pending(pending.digest().as_bytes())
         .await
         .expect("registration consumes the evidence");
     let registered = pending

@@ -31,7 +31,7 @@ use sourceorigin_common::{
     clients::{
         AllowedScopes, ClientKind, ClientOwner, ClientRegistration, GrantTypes, RegistrationPolicy,
     },
-    events::DomainEvent,
+    events::{Actor, DomainEvent, EventContext, RequestOrigin},
     protocol::oauth::{GrantType, Scope},
 };
 use sourceorigin_database::{Database, InsertPasskey};
@@ -122,10 +122,29 @@ impl Browser {
         html(self.visit(router, path).await).await
     }
 
-    /// Records `event` on this browser's account, as a change from its session, and
-    /// returns the event's ID.
+    /// Records `event` on this browser's account, as a change its session made from
+    /// no known address or browser, and returns the event's ID.
     pub(super) async fn record(&self, database: &Database, event: DomainEvent) -> EventId {
-        let context = self.owner(database).await.context();
+        let actor = Actor::User {
+            user_id: self.user_id,
+            session_id: Some(self.session_id),
+        };
+        self.record_by(database, actor, event).await
+    }
+
+    /// Records `event` on this browser's account, as [`Self::record`] does, by
+    /// `actor` instead.
+    pub(super) async fn record_by(
+        &self,
+        database: &Database,
+        actor: Actor,
+        event: DomainEvent,
+    ) -> EventId {
+        let context = EventContext {
+            actor,
+            origin: RequestOrigin::default(),
+            reason: None,
+        };
         let mut tx = database.begin().await.expect("transaction");
         let id = tx
             .record(&context, Some(self.user_id), event)

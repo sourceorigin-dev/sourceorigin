@@ -13,7 +13,7 @@ use crate::{
 use axum::http::{StatusCode, header};
 use sourceorigin_common::{
     AuthenticationMethod, EmailId, EventId, Provider, RecoveryId, TokenId,
-    events::{AccountEvent, DomainEvent, EmailEvent, PasskeyEvent, RecoveryEvent},
+    events::{AccountEvent, Actor, DomainEvent, EmailEvent, PasskeyEvent, RecoveryEvent},
     notifications::EmailCategory,
 };
 use sourceorigin_crypto::Secret;
@@ -654,10 +654,12 @@ async fn the_sign_out_link_signs_every_device_out() {
     let replicas = Replicas::of(&config).await;
     let database = Replicas::database().await;
     let browser = Browser::new_account(&database).await;
-    let removed = DomainEvent::Email(EmailEvent::Removed {
-        email_id: EmailId::new(),
-    });
-    browser.record(&database, removed).await;
+    let operator = Actor::Cli {
+        os_user: "root".to_owned(),
+        host: "host".to_owned(),
+    };
+    let enabled = DomainEvent::Account(AccountEvent::Enabled {});
+    browser.record_by(&database, operator, enabled).await;
     let id = browser.newest_notification(&database).await;
     let link = config.email.sign_out_links.link(id);
     let link = url::Url::parse(&link).expect("URL");
@@ -785,7 +787,13 @@ async fn history_reports_need_confirmation_and_cannot_be_forged() {
         method: AuthenticationMethod::Passkey,
         invited: false,
     });
-    let created = browser.record(&database, created).await;
+    browser.record(&database, created).await;
+    let created = database
+        .events()
+        .history_for_user(browser.user_id, 1)
+        .await
+        .expect("history")[0]
+        .id;
     let address = format!("{}@example.com", browser.user_id);
     let add = EmailChange::Add {
         email: address.clone(),
