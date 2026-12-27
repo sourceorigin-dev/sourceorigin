@@ -3,7 +3,7 @@
 use super::{Part, device_name};
 use crate::{
     form::{Precision, change_form, time},
-    layout::{info, page_head},
+    layout::{counted, info, page_head},
 };
 use chrono::{DateTime, TimeDelta, Utc};
 use serde::{Deserialize, Serialize};
@@ -136,8 +136,7 @@ impl DeviceRow<'_> {
         } else {
             (ago.num_days(), "day")
         };
-        let plural = if count == 1 { "" } else { "s" };
-        format!("Active {count} {unit}{plural} ago")
+        format!("Active {} ago", counted(count, unit))
     }
 }
 

@@ -4,7 +4,7 @@
 use super::{EventRow, UserRow, account_status, event_rows, moment};
 use crate::{
     icons::{Icon, icon},
-    layout::{AvatarSize, avatar, page_head},
+    layout::{AvatarSize, avatar, counted, page_head},
 };
 use chrono::{DateTime, Utc};
 use topcoat::{
@@ -146,14 +146,9 @@ impl AdminOverview<'_> {
     /// How many accounts there are, and how many of them administer Origin
     /// Auth, each with its noun in the right number.
     fn accounts(&self) -> String {
-        let accounts = match self.accounts {
-            1 => "1 account".to_owned(),
-            n => format!("{n} accounts"),
-        };
-        match self.administrators {
-            1 => format!("{accounts}, 1 administrator"),
-            n => format!("{accounts}, {n} administrators"),
-        }
+        let accounts = counted(self.accounts, "account");
+        let administrators = counted(self.administrators, "administrator");
+        format!("{accounts}, {administrators}")
     }
 }
 

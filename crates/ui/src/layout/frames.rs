@@ -1,6 +1,7 @@
 //! The frames of the pages outside the shell: the narrow column a signed-out
 //! browser sees and sourceorigin.dev's wide one, and the status bar below every page.
 
+use super::parts::counted;
 use crate::clients::copyable;
 use sourceorigin_common::TraceId;
 use topcoat::{
@@ -65,7 +66,7 @@ pub(crate) async fn status_bar<'a>(
                 Some(Health::Warnings(count)) => {
                     <span class="health">
                         <span class="dot warning"></span>
-                        (format!("{count} warning{}", if count == 1 { "" } else { "s" }))
+                        (counted(count, "warning"))
                     </span>
                 }
                 None => {}

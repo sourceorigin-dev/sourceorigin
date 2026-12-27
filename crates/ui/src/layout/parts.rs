@@ -7,6 +7,7 @@ use crate::{
     icons::{Icon, icon},
 };
 use sourceorigin_common::admin::{Announcement, Paging};
+use std::fmt::Display;
 use topcoat::{
     Result,
     view::{Child, View, component, view},
@@ -49,6 +50,13 @@ impl Pager {
             paging,
         })
     }
+}
+
+/// `count` and the singular `noun`, with an `s` added unless `count` is 1:
+/// `1 passkey`, `2 passkeys`.
+pub(crate) fn counted<N: Copy + Display + PartialEq + From<u8>>(count: N, noun: &str) -> String {
+    let plural = if count == N::from(1) { "" } else { "s" };
+    format!("{count} {noun}{plural}")
 }
 
 /// The pager below a list of `what`: which items the page shows of how many, and

@@ -11,8 +11,8 @@ use crate::{
     form::{Precision, time},
     icons::{Icon, icon},
     layout::{
-        AvatarSize, Destination, Group, Label, Pager, Who, alert_notice, avatar, info, navigation,
-        page_head, pager, private_address, refused_button,
+        AvatarSize, Destination, Group, Label, Pager, Who, alert_notice, avatar, counted, info,
+        navigation, page_head, pager, private_address, refused_button,
     },
     recovery::{Recovery, RecoveryStage},
     settings::{
@@ -510,7 +510,7 @@ async fn account_head<'a>(
             <p class="notice warning">
                 icon(kind: Icon::Warning)
                 <span class="text">
-                    (format!("Its purge failed {} time{}. The next attempt is ", failure.attempts, if failure.attempts == 1 { "" } else { "s" }))
+                    (format!("Its purge failed {}. The next attempt is ", counted(failure.attempts, "time")))
                     moment(at: failure.next_attempt_at)
                     ". Last error: "
                     <code>(failure.last_error.as_str())</code>
