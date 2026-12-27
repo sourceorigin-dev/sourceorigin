@@ -9,7 +9,7 @@ use crate::{
 use chrono::{DateTime, Utc};
 use topcoat::{
     Result,
-    view::{View, class, component, view},
+    view::{Child, View, class, component, view},
 };
 
 /// Something that needs an administrator's attention.
@@ -224,36 +224,54 @@ async fn problem_notice<'a>(
     Ok(view! {
         match problem {
             Problem::OpenAlerts { count, alerts } => {
-                <section class="notice warning" role="alert">
-                    icon(kind: Icon::Warning)
-                    <div class="text">
-                        <strong>(if *count == 1 { "1 alert needs attention".to_owned() } else { format!("{count} alerts need attention") })</strong>
-                        <small>(if *count == 1 { "Nobody has posted an update on it yet." } else { "Nobody has posted an update on them yet." })</small>
-                    </div>
-                    <a class="button secondary small" href=(*alerts)>"See the alerts"</a>
-                </section>
+                warning_notice(
+                    title: if *count == 1 { "1 alert needs attention".to_owned() } else { format!("{count} alerts need attention") },
+                    href: alerts,
+                    link: "See the alerts",
+                    (if *count == 1 { "Nobody has posted an update on it yet." } else { "Nobody has posted an update on them yet." })
+                )
             },
             Problem::FailedSignIns { count, usual, events } => {
-                <section class="notice warning" role="alert">
-                    icon(kind: Icon::Warning)
-                    <div class="text">
-                        <strong>(format!("Failed sign-ins are {}× the hourly average", count / (*usual).max(1)))</strong>
-                        <small>(format!("{count} failed in the last hour. About {usual} usually do."))</small>
-                    </div>
-                    <a class="button secondary small" href=(*events)>"See the failures"</a>
-                </section>
+                warning_notice(
+                    title: format!("Failed sign-ins are {}× the hourly average", count / (*usual).max(1)),
+                    href: events,
+                    link: "See the failures",
+                    (format!("{count} failed in the last hour. About {usual} usually do."))
+                )
             },
             Problem::DeliveriesWaiting { pending, oldest, deliveries } => {
-                <section class="notice warning" role="alert">
-                    icon(kind: Icon::Warning)
-                    <div class="text">
-                        <strong>(format!("{pending} message{} waiting to be delivered", if *pending == 1 { " is" } else { "s are" }))</strong>
-                        <small>"The oldest has waited since " moment(at: *oldest) ". Check that email can be sent, and whether a failed delivery holds the others back."</small>
-                    </div>
-                    <a class="button secondary small" href=(*deliveries)>"See the queue"</a>
-                </section>
+                warning_notice(
+                    title: format!("{pending} message{} waiting to be delivered", if *pending == 1 { " is" } else { "s are" }),
+                    href: deliveries,
+                    link: "See the queue",
+                    "The oldest has waited since " moment(at: *oldest) ". Check that email can be sent, and whether a failed delivery holds the others back."
+                )
             },
         }
+    })
+}
+
+/// A warning titled `title`, saying `child`, whose `link` goes to `href`.
+#[component]
+async fn warning_notice<'a>(
+    /// What is wrong.
+    title: String,
+    /// Where the link goes.
+    href: &'a str,
+    /// What the link says.
+    link: &'a str,
+    /// The detail below the title.
+    child: Child<'_>,
+) -> Result<impl View> {
+    Ok(view! {
+        <section class="notice warning" role="alert">
+            icon(kind: Icon::Warning)
+            <div class="text">
+                <strong>(title)</strong>
+                <small>(child)</small>
+            </div>
+            <a class="button secondary small" href=(href)>(link)</a>
+        </section>
     })
 }
 
