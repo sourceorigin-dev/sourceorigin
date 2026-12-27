@@ -417,6 +417,43 @@ function wire(document) {
   const kind = (data) =>
     data.get('passkey_kind') === 'google_password_manager' ? 'google_password_manager' : 'standard';
   /**
+   * The ceremony each marker of a passkey form asks for, before the form posts: given
+   * what the form holds, its marker's value, and the form, for one that fills it in.
+   * @type {Record<string, (data: FormData, value: string, form: HTMLFormElement) => Promise<unknown>>}
+   */
+  const ceremonies = {
+    'data-passkey-confirm': () => passkeys.confirm(),
+    'data-passkey-sign-in': (data) => passkeys.authenticate(field(data, 'handle')),
+    'data-passkey-register': (data) => {
+      const account = {
+        handle: field(data, 'handle') ?? '',
+        invitation: field(data, 'invitation'),
+        pending_signup: field(data, 'pending_signup')
+      };
+      return passkeys.register(field(data, 'friendly_name') ?? '', account, kind(data));
+    },
+    'data-passkey-enroll': (data) =>
+      passkeys.withConfirmation(() =>
+        passkeys.register(field(data, 'friendly_name') ?? '', undefined, kind(data))
+      ),
+    'data-passkey-recover': (data, token) =>
+      passkeys.recover(token, field(data, 'friendly_name') ?? '', kind(data)),
+    'data-passkey-assertion': async (_, path, form) => {
+      const proof = /** @type {HTMLInputElement | null} */ (
+        form.querySelector('input[name="assertion"]')
+      );
+      if (!proof) throw new Error('This form cannot send a passkey proof.');
+      proof.value = JSON.stringify(await passkeys.prove(path));
+    },
+    'data-passkey-undo': async (_, recovery, form) => {
+      const signedIn = /** @type {HTMLInputElement | null} */ (
+        form.querySelector('input[name="signed_in"]')
+      );
+      const outcome = await passkeys.undo(recovery);
+      if (signedIn) signedIn.value = String(outcome);
+    }
+  };
+  /**
    * Runs `ceremony` once at a time for `form`, busy while it runs, saying why it failed.
    * @param {HTMLFormElement} form
    * @param {() => Promise<void>} ceremony
@@ -462,74 +499,13 @@ function wire(document) {
       if (form.dataset.submitted) event.preventDefault();
       else form.dataset.submitted = 'true';
     }
-    if (form.hasAttribute('data-passkey-confirm')) {
+    const asked = Object.entries(ceremonies).find(([marker]) => form.hasAttribute(marker));
+    if (asked) {
       event.preventDefault();
-      run(form, async () => {
-        await passkeys.confirm();
-        form.submit();
-      });
-    }
-    if (form.hasAttribute('data-passkey-sign-in')) {
-      event.preventDefault();
-      const handle = field(new FormData(form), 'handle');
-      run(form, async () => {
-        await passkeys.authenticate(handle);
-        form.submit();
-      });
-    }
-    if (form.hasAttribute('data-passkey-register')) {
-      event.preventDefault();
-      const data = new FormData(form);
-      const account = {
-        handle: field(data, 'handle') ?? '',
-        invitation: field(data, 'invitation'),
-        pending_signup: field(data, 'pending_signup')
-      };
-      run(form, async () => {
-        await passkeys.register(field(data, 'friendly_name') ?? '', account, kind(data));
-        form.submit();
-      });
-    }
-    if (form.hasAttribute('data-passkey-enroll')) {
-      event.preventDefault();
+      const [marker, ceremony] = asked;
       const data = new FormData(form);
       run(form, async () => {
-        await passkeys.withConfirmation(() =>
-          passkeys.register(field(data, 'friendly_name') ?? '', undefined, kind(data))
-        );
-        form.submit();
-      });
-    }
-    if (form.hasAttribute('data-passkey-recover')) {
-      event.preventDefault();
-      const data = new FormData(form);
-      const token = form.dataset.passkeyRecover ?? '';
-      run(form, async () => {
-        await passkeys.recover(token, field(data, 'friendly_name') ?? '', kind(data));
-        form.submit();
-      });
-    }
-    if (form.hasAttribute('data-passkey-assertion')) {
-      event.preventDefault();
-      const path = form.dataset.passkeyAssertion ?? '';
-      const proof = /** @type {HTMLInputElement | null} */ (
-        form.querySelector('input[name="assertion"]')
-      );
-      run(form, async () => {
-        if (!proof) throw new Error('This form cannot send a passkey proof.');
-        proof.value = JSON.stringify(await passkeys.prove(path));
-        form.submit();
-      });
-    }
-    if (form.hasAttribute('data-passkey-undo')) {
-      event.preventDefault();
-      const recovery = form.dataset.passkeyUndo ?? '';
-      const signedIn = /** @type {HTMLInputElement | null} */ (
-        form.querySelector('input[name="signed_in"]')
-      );
-      run(form, async () => {
-        const outcome = await passkeys.undo(recovery);
-        if (signedIn) signedIn.value = String(outcome);
+        await ceremony(data, form.getAttribute(marker) ?? '', form);
         form.submit();
       });
     }
@@ -561,7 +537,9 @@ function wire(document) {
   if (Passkeys.available())
     for (const form of /** @type {NodeListOf<HTMLFormElement>} */ (
       document.querySelectorAll(
-        'form[data-passkey-confirm], form[data-passkey-sign-in], form[data-passkey-register], form[data-passkey-enroll], form[data-passkey-recover], form[data-passkey-undo], form[data-passkey-assertion]'
+        Object.keys(ceremonies)
+          .map((marker) => `form[${marker}]`)
+          .join()
       )
     ))
       enable(form);
