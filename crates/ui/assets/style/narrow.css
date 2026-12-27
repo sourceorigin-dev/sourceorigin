@@ -157,9 +157,6 @@
   html {
     font-size: 14.5px;
   }
-  .stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   th:not(:first-child),
   td:not(:first-child) {
     padding-left: 0.5rem;
