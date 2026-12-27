@@ -49,13 +49,10 @@ async fn the_draft_form_finds_accounts_and_sends_from_the_editor() {
         .handle
         .to_string();
     let unconfirmed = harness.sign_in(&admin, "/announcements/new").await;
-    let new = format!("{DASHBOARD}/announcements/new");
     let text = [("subject", "Hello group"), ("body", "Short note.")];
     let post = async |browser: &Browser, fields: &[(&str, &str)]| {
         let fields: Vec<_> = text.iter().chain(fields).copied().collect();
-        browser
-            .submit(&harness.dashboard, &new, &fields, OWN_PAGE)
-            .await
+        harness.post(browser, "/announcements/new", &fields).await
     };
     let found = html(post(&unconfirmed, &[("intent", "find"), ("find", &handle)]).await).await;
     assert!(
@@ -116,10 +113,10 @@ async fn announcements_are_drafted_then_sent_from_the_dashboard() {
     let owner = Browser::new_account(&harness.database).await;
     let unconfirmed = harness.sign_in(&admin, "/announcements/new").await;
     let recipient = owner.user_id.to_string();
-    let drafted = unconfirmed
-        .submit(
-            &harness.dashboard,
-            &format!("{DASHBOARD}/announcements/new"),
+    let drafted = harness
+        .post(
+            &unconfirmed,
+            "/announcements/new",
             &[
                 ("subject", "Planned maintenance"),
                 (
@@ -129,7 +126,6 @@ async fn announcements_are_drafted_then_sent_from_the_dashboard() {
                 ("audience", "accounts"),
                 ("accounts", &recipient),
             ],
-            OWN_PAGE,
         )
         .await;
     let page = redirect(&drafted);
@@ -144,10 +140,10 @@ async fn announcements_are_drafted_then_sent_from_the_dashboard() {
     let unconfirmed_send = harness.visit(&unconfirmed, &send).await;
     assert_eq!(location(&unconfirmed_send).path(), routes::page::ADMIN);
 
-    let edited = unconfirmed
-        .submit(
-            &harness.dashboard,
-            &format!("{DASHBOARD}{page}/edit"),
+    let edited = harness
+        .post(
+            &unconfirmed,
+            &format!("{page}/edit"),
             &[
                 ("subject", "Planned maintenance"),
                 (
@@ -157,7 +153,6 @@ async fn announcements_are_drafted_then_sent_from_the_dashboard() {
                 ("audience", "accounts"),
                 ("accounts", &recipient),
             ],
-            OWN_PAGE,
         )
         .await;
     assert_eq!(redirect(&edited), page);
@@ -168,13 +163,9 @@ async fn announcements_are_drafted_then_sent_from_the_dashboard() {
         "the page posts the revision it was opened for: {confirming}"
     );
     let post = async |revision: &str| {
-        confirmed
-            .submit(
-                &harness.dashboard,
-                &format!("{DASHBOARD}{page}/send?revision={revision}"),
-                &[("revision", revision)],
-                OWN_PAGE,
-            )
+        let send = format!("{page}/send?revision={revision}");
+        harness
+            .post(&confirmed, &send, &[("revision", revision)])
             .await
     };
     let changed = html(post("1").await).await;

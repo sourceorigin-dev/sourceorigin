@@ -18,10 +18,7 @@ async fn the_audit_page_verifies_on_request_and_leaves_pruning_to_the_owner() {
     let page = html(harness.visit(&dashboard, "/audit").await).await;
     assert!(page.contains("Audit history"), "{page}");
     assert!(page.contains("as the database owner"), "{page}");
-    let url = format!("{DASHBOARD}/audit");
-    let verified = dashboard
-        .submit(&harness.dashboard, &url, &[], OWN_PAGE)
-        .await;
+    let verified = harness.post(&dashboard, "/audit", &[]).await;
     assert_eq!(redirect(&verified), "/audit");
     let page = html(harness.visit(&dashboard, "/audit").await).await;
     assert!(page.contains("Events checked"), "{page}");
@@ -39,12 +36,11 @@ async fn an_invitations_link_shows_once() {
     let dashboard = harness
         .confirmed(&admin, "/invitations/new", Utc::now())
         .await;
-    let created = dashboard
-        .submit(
-            &harness.dashboard,
-            &format!("{DASHBOARD}/invitations/new"),
+    let created = harness
+        .post(
+            &dashboard,
+            "/invitations/new",
             &[("expires_in", "1d"), REASON],
-            OWN_PAGE,
         )
         .await;
     assert_eq!(redirect(&created), "/invitations/new");
@@ -133,12 +129,7 @@ async fn deliveries_are_cancelled_and_retried_from_the_dashboard() {
     let unknown = harness.visit(&dashboard, "/deliveries?status=lost").await;
     assert_eq!(unknown.status(), StatusCode::BAD_REQUEST);
 
-    let post = async |path: &str| {
-        let url = format!("{DASHBOARD}{path}");
-        dashboard
-            .submit(&harness.dashboard, &url, &[REASON], OWN_PAGE)
-            .await
-    };
+    let post = async |path: &str| harness.post(&dashboard, path, &[REASON]).await;
     assert_eq!(redirect(&post(&cancel).await), "/deliveries");
     let page = html(harness.visit(&dashboard, &listed).await).await;
     assert!(page.contains(&format!(r#"action="{retry}""#)), "{page}");
@@ -173,12 +164,7 @@ async fn signing_keys_are_rotated_and_revoked_from_the_dashboard() {
     let harness = Harness::isolated().await;
     let admin = harness.admin().await;
     let dashboard = harness.confirmed(&admin, "/keys/rotate", Utc::now()).await;
-    let post = async |path: &str| {
-        let url = format!("{DASHBOARD}{path}");
-        dashboard
-            .submit(&harness.dashboard, &url, &[REASON], OWN_PAGE)
-            .await
-    };
+    let post = async |path: &str| harness.post(&dashboard, path, &[REASON]).await;
     assert_eq!(redirect(&post("/keys/rotate").await), "/keys");
     let next = harness
         .database
@@ -218,12 +204,8 @@ async fn handles_are_reserved_given_released_and_unreserved() {
     let dashboard = harness
         .confirmed(&admin, "/handles/reserve", Utc::now())
         .await;
-    let post = async |path: &str, fields: &[(&str, &str)]| {
-        let url = format!("{DASHBOARD}{path}");
-        dashboard
-            .submit(&harness.dashboard, &url, fields, OWN_PAGE)
-            .await
-    };
+    let post =
+        async |path: &str, fields: &[(&str, &str)]| harness.post(&dashboard, path, fields).await;
     let page = html(harness.visit(&dashboard, "/handles").await).await;
     assert!(page.contains("<code>support</code>"), "built in: {page}");
 
@@ -318,12 +300,8 @@ async fn a_change_without_a_reason_is_refused_on_its_page() {
     let dashboard = harness
         .confirmed(&admin, "/handles/reserve", Utc::now())
         .await;
-    let post = async |path: &str, fields: &[(&str, &str)]| {
-        let url = format!("{DASHBOARD}{path}");
-        dashboard
-            .submit(&harness.dashboard, &url, fields, OWN_PAGE)
-            .await
-    };
+    let post =
+        async |path: &str, fields: &[(&str, &str)]| harness.post(&dashboard, path, fields).await;
     let reserve = [("handle", kept.as_str()), REASON];
     assert_eq!(
         redirect(&post("/handles/reserve", &reserve).await),
@@ -411,11 +389,8 @@ async fn alerts_take_updates_from_the_dashboard() {
         "{overview}"
     );
 
-    let url = format!("{DASHBOARD}{update}");
     let fields = [("status", "fixing"), ("note", "Restoring from backup")];
-    let done = dashboard
-        .submit(&harness.dashboard, &url, &fields, OWN_PAGE)
-        .await;
+    let done = harness.post(&dashboard, &update, &fields).await;
     assert_eq!(redirect(&done), "/alerts");
     let page = html(harness.visit(&dashboard, "/alerts").await).await;
     assert!(
