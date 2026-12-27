@@ -6,11 +6,13 @@ use crate::{
     AdminError, AdminService, AuthConfig,
     alerts::Alerts,
     config::AuditConfig,
-    tests::{Browser, html, operator, reason},
+    tests::{html, operator, reason},
 };
 use axum::{
     Router,
-    http::{StatusCode, header},
+    body::Body,
+    http::{Request, StatusCode, header},
+    response::Response,
 };
 use chrono::{SubsecRound, TimeDelta};
 use sourceorigin_common::{
@@ -26,6 +28,7 @@ use sourceorigin_database::{
     Verifications,
 };
 use std::{sync::Arc, time::Duration};
+use tower::ServiceExt;
 
 /// Longest a test waits for its events to be sealed. Sealing waits for every
 /// older transaction on the cluster to end, even in another database, such as a
@@ -257,10 +260,15 @@ impl Fixture {
         Alerts::current(&self.database, kind).await
     }
 
+    /// What `router` answers a `GET` of `path` that carries no header.
+    async fn get(router: &Router, path: &str) -> Response {
+        let request = Request::get(path).body(Body::empty()).expect("request");
+        router.clone().oneshot(request).await.expect("response")
+    }
+
     /// The note `router` serves as the latest checkpoint.
     async fn latest_note(router: &Router) -> String {
-        let latest = "/audit/checkpoints/latest";
-        html(Browser::signed_out().visit(router, latest).await).await
+        html(Self::get(router, "/audit/checkpoints/latest").await).await
     }
 
     /// The text `note` signs. Panics unless one of the fixture's keys signed it.
@@ -764,7 +772,7 @@ async fn checkpoints_are_published() {
     let fixture = Fixture::sealed_six().await;
     let router = fixture.router().await;
     let get = async |path: &str| {
-        let response = Browser::signed_out().visit(&router, path).await;
+        let response = Fixture::get(&router, path).await;
         assert_eq!(response.status(), StatusCode::OK, "{path}");
         assert_eq!(
             response.headers()[header::CACHE_CONTROL],
@@ -781,7 +789,7 @@ async fn checkpoints_are_published() {
     assert_eq!(page[0]["position"], 6);
     assert_eq!(page[0]["note"], latest);
     let beyond = format!("/audit/checkpoints?after={}", u64::MAX);
-    let response = Browser::signed_out().visit(&router, &beyond).await;
+    let response = Fixture::get(&router, &beyond).await;
     assert_eq!(
         response.status(),
         StatusCode::BAD_REQUEST,
