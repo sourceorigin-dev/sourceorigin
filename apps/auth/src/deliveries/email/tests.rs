@@ -462,7 +462,7 @@ async fn recovery_notices_link_to_the_undo_page() {
     let config = EmailConfig::on_auth();
     let (user_id, address, email_id) = addressed(&database).await;
     let (recovery_id, _) = recover(&database, user_id, &config.recovery_links).await;
-    let sender = Arc::<Outbox>::default().sender(&database, &config);
+    let sender = EmailSender::with_mailer(database.clone(), None::<Arc<Outbox>>, &config);
     let link = EmailMessage::RecoveryLink {
         recovery_id,
         email_id,
@@ -698,8 +698,7 @@ async fn an_alerts_email_links_the_dashboard() {
         ),
         (None, None),
     ] {
-        let sender = Arc::<Outbox>::default()
-            .sender(&database, &config)
+        let sender = EmailSender::with_mailer(database.clone(), None::<Arc<Outbox>>, &config)
             .linking(linked);
         let content = sender.content(user_id, &message).await.expect("content");
         assert!(
@@ -720,7 +719,7 @@ async fn security_emails_carry_the_sign_out_link() {
     let database = Replicas::database().await;
     let user_id = database.users().insert_named("mail").await;
     let config = EmailConfig::on_auth();
-    let sender = Arc::<Outbox>::default().sender(&database, &config);
+    let sender = EmailSender::with_mailer(database.clone(), None::<Arc<Outbox>>, &config);
     let notification_id = NotificationId::new();
     let message = |notification| EmailMessage::Notification {
         address: format!("{user_id}@example.com"),
@@ -861,7 +860,8 @@ async fn a_messages_email_is_its_preview() {
     let sender = outbox.sender(&database, &config);
     let content = sender.content(user_id, &message).await.expect("content");
     let mail = content.expect("an email").said.mail();
-    assert_eq!(mail, EmailSender::preview(&letter, &config.origin));
+    let origin: Origin = AUTH_ORIGIN.parse().expect("origin");
+    assert_eq!(mail, EmailSender::preview(&letter, &origin));
     let html = mail.html().await.expect("HTML");
     assert!(
         html.contains("<p>First line.<br>Second line.</p>"),
