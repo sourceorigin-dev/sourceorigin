@@ -3,8 +3,8 @@
 //! signed in.
 
 use super::{
-    Crumb, Destination, Group, NavGroup, NavItem, PasskeySignal, Policies, Preferences, Search,
-    Shell, Shortcut, ShortcutKind, Spot, Who, page_messages, shell,
+    Crumb, Destination, Group, Label, NavGroup, NavItem, PasskeySignal, Policies, Preferences,
+    Search, Searchable, Shell, Shortcut, ShortcutKind, Spot, Who, page_messages, shell,
 };
 use crate::{AppLink, Messages, icons::Icon, settings::Tab};
 use sourceorigin_common::TraceId;
@@ -47,6 +47,45 @@ impl Section {
     }
 }
 
+/// A page of the developer console, which the sidebar lists.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ConsolePage {
+    /// The apps the account registered.
+    Apps,
+    /// The APIs the account registered.
+    Apis,
+    /// The registration tokens the account issued.
+    Tokens,
+}
+
+impl Label for ConsolePage {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Apps => "Your apps",
+            Self::Apis => "Your APIs",
+            Self::Tokens => "Registration tokens",
+        }
+    }
+}
+
+impl Searchable for ConsolePage {
+    fn icon(self) -> Icon {
+        match self {
+            Self::Apps => Icon::Client,
+            Self::Apis => Icon::Code,
+            Self::Tokens => Icon::Key,
+        }
+    }
+
+    fn terms(self) -> &'static str {
+        match self {
+            Self::Apps => "developer console oidc oauth clients applications",
+            Self::Apis => "resources apis access tokens audience scopes",
+            Self::Tokens => "dynamic registration initial access tokens",
+        }
+    }
+}
+
 /// The account's sidebar: each settings tab's page in `tabs`, `current` among
 /// them, if a tab is shown, and the developer console's apps at `developers` and
 /// APIs at `apis`, one of which is current when `section` is the console. The
@@ -77,36 +116,28 @@ pub struct AccountNav<'a> {
 }
 
 impl<'a> AccountNav<'a> {
-    /// The developer console's items, the one holding `here` current.
-    fn console(&self, here: &str) -> [NavItem<'a>; 3] {
-        let tokens = self.section == Section::Developers && here == self.tokens;
-        let apis = self.section == Section::Developers && here.starts_with(self.apis);
+    /// The developer console's pages, each with where it is, in the order the
+    /// sidebar lists them.
+    const fn console(&self) -> [(ConsolePage, &'a str); 3] {
         [
-            NavItem {
-                icon: Icon::Client,
-                label: "Your apps",
-                href: self.developers,
-                current: self.section == Section::Developers && !apis && !tokens,
-                warning: false,
-                count: None,
-            },
-            NavItem {
-                icon: Icon::Code,
-                label: "Your APIs",
-                href: self.apis,
-                current: apis,
-                warning: false,
-                count: None,
-            },
-            NavItem {
-                icon: Icon::Key,
-                label: "Registration tokens",
-                href: self.tokens,
-                current: tokens,
-                warning: false,
-                count: None,
-            },
+            (ConsolePage::Apps, self.developers),
+            (ConsolePage::Apis, self.apis),
+            (ConsolePage::Tokens, self.tokens),
         ]
+    }
+
+    /// The developer console's page holding the URL `here`: [`ConsolePage::Apps`]
+    /// unless it is one of the others. `None` outside the console.
+    fn console_page(&self, here: &str) -> Option<ConsolePage> {
+        (self.section == Section::Developers).then(|| {
+            if here == self.tokens {
+                ConsolePage::Tokens
+            } else if here.starts_with(self.apis) {
+                ConsolePage::Apis
+            } else {
+                ConsolePage::Apps
+            }
+        })
     }
 
     /// The top bar's search, finding `destinations`, which the page holds: it
@@ -126,33 +157,13 @@ impl<'a> AccountNav<'a> {
     fn destinations(&self) -> Vec<Destination<'_>> {
         let mut found: Vec<_> = Destination::tabs("Account settings", self.tabs).collect();
         found.extend(Tab::spots(self.tabs));
-        found.push(Destination {
-            group: Group::Pages,
-            icon: Icon::Client,
-            title: "Your apps".into(),
-            trail: Section::Developers.label().into(),
-            terms: "developer console oidc oauth clients applications".into(),
-            href: self.developers.into(),
-        });
-        found.push(Destination {
-            group: Group::Pages,
-            icon: Icon::Code,
-            title: "Your APIs".into(),
-            trail: Section::Developers.label().into(),
-            terms: "resources apis access tokens audience scopes".into(),
-            href: self.apis.into(),
-        });
-        found.push(Destination {
-            group: Group::Pages,
-            icon: Icon::Key,
-            title: "Registration tokens".into(),
-            trail: Section::Developers.label().into(),
-            terms: "dynamic registration initial access tokens".into(),
-            href: self.tokens.into(),
-        });
+        found.extend(Destination::tabs(
+            Section::Developers.label(),
+            &self.console(),
+        ));
         found.push(Destination::spot(
-            "Your apps",
-            Icon::Client,
+            ConsolePage::Apps.label(),
+            ConsolePage::Apps.icon(),
             self.register.to_owned(),
             Spot::action(
                 "Register an app",
@@ -246,7 +257,15 @@ pub async fn account<'a>(
         })
         .into_iter()
         .collect();
-    let console = nav.console(here);
+    let console_page = nav.console_page(here);
+    let console = nav.console().map(|(page, href)| NavItem {
+        icon: page.icon(),
+        label: page.label(),
+        href,
+        current: console_page == Some(page),
+        warning: false,
+        count: None,
+    });
     let dashboard: Vec<_> = nav
         .dashboard
         .map(|href| NavItem {
