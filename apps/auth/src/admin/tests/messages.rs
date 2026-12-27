@@ -1,13 +1,13 @@
 //! Messages to one account.
 
 use super::*;
-use crate::security::CONFIRMATION_MAX_AGE;
+use crate::{security::CONFIRMATION_MAX_AGE, tests::verified_address};
 use sourceorigin_common::{
     EmailId,
     events::MessagingEvent,
     notifications::{EmailCategory, Notification, NotificationPreference},
 };
-use sourceorigin_database::{EventFilter, InsertVerifiedEmail};
+use sourceorigin_database::EventFilter;
 
 /// The message every scenario sends.
 fn letter() -> Letter {
@@ -41,18 +41,14 @@ async fn messages_reach_the_inbox_and_the_primary_address_until_purged() {
     let service = harness.service();
     let admin = operator(harness.admin().await, Utc::now());
     let user = harness.account().await.user_id;
-    let (primary, other) = (EmailId::new(), EmailId::new());
-    for (id, is_primary) in [(primary, true), (other, false)] {
-        let address = InsertVerifiedEmail {
-            id,
-            user_id: user,
-            normalized_email: format!("{id}@example.com"),
-            is_primary,
-            verified_at: Utc::now(),
-        };
-        let inserted = harness.database.emails().insert_verified(&address).await;
-        inserted.expect("address");
-    }
+    let address = async |name: &str, is_primary| {
+        let address = format!("{name}-{user}@example.com");
+        verified_address(&harness.database, user, &address, is_primary).await
+    };
+    let (primary, other) = (
+        address("primary", true).await,
+        address("other", false).await,
+    );
     let off = NotificationPreference {
         category: EmailCategory::Announcements,
         email: false,

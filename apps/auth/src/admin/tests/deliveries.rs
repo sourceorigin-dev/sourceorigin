@@ -1,7 +1,6 @@
 //! Retrying and cancelling deliveries.
 
 use super::*;
-use crate::security::CONFIRMATION_MAX_AGE;
 use sourceorigin_common::{DeliveryId, events::DeliveryEvent};
 use sourceorigin_database::{Channel, DeliveryStatus, EventFilter, NewDelivery};
 
@@ -19,14 +18,7 @@ sourceorigin_database::test_channels! {
 async fn delivery_changes_check_and_record_their_administrator() {
     let harness = Harness::new().await;
     let service = harness.service();
-    let admin = harness.admin().await;
-    let revoked = harness.admin().await;
-    service
-        .revoke_administrator(&cli(), revoked.user_id, reason("Asked by email"))
-        .await
-        .expect("revoke");
-    let stale = Utc::now() - Duration::minutes(10);
-    let step_up = StepUpRequirement::passkey_within(CONFIRMATION_MAX_AGE);
+    let (refused, admin) = harness.refused_changers().await;
     let queue = async || {
         let delivery = NewDelivery::<Unsent> {
             destination: "https://receiver.example".into(),
@@ -60,10 +52,7 @@ async fn delivery_changes_check_and_record_their_administrator() {
         .cancel(cancelled)
         .await
         .expect("cancel");
-    for (operator, refusal) in [
-        (operator(revoked, Utc::now()), AdminError::NotAdministrator),
-        (operator(admin, stale), AdminError::StepUpRequired(step_up)),
-    ] {
+    for (operator, refusal) in refused {
         let refused = service
             .cancel_delivery(&operator, pending, reason("Asked by email"))
             .await
@@ -78,7 +67,6 @@ async fn delivery_changes_check_and_record_their_administrator() {
     assert_eq!(status(pending).await, DeliveryStatus::Pending);
     assert_eq!(status(cancelled).await, DeliveryStatus::Cancelled);
 
-    let admin = operator(admin, Utc::now());
     service
         .cancel_delivery(&admin, pending, reason("Asked by email"))
         .await

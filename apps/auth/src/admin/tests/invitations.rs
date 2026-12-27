@@ -1,9 +1,29 @@
 //! Creating, mailing and revoking invitations.
 
 use super::*;
-use crate::tests::{invitation_links, verified_address};
-use sourceorigin_common::{admin::InvitationSent, email::NormalizedEmail};
+use crate::{
+    invitations::InvitationLinks,
+    tests::{invitation_links, verified_address},
+};
+use sourceorigin_common::{
+    admin::{CreatedInvitation, InvitationSent},
+    email::NormalizedEmail,
+};
 use sourceorigin_database::{Channel, Invitation, InvitationKey};
+
+impl AdminService {
+    /// Creates an invitation from the CLI, with the default expiry, mailed to
+    /// `address` or as a link to pass on.
+    async fn invite(
+        &self,
+        links: &InvitationLinks,
+        address: Option<NormalizedEmail>,
+    ) -> Result<CreatedInvitation, AdminError> {
+        let expiry = InviteExpiry::default();
+        self.create_invitation(&cli(), links, expiry, address, reason("Jane"))
+            .await
+    }
+}
 
 /// A mailed invitation needs email, and an address the sender can send to:
 /// otherwise, the service refuses before anything is created, and a link to pass
@@ -26,57 +46,23 @@ async fn mailed_invitations_need_email_and_queue_their_link() {
             .collect::<Vec<_>>()
     };
     let unmailed = AdminService::new(harness.database.clone(), false);
-    let refused = unmailed
-        .create_invitation(
-            &cli(),
-            &links,
-            InviteExpiry::default(),
-            address(),
-            reason("Jane"),
-        )
-        .await;
+    let refused = unmailed.invite(&links, address()).await;
     assert!(
         matches!(refused, Err(AdminError::InvitationNeedsEmail)),
         "{refused:?}"
     );
     assert!(listed(&unmailed).await.is_empty(), "nothing created");
-    let link = unmailed
-        .create_invitation(
-            &cli(),
-            &links,
-            InviteExpiry::default(),
-            None,
-            reason("Jane"),
-        )
-        .await
-        .expect("link");
+    let link = unmailed.invite(&links, None).await.expect("link");
     assert!(matches!(link.sent, InvitationSent::Link(_)), "{link:?}");
 
     let service = harness.service();
     let unsendable = NormalizedEmail::parse("a:b@example.com").expect("valid address");
-    let refused = service
-        .create_invitation(
-            &cli(),
-            &links,
-            InviteExpiry::default(),
-            Some(unsendable),
-            reason("Jane"),
-        )
-        .await;
+    let refused = service.invite(&links, Some(unsendable)).await;
     assert!(
         matches!(refused, Err(AdminError::InvitationUnsendable(_))),
         "{refused:?}"
     );
-    let mailed = service
-        .create_invitation(
-            &cli(),
-            &links,
-            InviteExpiry::default(),
-            address(),
-            reason("Jane"),
-        )
-        .await
-        .expect("mailed");
+    let mailed = service.invite(&links, address()).await.expect("mailed");
     assert_eq!(mailed.sent, InvitationSent::Mailed(jane.clone()));
     assert_eq!(listed(&service).await, [mailed.id]);
     service
@@ -117,18 +103,7 @@ async fn a_disabled_accounts_address_cannot_be_invited() {
     let links = invitation_links();
     let jane = format!("jane-{}@example.com", TokenId::new());
     let address = || Some(NormalizedEmail::parse(&jane).expect("address"));
-    let invite = async || {
-        service
-            .create_invitation(
-                &cli(),
-                &links,
-                InviteExpiry::default(),
-                address(),
-                reason("Jane"),
-            )
-            .await
-    };
-    let mailed = invite().await.expect("mailed");
+    let mailed = service.invite(&links, address()).await.expect("mailed");
     let holder = harness.account().await;
     verified_address(&harness.database, holder.user_id, &jane, true).await;
     service
@@ -136,7 +111,7 @@ async fn a_disabled_accounts_address_cannot_be_invited() {
         .await
         .expect("disable");
 
-    let refused = invite().await;
+    let refused = service.invite(&links, address()).await;
     assert!(
         matches!(refused, Err(AdminError::InvitationAddressTaken)),
         "{refused:?}"
@@ -214,16 +189,7 @@ async fn invitation_revocation_waits_for_signup() {
     let admin = harness.admin().await;
     let service = harness.service();
     let links = invitation_links();
-    let invitation = service
-        .create_invitation(
-            &cli(),
-            &links,
-            InviteExpiry::default(),
-            None,
-            reason("Asked by email"),
-        )
-        .await
-        .expect("invitation");
+    let invitation = service.invite(&links, None).await.expect("invitation");
     let digest = links.token(invitation.id).digest();
     let mut signup = harness.database.begin().await.expect("transaction");
     assert!(
