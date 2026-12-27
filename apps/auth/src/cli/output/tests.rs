@@ -11,7 +11,7 @@ struct Captured(Arc<Mutex<Vec<u8>>>);
 
 impl Write for Captured {
     fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        lock_bytes(&self.0).extend_from_slice(bytes);
+        self.0.lock().extend_from_slice(bytes);
         Ok(bytes.len())
     }
 
@@ -23,7 +23,7 @@ impl Write for Captured {
 impl Captured {
     /// What was written, as text.
     fn text(&self) -> String {
-        String::from_utf8(lock_bytes(&self.0).clone()).expect("UTF-8")
+        String::from_utf8(self.0.lock().clone()).expect("UTF-8")
     }
 
     /// A stream writing here, in colour or not.
@@ -33,11 +33,6 @@ impl Captured {
             color,
         }
     }
-}
-
-/// Locks captured bytes.
-fn lock_bytes(bytes: &Mutex<Vec<u8>>) -> MutexGuard<'_, Vec<u8>> {
-    bytes.lock()
 }
 
 impl Output {
