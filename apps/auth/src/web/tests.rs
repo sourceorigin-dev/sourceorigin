@@ -3,6 +3,7 @@
 
 use super::WebApplication;
 use crate::{
+    deletion::Deletions,
     routes::{
         self,
         page::{
@@ -18,6 +19,7 @@ use crate::{
     },
 };
 use axum::{
+    Router,
     body::Body,
     http::{Method, Request, StatusCode, header},
     response::Response,
@@ -25,13 +27,14 @@ use axum::{
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use serde::Serialize;
 use sourceorigin_common::{
-    ClientId, PasskeyId,
+    ClientId, EventId, NotificationId, PasskeyId, UserId,
     clients::{
         AllowedScopes, ClientKind, ClientOwner, ClientRegistration, GrantTypes, RegistrationPolicy,
     },
+    events::DomainEvent,
     protocol::oauth::{GrantType, Scope},
 };
-use sourceorigin_database::InsertPasskey;
+use sourceorigin_database::{Database, InsertPasskey};
 use sourceorigin_ui::{DeviceChange, Section};
 use tower::ServiceExt;
 use url::{Position, Url, form_urlencoded};
@@ -114,6 +117,55 @@ pub(super) fn authorize(client: &ClientRegistration, extra: &[(&str, &str)]) -> 
 }
 
 impl Browser {
+    /// Navigates to `path` on `router`, and returns the page it shows.
+    pub(super) async fn page(&self, router: &Router, path: &str) -> String {
+        html(self.visit(router, path).await).await
+    }
+
+    /// Records `event` on this browser's account, as a change from its session, and
+    /// returns the event's ID.
+    pub(super) async fn record(&self, database: &Database, event: DomainEvent) -> EventId {
+        let context = self.owner(database).await.context();
+        let mut tx = database.begin().await.expect("transaction");
+        let id = tx
+            .record(&context, Some(self.user_id), event)
+            .await
+            .expect("record");
+        tx.commit().await.expect("commit");
+        id
+    }
+
+    /// How many notifications this browser's account has not read.
+    pub(super) async fn unread(&self, database: &Database) -> u64 {
+        let unread = database.notifications().unread(self.user_id).await;
+        unread.expect("unread")
+    }
+
+    /// The newest notification in the inbox of this browser's account.
+    pub(super) async fn newest_notification(&self, database: &Database) -> NotificationId {
+        let inbox = database.notifications().list(self.user_id, None, 1).await;
+        inbox.expect("inbox")[0].id
+    }
+
+    /// The restore cookie's value that a sign-in with `passkey` gets on the account
+    /// `user_id`, which is scheduled for deletion: the offer to restore it.
+    pub(super) async fn restore_offer(
+        database: &Database,
+        user_id: UserId,
+        passkey: PasskeyId,
+    ) -> String {
+        let mut tx = database.begin().await.expect("transaction");
+        let account = tx.users().find_by_id_for_update(user_id).await;
+        account.expect("lock");
+        let mut offered = Response::new(Body::empty());
+        Deletions::offer_restore(tx, user_id, passkey)
+            .await
+            .expect("offer")
+            .set_on(&mut offered)
+            .expect("cookie");
+        cookie(&offered, BrowserCookie::Restore).0.to_owned()
+    }
+
     /// This browser as it follows `response`'s redirect, holding the notice it set.
     pub(super) fn following(&self, response: &Response) -> Self {
         let (notice, _) = cookie(response, BrowserCookie::Notice);
@@ -672,7 +724,7 @@ fn every_page_is_mounted_and_classified() {
 async fn pages_and_discovery_link_sourceorigin_policies() {
     let replicas = Replicas::new().await;
     let browser = Browser::signed_out();
-    let page = html(browser.visit(&replicas.a, REGISTER).await).await;
+    let page = browser.page(&replicas.a, REGISTER).await;
     for path in ["/privacy", "/terms"] {
         let link = format!(r#"href="{WEB_ORIGIN}{path}""#);
         assert_eq!(
@@ -681,7 +733,7 @@ async fn pages_and_discovery_link_sourceorigin_policies() {
             "footer and agreement: {path}"
         );
     }
-    let discovery = html(browser.visit(&replicas.a, routes::oidc::DISCOVERY).await).await;
+    let discovery = browser.page(&replicas.a, routes::oidc::DISCOVERY).await;
     assert!(discovery.contains(&format!(r#""op_policy_uri":"{WEB_ORIGIN}/privacy""#)));
     assert!(discovery.contains(&format!(r#""op_tos_uri":"{WEB_ORIGIN}/terms""#)));
 }

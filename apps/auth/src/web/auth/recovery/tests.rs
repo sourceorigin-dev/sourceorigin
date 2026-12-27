@@ -3,7 +3,6 @@
 
 use crate::{
     AdminService,
-    deletion::Deletions,
     recovery::PROBATION,
     routes::{
         oidc::AUTHORIZE_RESUME,
@@ -128,22 +127,8 @@ impl Recovering {
             .into_iter()
             .find(|passkey| passkey.friendly_name == "Existing key")
             .expect("older passkey");
-        let mut tx = self.database.begin().await.expect("transaction");
-        tx.users()
-            .find_by_id_for_update(self.user_id)
-            .await
-            .expect("lock");
-        let offered = Deletions::offer_restore(tx, self.user_id, older.id)
-            .await
-            .expect("offer");
-        let mut response = axum::http::Response::new(());
-        offered.set_on(&mut response).expect("cookie");
-        let response = axum::response::Response::from_parts(
-            response.into_parts().0,
-            axum::body::Body::empty(),
-        );
-        let (offer, _) = cookie(&response, BrowserCookie::Restore);
-        Browser::signed_out().with_cookie(BrowserCookie::Restore, offer)
+        let offer = Browser::restore_offer(&self.database, self.user_id, older.id).await;
+        Browser::signed_out().with_cookie(BrowserCookie::Restore, &offer)
     }
 
     /// Uses the link, enrolling a passkey that whoever used it then renamed to
@@ -266,7 +251,7 @@ async fn the_undo_page_cancels_or_undoes_by_id() {
     let database = Replicas::database().await;
     let recovering = Recovering::new(&database, true).await;
     let browser = Browser::signed_out();
-    let page = html(browser.visit(&replicas.a, RECOVER_UNDO).await).await;
+    let page = browser.page(&replicas.a, RECOVER_UNDO).await;
     let fragment = r#"<input type="hidden" name="recovery" data-fragment="recovery">"#;
     assert!(page.contains(fragment), "{page}");
     assert!(page.contains("This link is incomplete"), "{page}");
@@ -300,7 +285,7 @@ async fn the_undo_page_cancels_or_undoes_by_id() {
     assert!(page.contains(outcome), "{page}");
 
     let signed_in = recovering.signed_in().await;
-    let page = html(signed_in.visit(&replicas.a, RECOVER_UNDO).await).await;
+    let page = signed_in.page(&replicas.a, RECOVER_UNDO).await;
     let account = format!("a recovery link added a passkey to @{}", recovering.handle);
     assert!(page.contains(&account), "{page}");
     assert!(page.contains(&marker), "{page}");
@@ -367,13 +352,13 @@ async fn settings_show_the_recovery() {
         );
         page.contains(&banner) && page.contains(&answer) && page.contains(&undo)
     };
-    let page = html(browser.visit(&replicas.a, settings::SIGN_IN).await).await;
+    let page = browser.page(&replicas.a, settings::SIGN_IN).await;
     assert!(asks(&page, "open", "No, cancel it"), "{page}");
     let locked = "Passkeys can't be removed while the recovery can be cancelled.";
     assert!(page.contains(locked), "{page}");
 
     let passkey = recovering.enroll("Sneaky name").await;
-    let page = html(browser.visit(&replicas.a, settings::SIGN_IN).await).await;
+    let page = browser.page(&replicas.a, settings::SIGN_IN).await;
     assert!(asks(&page, "probation", "No, undo it"), "{page}");
     let recovery = database.recoveries().find(recovering.id).await;
     let settles_at = recovery.expect("lookup").expect("recovery").settles_at;
@@ -417,12 +402,12 @@ async fn settings_show_the_recovery() {
         ..SignInState::default()
     });
     for path in [settings::SIGN_IN, &removing, &renaming, settings::HISTORY] {
-        let page = html(browser.visit(&replicas.a, path).await).await;
+        let page = browser.page(&replicas.a, path).await;
         assert!(!page.contains("Sneaky name"), "{path}: {page}");
     }
-    let page = html(browser.visit(&replicas.a, &removing).await).await;
+    let page = browser.page(&replicas.a, &removing).await;
     assert!(page.contains("Remove the recovery's passkey?"), "{page}");
-    let page = html(browser.visit(&replicas.a, &renaming).await).await;
+    let page = browser.page(&replicas.a, &renaming).await;
     assert!(!page.contains("Save name"), "{page}");
     let older = database.passkeys().list_active(recovering.user_id).await;
     let older = older
@@ -433,9 +418,9 @@ async fn settings_show_the_recovery() {
         removing: Some(older.expect("a passkey from before").id),
         ..SignInState::default()
     });
-    let page = html(browser.visit(&replicas.a, &older).await).await;
+    let page = browser.page(&replicas.a, &older).await;
     assert!(!page.contains("Confirm removal"), "{page}");
-    let page = html(browser.visit(&replicas.a, settings::HISTORY).await).await;
+    let page = browser.page(&replicas.a, settings::HISTORY).await;
     assert!(page.contains("The recovery's passkey renamed"), "{page}");
 
     let report = HistoryChange::Report {
@@ -444,7 +429,7 @@ async fn settings_show_the_recovery() {
         notification: None,
     };
     let reported = browser.post(&replicas, settings::HISTORY, &report).await;
-    let page = html(browser.visit(&replicas.a, redirect(&reported)).await).await;
+    let page = browser.page(&replicas.a, redirect(&reported)).await;
     assert!(page.contains("Your account is secured."), "{page}");
     assert!(!page.contains("Remove passkey"), "{page}");
 }
