@@ -3,7 +3,8 @@
 
 use crate::{
     charts::{
-        Bar, Charted, Figure, Hue, Series, bar_chart, compact, figures, line_chart, meter, share,
+        Bar, Charted, Figure, Hue, Series, bar_chart, compact, figures, line_chart, meter, peak,
+        share,
     },
     clients::step_bar,
     layout::{abbreviation, page_head},
@@ -11,7 +12,7 @@ use crate::{
 use sourceorigin_common::admin::{AuthorizationStepKind, PasskeyTransport};
 use topcoat::{
     Result,
-    view::{View, component, view},
+    view::{Child, View, component, view},
 };
 
 /// How long one route of one service takes, as the page lists it.
@@ -317,27 +318,47 @@ async fn report_view(
         usage_cards(report: &report)
         <h2 class="group" id="storage-heading">(format!("Storage, {}", size(stored)))</h2>
         <section class="card" aria-labelledby="storage-heading">
-            if report.tables.is_empty() {
-                <p class="empty">"No table holds a row yet."</p>
-            } else {
-                <div class="table-wrap">
-                    <table class="ranked">
-                        <thead>
-                            <tr><th scope="col">"Table"</th><th scope="col" class="right">"Rows"</th><th scope="col" class="right">"On disk"</th></tr>
-                        </thead>
-                        <tbody>
-                            for table in &report.tables {
-                                <tr>
-                                    <td><code>(table.name.as_str())</code></td>
-                                    <td class="number">(compact(table.rows))</td>
-                                    <td class="number">(size(table.bytes))</td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-            }
+            ranked_table(
+                empty: "No table holds a row yet.",
+                filled: !report.tables.is_empty(),
+                head: view! { <th scope="col">"Table"</th><th scope="col" class="right">"Rows"</th><th scope="col" class="right">"On disk"</th> },
+                for table in &report.tables {
+                    <tr>
+                        <td><code>(table.name.as_str())</code></td>
+                        <td class="number">(compact(table.rows))</td>
+                        <td class="number">(size(table.bytes))</td>
+                    </tr>
+                }
+            )
         </section>
+    })
+}
+
+/// A table of the rows in `child`, in the order given, under the header cells in
+/// `head`. Shows the `empty` line instead unless `filled`.
+#[component]
+async fn ranked_table<'a>(
+    /// What shows instead of the rows when there are none.
+    empty: &'a str,
+    /// Whether there are rows.
+    filled: bool,
+    #[into]
+    /// The cells of the header row.
+    head: Child<'_>,
+    /// The rows.
+    child: Child<'_>,
+) -> Result<impl View> {
+    Ok(view! {
+        if filled {
+            <div class="table-wrap">
+                <table class="ranked">
+                    <thead><tr>(head)</tr></thead>
+                    <tbody>(child)</tbody>
+                </table>
+            </div>
+        } else {
+            <p class="empty">(empty)</p>
+        }
     })
 }
 
@@ -348,33 +369,25 @@ async fn slowest_routes<'a>(
     /// The routes, slowest first.
     slowest: &'a [SlowRoute],
 ) -> Result<impl View> {
-    let slowest_p95 = slowest.iter().map(|row| row.p95_ms).fold(0.0, f64::max);
+    let slowest_p95 = peak(slowest.iter().map(|row| row.p95_ms));
     Ok(view! {
         <section class="card" aria-labelledby="slowest-heading">
             <header><h3 id="slowest-heading">"Slowest routes"</h3></header>
-            if slowest.is_empty() {
-                <p class="empty">"No request yet."</p>
-            } else {
-                <div class="table-wrap">
-                    <table class="ranked">
-                        <thead>
-                            <tr><th scope="col">"Route"</th><th scope="col">"Server"</th><th scope="col" class="right">"Requests"</th><th scope="col" class="right">"Median"</th><th scope="col" class="right">"95th percentile"</th><td class="meter-cell" aria-hidden="true"></td></tr>
-                        </thead>
-                        <tbody>
-                            for row in slowest {
-                                <tr>
-                                    <td><code>(format!("{} {}", row.method, row.route))</code></td>
-                                    <td>(row.server())</td>
-                                    <td class="number">(compact(f64::from(row.requests)))</td>
-                                    <td class="number">(format!("{:.1} ms", row.median_ms))</td>
-                                    <td class="number">(format!("{:.1} ms", row.p95_ms))</td>
-                                    <td class="meter-cell">meter(value: row.p95_ms, max: slowest_p95)</td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-            }
+            ranked_table(
+                empty: "No request yet.",
+                filled: !slowest.is_empty(),
+                head: view! { <th scope="col">"Route"</th><th scope="col">"Server"</th><th scope="col" class="right">"Requests"</th><th scope="col" class="right">"Median"</th><th scope="col" class="right">"95th percentile"</th><td class="meter-cell" aria-hidden="true"></td> },
+                for row in slowest {
+                    <tr>
+                        <td><code>(format!("{} {}", row.method, row.route))</code></td>
+                        <td>(row.server())</td>
+                        <td class="number">(compact(f64::from(row.requests)))</td>
+                        <td class="number">(format!("{:.1} ms", row.median_ms))</td>
+                        <td class="number">(format!("{:.1} ms", row.p95_ms))</td>
+                        <td class="meter-cell">meter(value: row.p95_ms, max: slowest_p95)</td>
+                    </tr>
+                }
+            )
         </section>
     })
 }
@@ -471,33 +484,27 @@ async fn browser_cards<'a>(
         <div class="two lead-first">
             <section class="card" aria-labelledby="page-speed-heading">
                 <header><h3 id="page-speed-heading">"Page speed"</h3></header>
-                if report.pages.is_empty() {
-                    <p class="empty">"No page view reported yet."</p>
-                } else {
-                    <div class="table-wrap">
-                        <table class="ranked">
-                            <thead>
-                                <tr>
-                                    <th scope="col">"Page"</th>
-                                    <th scope="col" class="right">"Views"</th>
-                                    <th scope="col" class="right">abbreviation(short: "LCP", long: "Largest contentful paint, which 3 in 4 views beat")</th>
-                                    <th scope="col" class="right">abbreviation(short: "INP", long: "The longest interaction, which 3 in 4 views beat")</th>
-                                    <th scope="col" class="right">abbreviation(short: "CLS", long: "Cumulative layout shift, which 3 in 4 views beat")</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                for page in &report.pages {
-                                    <tr>
-                                        <td><code>(page.route.as_str())</code></td>
-                                        <td class="number">(compact(f64::from(page.views)))</td>
-                                        vital_cell(vital: Vital::Lcp, value: page.lcp_ms)
-                                        vital_cell(vital: Vital::Inp, value: page.inp_ms)
-                                        vital_cell(vital: Vital::Cls, value: page.cls)
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
-                    </div>
+                ranked_table(
+                    empty: "No page view reported yet.",
+                    filled: !report.pages.is_empty(),
+                    head: view! {
+                        <th scope="col">"Page"</th>
+                        <th scope="col" class="right">"Views"</th>
+                        <th scope="col" class="right">abbreviation(short: "LCP", long: "Largest contentful paint, which 3 in 4 views beat")</th>
+                        <th scope="col" class="right">abbreviation(short: "INP", long: "The longest interaction, which 3 in 4 views beat")</th>
+                        <th scope="col" class="right">abbreviation(short: "CLS", long: "Cumulative layout shift, which 3 in 4 views beat")</th>
+                    },
+                    for page in &report.pages {
+                        <tr>
+                            <td><code>(page.route.as_str())</code></td>
+                            <td class="number">(compact(f64::from(page.views)))</td>
+                            vital_cell(vital: Vital::Lcp, value: page.lcp_ms)
+                            vital_cell(vital: Vital::Inp, value: page.inp_ms)
+                            vital_cell(vital: Vital::Cls, value: page.cls)
+                        </tr>
+                    }
+                )
+                if !report.pages.is_empty() {
                     <p class="rating-key">
                         "Rated by the Core Web Vitals' thresholds: "
                         <span class="rated"><span class="rating good"></span>"good"</span>" "
@@ -508,27 +515,19 @@ async fn browser_cards<'a>(
             </section>
             <section class="card" aria-labelledby="browser-errors-heading">
                 <header><h3 id="browser-errors-heading">"Browser errors"</h3></header>
-                if report.browser_errors.is_empty() {
-                    <p class="empty">"No script error reported."</p>
-                } else {
-                    <div class="table-wrap">
-                        <table class="ranked">
-                            <thead>
-                                <tr><th scope="col">"Error"</th><th scope="col">"Script"</th><th scope="col" class="right">"Count"</th><td class="meter-cell" aria-hidden="true"></td></tr>
-                            </thead>
-                            <tbody>
-                                for error in &report.browser_errors {
-                                    <tr>
-                                        <td><code>(error.name.as_str())</code></td>
-                                        <td><code>(error.script.as_str())</code></td>
-                                        <td class="number">(compact(f64::from(error.count)))</td>
-                                        <td class="meter-cell">meter(value: f64::from(error.count), max: f64::from(most), hue: Hue::Second)</td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
-                    </div>
-                }
+                ranked_table(
+                    empty: "No script error reported.",
+                    filled: !report.browser_errors.is_empty(),
+                    head: view! { <th scope="col">"Error"</th><th scope="col">"Script"</th><th scope="col" class="right">"Count"</th><td class="meter-cell" aria-hidden="true"></td> },
+                    for error in &report.browser_errors {
+                        <tr>
+                            <td><code>(error.name.as_str())</code></td>
+                            <td><code>(error.script.as_str())</code></td>
+                            <td class="number">(compact(f64::from(error.count)))</td>
+                            <td class="meter-cell">meter(value: f64::from(error.count), max: f64::from(most), hue: Hue::Second)</td>
+                        </tr>
+                    }
+                )
             </section>
         </div>
     })

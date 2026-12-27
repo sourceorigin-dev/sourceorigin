@@ -396,7 +396,7 @@ const COLUMN: f64 = 14.0;
 const READOUT: f64 = 4.0;
 
 /// The largest of `values`, or zero.
-fn peak(values: impl IntoIterator<Item = f64>) -> f64 {
+pub(crate) fn peak(values: impl IntoIterator<Item = f64>) -> f64 {
     values.into_iter().fold(0.0, f64::max)
 }
 
