@@ -189,7 +189,16 @@ async fn invitation_revocation_waits_for_signup() {
     let admin = harness.admin().await;
     let service = harness.service();
     let links = invitation_links();
-    let invitation = service.invite(&links, None).await.expect("invitation");
+    let invitation = service
+        .create_invitation(
+            &cli(),
+            &links,
+            InviteExpiry::default(),
+            None,
+            reason("Asked by email"),
+        )
+        .await
+        .expect("invitation");
     let digest = links.token(invitation.id).digest();
     let mut signup = harness.database.begin().await.expect("transaction");
     assert!(
