@@ -15,7 +15,7 @@ use sourceorigin_common::{
 };
 use topcoat::{
     Result,
-    view::{View, class, component, view},
+    view::{Child, View, component, view},
 };
 
 /// A change the history page posts, named by its `action` field. Undoing what a
@@ -131,7 +131,7 @@ impl Holdings<'_> {
 
 impl HistoryRow<'_> {
     /// What happened, naming what the account still holds.
-    pub(crate) fn describe(&self, holdings: &Holdings<'_>) -> String {
+    fn describe(&self, holdings: &Holdings<'_>) -> String {
         match self.entry {
             HistoryEntry::AccountCreated { method } => match method {
                 AuthenticationMethod::Passkey => "Account created with a passkey".to_owned(),
@@ -281,7 +281,7 @@ impl HistoryRow<'_> {
     /// Whether it is something to look at: a failure, a sign-in on a new device,
     /// a disabled account, a report, a recovery started, used or undone, a scheduled
     /// deletion, or an administrator's or operator's change.
-    pub(crate) const fn worrying(&self) -> bool {
+    const fn worrying(&self) -> bool {
         matches!(
             self.entry,
             HistoryEntry::TokenReused
@@ -301,8 +301,17 @@ impl HistoryRow<'_> {
         )
     }
 
+    /// The classes of its dot: a warning if it is [`worrying`](Self::worrying).
+    const fn dot(&self) -> &'static str {
+        if self.worrying() {
+            "dot warning"
+        } else {
+            "dot ok"
+        }
+    }
+
     /// From where and through which application, after its time.
-    pub(crate) fn details(&self) -> Vec<String> {
+    fn details(&self) -> Vec<String> {
         let mut parts = Vec::new();
         if self.erased {
             parts.push("Device details erased".to_owned());
@@ -317,7 +326,7 @@ impl HistoryRow<'_> {
     }
 
     /// Who did it, if not the account itself, and why, if they said.
-    pub(crate) fn by(&self) -> Option<String> {
+    fn by(&self) -> Option<String> {
         let actor = match self.actor {
             Some(HistoryActor::Admin) => "By a SourceOrigin administrator",
             Some(HistoryActor::Operator) => "By a SourceOrigin operator",
@@ -448,12 +457,28 @@ pub async fn history<'a>(
         if rows.is_empty() && page.next.is_none() {
             <p class="empty">(empty)</p>
         }
+        page_links(what: "activity", older: older.as_deref(), newest: before.is_some().then_some(page.page))
+    })
+}
+
+/// The links below a page of `what`, listed newest first: to the `older` ones,
+/// if any follow, and back to the `newest`, unless the page shows them.
+#[component]
+pub(crate) async fn page_links<'a>(
+    /// What the page lists.
+    what: &'a str,
+    /// Where the older ones are.
+    older: Option<&'a str>,
+    /// Where the newest ones are.
+    newest: Option<&'a str>,
+) -> Result<impl View> {
+    Ok(view! {
         <div class="row">
-            if let Some(older) = &older {
-                <a class="button secondary" href=(older.as_str())>"Show older activity"</a>
+            if let Some(older) = older {
+                <a class="button secondary" href=(older)>(format!("Show older {what}"))</a>
             }
-            if before.is_some() {
-                <a class="button secondary" href=(page.page)>"Newest activity"</a>
+            if let Some(newest) = newest {
+                <a class="button secondary" href=(newest)>(format!("Newest {what}"))</a>
             }
         </div>
     })
@@ -473,7 +498,7 @@ pub(crate) async fn activity_feed<'a>(
             for row in rows {
                 <li>
                     time(at: row.occurred_at, precision: Precision::Minute)
-                    <span class=(class!("dot", "warning" if row.worrying(), "ok" if !row.worrying()))></span>
+                    <span class=(row.dot())></span>
                     <div class="text">
                         (row.describe(holds))
                         <small>(row.details().join(" · "))</small>
@@ -498,31 +523,60 @@ async fn entry<'a>(
     back: &'a str,
 ) -> Result<impl View> {
     let before = page.shown.before;
-    let description = row.describe(holds);
     let reportable = row.reportable && page.audience.owns();
     let reporting = reportable && page.shown.reporting == Some(row.id);
     Ok(view! {
-        <li>
-            time(at: row.occurred_at, precision: Precision::Clock)
-            <span class=(class!("dot", "warning" if row.worrying(), "ok" if !row.worrying()))></span>
-            <div class="text">
-                (description.as_str())
-                <small class="wrap">(row.details().join(" · "))</small>
-                if let Some(by) = row.by() {
-                    <small class="wrap">(by)</small>
-                }
+        history_entry(
+            row: row,
+            holds: holds,
+            precision: Precision::Clock,
+            report: view! {
                 if reporting {
                     report_form(row: row, action: page.page, before: before, notification: None, cancel: back)
                 }
-            </div>
+            },
             if reportable && !reporting {
                 open(
                     page: page.page,
                     opens: HistoryState { before, reporting: Some(row.id), reported: None },
                     label: "This wasn’t me",
-                    aria_label: format!("This wasn’t me: {description}"),
+                    aria_label: format!("This wasn’t me: {}", row.describe(holds)),
                 )
             }
+        )
+    })
+}
+
+/// The entry `row` in a list: when it happened, to `precision`, what happened,
+/// naming what the account `holds`, from where and by whom, then the open
+/// `report` of it, if any, and the button opening one as `child`.
+#[component]
+pub(crate) async fn history_entry<'a>(
+    /// The entry.
+    row: &'a HistoryRow<'a>,
+    /// What the account holds.
+    holds: &'a Holdings<'a>,
+    /// How precise its time is.
+    precision: Precision,
+    #[into]
+    /// Its report's confirmation, while open.
+    report: Child<'_>,
+    /// The button opening the report, if it is offered.
+    child: Child<'_>,
+) -> Result<impl View> {
+    Ok(view! {
+        <li>
+            time(at: row.occurred_at, precision: precision)
+            <span class=(row.dot())></span>
+            <div class="text">
+                (row.describe(holds))
+                <small class="wrap">(row.details().join(" · "))</small>
+                if let Some(by) = row.by() {
+                    <small class="wrap">(by)</small>
+                }
+                (report)
+            </div>
+            (child)
         </li>
     })
 }
