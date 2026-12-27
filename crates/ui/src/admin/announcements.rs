@@ -7,7 +7,7 @@ use crate::{Checkbox, Query};
 use crate::{
     clients::choice,
     email::{Mail, email_preview},
-    layout::{alert_notice, page_head},
+    layout::{alert_notice, counted, page_head},
 };
 use serde::{Deserialize, Serialize};
 use sourceorigin_common::admin::{Announcement, AnnouncementDetail, User};
@@ -148,10 +148,7 @@ fn audience(announcement: &Announcement) -> String {
             "Chosen accounts".to_owned()
         };
     }
-    let accounts = match announcement.recipients {
-        1 => "1 account".to_owned(),
-        count => format!("{count} accounts"),
-    };
+    let accounts = counted(announcement.recipients, "account");
     if announcement.everyone {
         format!("Everyone, {accounts}")
     } else {

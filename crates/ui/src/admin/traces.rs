@@ -8,7 +8,7 @@ use super::analytics::missing_analytics;
 use crate::{
     charts::{Charted, Hue},
     clients::copy,
-    layout::page_head,
+    layout::{counted, page_head},
 };
 use std::{collections::BTreeMap, fmt};
 use topcoat::{
@@ -169,7 +169,7 @@ impl TraceReport {
     /// How many of its log lines are at `level`, as `2 warnings`, when any are.
     fn logged(&self, level: Level, name: &str) -> Option<String> {
         let count = self.logs.iter().filter(|line| line.level == level).count();
-        (count > 0).then(|| format!("{count} {name}{}", if count == 1 { "" } else { "s" }))
+        (count > 0).then(|| counted(count, name))
     }
 }
 

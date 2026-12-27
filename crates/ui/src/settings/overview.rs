@@ -8,7 +8,7 @@ use super::{
 use crate::{
     form::{Query, change_form},
     icons::{Icon, icon},
-    layout::page_head,
+    layout::{counted, page_head},
 };
 use chrono::{DateTime, Utc};
 use sourceorigin_common::{Provider, UserId};
@@ -348,13 +348,11 @@ pub async fn account_overview<'a>(
 /// How many of the sessions are recorded `browsers`, and how many `other`
 /// devices went unrecorded, in words.
 fn sessions_detail(browsers: usize, other: usize) -> String {
-    let plural =
-        |count: usize, word: &str| format!("{count} {word}{}", if count == 1 { "" } else { "s" });
     match (browsers, other) {
         (0, 0) => "none".to_owned(),
-        (browsers, 0) => plural(browsers, "browser"),
-        (0, other) => plural(other, "unrecorded device"),
-        (browsers, other) => format!("{} · {other} unrecorded", plural(browsers, "browser")),
+        (browsers, 0) => counted(browsers, "browser"),
+        (0, other) => counted(other, "unrecorded device"),
+        (browsers, other) => format!("{} · {other} unrecorded", counted(browsers, "browser")),
     }
 }
 
