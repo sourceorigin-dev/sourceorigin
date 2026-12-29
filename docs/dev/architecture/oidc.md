@@ -129,8 +129,9 @@ client's registration access token is a `RegistrationAccessToken` whose SHA-256
 digest is stored in `oidc_clients.registration_token_digest`. Reads check
 the digest under a shared client lock. Updates and deletions check it under
 the write lock. `DELETE` first checks the token without locking. The registry
-then locks the accounts connected to the client before the client, as a refresh
-locks its account first, and checks the token again under the client lock.
+then locks the accounts connected to the client, as a refresh locks its account
+first. The endpoint locks the client and checks the token again, and only then
+does the registry delete it.
 `GET` returns the verified token from the request. Axum handles `HEAD`
 through the same handler and removes the body. A successful `PUT` rotates
 the token and `DELETE` clears its digest.

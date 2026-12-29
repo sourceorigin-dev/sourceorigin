@@ -499,8 +499,9 @@ async fn personal_data_stored_during_a_purge_is_erased() {
 
 /// The lock a purge takes first covers whoever has a device's session, a consent or an
 /// implicit grant of an app the purged account manages, or a refresh family, a consent
-/// or an implicit grant of any app for its APIs. Nobody else waits for the purge, nor
-/// does it wait for a browser's sign-out, which holds a family but not its account.
+/// or an implicit grant of any app for its APIs. Nobody else waits for the purge, not
+/// even an account with only a refresh family of its app, nor does it wait for a
+/// browser's sign-out, which holds a family but not its account.
 #[tokio::test]
 #[ignore = "requires a disposable TEST_DATABASE_URL"]
 async fn a_purge_locks_every_connected_account() {
@@ -577,6 +578,7 @@ async fn a_purge_locks_every_connected_account() {
         family(family_to_api, &other, &api),
         consent(consent_to_api, &other, &api),
         implicit(grant_to_api, &other, resource),
+        family(bystander, &own, &own),
         family(bystander, &other, &other),
         consent(bystander, &other, &other),
     ] {

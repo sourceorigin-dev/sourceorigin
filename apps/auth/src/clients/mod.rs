@@ -497,9 +497,9 @@ impl<'a, 't> ClientRegistry<'a, 't> {
     /// Deletes a client, keeping its row disabled so its ID, tokens' `aud`, is never
     /// reused. It stops working at once: its refresh families are revoked, its
     /// secrets and consents removed, and its devices signed out, each recorded as
-    /// [`RevocationReason::RelyingPartyLogout`] caused by the client. A family made
-    /// meanwhile never works, since refreshing needs an enabled client, and no
-    /// device is approved meanwhile, since approvals share-lock client deletions.
+    /// [`RevocationReason::RelyingPartyLogout`] caused by the client. It waits for the
+    /// grants in progress and ends them too, and no device is approved meanwhile,
+    /// since approvals share-lock client deletions.
     ///
     /// # Errors
     /// Fails if the client does not exist or was already deleted, or the database

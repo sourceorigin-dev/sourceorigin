@@ -208,7 +208,8 @@ impl UserRepository<'_> {
 
     /// Locks, in ID order, every account connected to one of `clients` by a device's session, a
     /// consent or an implicit grant, or to any client for an API `owner` manages by a refresh
-    /// family, a consent or an implicit grant. Deleting the clients or purging the owner ends these, so it calls this once, under
+    /// family, a consent or an implicit grant. Deleting the clients or purging the owner ends
+    /// these, so it calls this once, under
     /// [`OidcRepository::lock_client_deletions`](crate::OidcRepository::lock_client_deletions) and
     /// before it locks a session or a client. An account that connects later is not locked.
     ///

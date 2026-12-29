@@ -143,11 +143,10 @@ Important invariants:
     each other's.
   - A browser's own sign-out, or its sign-in to another account, ends one session
     and its families without that session's account. So deletions skip a family
-    another transaction holds. A sign-out is revoking it. Otherwise a refresh holds
-    it: a deleted client's can never refresh again, since the client stays
-    disabled, and a deleted API's is revoked by that refresh or the next, which
-    finds the API gone. An account that holds only families of a deleted client
-    is therefore not locked.
+    another transaction holds: a sign-out, which revokes it, or a refresh. A
+    deleted client's can never refresh again, since the client stays disabled, and
+    a refresh that finds its API deleted revokes the family. An account that holds
+    only families of a deleted client is therefore not locked.
   - Each client is locked before it is deleted, which waits for the grants in
     progress: they share-lock it, so the deletion ends what they commit.
   - A device's approval share-locks `LockKey::ClientDeletion` before the account,

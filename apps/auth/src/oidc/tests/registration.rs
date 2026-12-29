@@ -456,6 +456,30 @@ async fn registration_deletion_waits_for_refresh_before_locking_the_client() {
     assert_eq!(status, StatusCode::NO_CONTENT, "{body}");
 }
 
+/// A deletion whose token is revoked while it waits for the client is refused, and
+/// the client keeps working.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn a_token_revoked_meanwhile_deletes_nothing() {
+    let registrar = Registrar::new(true).await;
+    let (_, registered) = registrar.register(&public()).await;
+    let id: ClientId = serde_json::from_value(registered["client_id"].clone()).expect("client ID");
+    let database = &registrar.app.database;
+    let mut revocation = database.begin().await.expect("transaction");
+    let cleared = revocation.oidc().clear_registration_token(&id).await;
+    assert!(cleared.expect("clear"));
+    let ((status, body), ()) =
+        tokio::join!(registrar.manage(Method::DELETE, &registered, None), async {
+            revocation.until_blocked(1).await;
+            revocation.commit().await.expect("commit");
+        });
+    assert_eq!(status, StatusCode::UNAUTHORIZED, "{body}");
+    assert_eq!(body["error"], OAuthCode::InvalidToken.as_str());
+    let client = database.oidc().find_client(id.as_str()).await;
+    let client = client.expect("find").expect("client");
+    assert!(client.enabled && client.deleted_at.is_none());
+}
+
 /// Closed registration challenges missing and unknown credentials.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
