@@ -1,10 +1,7 @@
 //! Typed, single-use `WebAuthn` state bound to the browser that started it, or for
 //! a related origin's page, to that origin and the request it completes.
 
-use super::{
-    BrowserCookie, PasskeyApplication, PasskeyError,
-    types::{CeremonyResponse, DisplayName},
-};
+use super::{BrowserCookie, PasskeyApplication, PasskeyError, types::CeremonyResponse};
 use crate::oidc::InlineClaim;
 use axum::{
     http::HeaderMap,
@@ -13,7 +10,7 @@ use axum::{
 use chrono::{Duration, Utc};
 use serde::{Deserialize, Serialize};
 use sourceorigin_common::{
-    ClientId, Handle, RecoveryId, SessionId, TokenId, UserId, clients::RelatedOrigin,
+    ClientId, Handle, Name, RecoveryId, SessionId, TokenId, UserId, clients::RelatedOrigin,
 };
 use sourceorigin_crypto::{Digest, Secret};
 use sourceorigin_database::{CeremonyKind, DatabaseTransaction, InsertCeremony};
@@ -34,7 +31,7 @@ pub(super) struct RegistrationCeremony {
     #[serde(alias = "username")]
     pub(super) handle: Handle,
     /// Validated account display name.
-    pub(super) display_name: DisplayName,
+    pub(super) display_name: Name,
     /// Digest redeemed atomically with account creation when admission is gated.
     pub(super) invitation: Option<Vec<u8>>,
     /// Explicit social signup to attach inside account creation, if any.

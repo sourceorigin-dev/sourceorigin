@@ -118,7 +118,7 @@ pub use client_span::SendTraced;
 #[cfg(feature = "server")]
 pub use handle::{Handle, HandleError};
 #[cfg(feature = "server")]
-pub use name::{MAX_NAME_CHARS, is_shown_text, is_valid_name};
+pub use name::{InvalidName, MAX_NAME_CHARS, Name, is_shown_text, is_valid_name};
 
 /// Formats an error followed by each of its causes, e.g.
 /// `AUTH_PUBLIC_BASE_URL is invalid: must use https://`.

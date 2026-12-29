@@ -25,7 +25,7 @@
 //! ```
 
 use crate::{
-    ClientId, MAX_NAME_CHARS, UserId, is_shown_text, is_valid_name,
+    ClientId, InvalidName, Name, UserId, is_shown_text,
     net::PublicAddress,
     protocol::oauth::{ClientAuthMethod, GrantType, Scope},
 };
@@ -385,16 +385,13 @@ impl ClientField {
     }
 }
 
-/// The name a consent screen shows, by the rule of every name ([`is_valid_name`]).
+/// The [`Name`] a consent screen shows.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct DisplayName(String);
+pub struct DisplayName(Name);
 
-/// A display name that is blank, longer than [`MAX_NAME_CHARS`] characters, or has
-/// control characters.
+/// A display name that is not a [`Name`].
 #[derive(Clone, Debug, PartialEq, Eq, Error)]
-#[error(
-    "display name {0:?} must be nonblank, at most {MAX_NAME_CHARS} characters and have no control characters"
-)]
+#[error("display name {0:?} must be {InvalidName}")]
 pub struct InvalidDisplayName(String);
 
 /// A display name containing a brand of [`RESERVED_BRANDS`], or a look-alike.
@@ -406,18 +403,18 @@ impl DisplayName {
     /// The name as shown.
     #[must_use]
     pub fn as_str(&self) -> &str {
-        &self.0
+        self.0.as_str()
     }
 }
 
 impl FromStr for DisplayName {
     type Err = InvalidDisplayName;
-    /// Accepts names [`is_valid_name`] accepts.
+    /// Accepts every [`Name`].
     fn from_str(value: &str) -> Result<Self, Self::Err> {
-        if !is_valid_name(value) {
-            return Err(InvalidDisplayName(value.to_owned()));
-        }
-        Ok(Self(value.to_owned()))
+        value
+            .parse()
+            .map(Self)
+            .map_err(|InvalidName| InvalidDisplayName(value.to_owned()))
     }
 }
 

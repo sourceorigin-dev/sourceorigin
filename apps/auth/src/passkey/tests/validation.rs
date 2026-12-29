@@ -1,37 +1,8 @@
-//! Name validation, typed ceremony payloads, the account states a passkey
-//! is accepted for, and a relying party that cannot be built.
+//! Typed ceremony payloads, the account states a passkey is accepted for, and a
+//! relying party that cannot be built.
 
 use super::*;
 use crate::security::ApiError;
-
-/// Names count Unicode characters and reject blank/control input. A name from a
-/// request is trimmed; one read back from stored ceremony state keeps its text.
-#[test]
-fn display_and_passkey_names_share_unicode_validation() {
-    let (longest, too_long) = ("é".repeat(80), "é".repeat(81));
-    for (given, valid) in [(" Alice ", "Alice"), (longest.as_str(), longest.as_str())] {
-        assert_eq!(
-            DisplayName::parse(given).expect("display name").as_str(),
-            valid
-        );
-        assert_eq!(
-            PasskeyName::parse(given).expect("passkey name").as_str(),
-            valid
-        );
-    }
-    let stored = PasskeyName::try_from(" Alice ".to_owned()).expect("stored name");
-    assert_eq!(stored.as_str(), " Alice ");
-    for invalid in ["", " \t ", "a\0b", too_long.as_str()] {
-        assert!(matches!(
-            DisplayName::parse(invalid),
-            Err(PasskeyError::InvalidDisplayName)
-        ));
-        assert!(matches!(
-            PasskeyName::parse(invalid),
-            Err(PasskeyError::InvalidPasskeyName)
-        ));
-    }
-}
 
 /// Typed payloads retain the stored ceremony representation and reject wrong consumers.
 #[test]

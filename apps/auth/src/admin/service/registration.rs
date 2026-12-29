@@ -6,10 +6,9 @@ use crate::{
     admin::RegistrationExpiry,
 };
 use sourceorigin_common::{
-    TokenId, UserId,
+    InvalidName, Name, TokenId, UserId,
     admin::RegistrationToken,
     events::{DomainEvent, RegistrationTokenEvent},
-    is_valid_name,
 };
 use sourceorigin_crypto::InitialAccessToken;
 use sourceorigin_database::{DatabaseError, DatabaseTransaction};
@@ -22,7 +21,7 @@ pub(crate) const MAX_USABLE_REGISTRATION_TOKENS: u32 = 10;
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum InvalidRegistrationToken {
     /// The label breaks the name rules.
-    #[error("Use a label of 1 to 80 characters without control characters")]
+    #[error("Use a label of {InvalidName}")]
     Label,
     /// The lifetime is malformed or out of range.
     #[error("The lifetime {0}")]
@@ -44,7 +43,7 @@ pub(crate) enum InvalidRegistrationToken {
 /// What the issuer chose for an initial access token.
 pub(crate) struct NewRegistrationToken {
     /// A name recognizable to the issuer.
-    label: String,
+    label: Name,
     /// Its lifetime in seconds.
     seconds: i32,
     /// The number of registrations allowed, or none for unlimited use.
@@ -58,9 +57,7 @@ impl NewRegistrationToken {
         expires: RegistrationExpiry,
         uses: Option<i32>,
     ) -> Result<Self, AdminError> {
-        if !is_valid_name(&label) {
-            return Err(InvalidRegistrationToken::Label.into());
-        }
+        let label = Name::try_from(label).map_err(|InvalidName| InvalidRegistrationToken::Label)?;
         if uses.is_some_and(|n| n <= 0) {
             return Err(InvalidRegistrationToken::Empty.into());
         }
@@ -118,7 +115,7 @@ impl NewRegistrationToken {
                 token_id,
                 owner,
                 digest.as_bytes(),
-                &self.label,
+                self.label.as_str(),
                 self.seconds,
                 self.uses,
             )

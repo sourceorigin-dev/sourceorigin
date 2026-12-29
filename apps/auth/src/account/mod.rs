@@ -21,13 +21,13 @@ use crate::{
     emails::EmailView,
     handles,
     operations::operations,
-    passkey::DisplayName,
+    passkey::PasskeyError,
     security::{RequestContext, SessionError},
 };
 use axum::http::HeaderMap;
 use chrono::{DateTime, Utc};
 use sourceorigin_common::{
-    Handle, Personal, PictureId,
+    Handle, InvalidName, Name, Personal, PictureId,
     events::{DomainEvent, ProfileEvent},
     protocol::api::{Identity, Passkey},
 };
@@ -137,7 +137,10 @@ impl AccountService {
         subject: &Subject,
         name: String,
     ) -> Result<(), AccountError> {
-        let name = DisplayName::parse(&name)?;
+        let name = name
+            .trim()
+            .parse::<Name>()
+            .map_err(|InvalidName| PasskeyError::InvalidDisplayName)?;
         let mut tx = self.database.begin().await?;
         subject.lock(&mut tx).await?;
         if let Some(old) = tx.users().rename(subject.user(), name.as_str()).await? {

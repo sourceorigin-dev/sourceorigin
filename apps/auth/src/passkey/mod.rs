@@ -14,7 +14,7 @@ use axum::{
     routing::{get, post},
 };
 use sourceorigin_common::{
-    Handle, PasskeyId, UserId,
+    Handle, Name, PasskeyId, UserId,
     config::Origin,
     events::{DomainEvent, EventContext, PasskeyEvent},
 };
@@ -43,7 +43,7 @@ mod recovery;
 mod related;
 /// Passkey settings of the account service.
 mod settings;
-/// Validated names and browser request/response bodies.
+/// Browser request and response bodies.
 mod types;
 
 pub(crate) use acceptance::PasskeyUsed;
@@ -52,7 +52,6 @@ pub(crate) use error::PasskeyConfigError;
 pub(crate) use error::PasskeyError;
 pub(crate) use recovery::VerifiedRecoveryUndo;
 use types::PasskeyKind;
-pub(crate) use types::{DisplayName, PasskeyName};
 
 /// Browser passkey ceremonies, passkey management and session confirmation.
 #[derive(Clone)]
@@ -196,7 +195,7 @@ impl PasskeyApplication {
         context: &EventContext,
         user_id: UserId,
         key: Passkey,
-        friendly_name: PasskeyName,
+        friendly_name: Name,
     ) -> Result<PasskeyId, PasskeyError> {
         let passkey_id = PasskeyId::new();
         tx.passkeys()

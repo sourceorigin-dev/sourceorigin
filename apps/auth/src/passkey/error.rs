@@ -1,9 +1,8 @@
 //! Passkey failures and their single conversion boundary to browser responses.
 
-use super::{DisplayName, PasskeyName};
 use crate::handles::HandlesError;
 use crate::security::{ApiError, SessionError};
-use sourceorigin_common::{InvalidValue, events::SignInFailure};
+use sourceorigin_common::{InvalidName, InvalidValue, events::SignInFailure};
 use sourceorigin_crypto::CryptoError;
 use sourceorigin_database::{DatabaseError, PasskeyRepository};
 use std::borrow::Cow;
@@ -146,8 +145,12 @@ impl From<PasskeyError> for ApiError {
                  your account settings, or ask SourceOrigin support.",
                 PasskeyRepository::LIMIT
             )),
-            PasskeyError::InvalidDisplayName => Self::bad_request(DisplayName::refusal()),
-            PasskeyError::InvalidPasskeyName => Self::bad_request(PasskeyName::refusal()),
+            PasskeyError::InvalidDisplayName => {
+                Self::bad_request(format!("Choose a display name of {InvalidName}."))
+            }
+            PasskeyError::InvalidPasskeyName => {
+                Self::bad_request(format!("Choose a passkey name of {InvalidName}."))
+            }
             PasskeyError::InvitationRequired => Self::forbidden("A valid invitation is required."),
             PasskeyError::InvitationMissingAtFinish => Self::forbidden(
                 "This signup started before invitations were required. Start again with an invitation.",

@@ -1,11 +1,11 @@
 //! Passkey settings of the account service: the owner adds passkeys, and any
 //! administrator may also list, rename and remove them.
 
-use super::{PasskeyApplication, PasskeyError, PasskeyName};
+use super::{PasskeyApplication, PasskeyError};
 use crate::account::{AccountError, AccountService, Authorized, Owner, Subject, Viewer};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use sourceorigin_common::{
-    PasskeyId,
+    InvalidName, Name, PasskeyId,
     events::{DomainEvent, PasskeyEvent, RevocationReason},
     protocol::api,
 };
@@ -23,7 +23,7 @@ impl AccountService {
         &self,
         owner: &Owner,
         key: Passkey,
-        friendly_name: PasskeyName,
+        friendly_name: Name,
     ) -> Result<(), AccountError> {
         let mut tx = self.database.begin().await?;
         owner.lock(&mut tx).await?;
@@ -79,7 +79,10 @@ impl AccountService {
         id: PasskeyId,
         name: String,
     ) -> Result<(), AccountError> {
-        let friendly_name = PasskeyName::parse(&name)?;
+        let friendly_name = name
+            .trim()
+            .parse::<Name>()
+            .map_err(|InvalidName| PasskeyError::InvalidPasskeyName)?;
         let mut tx = self.database.begin().await?;
         subject.lock(&mut tx).await?;
         if !tx
