@@ -200,9 +200,9 @@ deployment, and after a rollback, every release accepts what the other issues:
 2. Swap them: the new key as `AUTH_TOKEN_DIGEST_KEY`, and the old one as
    `AUTH_TOKEN_DIGEST_KEY_ACCEPTED`. Deploy. New digests use the new key.
 3. Wait until `auth-service keys digest-usage` lists only `current` keys:
-   about 30 days, since refresh tokens end with their session, a device's
-   moves to the new key when it refreshes, and a redeemed code is kept while
-   the grant it produced lives.
+   about 31 days, since refresh tokens end with their session, a device's
+   moves to the new key when it refreshes, and a redeemed code is kept as long
+   as the grant it produced.
 4. Remove `AUTH_TOKEN_DIGEST_KEY_ACCEPTED`, and deploy. Removing it sooner ends
    the refresh tokens still under it. Announcements' unsubscribe links made under
    the old key stop working then, whenever it is removed: their owners turn the

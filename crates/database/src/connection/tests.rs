@@ -134,7 +134,8 @@ fn configuration_errors_name_the_setting_without_credentials() {
 /// rows whose deletion would reach a locked one through a foreign key, so the two
 /// never deadlock. Here a request holds a rate limit, a code's refresh family with
 /// its newest token, and what still references each of three expired sessions. Cleanup deletes
-/// the rest once the request commits, and counts only the rows it deleted.
+/// the rest once the request commits, and counts only the rows it deleted. A session that
+/// expired seconds ago stays: a code issued before then may be about to commit.
 #[tokio::test]
 #[ignore = "requires a disposable TEST_DATABASE_URL"]
 async fn cleanup_skips_rows_locked_by_requests() {
@@ -149,8 +150,8 @@ async fn cleanup_skips_rows_locked_by_requests() {
         INSERT INTO sessions (
             id, user_id, authentication_methods, authenticated_at, expires_at, last_seen_at
         )
-        SELECT uuidv7(), id, '[]', now() - interval '3 days', now() - interval '1 minute', now()
-        FROM users, generate_series(1, 4);
+        SELECT uuidv7(), id, '[]', now() - interval '3 days', now() - ago, now()
+        FROM users, unnest(ARRAY['1 hour', '1 hour', '1 hour', '1 hour', '1 second']::interval[]) ago;
         INSERT INTO authorization_codes (
             id, secret_digest, client_id, user_id, session_id, redirect_uri, scopes, audience,
             expires_at, consumed_at, authentication, digest_key
@@ -215,20 +216,18 @@ async fn cleanup_skips_rows_locked_by_requests() {
     };
     assert_eq!(cleanup().await, 0, "the request holds every row");
     request.commit().await.expect("commit");
-    assert_eq!(
-        cleanup().await,
-        5,
-        "the code, its old token and three sessions"
-    );
+    assert_eq!(cleanup().await, 4, "the old token and three sessions");
 }
 
-/// A redeemed code outlives its one-day grace while its refresh family can still
-/// refresh, so a late replay can revoke it; cleanup purges it once the session ends.
+/// A redeemed code outlives its one-day grace while its refresh family is stored, so a
+/// late replay can revoke it. Once the grant ends, one pass deletes the family, then its
+/// code, then their session.
 #[tokio::test]
 #[ignore = "requires a disposable TEST_DATABASE_URL"]
-async fn cleanup_keeps_redeemed_codes_while_their_session_is_live() {
-    let pool = Database::test_pool().await;
-    let database = Database { pool: pool.clone() };
+async fn cleanup_keeps_redeemed_codes_as_long_as_their_family() {
+    let database = Database::isolated(Database::test_config(2))
+        .await
+        .expect("database");
     let [user, session, code, family] = [(); 4].map(|()| Uuid::now_v7());
     let client = format!("purge_{user}");
     sqlx::query!("WITH account AS (
@@ -253,37 +252,35 @@ async fn cleanup_keeps_redeemed_codes_while_their_session_is_live() {
             id, user_id, client_id, session_id, authorization_code_id, audience, scopes,
             authentication
         ) VALUES ($4, $1, $5, $2, $3, 'test', '[]', '{}')", user, session, code, family, &client)
-    .execute(&pool)
+    .execute(&database.pool)
     .await
     .expect("redeemed grant");
-    let link = || async {
+    let cleanup = async || {
+        let purged = database.maintenance().purge_expired_auth_state(1000).await;
+        purged.expect("purge");
         sqlx::query_scalar!(
-            "SELECT authorization_code_id FROM refresh_token_families WHERE id = $1",
+            r#"SELECT 'code' AS "stored!" FROM authorization_codes WHERE id = $1
+            UNION ALL SELECT 'family' FROM refresh_token_families WHERE id = $2
+            UNION ALL SELECT 'session' FROM sessions WHERE id = $3"#,
+            code,
             family,
+            session,
         )
-        .fetch_one(&pool)
+        .fetch_all(&database.pool)
         .await
-        .expect("family link")
+        .expect("what is stored")
     };
-    database
-        .maintenance()
-        .purge_expired_auth_state(1000)
-        .await
-        .expect("purge");
-    assert_eq!(link().await, Some(code), "a live grant keeps its code");
+    assert_eq!(cleanup().await, ["code", "family", "session"]);
     sqlx::query!(
-        "UPDATE sessions SET revoked_at = now() WHERE id = $1",
-        session
+        "WITH ended AS (UPDATE sessions SET revoked_at = now() - interval '2 days' WHERE id = $1)
+        UPDATE refresh_token_families SET revoked_at = now() - interval '2 days' WHERE id = $2",
+        session,
+        family,
     )
-    .execute(&pool)
+    .execute(&database.pool)
     .await
-    .expect("end session");
-    database
-        .maintenance()
-        .purge_expired_auth_state(1000)
-        .await
-        .expect("purge");
-    assert_eq!(link().await, None, "an ended session releases its code");
+    .expect("end the session and its grant");
+    assert_eq!(cleanup().await, [""; 0]);
 }
 
 /// Migration versions count up from 1 with no gaps or repeats. Two branches

@@ -217,7 +217,7 @@ exactly. Replacing the key draws every day the Insights show again.
 ### What to do
 
 The usual change takes two deployments and keeps the old key accepted for about
-30 days (see [changing the token digest key](signing-keys.md#change-the-token-digest-key)).
+31 days (see [changing the token digest key](signing-keys.md#change-the-token-digest-key)).
 For a leaked key, replace it at once instead:
 
 1. Generate a new key:
