@@ -505,23 +505,8 @@ impl<'a, 't> ClientRegistry<'a, 't> {
     /// Fails if the client does not exist or was already deleted, or the database
     /// fails.
     pub(crate) async fn delete(&mut self, id: &ClientId) -> Result<(), ClientRegistryError> {
-        self.delete_if(id, async |_| Ok(())).await
-    }
-
-    /// Locks client deletions, then the accounts connected to the client and the client
-    /// itself. Deletes client `id` only if `authorize` succeeds in the same transaction.
-    ///
-    /// # Errors
-    /// Returns the authorization error or any error from [`Self::delete`].
-    pub(crate) async fn delete_if<E: From<ClientRegistryError>>(
-        &mut self,
-        id: &ClientId,
-        authorize: impl AsyncFnOnce(&mut DatabaseTransaction<'_>) -> Result<(), E>,
-    ) -> Result<(), E> {
         self.lock_for_deletion(id).await?;
-        self.locked(id).await?;
-        authorize(self.tx).await?;
-        self.delete_locked(id).await.map_err(E::from)
+        self.delete_locked(id).await
     }
 
     /// Deletes one ownerless open registration unused since `before`. Takes the
@@ -551,14 +536,14 @@ impl<'a, 't> ClientRegistry<'a, 't> {
         Ok(true)
     }
 
-    /// Deletes client `id` and revokes its device sessions. The caller locked client
-    /// deletions, then the accounts connected to the client, once and before anything
-    /// else, with
-    /// [`UserRepository::lock_connected`](sourceorigin_database::UserRepository::lock_connected).
+    /// Deletes client `id` and revokes its device sessions, once the grants in progress
+    /// commit, so it ends those too. The caller took the locks of
+    /// [`Self::lock_for_deletion`] once, before anything else.
     ///
     /// # Errors
     /// Fails if the client is missing or was already deleted, or the database fails.
     pub(crate) async fn delete_locked(&mut self, id: &ClientId) -> Result<(), ClientRegistryError> {
+        self.locked(id).await?;
         self.tx
             .oidc()
             .delete_client(id)
@@ -583,11 +568,16 @@ impl<'a, 't> ClientRegistry<'a, 't> {
         .await
     }
 
-    /// Locks client deletions, then the accounts connected to client `id`.
+    /// Locks client deletions, then the accounts connected to client `id`, as
+    /// [`UserRepository::lock_connected`](sourceorigin_database::UserRepository::lock_connected)
+    /// says, for [`Self::delete_locked`].
     ///
     /// # Errors
     /// Fails if the database fails.
-    async fn lock_for_deletion(&mut self, id: &ClientId) -> Result<(), ClientRegistryError> {
+    pub(crate) async fn lock_for_deletion(
+        &mut self,
+        id: &ClientId,
+    ) -> Result<(), ClientRegistryError> {
         self.tx.oidc().lock_client_deletions().await?;
         let client = std::slice::from_ref(id);
         Ok(self.tx.users().lock_connected(client, None).await?)

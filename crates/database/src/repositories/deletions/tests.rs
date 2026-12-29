@@ -497,9 +497,10 @@ async fn personal_data_stored_during_a_purge_is_erased() {
     assert_eq!(event.origin, Personal::Erased);
 }
 
-/// The lock a purge takes first covers whoever holds something it ends: a device's
-/// session, a refresh family, a consent or an implicit grant, of an app the purged
-/// account manages or of any app for its APIs. Nobody else waits for the purge.
+/// The lock a purge takes first covers whoever has a device's session, a consent or an
+/// implicit grant of an app the purged account manages, or a refresh family, a consent
+/// or an implicit grant of any app for its APIs. Nobody else waits for the purge, nor
+/// does it wait for a browser's sign-out, which holds a family but not its account.
 #[tokio::test]
 #[ignore = "requires a disposable TEST_DATABASE_URL"]
 async fn a_purge_locks_every_connected_account() {
@@ -559,11 +560,9 @@ async fn a_purge_locks_every_connected_account() {
         account().await,
         account().await,
         account().await,
-        account().await,
     ];
     let [
         device,
-        app,
         app_consent,
         app_grant,
         family_to_api,
@@ -573,7 +572,6 @@ async fn a_purge_locks_every_connected_account() {
     ] = accounts;
     for insert in [
         sessions(device, &format!("'{own}'")),
-        family(app, &own, &own),
         consent(app_consent, &own, &own),
         implicit(app_grant, &own, foreign),
         family(family_to_api, &other, &api),
@@ -588,9 +586,10 @@ async fn a_purge_locks_every_connected_account() {
             .expect("connect");
     }
 
-    let own = own.parse().expect("client ID");
+    let own: ClientId = own.parse().expect("client ID");
     let mut purge = DatabaseTransaction::new(pool.begin().await.expect("transaction"));
-    (purge.users().lock_connected(&[own], Some(owner)).await).expect("lock");
+    let apps = std::slice::from_ref(&own);
+    (purge.users().lock_connected(apps, Some(owner)).await).expect("lock");
     let free = sqlx::query_scalar!(
         r#"SELECT id AS "id: UserId" FROM users WHERE id = ANY($1) FOR NO KEY UPDATE SKIP LOCKED"#,
         &accounts.map(UserId::as_uuid),
@@ -599,6 +598,19 @@ async fn a_purge_locks_every_connected_account() {
     .await
     .expect("accounts nobody locked");
     assert_eq!(free, [bystander]);
+
+    let mut sign_out = pool.begin().await.expect("transaction");
+    sqlx::raw_sql(&format!(
+        "UPDATE refresh_token_families SET revoked_at = now() WHERE user_id = '{family_to_api}'"
+    ))
+    .execute(&mut *sign_out)
+    .await
+    .expect("a browser's sign-out holds a family");
+    purge.oidc().delete_client(&own).await.expect("the app");
+    let mut deletions = purge.deletions();
+    let purged = tokio::time::timeout(Database::TEST_WAIT, deletions.purge(owner)).await;
+    let purged = purged.expect("the purge skips the family");
+    assert!(purged.expect("purge"));
 }
 
 /// A purge waits for a token exchange to one of the account's APIs without blocking

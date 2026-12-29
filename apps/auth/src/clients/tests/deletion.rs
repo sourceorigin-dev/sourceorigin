@@ -2,7 +2,7 @@
 //! without deadlocking.
 use super::*;
 use crate::clients::OwnedClient;
-use crate::tests::refresh_grant;
+use crate::tests::{refresh_grant, refresh_grant_in};
 use chrono::Utc;
 use sourceorigin_common::{
     SessionId, TokenId,
@@ -11,8 +11,8 @@ use sourceorigin_common::{
 use sourceorigin_database::{DatabaseTransaction, RefreshRedemption, RefreshRedemptionError};
 use tokio::task::JoinHandle;
 
-/// A public client and an account holding refresh grants to it, which the
-/// deletion scenarios race a deletion against.
+/// A public client and an account that consented to it, which the deletion
+/// scenarios race a deletion against.
 struct Granting {
     /// The scenario database.
     database: Database,
@@ -23,15 +23,21 @@ struct Granting {
 }
 
 impl Granting {
-    /// Registers the client over a migrated test database, and signs the account
-    /// in.
+    /// Registers the client over a migrated test database, signs the account in
+    /// and saves its consent.
     async fn new() -> Self {
         let database = Replicas::database().await;
         let client = registration(ClientKind::Public, "https://notes.example");
         register(&database, &client).await.expect("client");
+        let user = Browser::new_account(&database).await;
+        let (id, scopes) = (&client.id, ["openid".to_owned()]);
+        (database.oidc())
+            .save_consent(user.user_id, id, id.as_str(), &scopes)
+            .await
+            .expect("consent");
         Self {
-            user: Browser::new_account(&database).await,
             client: client.id,
+            user,
             database,
         }
     }
@@ -244,6 +250,48 @@ async fn deletion_skips_families_granted_while_it_waits() {
             .await,
         Err(RefreshRedemptionError::Invalid)
     ));
+}
+
+/// A deletion waits for a grant in progress, then ends it: here an account's first
+/// sign-in to the app holds the client while its owner deletes it in the console, then
+/// commits a consent and a refresh family.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn deletion_ends_a_grant_in_progress() {
+    let owner = Account::new().await;
+    let database = &owner.database;
+    let id = owner.create(ClientKind::Public).await;
+    let app = owner.find(owner.owner().await, &id).await;
+    let user = Browser::new_account(database).await;
+
+    let mut grant = database.begin().await.expect("transaction");
+    let shared = grant.oidc().share_client(&id).await.expect("share");
+    assert!(shared.is_some_and(|client| client.enabled));
+    (grant.oidc())
+        .save_consent(user.user_id, &id, id.as_str(), &["openid".to_owned()])
+        .await
+        .expect("consent");
+    refresh_grant_in(
+        &mut grant,
+        user.user_id,
+        user.session_id,
+        &id,
+        TokenId::new(),
+    )
+    .await;
+    let deletion = tokio::spawn({
+        let service = AccountService::new(database.clone());
+        async move { service.delete_client(&app).await }
+    });
+    grant.until_blocked(1).await;
+    grant.commit().await.expect("commit");
+    deletion.await.expect("task").expect("deletion");
+
+    let consents = database.oidc().list_consents(user.user_id).await;
+    assert_eq!(consents.expect("consents"), []);
+    let families = database.tokens().list_for_user(user.user_id).await;
+    let families = families.expect("families");
+    assert!(families.len() == 1 && families[0].revoked_at.is_some());
 }
 
 /// Client deletions take their lock before the owner's account, so two owners,

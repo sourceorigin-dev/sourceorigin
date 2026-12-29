@@ -609,25 +609,21 @@ async fn deletion_and_an_rp_logout_never_deadlock() {
 }
 
 /// A device's approval waits for its app's deletion, so the deletion never misses
-/// a device that signs in meanwhile. Here a transaction holds the account, which has a
-/// browser signed in to the app, while the deletion, then the approval, queue: the
-/// approval is refused, and no device is signed in.
+/// a device that signs in meanwhile. Here a transaction holds the client while the
+/// deletion, then the approval, queue: the approval is refused, and no device is signed
+/// in.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn a_device_approved_during_its_apps_deletion_is_refused() {
     let flow = device_flow(false).await;
     let database = flow.app.database.clone();
-    let browser = (database.sessions().list_active_for_user(flow.user_id)).await;
-    let (browser, family) = (browser.expect("sessions")[0].id, TokenId::new());
-    crate::tests::refresh_grant(&database, flow.user_id, browser, &flow.client.id, family).await;
     let started = flow.device_authorization(REFRESH_SCOPES).await;
     let user_code = started["user_code"].as_str().expect("user code").to_owned();
 
     let mut holder = database.begin().await.expect("transaction");
-    (holder.users().find_by_id_for_update(flow.user_id).await)
-        .expect("lock")
-        .expect("account");
     let client = flow.client.id.clone();
+    let locked = holder.oidc().lock_client(&client).await;
+    locked.expect("client");
     let deletion = tokio::spawn({
         let database = database.clone();
         async move {

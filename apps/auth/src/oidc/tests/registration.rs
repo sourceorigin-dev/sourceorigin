@@ -418,8 +418,8 @@ async fn open_registration_keeps_its_limits() {
     grant().await.expect("granted once lifted");
 }
 
-/// A refresh holding its account can still read the client while a registration
-/// deletion waits for that account.
+/// A refresh holding its account, which consented to the client, can still read the
+/// client while a registration deletion waits for that account.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn registration_deletion_waits_for_refresh_before_locking_the_client() {
@@ -434,8 +434,10 @@ async fn registration_deletion_waits_for_refresh_before_locking_the_client() {
         .await
         .expect("lift limits");
     let user = Browser::new_account(database).await;
-    let family = TokenId::new();
-    crate::tests::refresh_grant(database, user.user_id, user.session_id, &client.id, family).await;
+    (database.oidc())
+        .save_consent(user.user_id, &client.id, client.id.as_str(), &[])
+        .await
+        .expect("consent");
     let mut refresh = database.begin().await.expect("transaction");
     (refresh.users().find_by_id_for_update(user.user_id).await)
         .expect("lock")

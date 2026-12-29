@@ -129,11 +129,13 @@ Important invariants:
   to clear the owner on a live client, so delete those clients first.
 - Deleting a client and purging an account end what other accounts hold: their
   devices' sessions, refresh families, consents and implicit grants. Both first
-  take `LockKey::ClientDeletion`, so they run one at a time, then lock every
-  account that holds one, in ID order, with `users().lock_connected`. A purge
-  counts what is held for the account's APIs too. Whatever else changes several
-  of these rows, such as removing an app, reporting an event or undoing a
-  recovery, holds their account, so the two never hold rows the other waits for.
+  take `LockKey::ClientDeletion`, so they run one at a time, then lock the
+  accounts connected to the clients and to the purged account's APIs, in ID
+  order, with `users().lock_connected`. An account's changes to several of these
+  rows, such as removing an app, reporting an event or undoing a recovery, hold
+  the account first, so the two never hold rows the other waits for. A change to
+  an API touches many accounts' rows without locking the accounts: it share-locks
+  `LockKey::ClientDeletion` instead, so it never runs during a deletion.
   - They lock these accounts before any session or client: a sign-in to one of
     them from the owner's browser locks it before the browser's session. A purge
     locks the purged account before them, and the console locks the owner's after
@@ -141,8 +143,13 @@ Important invariants:
     each other's.
   - A browser's own sign-out, or its sign-in to another account, ends one session
     and its families without that session's account. So deletions skip a family
-    another transaction holds. A deleted client's is being revoked, or its refresh
-    will find the client disabled.
+    another transaction holds. A sign-out is revoking it. Otherwise a refresh holds
+    it: a deleted client's can never refresh again, since the client stays
+    disabled, and a deleted API's is revoked by that refresh or the next, which
+    finds the API gone. An account that holds only families of a deleted client
+    is therefore not locked.
+  - Each client is locked before it is deleted, which waits for the grants in
+    progress: they share-lock it, so the deletion ends what they commit.
   - A device's approval share-locks `LockKey::ClientDeletion` before the account,
     so no device signs in to a client while a deletion runs.
   - An account that connects after the lock isn't locked. It can still deadlock if
