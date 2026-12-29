@@ -249,9 +249,8 @@ fn migration_versions_are_unique() {
         for migration in migrator.iter() {
             assert!(
                 versions.insert(migration.version),
-                "another migration has version {}; give {:?} a new one",
+                "two migrations have version {}; give the new one a later version",
                 migration.version,
-                migration.description,
             );
         }
     }
