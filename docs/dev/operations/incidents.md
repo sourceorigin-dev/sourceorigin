@@ -144,10 +144,10 @@ signing key in that copy.
 
 ## A leaked initial access token
 
-A token starting with `pqit_` lets its holder register apps. Revoke it on the
+A token starting with `soiat_` lets its holder register apps. Revoke it on the
 dashboard under **Registration tokens** or use
 `auth-service registration-token revoke <id> --reason "Token leaked"`.
-The ID is the part between `pqit_` and the dot. Keep the token itself out
+The ID is the part between `soiat_` and the dot. Keep the token itself out
 of the command, logs and incident report.
 
 Revoking the token stops new registrations. Check the clients listed on

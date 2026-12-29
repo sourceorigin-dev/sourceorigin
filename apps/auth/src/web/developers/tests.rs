@@ -1018,7 +1018,7 @@ async fn registration_tokens_belong_to_the_confirmed_owner() {
     assert_unstored(&response);
     let revealed = html(response).await;
     let token = value_after(&revealed, r#"<code id="registration-token">"#);
-    assert!(token.starts_with("pqit_"));
+    assert!(token.starts_with("soiat_"));
     let listed = html(owner.visit(&replicas.b, page).await).await;
     assert!(!listed.contains("data-passkey-confirm"));
     assert!(

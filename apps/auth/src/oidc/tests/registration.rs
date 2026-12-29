@@ -457,7 +457,7 @@ async fn registration_deletion_waits_for_refresh_before_locking_the_client() {
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn closed_registration_is_challenged() {
     let registrar = Registrar::new(false).await;
-    for token in [None, Some("pqit_unknown")] {
+    for token in [None, Some("soiat_unknown")] {
         let body = Body::from(public().to_string());
         let response =
             (registrar.send(Method::POST, routes::oidc::REGISTER, token, Some(body))).await;

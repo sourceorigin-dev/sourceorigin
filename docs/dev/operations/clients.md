@@ -408,7 +408,7 @@ or you create them with `--owner`. A revoked, expired or used-up token doesn't
 count. An account with more keeps them all, and can get another once fewer
 than 10 are usable. Operator tokens have no limit.
 
-Only creation shows the `pqit_` token. Pass it privately to the app that
+Only creation shows the `soiat_` token. Pass it privately to the app that
 will register. Expired, exhausted and revoked tokens remain in the list until
 cleanup deletes them, 90 days after they are revoked or expire, whichever
 comes first. For an exhausted token, that is 90 days after its expiry, unless
