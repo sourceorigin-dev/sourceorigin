@@ -9,7 +9,7 @@ use crate::{
     resources::{NewResource, ResourceEdit},
     security::SessionError,
     tests::{
-        Browser, Replicas, change, operator, reason, refresh_grant, refresh_grant_for, register,
+        Browser, Replicas, change, change_resources, operator, reason, refresh_grant, register,
         registration, sign_out, verified_address,
     },
 };
@@ -43,13 +43,9 @@ struct Fixture {
 }
 
 impl Fixture {
-    /// The operations over the migrated test database.
+    /// The operations over a migrated test database.
     async fn new() -> Self {
-        Self::on(Replicas::database().await)
-    }
-
-    /// The operations over `database`.
-    fn on(database: Database) -> Self {
+        let database = Replicas::database().await;
         Self {
             account: AccountService::new(database.clone()),
             admin: AdminService::new(database.clone(), true),
@@ -961,48 +957,64 @@ async fn the_cli_purges_disabled_accounts_at_once() {
     );
 }
 
-/// A purge locks the refresh families of the account's apps and APIs together, in
-/// ID order, so while it waits for the lowest it holds none that the sign-out of
-/// someone who uses both needs. On a database of its own, where nothing else waits
-/// for the purge.
+/// A purge locks the accounts connected to the purged one's apps and APIs before it
+/// changes anything of theirs, so it never deadlocks with what they do. Here one of
+/// them, who consented to an API of the purged account, withdraws every consent and
+/// ends the purged account's session on their browser while the purge waits.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
-async fn a_waiting_purge_never_blocks_a_sign_out() {
-    let database = Database::isolated(Database::test_config(5)).await;
-    let fixture = Fixture::on(database.expect("database"));
+async fn a_purge_locks_connected_accounts_first() {
+    let fixture = Fixture::new().await;
     let database = &fixture.database;
     let owner = Browser::new_account(database).await;
+    let user = Browser::new_account(database).await;
     let app = fixture.own_client(&owner).await;
+    refresh_grant(
+        database,
+        owner.user_id,
+        owner.session_id,
+        &app,
+        TokenId::new(),
+    )
+    .await;
     let api = format!("https://{}.example/api", owner.user_id);
     let resource = NewResource::typed(&api, "Notes API").expect("resource");
     let account = owner.owner(database).await;
-    (fixture.account.create_resource(&account, &resource).await).expect("registered");
-
-    let [lowest, middle, highest] = [TokenId::new(), TokenId::new(), TokenId::new()];
-    let (other, user) = (
-        Browser::new_account(database).await,
-        Browser::new_account(database).await,
-    );
+    let id = (fixture.account.create_resource(&account, &resource).await).expect("registered");
+    let read = vec!["notes:read".to_owned()];
     let client = registration(ClientKind::Public, "https://client.example");
     register(database, &client).await.expect("client");
-    for (browser, family) in [(&other, lowest), (&user, middle)] {
-        let (user, session) = (browser.user_id, browser.session_id);
-        refresh_grant_for(database, user, session, &client.id, &api, family).await;
-    }
-    refresh_grant(database, user.user_id, user.session_id, &app, highest).await;
+    change_resources(database, async |resources| {
+        for edit in [
+            ResourceEdit::put_scope("notes:read", "Read your notes"),
+            ResourceEdit::grant(client.id.as_str(), "notes:read"),
+        ] {
+            resources.edit(id, edit.expect("edit")).await?;
+        }
+        Ok(())
+    })
+    .await
+    .expect("the client's access");
+    (database.oidc())
+        .save_consent(user.user_id, &client.id, &api, &read)
+        .await
+        .expect("consent");
 
     let mut holder = database.begin().await.expect("transaction");
-    holder.tokens().lock_family(lowest).await.expect("family");
+    (holder.users().find_by_id_for_update(user.user_id).await)
+        .expect("lock")
+        .expect("account");
     let admin = fixture.admin.clone();
     let purge =
         tokio::spawn(async move { admin.purge_user(&operator(), owner.user_id, reason()).await });
     holder.until_blocked(1).await;
-    let mut tx = database.begin().await.expect("transaction");
-    tokio::select! {
-        ended = sign_out(&mut tx, user.user_id, user.session_id) => ended.expect("sign-out"),
-        () = holder.until_blocked(2) => panic!("the sign-out waits for the purge"),
-    };
-    tx.commit().await.expect("commit");
+    let context = RequestContext::TEST.actor(operator().reading().actor);
+    AccountService::withdraw_consents(&mut holder, &context, user.user_id)
+        .await
+        .expect("the purge holds no consent yet");
+    sign_out(&mut holder, owner.user_id, owner.session_id)
+        .await
+        .expect("nor the session");
     holder.commit().await.expect("commit");
     purge.await.expect("purge task").expect("purge");
     assert_eq!(fixture.status(owner.user_id).await, None);

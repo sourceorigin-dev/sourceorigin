@@ -72,44 +72,6 @@ async fn undo_takes_back_the_passkey_sessions_grants_and_consents() {
     assert!(scenario.status(&signed_in).await.is_none(), "nothing left");
 }
 
-/// An undo and a client's deletion lock the account's refresh families before
-/// its consents, so they never deadlock. Here a transaction locks the client's
-/// families, as a deletion does first, while the undo waits for them, then
-/// deletes the client and its consents: the undo must not be holding them yet.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-#[ignore = "requires TEST_DATABASE_URL"]
-async fn an_undo_and_a_client_deletion_never_deadlock() {
-    let mut scenario = Scenario::new().await;
-    let token = scenario.recover().await;
-    let cookie = scenario.enroll(&token).await;
-    let session = scenario.session(&cookie).await.expect("session").id;
-    let client = scenario.consent("https://photos.example").await;
-    let (database, user) = (scenario.database(), scenario.user());
-    refresh_grant(database, user, session, &client, TokenId::new()).await;
-
-    let mut holder = database.begin().await.expect("transaction");
-    holder
-        .tokens()
-        .lock_client_families(std::slice::from_ref(&client))
-        .await
-        .expect("hold the client's families");
-    let undo = tokio::spawn({
-        let admin = scenario.admin();
-        async move { admin.undo_recovery(&cli(), user, recovery_reason()).await }
-    });
-    holder.until_blocked(1).await;
-    holder
-        .oidc()
-        .delete_client(&client)
-        .await
-        .expect("the undo holds no consent yet");
-    holder.commit().await.expect("commit");
-    undo.await
-        .expect("task")
-        .expect("the undo follows the deletion");
-    assert!(scenario.consents().await.is_empty(), "every consent");
-}
-
 /// The pages read the account's recovery that can still be undone by its owner's
 /// session, or by its ID alone, a disabled account's too: its stage, the passkey
 /// its link enrolled, by ID and enrollment time only, and whether a passkey from

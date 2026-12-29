@@ -167,8 +167,8 @@ impl<'a, 't> Deletions<'a, 't> {
 
     /// Deletes `user`, which [`Self::lock`] locked, in any status: ends its
     /// sessions and grants, which tells their clients, deletes the clients it
-    /// manages, then purges it. It locks the accounts of those clients' devices
-    /// before it ends the sessions and their families: a sign-in to one of them
+    /// manages, then purges it. It locks the accounts connected to those clients and
+    /// to the account's APIs before it ends the sessions: a sign-in to one of them
     /// from `user`'s browser locks it before the browser's session.
     ///
     /// # Errors
@@ -178,7 +178,10 @@ impl<'a, 't> Deletions<'a, 't> {
             .into_iter()
             .map(|client| client.id)
             .collect();
-        self.tx.sessions().lock_device_accounts(&owned).await?;
+        self.tx
+            .users()
+            .lock_connected(&owned, Some(user.id))
+            .await?;
         Session::end_all(
             self.tx,
             &self.context,
@@ -186,10 +189,9 @@ impl<'a, 't> Deletions<'a, 't> {
             RevocationReason::AccountDeletion,
         )
         .await?;
-        self.tx.tokens().lock_owned_families(user.id).await?;
         let mut clients = ClientRegistry::new(self.tx, self.context.clone());
         for client in &owned {
-            clients.delete(client).await?;
+            clients.delete_locked(client).await?;
         }
         if !self.tx.deletions().purge(user.id).await? {
             return Err(DeletionError::NotFound);

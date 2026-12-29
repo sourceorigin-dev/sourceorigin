@@ -257,8 +257,8 @@ impl AccountDeletionRepository<'_> {
 
     /// Deletes the account and everything that identifies its person. Returns `false` if the
     /// account does not exist. Callers first lock the administrator list, so purges take turns,
-    /// then the account, then its [apps' and APIs' families](crate::TokenRepository::lock_owned_families),
-    /// and record its last events afterwards.
+    /// then the account and those [connected](crate::UserRepository::lock_connected) to its apps
+    /// and APIs, and record its last events afterwards.
     ///
     /// It deletes the rows that reference the account without cascading, its APIs, the account
     /// itself (which cascades and releases its handles), its deliveries, and last the personal
@@ -281,36 +281,17 @@ impl AccountDeletionRepository<'_> {
             "DELETE FROM authorization_codes WHERE user_id = $1",
             "DELETE FROM authorization_requests WHERE hinted_user_id = $1",
             "DELETE FROM oidc_consents WHERE user_id = $1",
-            "WITH free AS (
-                SELECT f.id FROM refresh_token_families f
-                JOIN resources r ON r.identifier = f.audience
-                WHERE r.owner_id = $1 AND f.revoked_at IS NULL
-                FOR UPDATE OF f SKIP LOCKED
-            )
-            UPDATE refresh_token_families f
+            "UPDATE refresh_token_families f
             SET revoked_at = now()
-            FROM free
+            FROM (
+                SELECT family.id FROM refresh_token_families family
+                JOIN resources r ON r.identifier = family.audience
+                WHERE r.owner_id = $1 AND family.revoked_at IS NULL
+                FOR UPDATE OF family SKIP LOCKED
+            ) free
             WHERE f.id = free.id",
-            "WITH locked AS (
-                SELECT c.user_id, c.client_id, c.audience FROM oidc_consents c
-                JOIN resources r ON r.identifier = c.audience
-                WHERE r.owner_id = $1
-                ORDER BY c.user_id, c.client_id, c.audience
-                FOR UPDATE OF c
-            )
-            DELETE FROM oidc_consents c USING locked
-            WHERE (c.user_id, c.client_id, c.audience)
-                = (locked.user_id, locked.client_id, locked.audience)",
-            "SELECT FROM client_resource_access a
-            JOIN resources r ON r.id = a.resource_id
-            WHERE r.owner_id = $1
-            ORDER BY a.client_id, a.resource_id
-            FOR UPDATE OF a",
-            "SELECT FROM oidc_implicit_grants g
-            JOIN resources r ON r.id = g.resource_id
-            WHERE r.owner_id = $1
-            ORDER BY g.user_id, g.client_id, g.resource_id
-            FOR UPDATE OF g",
+            "DELETE FROM oidc_consents c USING resources r
+            WHERE r.owner_id = $1 AND c.audience = r.identifier",
             "DELETE FROM resources WHERE owner_id = $1",
             "DELETE FROM sessions WHERE user_id = $1",
             "DELETE FROM administrators WHERE user_id = $1",

@@ -497,126 +497,124 @@ async fn personal_data_stored_during_a_purge_is_erased() {
     assert_eq!(event.origin, Personal::Erased);
 }
 
-/// A pool on a database of its own whose queries read tables in storage order
-/// only, whatever their statistics, so a statement that sets no lock order takes
-/// rows as they were inserted.
-async fn storage_order() -> sqlx::PgPool {
-    let mut config = Database::test_config(5);
-    config.options = config.options.options(
-        [
-            "indexscan",
-            "indexonlyscan",
-            "bitmapscan",
-            "hashjoin",
-            "mergejoin",
-        ]
-        .map(|plan| (format!("enable_{plan}"), "off")),
-    );
-    Database::isolated(config).await.expect("database").pool
-}
-
-/// Inserts an app and three APIs that `owner` manages, highest ID first, which it
-/// may use. Returns the app's ID and the APIs' IDs, lowest first.
-async fn insert_apis(pool: &sqlx::PgPool, owner: UserId) -> (ClientId, [TokenId; 3]) {
-    let client: ClientId = format!("purge-{owner}").parse().expect("client ID");
-    let apis = [TokenId::new(), TokenId::new(), TokenId::new()];
-    let [low, middle, high] = apis;
-    sqlx::raw_sql(&format!(
-        "INSERT INTO oidc_clients (id, display_name, allowed_scopes, trusted)
-        VALUES ('{client}', 'Purge test', '[]', TRUE);
-        INSERT INTO resources (id, identifier, display_name, owner_id)
-        VALUES ('{high}', 'https://{high}.example', 'Purge test', '{owner}'),
-            ('{middle}', 'https://{middle}.example', 'Purge test', '{owner}'),
-            ('{low}', 'https://{low}.example', 'Purge test', '{owner}');
-        INSERT INTO client_resource_access (client_id, resource_id, scopes)
-        SELECT '{client}', id, '[]' FROM resources WHERE owner_id = '{owner}';"
-    ))
-    .execute(pool)
-    .await
-    .expect("the owner's APIs");
-    (client, apis)
-}
-
-/// A purge and the removal of an app both lock what the app holds for the purged
-/// account's APIs in key order, so they never deadlock. The rows are stored
-/// highest first; a transaction holds the middle one while the two queue.
+/// The lock a purge takes first covers whoever holds something it ends: a device's
+/// session, a refresh family, a consent or an implicit grant, of an app the purged
+/// account manages or of any app for its APIs. Nobody else waits for the purge.
 #[tokio::test]
 #[ignore = "requires a disposable TEST_DATABASE_URL"]
-async fn a_purge_and_an_app_removal_never_deadlock() {
-    let pool = storage_order().await;
-    for (table, api) in [
-        ("oidc_consents", "audience"),
-        ("oidc_implicit_grants", "resource_id"),
-    ] {
-        let mut users = UserRepository::from_pool(&pool);
-        let (owner, user) = (
-            users.insert_named("api-owner").await,
-            users.insert_named("app-user").await,
-        );
-        let (client, apis) = insert_apis(&pool, owner).await;
-        let [low, middle, high] = apis.map(|id| match table {
-            "oidc_consents" => format!("https://{id}.example"),
-            _ => id.to_string(),
-        });
-        sqlx::raw_sql(&format!(
-            "INSERT INTO {table} (user_id, client_id, {api}, scopes)
-            VALUES ('{user}', '{client}', '{high}', '[]'),
-                ('{user}', '{client}', '{middle}', '[]'),
-                ('{user}', '{client}', '{low}', '[]');"
-        ))
-        .execute(&pool)
-        .await
-        .expect("what the app holds");
-        let mut holder = pool.begin().await.expect("transaction");
-        sqlx::raw_sql(&format!(
-            "SELECT FROM {table} WHERE {api} = '{middle}' FOR UPDATE"
-        ))
-        .execute(&mut *holder)
-        .await
-        .expect("hold the middle row");
-
-        let mut connection = pool.acquire().await.expect("connection");
-        let backend = Database::backend(&mut connection).await;
-        let purging = tokio::spawn(async move {
-            let mut tx = DatabaseTransaction::new(connection.begin().await?);
-            tx.deletions().purge(owner).await?;
-            tx.commit().await
-        });
-        Database::wait_for_lock(&pool, backend).await;
-        let mut connection = pool.acquire().await.expect("connection");
-        let backend = Database::backend(&mut connection).await;
-        let removing = tokio::spawn(async move {
-            let mut tx = DatabaseTransaction::new(connection.begin().await?);
-            tx.oidc().revoke_consents(user, Some(&client)).await?;
-            tx.commit().await
-        });
-        Database::wait_for_lock(&pool, backend).await;
-
-        holder.commit().await.expect("commit");
-        let purged = purging.await.expect("purge task");
-        let removed = removing.await.expect("removal task");
-        assert!(
-            purged.is_ok() && removed.is_ok(),
-            "{table}: {purged:?}, {removed:?}"
-        );
-    }
-}
-
-/// A purge that waits for a token exchange to one of the account's APIs neither
-/// blocks it, though the exchange records an event about the account, nor lets an
-/// app gain a grant for the API meanwhile: the grant waits, then fails.
-#[tokio::test]
-#[ignore = "requires a disposable TEST_DATABASE_URL"]
-async fn a_purge_waits_for_exchanges_and_refuses_new_grants() {
+async fn a_purge_locks_every_connected_account() {
     let pool = Database::test_pool().await;
     let mut users = UserRepository::from_pool(&pool);
-    let owner = users.insert_named("api-owner").await;
-    let user = users.insert_named("app-user").await;
-    let (client, [target, _, _]) = insert_apis(&pool, owner).await;
-    let source = TokenId::new();
+    let owner = users.insert_named("purged").await;
+    let (own, other) = (format!("own-{owner}"), format!("other-{owner}"));
+    let api = format!("https://{owner}.example");
+    let (resource, foreign) = (TokenId::new(), TokenId::new());
     sqlx::raw_sql(&format!(
-        "INSERT INTO resources (id, identifier, display_name)
-        VALUES ('{source}', 'https://{source}.example', 'Source');
+        "INSERT INTO oidc_clients (id, display_name, allowed_scopes, owner_id)
+        VALUES ('{own}', 'Own', '[]', '{owner}'), ('{other}', 'Other', '[]', NULL);
+        INSERT INTO resources (id, identifier, display_name, owner_id)
+        VALUES ('{resource}', '{api}', 'API', '{owner}'),
+            ('{foreign}', 'https://{foreign}.example', 'Foreign', NULL);
+        INSERT INTO client_resource_access (client_id, resource_id, scopes)
+        VALUES ('{own}', '{foreign}', '[]'), ('{other}', '{resource}', '[]');"
+    ))
+    .execute(&pool)
+    .await
+    .expect("the account's app and API");
+    let session = "INSERT INTO sessions (
+            id, user_id, authentication_methods, authenticated_at, expires_at, last_seen_at, client_id
+        )";
+    let sessions = |user: UserId, client: &str| {
+        format!(
+            "{session} VALUES (uuidv7(), '{user}', '[]', now(), now() + interval '1 day', now(), {client})"
+        )
+    };
+    let family = |user: UserId, client: &str, audience: &str| {
+        let session = sessions(user, "NULL");
+        format!(
+            "WITH browser AS ({session} RETURNING id)
+            INSERT INTO refresh_token_families (
+                id, user_id, client_id, session_id, audience, scopes, authentication
+            ) SELECT uuidv7(), '{user}', '{client}', id, '{audience}', '[]', '{{}}' FROM browser"
+        )
+    };
+    let consent = |user: UserId, client: &str, audience: &str| {
+        format!(
+            "INSERT INTO oidc_consents (user_id, client_id, audience, scopes)
+            VALUES ('{user}', '{client}', '{audience}', '[]')"
+        )
+    };
+    let implicit = |user: UserId, client: &str, resource: TokenId| {
+        format!(
+            "INSERT INTO oidc_implicit_grants (user_id, client_id, resource_id, scopes)
+            VALUES ('{user}', '{client}', '{resource}', '[]')"
+        )
+    };
+    let mut account = async || users.insert_named("connected").await;
+    let accounts = [
+        account().await,
+        account().await,
+        account().await,
+        account().await,
+        account().await,
+        account().await,
+        account().await,
+        account().await,
+    ];
+    let [
+        device,
+        app,
+        app_consent,
+        app_grant,
+        family_to_api,
+        consent_to_api,
+        grant_to_api,
+        bystander,
+    ] = accounts;
+    for insert in [
+        sessions(device, &format!("'{own}'")),
+        family(app, &own, &own),
+        consent(app_consent, &own, &own),
+        implicit(app_grant, &own, foreign),
+        family(family_to_api, &other, &api),
+        consent(consent_to_api, &other, &api),
+        implicit(grant_to_api, &other, resource),
+        family(bystander, &other, &other),
+        consent(bystander, &other, &other),
+    ] {
+        sqlx::raw_sql(&insert)
+            .execute(&pool)
+            .await
+            .expect("connect");
+    }
+
+    let own = own.parse().expect("client ID");
+    let mut purge = DatabaseTransaction::new(pool.begin().await.expect("transaction"));
+    (purge.users().lock_connected(&[own], Some(owner)).await).expect("lock");
+    let free = sqlx::query_scalar!(
+        r#"SELECT id AS "id: UserId" FROM users WHERE id = ANY($1) FOR NO KEY UPDATE SKIP LOCKED"#,
+        &accounts.map(UserId::as_uuid),
+    )
+    .fetch_all(&pool)
+    .await
+    .expect("accounts nobody locked");
+    assert_eq!(free, [bystander]);
+}
+
+/// A purge waits for a token exchange to one of the account's APIs without blocking
+/// it, though the exchange then records an event about the account.
+#[tokio::test]
+#[ignore = "requires a disposable TEST_DATABASE_URL"]
+async fn a_purge_never_deadlocks_with_a_token_exchange() {
+    let pool = Database::test_pool().await;
+    let owner = UserRepository::from_pool(&pool)
+        .insert_named("api-owner")
+        .await;
+    let (source, target) = (TokenId::new(), TokenId::new());
+    sqlx::raw_sql(&format!(
+        "INSERT INTO resources (id, identifier, display_name, owner_id)
+        VALUES ('{source}', 'https://{source}.example', 'Source', NULL),
+            ('{target}', 'https://{target}.example', 'Target', '{owner}');
         INSERT INTO resource_scopes (resource_id, name, description)
         VALUES ('{source}', 'read', 'Read'), ('{target}', 'read', 'Read');
         INSERT INTO resource_delegations (from_resource_id, from_scope, to_resource_id, to_scope, accepted_at)
@@ -641,16 +639,6 @@ async fn a_purge_waits_for_exchanges_and_refuses_new_grants() {
         tx.commit().await
     });
     Database::wait_for_lock(&pool, backend).await;
-    let mut connection = pool.acquire().await.expect("connection");
-    let backend = Database::backend(&mut connection).await;
-    let granting = tokio::spawn(async move {
-        let mut tx = DatabaseTransaction::new(connection.begin().await?);
-        let api = format!("https://{target}.example");
-        tx.oidc().grant_generation(user, &client, &api, &[]).await?;
-        tx.commit().await
-    });
-    Database::wait_for_lock(&pool, backend).await;
-
     let context = EventContext {
         actor: Actor::Anonymous,
         origin: RequestOrigin {
@@ -669,8 +657,6 @@ async fn a_purge_waits_for_exchanges_and_refuses_new_grants() {
         .expect("the exchange never waits for the purge");
     exchange.commit().await.expect("commit");
     purging.await.expect("purge task").expect("purge");
-    let granted = granting.await.expect("grant task");
-    assert!(granted.is_err(), "the API is gone");
 }
 
 /// An alert raised while an administrator is being purged, whose transaction

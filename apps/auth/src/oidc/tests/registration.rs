@@ -418,8 +418,8 @@ async fn open_registration_keeps_its_limits() {
     grant().await.expect("granted once lifted");
 }
 
-/// A refresh holding its family can still read the client while a registration
-/// deletion waits for that family.
+/// A refresh holding its account can still read the client while a registration
+/// deletion waits for that account.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn registration_deletion_waits_for_refresh_before_locking_the_client() {
@@ -437,7 +437,9 @@ async fn registration_deletion_waits_for_refresh_before_locking_the_client() {
     let family = TokenId::new();
     crate::tests::refresh_grant(database, user.user_id, user.session_id, &client.id, family).await;
     let mut refresh = database.begin().await.expect("transaction");
-    refresh.tokens().lock_family(family).await.expect("family");
+    (refresh.users().find_by_id_for_update(user.user_id).await)
+        .expect("lock")
+        .expect("account");
     let ((status, body), ()) =
         tokio::join!(registrar.manage(Method::DELETE, &registered, None), async {
             refresh.until_blocked(1).await;

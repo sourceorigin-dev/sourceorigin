@@ -663,8 +663,8 @@ impl TokenRepository<'_> {
     }
 
     /// Locks the live families of `clients` until the transaction ends, in ID order. A refresh
-    /// locks its family before its client, so a change that locks the client and then writes its
-    /// families, such as a deletion, takes these first. Every statement that locks several
+    /// locks its family before its client, so a change to an API, which locks a client and then
+    /// writes its families, takes these first. Every statement that locks several
     /// families locks them in ID order, so two never wait for each other's families.
     ///
     /// # Errors
@@ -686,34 +686,6 @@ impl TokenRepository<'_> {
                 ORDER BY id
                 FOR UPDATE",
                 &clients as &[&str],
-            )
-        )?;
-        Ok(())
-    }
-
-    /// Locks the live families of the apps `owner` manages, and of any app for the APIs `owner`
-    /// manages, until the transaction ends, in ID order, as [`Self::lock_client_families`] does for
-    /// an app's. Purging `owner` revokes both, so it takes them together.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`DatabaseError::OutsideTransaction`] outside a transaction, or
-    /// another [`DatabaseError`] if the query fails.
-    pub async fn lock_owned_families(&mut self, owner: UserId) -> Result<(), DatabaseError> {
-        self.executor.require_transaction()?;
-        run!(
-            self,
-            fetch_all,
-            sqlx::query_scalar!(
-                "SELECT id FROM refresh_token_families
-                WHERE revoked_at IS NULL
-                AND (
-                    client_id IN (SELECT id FROM oidc_clients WHERE owner_id = $1)
-                    OR audience IN (SELECT identifier FROM resources WHERE owner_id = $1)
-                )
-                ORDER BY id
-                FOR UPDATE",
-                owner.as_uuid(),
             )
         )?;
         Ok(())

@@ -617,33 +617,26 @@ impl SessionRepository<'_> {
         )
     }
 
-    /// Locks, in ID order, the accounts with an unrevoked, unexpired session of a device
-    /// that signed in to one of `clients` with a code, and returns them.
+    /// The accounts with an unrevoked, unexpired session of a device that signed in to `client`
+    /// with a code.
     ///
     /// # Errors
     ///
     /// Returns [`DatabaseError`] if the query fails.
-    pub async fn lock_device_accounts(
+    pub async fn device_accounts(
         &mut self,
-        clients: &[ClientId],
+        client: &ClientId,
     ) -> Result<Vec<UserId>, DatabaseError> {
-        self.executor.require_transaction()?;
-        let clients: Vec<&str> = clients.iter().map(ClientId::as_str).collect();
         run!(
             self,
             fetch_all,
             sqlx::query_scalar!(
-                r#"SELECT u.id AS "id: UserId"
-                FROM users u
-                WHERE u.id IN (
-                    SELECT s.user_id FROM sessions s
-                    WHERE s.client_id = ANY($1)
-                    AND s.revoked_at IS NULL
-                    AND s.expires_at > now()
-                )
-                ORDER BY u.id
-                FOR NO KEY UPDATE"#,
-                &clients as &[&str],
+                r#"SELECT DISTINCT user_id AS "id: UserId"
+                FROM sessions
+                WHERE client_id = $1
+                AND revoked_at IS NULL
+                AND expires_at > now()"#,
+                client.as_str(),
             )
         )
     }

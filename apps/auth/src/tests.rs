@@ -774,27 +774,6 @@ pub(crate) async fn refresh_grant(
     client: &ClientId,
     family: TokenId,
 ) -> (TokenId, Vec<u8>) {
-    refresh_grant_for(
-        database,
-        user_id,
-        session_id,
-        client,
-        client.as_str(),
-        family,
-    )
-    .await
-}
-
-/// Issues a refresh grant as [`refresh_grant`] does, for the API identified by
-/// `audience`.
-pub(crate) async fn refresh_grant_for(
-    database: &Database,
-    user_id: UserId,
-    session_id: SessionId,
-    client: &ClientId,
-    audience: &str,
-    family: TokenId,
-) -> (TokenId, Vec<u8>) {
     let mut tx = database.begin().await.expect("transaction");
     let session = tx
         .sessions()
@@ -816,7 +795,7 @@ pub(crate) async fn refresh_grant_for(
             pkce_challenge: Some("challenge".into()),
             nonce: None,
             scopes: vec!["openid".into()],
-            audience: audience.to_owned(),
+            audience: client.to_string(),
             authentication: authentication.clone(),
             expires_at: Utc::now() + Duration::minutes(1),
         })
@@ -832,7 +811,7 @@ pub(crate) async fn refresh_grant_for(
                 client_id: client.to_string(),
                 session_id,
                 authorization_code_id: Some(code),
-                audience: audience.to_owned(),
+                audience: client.to_string(),
                 scopes: vec!["openid".into()],
                 authentication,
             },

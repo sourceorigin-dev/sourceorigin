@@ -117,21 +117,9 @@ Important invariants:
   disabled), so its ID, which tokens carry as `aud`, is never reused. Deleting it
   revokes its refresh families and removes its secrets and consents in the same
   statement, then ends the sessions of the devices that signed in to it with a
-  code, once the tombstone hides it from their logout tokens. It locks those
-  devices' accounts first, in ID order, then its families, then the client: a
-  device's refresh and sign-out take its account before its session and family,
-  so holding the account keeps either from holding the session the deletion
-  ends. RP-initiated logout locks the account before it ends a device's session
-  for the same reason. Client deletions take `LockKey::ClientDeletion` before any
-  account, so they run one at a time, and a device's approval share-locks it
-  before the account, so no device signs in to a client while its deletion runs
-  and the device accounts it locked stay all there are. An owner deleting their
-  app in the console, and a purge, lock the device accounts before the owner's
-  account or the purged one's sessions and families: a sign-in from that
-  account's browser to a device account locks it before the browser's session. The
-  console locks the owner's account after them, and a purge locks the purged one
-  before them, out of ID order; the advisory lock keeps two deletions from
-  holding each other's. A suspended client is likewise always disabled. Registering a
+  code, once the tombstone hides it from their logout tokens. RP-initiated logout
+  locks the account before it ends a device's session, as a device's refresh and
+  sign-out do. A suspended client is likewise always disabled. Registering a
   client for an account locks the account first, then counts its live clients and
   those it registered that day, deleted ones included, so concurrent
   registrations cannot exceed the quota, and tombstones stay bounded.
@@ -139,6 +127,31 @@ Important invariants:
   registrations. The quota counts both by `owner_id`, regardless of `created_via`.
   Purging an account clears the owner on its tombstones. The database refuses
   to clear the owner on a live client, so delete those clients first.
+- Deleting a client and purging an account end what other accounts hold: their
+  devices' sessions, refresh families, consents and implicit grants. Both first
+  take `LockKey::ClientDeletion`, so they run one at a time, then lock every
+  account that holds one, in ID order, with `users().lock_connected`. A purge
+  counts what is held for the account's APIs too. Whatever else changes several
+  of these rows, such as removing an app, reporting an event or undoing a
+  recovery, holds their account, so the two never hold rows the other waits for.
+  - They lock these accounts before any session or client: a sign-in to one of
+    them from the owner's browser locks it before the browser's session. A purge
+    locks the purged account before them, and the console locks the owner's after
+    them, out of ID order; the advisory lock keeps two deletions from holding
+    each other's.
+  - A browser's own sign-out, or its sign-in to another account, ends one session
+    and its families without that session's account. So deletions skip a family
+    another transaction holds. A deleted client's is being revoked, or its refresh
+    will find the client disabled.
+  - A device's approval share-locks `LockKey::ClientDeletion` before the account,
+    so no device signs in to a client while a deletion runs.
+  - An account that connects after the lock isn't locked. It can still deadlock if
+    it gains two consents or implicit grants, then withdraws both in one
+    transaction, all while the deletion runs. PostgreSQL then cancels one of the
+    two transactions.
+  - A token exchange share-locks a delegation before its scope, and deleting an
+    API cascades to them in the other order, so an exchange that starts in the
+    middle of that delete can still deadlock with it.
 - Creating a registration token for an account, in the console or from the CLI,
   locks the account, then counts its usable tokens, so concurrent creations
   cannot exceed the quota.
@@ -147,14 +160,10 @@ Important invariants:
   configuration. Other readers can proceed. Updates and deletions still take
   the client's write lock before the final token check.
 - Refresh families are locked after their account and session, and before their
-  client: a rotation locks its family, then share-locks the client, so a
-  deletion locks the client's families before the client. A family granted after
-  that is skipped if another transaction holds it, since that is a revocation or
-  a rotation that will find the client disabled. Every statement that
-  locks several families (a deletion's, a logout's, an account-wide, an app
-  removal's or a code-replay revocation) locks them in ID order, so two never
-  wait for each other's families. A purge therefore locks the families of the
-  account's apps and of its APIs in one statement, `lock_owned_families`.
+  client: a rotation locks its family, then share-locks the client. Every
+  statement that waits for several families (an API change's, a logout's, an
+  account-wide, an app removal's or a code-replay revocation) locks them in ID
+  order, so two never wait for each other's families.
 - A change to an API locks its resource before families and clients, while
   deleting a client or an account locks them first. So every such change
   share-locks `LockKey::ClientDeletion` before anything else, the account
@@ -165,12 +174,10 @@ Important invariants:
   picks tokens, without waiting: during a deletion it picks none, and a later
   batch deletes them.
 - Removing an app from an account's settings, under the account lock, revokes
-  the app's refresh families of the account, then deletes its consents, then its
-  implicit grants (a trusted app's use of an API), as a client's deletion orders
-  them, then expires its outstanding codes. It locks each table's rows in
-  primary key order before it deletes them, as a purge does. Code
-  exchange locks the account before the code, as rotation does, so it finishes
-  before a removal or finds its code expired, and rereads an untrusted client's
+  the app's refresh families of the account, deletes its consents, then expires
+  its outstanding codes. Code exchange locks the account before the code, as
+  rotation does, so it finishes before a removal or finds its code expired, and
+  rereads an untrusted client's
   consent under that lock, so a code issued from a consent withdrawn meanwhile
   fails.
 - Grants and revocations of administrator rights, and disabling an account, take
@@ -188,18 +195,14 @@ Important invariants:
   disabled account does, so restoring it never collides. Scheduling and purging
   take `administrators().lock()` before the account lock, as grants and
   disabling do, so the last active administrator's account cannot be deleted.
-  Callers end its sessions, lock the refresh families of its apps and APIs, and
-  delete the clients it manages first. `deletions().purge` then ends what other
-  accounts hold for its APIs: it revokes the families, deletes the consents,
-  locks which apps may use the APIs (`client_resource_access`), so a new implicit
-  grant waits and then fails, and locks the implicit grants, which the APIs'
-  deletion deletes. It deletes the APIs before anything a token exchange to them
-  waits for, since an exchange share-locks their scopes, then the account when it
-  records its event. Next it deletes the rows that reference the account without
-  cascading, the announcements to chosen accounts it was the last recipient of,
-  its clients' related origins from the events about them, the account itself,
-  then the personal data of the events it is the subject or actor of, in the
-  same transaction. Its handles stay in `handles` without an owner, so nobody
+  Callers then lock the connected accounts, end the account's sessions and delete
+  the clients it manages. `deletions().purge` then deletes the rows that reference
+  the account without cascading, its APIs, the announcements to chosen accounts it
+  was the last recipient of, its clients' related origins from the events about
+  them, the account itself, then the personal data of the events it is the subject
+  or actor of, in the same transaction. The APIs go before the account, since a
+  token exchange locks an API's delegation before it records an event about the
+  API's owner. Its handles stay in `handles` without an owner, so nobody
   claims them until an administrator or an operator frees them, or cleanup
   deletes them a year later. A project keeps its name reserved throughout
   (see [Handles](#handles)).

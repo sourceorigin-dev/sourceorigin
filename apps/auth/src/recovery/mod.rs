@@ -463,9 +463,7 @@ impl AccountService {
 
     /// Withdraws every consent of `user`, recording each in `context`, so an app
     /// asks again at its next sign-in, and revokes every refresh grant. Undoing a
-    /// recovery and starting one with `--revoke` do. The grants go first: a
-    /// client's deletion locks its families before its consents, so taking them in
-    /// the other order could deadlock with it.
+    /// recovery and starting one with `--revoke` do, under the account lock.
     pub(crate) async fn withdraw_consents(
         tx: &mut DatabaseTransaction<'_>,
         context: &EventContext,
