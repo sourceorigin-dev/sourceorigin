@@ -16,7 +16,8 @@ use topcoat::{
 };
 
 /// Reviews API, which `owner` manages, offered a delegation by Statements API
-/// and giving it one, both of `terms` and waiting for an answer.
+/// and giving it one with the scopes swapped, both waiting for an answer. `terms`
+/// are the offer's.
 fn reviews(owner: Option<UserId>, terms: &DelegationTerms) -> ResourceDetail {
     let other = "https://statements.example/api";
     let scope = |name: &str| name.parse::<ResourceScope>().expect("scope");
@@ -41,7 +42,11 @@ fn reviews(owner: Option<UserId>, terms: &DelegationTerms) -> ResourceDetail {
                 from_scope: review.clone(),
                 to_scope: submit.clone(),
             },
-            terms: terms.clone(),
+            terms: DelegationTerms {
+                from_description: terms.to_description.clone(),
+                to_description: terms.from_description.clone(),
+                ..terms.clone()
+            },
             accepted: false,
         }],
         outgoing: vec![OutgoingDelegation {
@@ -145,15 +150,18 @@ async fn a_delegation_names_who_manages_the_other_api() {
             assert_eq!(text(line), label);
             assert_eq!(html.contains(&page), linked, "{html}");
             assert!(!text(&html).contains(&them.to_string()), "{html}");
-            let name = shown.summary();
-            let named = format!("https://statements.example/api, managed by {words},");
-            assert!(name.starts_with(&named), "{name}");
+            let (from, to) = (shown.source.1, shown.target.1);
+            assert_eq!(
+                shown.summary(),
+                format!("https://statements.example/api, managed by {words}: {from} to {to}")
+            );
         }
     }
 }
 
 /// A delegation says an API is allowed something only once it is accepted, and
-/// never when the scope is sensitive, and says whose answer it waits for.
+/// never when the scope is sensitive, and says whose answer it waits for. Each
+/// scope has its own description, the one an app needs first.
 #[tokio::test]
 async fn a_delegation_promises_only_what_exchange_gives() {
     let states = [
@@ -169,25 +177,38 @@ async fn a_delegation_promises_only_what_exchange_gives() {
         detail.delegations[0].accepted = accepted;
         let (offer, given) = (&detail.outgoing[0], &detail.delegations[0]);
         let administrator = DelegationViewer::Administrator(None);
-        for (shown, condition, waiting) in [
+        let submit = "Submit reviews for you reviews:submit";
+        let review = "Review &lt;b&gt;your&lt;/b&gt; statements statements:review";
+        for (shown, condition, waiting, from, to) in [
             (
                 ShownDelegation::offered(&detail, offer, DelegationViewer::Owner),
                 "f you accept",
                 "Waiting for your answer",
+                submit,
+                review,
             ),
             (
                 ShownDelegation::offered(&detail, offer, administrator),
                 "f it is accepted",
                 "Waiting for an answer",
+                submit,
+                review,
             ),
             (
                 ShownDelegation::granted(&detail, given, DelegationViewer::Owner),
                 "f @alice accepts",
                 "Waiting for @alice to accept",
+                review,
+                submit,
             ),
         ] {
             let said = text(&html(&shown).await);
             assert!(said.contains(says), "{said}");
+            let (needed, given) = said
+                .split_once(" allowed to do this for them")
+                .expect("both permissions");
+            assert!(needed.contains(from), "{said}");
+            assert!(given.contains(to), "{said}");
             assert_eq!(said.contains("marked sensitive"), sensitive, "{said}");
             assert_eq!(said.contains(condition), !accepted, "{said}");
             assert_eq!(said.contains(waiting), !accepted, "{said}");

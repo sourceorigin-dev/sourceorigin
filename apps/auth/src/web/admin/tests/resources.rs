@@ -191,7 +191,7 @@ async fn confirming_a_delegation_shows_who_manages_the_other_api() {
     for (api, change, manager) in [
         (notes, "offers/accept", account.as_str()),
         (notes, "offers/decline", &account),
-        (target, "delegations/revoke", "operators"),
+        (target, "delegations/revoke", "Operators"),
     ] {
         let page = format!("/resources/{api}");
         let shown = html(harness.visit(&dashboard, &page).await).await;
@@ -199,7 +199,8 @@ async fn confirming_a_delegation_shows_who_manages_the_other_api() {
         let query = value_after(&shown, &path).replace("&amp;", "&");
         revoke = format!("{path}{query}");
         let asked = html(harness.visit(&dashboard, &revoke).await).await;
-        for said in [manager, "Read your notes", "Read your files"] {
+        let manager = format!("<dt>Managed by</dt><dd>{manager}</dd>");
+        for said in [&manager, "Read your notes", "Read your files"] {
             assert!(asked.contains(said), "{change}: {said}: {asked}");
         }
         for id in [notes, target] {

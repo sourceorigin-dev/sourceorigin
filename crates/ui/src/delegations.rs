@@ -146,18 +146,17 @@ impl<'a> ShownDelegation<'a> {
     }
 
     /// The delegation as one line, which names its buttons, unlike any other on
-    /// its page: the other API's identifier and manager, then its name and the
-    /// scopes.
+    /// its page: the other API's identifier and manager, then the scopes, without
+    /// the name its owner wrote.
     pub(crate) fn summary(&self) -> String {
         let Self {
-            name,
             identifier,
             manager,
             source: (_, from),
             target: (_, to),
             ..
         } = self;
-        format!("{identifier}, managed by {manager}, named “{name}”: {from} to {to}")
+        format!("{identifier}, managed by {manager}: {from} to {to}")
     }
 
     /// What Origin Auth says of the second permission, around the two APIs'
