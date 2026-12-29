@@ -1054,24 +1054,11 @@ const RECOVERY_REASON: &str =
 /// auth's handoff page.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Action {
-    /// The change's page, whose `POST` makes it.
+    /// The change's page, whose `POST` makes it, with a query naming what it
+    /// changes when several rows share the page: also the ID of its dialog.
     pub href: String,
     /// Whether the page it is on may show its form in a dialog.
     pub inline: bool,
-}
-
-impl Action {
-    /// The ID of its dialog, from its page and the `subject` it acts on, when
-    /// several rows of a page post to the same page.
-    fn dialog(&self, subject: Option<&str>) -> String {
-        let id = self
-            .href
-            .chars()
-            .chain(subject.unwrap_or_default().chars())
-            .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
-            .collect::<String>();
-        format!("dialog{id}")
-    }
 }
 
 /// What a change acts on, which its page names beside its button and auth's
@@ -1234,7 +1221,7 @@ pub(crate) async fn confirm<'a>(
         (None, true) => "button danger small",
         (None, false) => "button secondary small",
     };
-    let dialog = action.dialog(subject);
+    let dialog = action.href.as_str();
     let tip = glyph.map(|_| change.label());
     let name = subject
         .map(|subject| change.confirming(Some(subject)))
@@ -1247,8 +1234,8 @@ pub(crate) async fn confirm<'a>(
             }
         };
         if action.inline {
-            <button type="button" class=(class) popovertarget=(dialog.as_str()) aria-label=(name.as_deref()) data-tip=(tip)>(label)</button>
-            <div class="dialog" id=(dialog.as_str()) popover="" role="dialog" aria-labelledby=(format!("title-{dialog}"))>
+            <button type="button" class=(class) popovertarget=(dialog) aria-label=(name.as_deref()) data-tip=(tip)>(label)</button>
+            <div class="dialog" id=(dialog) popover="" role="dialog" aria-labelledby=(format!("title-{dialog}"))>
                 <h2 id=(format!("title-{dialog}"))>(change.title())</h2>
                 if let Some(subject) = subject {
                     <p><strong>(subject)</strong></p>
@@ -1259,7 +1246,7 @@ pub(crate) async fn confirm<'a>(
                     reason_field(change: change)
                     <div class="row actions">
                         <button class=(class!("danger" if change.danger()))>(change.button())</button>
-                        <button type="button" class="secondary" popovertarget=(dialog.as_str()) popovertargetaction="hide">"Cancel"</button>
+                        <button type="button" class="secondary" popovertarget=(dialog) popovertargetaction="hide">"Cancel"</button>
                     </div>
                 </form>
             </div>
@@ -1549,7 +1536,7 @@ pub async fn handoff_proof<'a>(
 
 #[cfg(test)]
 mod tests {
-    use super::{HandoffQuery, TabGroup, handoff_proof};
+    use super::{Action, Change, HandoffQuery, TabGroup, confirm, handoff_proof};
     use std::collections::HashSet;
     use topcoat::{
         context::Cx,
@@ -1597,5 +1584,30 @@ mod tests {
             page.contains(r#"<span class="text">The passkey was refused.</span>"#),
             "{page}"
         );
+    }
+
+    /// Two rows whose changes differ by one character, even one that is neither a
+    /// letter nor a digit, each open their own dialog.
+    #[tokio::test]
+    async fn each_rows_button_opens_its_own_dialog() {
+        let cx = Cx::default();
+        let mut dialogs = HashSet::new();
+        for scope in ["files-read", "files_read"] {
+            let action = Action {
+                href: format!("/resources/1/delegations/accept?from_scope={scope}"),
+                inline: true,
+            };
+            let row = view! { cx =>
+                confirm(action: &action, change: Change::AcceptDelegation, subject: scope)
+            }
+            .single()
+            .await
+            .expect("the button")
+            .render(&cx);
+            let (_, target) = row.split_once(r#"popovertarget=""#).expect("a target");
+            let (target, _) = target.split_once('"').expect("its end");
+            assert!(row.contains(&format!(r#" id="{target}""#)), "{row}");
+            assert!(dialogs.insert(target.to_owned()), "{target}");
+        }
     }
 }
