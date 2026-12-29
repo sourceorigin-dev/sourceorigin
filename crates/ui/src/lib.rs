@@ -96,7 +96,7 @@ pub use asset::{Asset, FONTS, STYLESHEET};
 pub use charts::{Bar, Charted, Hue, Point, Series, compact};
 pub use clients::{
     ClientDraft, ClientRow, Connection, FieldError, Grace, GrantChoice, Revealed, ScopeChoice,
-    SecretRow,
+    SecretRow, grant_description,
 };
 pub use developers::{
     AppChange, AppLink, AppSettingsState, AppTab, InsightsPage, InsightsReport, MISSING,

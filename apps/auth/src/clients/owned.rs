@@ -28,6 +28,7 @@ use sourceorigin_common::{
 };
 use sourceorigin_crypto::{ClientSecret, Secret};
 use sourceorigin_database::{DatabaseTransaction, StoredOidcClient};
+use sourceorigin_ui::grant_description;
 use std::error::Error;
 use thiserror::Error;
 
@@ -599,7 +600,7 @@ impl PolicyBreach {
     /// don't allow.
     pub(crate) fn for_owner(&self) -> String {
         let refused = match self.limit {
-            OpenRegistrationLimit::Grant(grant) => grant.as_str(),
+            OpenRegistrationLimit::Grant(grant) => grant_description(grant).0,
             OpenRegistrationLimit::Scope(scope) => scope.as_str(),
             OpenRegistrationLimit::Resources => "access to an API",
             OpenRegistrationLimit::Confidential => "a client secret",

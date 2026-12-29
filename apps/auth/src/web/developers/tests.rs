@@ -607,7 +607,7 @@ async fn resources_are_registered_changed_and_deleted() {
     assert_eq!(refused.status(), StatusCode::BAD_REQUEST);
     let page = html(refused).await;
     assert!(
-        page.contains(r#"Identifier: resource "notes" is not an absolute URL"#),
+        page.contains(r#"API identifier: resource "notes" is not an absolute URL"#),
         "{page}"
     );
 

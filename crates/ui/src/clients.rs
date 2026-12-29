@@ -428,7 +428,8 @@ const fn scope_description(scope: Scope) -> &'static str {
 }
 
 /// What a grant type lets a client do, under the name its switch shows.
-const fn grant_description(grant: GrantType) -> (&'static str, &'static str) {
+#[must_use]
+pub const fn grant_description(grant: GrantType) -> (&'static str, &'static str) {
     match grant {
         GrantType::AuthorizationCode => (
             "Authorization code",

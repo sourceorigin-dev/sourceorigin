@@ -129,7 +129,7 @@ impl From<OwnedResourceError> for ApiError {
         match error {
             OwnedResourceError::NotFound => Self::not_found("You have no API with this ID."),
             OwnedResourceError::Invalid(InvalidResourceInput::Identifier(error)) => {
-                Self::bad_request(format!("Identifier: {error}"))
+                Self::bad_request(format!("API identifier: {error}"))
             }
             OwnedResourceError::Invalid(error) => error.into(),
             OwnedResourceError::Registry(error) => error.for_owner(),
@@ -175,7 +175,7 @@ impl ResourceRegistryError {
     fn for_owner(self) -> ApiError {
         match self {
             Self::Unknown => ApiError::not_found(
-                "An API this change names no longer exists. Reload the page and try again.",
+                "An API named in this change no longer exists. Check the current delegations.",
             ),
             Self::Exists { identifier, .. } => {
                 ApiError::conflict(format!("An API is already registered at {identifier}."))
