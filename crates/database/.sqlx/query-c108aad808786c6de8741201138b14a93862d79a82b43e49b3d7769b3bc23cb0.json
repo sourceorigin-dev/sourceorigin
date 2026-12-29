@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH locked AS (\n                    SELECT client_id, audience FROM oidc_consents\n                    WHERE user_id = $1 AND ($2::TEXT IS NULL OR client_id = $2)\n                    ORDER BY client_id, audience\n                    FOR UPDATE\n                )\n                DELETE FROM oidc_consents c USING locked\n                WHERE c.user_id = $1\n                AND (c.client_id, c.audience) = (locked.client_id, locked.audience)\n                RETURNING c.client_id AS \"client_id: ClientId\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "client_id: ClientId",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "c108aad808786c6de8741201138b14a93862d79a82b43e49b3d7769b3bc23cb0"
+}

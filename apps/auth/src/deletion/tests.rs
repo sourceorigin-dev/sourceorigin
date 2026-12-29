@@ -9,8 +9,8 @@ use crate::{
     resources::{NewResource, ResourceEdit},
     security::SessionError,
     tests::{
-        Browser, Replicas, change, operator, reason, refresh_grant, register, registration,
-        verified_address,
+        Browser, Replicas, change, operator, reason, refresh_grant, refresh_grant_for, register,
+        registration, sign_out, verified_address,
     },
 };
 use axum::http::header;
@@ -43,9 +43,13 @@ struct Fixture {
 }
 
 impl Fixture {
-    /// The operations over a migrated test database.
+    /// The operations over the migrated test database.
     async fn new() -> Self {
-        let database = Replicas::database().await;
+        Self::on(Replicas::database().await)
+    }
+
+    /// The operations over `database`.
+    fn on(database: Database) -> Self {
         Self {
             account: AccountService::new(database.clone()),
             admin: AdminService::new(database.clone(), true),
@@ -955,4 +959,51 @@ async fn the_cli_purges_disabled_accounts_at_once() {
             .iter()
             .all(|event| event.origin == sourceorigin_common::Personal::<RequestOrigin>::Erased)
     );
+}
+
+/// A purge locks the refresh families of the account's apps and APIs together, in
+/// ID order, so while it waits for the lowest it holds none that the sign-out of
+/// someone who uses both needs. On a database of its own, where nothing else waits
+/// for the purge.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn a_waiting_purge_never_blocks_a_sign_out() {
+    let database = Database::isolated(Database::test_config(5)).await;
+    let fixture = Fixture::on(database.expect("database"));
+    let database = &fixture.database;
+    let owner = Browser::new_account(database).await;
+    let app = fixture.own_client(&owner).await;
+    let api = format!("https://{}.example/api", owner.user_id);
+    let resource = NewResource::typed(&api, "Notes API").expect("resource");
+    let account = owner.owner(database).await;
+    (fixture.account.create_resource(&account, &resource).await).expect("registered");
+
+    let [lowest, middle, highest] = [TokenId::new(), TokenId::new(), TokenId::new()];
+    let (other, user) = (
+        Browser::new_account(database).await,
+        Browser::new_account(database).await,
+    );
+    let client = registration(ClientKind::Public, "https://client.example");
+    register(database, &client).await.expect("client");
+    for (browser, family) in [(&other, lowest), (&user, middle)] {
+        let (user, session) = (browser.user_id, browser.session_id);
+        refresh_grant_for(database, user, session, &client.id, &api, family).await;
+    }
+    refresh_grant(database, user.user_id, user.session_id, &app, highest).await;
+
+    let mut holder = database.begin().await.expect("transaction");
+    holder.tokens().lock_family(lowest).await.expect("family");
+    let admin = fixture.admin.clone();
+    let purge =
+        tokio::spawn(async move { admin.purge_user(&operator(), owner.user_id, reason()).await });
+    holder.until_blocked(1).await;
+    let mut tx = database.begin().await.expect("transaction");
+    tokio::select! {
+        ended = sign_out(&mut tx, user.user_id, user.session_id) => ended.expect("sign-out"),
+        () = holder.until_blocked(2) => panic!("the sign-out waits for the purge"),
+    };
+    tx.commit().await.expect("commit");
+    holder.commit().await.expect("commit");
+    purge.await.expect("purge task").expect("purge");
+    assert_eq!(fixture.status(owner.user_id).await, None);
 }

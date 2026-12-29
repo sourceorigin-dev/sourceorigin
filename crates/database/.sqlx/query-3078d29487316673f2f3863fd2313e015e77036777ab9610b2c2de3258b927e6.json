@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH free AS (\n                SELECT f.id FROM refresh_token_families f\n                JOIN resources r ON r.identifier = f.audience\n                WHERE r.owner_id = $1 AND f.revoked_at IS NULL\n                FOR UPDATE OF f SKIP LOCKED\n            )\n            UPDATE refresh_token_families f\n            SET revoked_at = now()\n            FROM free\n            WHERE f.id = free.id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3078d29487316673f2f3863fd2313e015e77036777ab9610b2c2de3258b927e6"
+}

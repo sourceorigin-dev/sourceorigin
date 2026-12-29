@@ -153,7 +153,8 @@ Important invariants:
   a rotation that will find the client disabled. Every statement that
   locks several families (a deletion's, a logout's, an account-wide, an app
   removal's or a code-replay revocation) locks them in ID order, so two never
-  wait for each other's families.
+  wait for each other's families. A purge therefore locks the families of the
+  account's apps and of its APIs in one statement, `lock_owned_families`.
 - A change to an API locks its resource before families and clients, while
   deleting a client or an account locks them first. So every such change
   share-locks `LockKey::ClientDeletion` before anything else, the account
@@ -164,8 +165,10 @@ Important invariants:
   picks tokens, without waiting: during a deletion it picks none, and a later
   batch deletes them.
 - Removing an app from an account's settings, under the account lock, revokes
-  the app's refresh families of the account, then deletes its consents, as a
-  client's deletion orders them, then expires its outstanding codes. Code
+  the app's refresh families of the account, then deletes its consents, then its
+  implicit grants (a trusted app's use of an API), as a client's deletion orders
+  them, then expires its outstanding codes. It locks each table's rows in
+  primary key order before it deletes them, as a purge does. Code
   exchange locks the account before the code, as rotation does, so it finishes
   before a removal or finds its code expired, and rereads an untrusted client's
   consent under that lock, so a code issued from a consent withdrawn meanwhile
@@ -185,8 +188,14 @@ Important invariants:
   disabled account does, so restoring it never collides. Scheduling and purging
   take `administrators().lock()` before the account lock, as grants and
   disabling do, so the last active administrator's account cannot be deleted.
-  Callers end its sessions and delete the clients it manages first.
-  `deletions().purge` then deletes the rows that reference the account without
+  Callers end its sessions, lock the refresh families of its apps and APIs, and
+  delete the clients it manages first. `deletions().purge` then ends what other
+  accounts hold for its APIs: it revokes the families, deletes the consents,
+  locks which apps may use the APIs (`client_resource_access`), so a new implicit
+  grant waits and then fails, and locks the implicit grants, which the APIs'
+  deletion deletes. It deletes the APIs before anything a token exchange to them
+  waits for, since an exchange share-locks their scopes, then the account when it
+  records its event. Next it deletes the rows that reference the account without
   cascading, the announcements to chosen accounts it was the last recipient of,
   its clients' related origins from the events about them, the account itself,
   then the personal data of the events it is the subject or actor of, in the

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT FROM client_resource_access a\n            JOIN resources r ON r.id = a.resource_id\n            WHERE r.owner_id = $1\n            ORDER BY a.client_id, a.resource_id\n            FOR UPDATE OF a",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "02c56397b89e6ccb0d79e36ef641852ee5e9cb3df41d731da301809dd9767768"
+}

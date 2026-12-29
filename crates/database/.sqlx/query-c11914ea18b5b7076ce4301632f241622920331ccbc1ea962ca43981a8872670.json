@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH locked AS (\n                    SELECT client_id, resource_id FROM oidc_implicit_grants\n                    WHERE user_id = $1 AND ($2::TEXT IS NULL OR client_id = $2)\n                    ORDER BY client_id, resource_id\n                    FOR UPDATE\n                )\n                DELETE FROM oidc_implicit_grants g USING locked\n                WHERE g.user_id = $1\n                AND (g.client_id, g.resource_id) = (locked.client_id, locked.resource_id)\n                RETURNING g.client_id AS \"client_id: ClientId\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "client_id: ClientId",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "c11914ea18b5b7076ce4301632f241622920331ccbc1ea962ca43981a8872670"
+}

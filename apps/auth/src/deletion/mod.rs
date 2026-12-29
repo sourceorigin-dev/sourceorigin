@@ -186,7 +186,7 @@ impl<'a, 't> Deletions<'a, 't> {
             RevocationReason::AccountDeletion,
         )
         .await?;
-        self.tx.tokens().lock_client_families(&owned).await?;
+        self.tx.tokens().lock_owned_families(user.id).await?;
         let mut clients = ClientRegistry::new(self.tx, self.context.clone());
         for client in &owned {
             clients.delete(client).await?;

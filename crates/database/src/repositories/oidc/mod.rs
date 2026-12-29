@@ -804,27 +804,45 @@ impl OidcRepository<'_> {
         user: UserId,
         client: Option<&ClientId>,
     ) -> Result<Vec<ClientId>, DatabaseError> {
-        run!(
+        let mut ended: Vec<ClientId> = run!(
             self,
             fetch_all,
             sqlx::query_scalar!(
-                r#"WITH revoked AS (
-                    DELETE FROM oidc_consents
+                r#"WITH locked AS (
+                    SELECT client_id, audience FROM oidc_consents
                     WHERE user_id = $1 AND ($2::TEXT IS NULL OR client_id = $2)
-                    RETURNING client_id
-                ),
-                implicit AS (
-                    DELETE FROM oidc_implicit_grants
-                    WHERE user_id = $1 AND ($2::TEXT IS NULL OR client_id = $2)
-                    RETURNING client_id
+                    ORDER BY client_id, audience
+                    FOR UPDATE
                 )
-                SELECT client_id AS "client_id!: ClientId"
-                FROM (SELECT * FROM revoked UNION SELECT * FROM implicit) ended
-                ORDER BY 1"#,
+                DELETE FROM oidc_consents c USING locked
+                WHERE c.user_id = $1
+                AND (c.client_id, c.audience) = (locked.client_id, locked.audience)
+                RETURNING c.client_id AS "client_id: ClientId""#,
                 user.as_uuid(),
                 client.map(ClientId::as_str),
             )
-        )
+        )?;
+        ended.extend(run!(
+            self,
+            fetch_all,
+            sqlx::query_scalar!(
+                r#"WITH locked AS (
+                    SELECT client_id, resource_id FROM oidc_implicit_grants
+                    WHERE user_id = $1 AND ($2::TEXT IS NULL OR client_id = $2)
+                    ORDER BY client_id, resource_id
+                    FOR UPDATE
+                )
+                DELETE FROM oidc_implicit_grants g USING locked
+                WHERE g.user_id = $1
+                AND (g.client_id, g.resource_id) = (locked.client_id, locked.resource_id)
+                RETURNING g.client_id AS "client_id: ClientId""#,
+                user.as_uuid(),
+                client.map(ClientId::as_str),
+            )
+        )?);
+        ended.sort();
+        ended.dedup();
+        Ok(ended)
     }
 
     /// Expires the user's unredeemed codes for `client`, in ID order, under the

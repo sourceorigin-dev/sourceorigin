@@ -256,13 +256,13 @@ impl AccountDeletionRepository<'_> {
     }
 
     /// Deletes the account and everything that identifies its person. Returns `false` if the
-    /// account does not exist. Callers lock the account first, lock the administrator list so
-    /// purges take turns, and record its last events afterwards.
+    /// account does not exist. Callers first lock the administrator list, so purges take turns,
+    /// then the account, then its [apps' and APIs' families](crate::TokenRepository::lock_owned_families),
+    /// and record its last events afterwards.
     ///
-    /// It deletes the rows that reference the account without cascading, its clients and their
-    /// sessions, its registration tokens, the account itself (which cascades and releases its
-    /// handles), its deliveries, and last the personal data of every event it is the subject or
-    /// actor of. The events stay, holding only pseudonymous IDs.
+    /// It deletes the rows that reference the account without cascading, its APIs, the account
+    /// itself (which cascades and releases its handles), its deliveries, and last the personal
+    /// data of every event it is the subject or actor of. Those events keep only pseudonymous IDs.
     ///
     /// # Errors
     ///
@@ -281,17 +281,16 @@ impl AccountDeletionRepository<'_> {
             "DELETE FROM authorization_codes WHERE user_id = $1",
             "DELETE FROM authorization_requests WHERE hinted_user_id = $1",
             "DELETE FROM oidc_consents WHERE user_id = $1",
-            "WITH locked AS (
+            "WITH free AS (
                 SELECT f.id FROM refresh_token_families f
                 JOIN resources r ON r.identifier = f.audience
                 WHERE r.owner_id = $1 AND f.revoked_at IS NULL
-                ORDER BY f.id
-                FOR UPDATE OF f
+                FOR UPDATE OF f SKIP LOCKED
             )
             UPDATE refresh_token_families f
             SET revoked_at = now()
-            FROM locked
-            WHERE f.id = locked.id AND f.revoked_at IS NULL",
+            FROM free
+            WHERE f.id = free.id",
             "WITH locked AS (
                 SELECT c.user_id, c.client_id, c.audience FROM oidc_consents c
                 JOIN resources r ON r.identifier = c.audience
@@ -302,11 +301,17 @@ impl AccountDeletionRepository<'_> {
             DELETE FROM oidc_consents c USING locked
             WHERE (c.user_id, c.client_id, c.audience)
                 = (locked.user_id, locked.client_id, locked.audience)",
+            "SELECT FROM client_resource_access a
+            JOIN resources r ON r.id = a.resource_id
+            WHERE r.owner_id = $1
+            ORDER BY a.client_id, a.resource_id
+            FOR UPDATE OF a",
             "SELECT FROM oidc_implicit_grants g
             JOIN resources r ON r.id = g.resource_id
             WHERE r.owner_id = $1
             ORDER BY g.user_id, g.client_id, g.resource_id
             FOR UPDATE OF g",
+            "DELETE FROM resources WHERE owner_id = $1",
             "DELETE FROM sessions WHERE user_id = $1",
             "DELETE FROM administrators WHERE user_id = $1",
             "SELECT FROM announcements a
