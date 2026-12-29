@@ -337,14 +337,15 @@ When an administrator or operator acts:
   recorded before a rollback, shows without a kind filter.
 - The dashboard's event lists say each event in one line: when, what happened
   in words, and who caused it, an administrator by their handle, linked and
-  marked, and an operator by name and host. A row opens the event's page,
-  `/events/{id}`, which adds the reason, the account it concerns, the facts of
-  its kind, the request's device and IP address, or that retention or a purge
-  erased them, its trace ID and its stored payload. `audit list` shows each
-  event's reason and who caused it, and `audit list --id <event> --json` the
-  same view of one event, `EventPage`. The page and the command read the event
-  through the list's search, `EventSearch::id`, so they are no operation of
-  their own.
+  marked, and an operator by name and host. A dot marks what is worth a look,
+  such as a failed sign-in, a recovery, an alert, or anything an administrator or
+  operator did. A row opens the event's page, `/events/{id}`, which adds the
+  reason, the account it concerns, the facts of its kind, the request's device
+  and IP address, or that retention or a purge erased them, its trace ID and
+  its stored payload. `audit list` shows each event's reason and who caused it,
+  and `audit list --id <event> --json` the same view of one event, `EventPage`.
+  The page and the command read the event through the list's search,
+  `EventSearch::id`, so they are no operation of their own.
 - An administrator may not change another administrator's account: it is refused
   before waiting for the account lock and again under it. A change checks the
   administrator's rights, session and passkey confirmation once more before it

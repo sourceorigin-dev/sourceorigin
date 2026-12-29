@@ -115,7 +115,10 @@ compiler then asks for its arms:
   (`crates/ui/src/admin/events.rs`): its summary, which the event feeds show
   and its page is titled, and its facts, which its page lists. Add a moment
   with `.at(..)`, so it reads as a date, and mark with `.at_a_glance()` the one
-  fact a feed shows, if one tells the event from others of its kind.
+  fact a feed shows, if one tells the event from others of its kind;
+- `EventRow::worrying`, in the same file: whether its dot in the event feeds says
+  "Worth a look" or "Routine". What an administrator or operator did is always
+  worth a look.
 
 Events join the [tamper-evident audit history](../security/audit-history.md)
 with no change of yours. Before changing an event that already shipped, read

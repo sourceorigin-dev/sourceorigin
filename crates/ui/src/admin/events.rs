@@ -187,22 +187,139 @@ impl EventRow<'_> {
         serde_json::to_string_pretty(&self.event.event).unwrap_or_default()
     }
 
-    /// Whether it is something to look at: a failure, a replay, a revocation,
-    /// a report, or a change an administrator or operator made.
+    /// Whether it is something to look at: what an administrator or operator did,
+    /// a kind this release does not know, a failure, a replay, a report, a sign-in
+    /// on a new device, a disabled account, a suspended client, a recovery, a
+    /// deletion, or an alert. Every kind is named, so a new one cannot be added
+    /// without deciding.
+    #[deny(clippy::wildcard_enum_match_arm)]
     fn worrying(&self) -> bool {
-        let kind = self.kind();
-        [
-            "failed",
-            "replayed",
-            "revoked",
-            "disabled",
-            "compromise",
-            "suspended",
-            "purged",
-        ]
-        .iter()
-        .any(|word| kind.contains(word))
-            || self.doer().badge.is_some()
+        self.doer().badge.is_some()
+            || self.known().is_none_or(|event| match event {
+                DomainEvent::Session(SessionEvent::SignedIn { new_device, .. }) => new_device,
+                DomainEvent::Audit(AuditEvent::ChainVerified(verification)) => {
+                    verification.broken.is_some()
+                }
+                DomainEvent::Account(
+                    AccountEvent::Disabled { .. }
+                    | AccountEvent::CompromiseReported { .. }
+                    | AccountEvent::DeletionScheduled { .. }
+                    | AccountEvent::Purged {},
+                )
+                | DomainEvent::Session(SessionEvent::SignInFailed { .. })
+                | DomainEvent::Grant(
+                    GrantEvent::Revoked {
+                        reason: GrantRevocation::RefreshReplay | GrantRevocation::CodeReplay,
+                        ..
+                    }
+                    | GrantEvent::CodeReplayed { .. }
+                    | GrantEvent::CodeRedemptionFailed { .. },
+                )
+                | DomainEvent::Client(ClientEvent::Suspended { .. })
+                | DomainEvent::Recovery(
+                    RecoveryEvent::Started { .. } | RecoveryEvent::Completed { .. },
+                )
+                | DomainEvent::Alert(AlertEvent::Raised { .. }) => true,
+                DomainEvent::Account(
+                    AccountEvent::Created { .. }
+                    | AccountEvent::Enabled {}
+                    | AccountEvent::Viewed {}
+                    | AccountEvent::Exported {}
+                    | AccountEvent::UsageStatisticsChanged { .. }
+                    | AccountEvent::Restored {},
+                )
+                | DomainEvent::Session(
+                    SessionEvent::Revoked { .. }
+                    | SessionEvent::DashboardSignedIn { .. }
+                    | SessionEvent::DashboardSignedOut { .. }
+                    | SessionEvent::SignedOutEverywhere { .. },
+                )
+                | DomainEvent::Passkey(
+                    PasskeyEvent::Confirmed { .. }
+                    | PasskeyEvent::Added { .. }
+                    | PasskeyEvent::Renamed { .. }
+                    | PasskeyEvent::Removed { .. },
+                )
+                | DomainEvent::Identity(
+                    IdentityEvent::Linked { .. } | IdentityEvent::Unlinked { .. },
+                )
+                | DomainEvent::Email(
+                    EmailEvent::Added { .. }
+                    | EmailEvent::Verified { .. }
+                    | EmailEvent::PrimaryChanged { .. }
+                    | EmailEvent::Removed { .. },
+                )
+                | DomainEvent::Grant(
+                    GrantEvent::ConsentGranted { .. }
+                    | GrantEvent::DeviceAuthorized { .. }
+                    | GrantEvent::ConsentRevoked { .. }
+                    | GrantEvent::Issued { .. }
+                    | GrantEvent::Exchanged { .. }
+                    | GrantEvent::Revoked {
+                        reason: GrantRevocation::ClientRevoked | GrantRevocation::PolicyRejected,
+                        ..
+                    },
+                )
+                | DomainEvent::RegistrationToken(
+                    RegistrationTokenEvent::Created { .. } | RegistrationTokenEvent::Revoked { .. },
+                )
+                | DomainEvent::Invitation(
+                    InvitationEvent::Created { .. }
+                    | InvitationEvent::Mailed { .. }
+                    | InvitationEvent::Redeemed { .. }
+                    | InvitationEvent::Revoked { .. },
+                )
+                | DomainEvent::Administrator(
+                    AdministratorEvent::Granted {} | AdministratorEvent::Revoked {},
+                )
+                | DomainEvent::Profile(
+                    ProfileEvent::HandleChanged { .. }
+                    | ProfileEvent::DisplayNameChanged { .. }
+                    | ProfileEvent::PictureChanged { .. }
+                    | ProfileEvent::PictureRemoved {},
+                )
+                | DomainEvent::Handle(
+                    HandleEvent::ProjectNameConfirmed { .. }
+                    | HandleEvent::Released { .. }
+                    | HandleEvent::Reserved { .. }
+                    | HandleEvent::Unreserved { .. },
+                )
+                | DomainEvent::Client(
+                    ClientEvent::Registered { .. }
+                    | ClientEvent::Updated { .. }
+                    | ClientEvent::Enabled { .. }
+                    | ClientEvent::Disabled { .. }
+                    | ClientEvent::SuspensionLifted { .. }
+                    | ClientEvent::Deleted { .. }
+                    | ClientEvent::SecretRotated { .. }
+                    | ClientEvent::RegistrationAccessRevoked { .. },
+                )
+                | DomainEvent::Resource(
+                    ResourceEvent::Registered { .. }
+                    | ResourceEvent::Updated { .. }
+                    | ResourceEvent::Binding { .. }
+                    | ResourceEvent::Sensitivity { .. }
+                    | ResourceEvent::Delegation { .. }
+                    | ResourceEvent::DelegationAnswered { .. }
+                    | ResourceEvent::Deleted { .. }
+                    | ResourceEvent::AccessGranted { .. }
+                    | ResourceEvent::AccessRevoked { .. },
+                )
+                | DomainEvent::Recovery(RecoveryEvent::Undone { .. })
+                | DomainEvent::Delivery(
+                    DeliveryEvent::Retried { .. } | DeliveryEvent::Cancelled { .. },
+                )
+                | DomainEvent::RelatedOrigin(
+                    RelatedOriginEvent::Approved { .. } | RelatedOriginEvent::Removed { .. },
+                )
+                | DomainEvent::Audit(AuditEvent::HistoryPruned { .. })
+                | DomainEvent::Messaging(
+                    MessagingEvent::AnnouncementSent { .. } | MessagingEvent::MessageSent {},
+                )
+                | DomainEvent::Alert(AlertEvent::Updated { .. } | AlertEvent::Cleared { .. })
+                | DomainEvent::NotificationPreference(NotificationPreferenceEvent::Changed(_))
+                | DomainEvent::SigningKey(SigningKeyEvent::Changed { .. }) => false,
+            })
     }
 
     /// What happened, in words, and the facts recorded with it, one of them
@@ -1030,3 +1147,6 @@ pub async fn event_page<'a>(
         </section>
     })
 }
+
+#[cfg(test)]
+mod tests;
