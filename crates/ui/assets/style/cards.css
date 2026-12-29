@@ -356,6 +356,12 @@ th.right,
 td.number {
   text-align: right;
 }
+/* The row a link names: marked, as the link scrolls to it. */
+tbody tr:target {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 var(--accent);
+  scroll-margin-top: 5rem;
+}
 thead td {
   background: var(--surface-2);
   border-bottom: 1px solid var(--line);

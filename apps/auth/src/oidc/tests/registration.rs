@@ -133,10 +133,8 @@ async fn clients_register_and_manage_themselves() {
         .expect("client");
     assert_eq!(stored.registration_policy, RegistrationPolicy::Open);
     assert_eq!(stored.owner_id, None);
-    assert_eq!(
-        oidc.created_via(&id).await.expect("via"),
-        CreatedVia::Registration
-    );
+    assert_eq!(stored.created_via, CreatedVia::Registration);
+    assert_eq!(stored.registration_token_id, None);
 
     let (status, body) = registrar.manage(Method::HEAD, &registered, None).await;
     assert_eq!(status, StatusCode::OK);
@@ -591,6 +589,7 @@ async fn initial_access_registration_is_atomic() {
     assert_eq!(clients.len(), 1);
     assert_eq!(clients[0].id, tokens[0].clients[0].id);
     assert_eq!(clients[0].registration_policy, RegistrationPolicy::Standard);
+    assert_eq!(clients[0].registration_token_id, Some(id));
     assert_eq!(send(public()).await.status(), StatusCode::UNAUTHORIZED);
 
     let mut wider = body.clone();

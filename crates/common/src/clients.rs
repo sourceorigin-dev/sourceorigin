@@ -235,6 +235,30 @@ crate::str_enum! {
     }
 }
 
+impl CreatedVia {
+    /// Who registered the client, in the word its page and `client show` say it
+    /// with: `Operator`, `Administrator`, `Account` or `Itself`.
+    #[must_use]
+    pub const fn registrant(self) -> &'static str {
+        match self {
+            Self::Cli => "Operator",
+            Self::Dashboard => "Administrator",
+            Self::Account => "Account",
+            Self::Registration => "Itself",
+        }
+    }
+
+    /// Whether an operator or administrator registered the client, so operators
+    /// manage it.
+    #[must_use]
+    pub const fn by_operators(self) -> bool {
+        match self {
+            Self::Cli | Self::Dashboard => true,
+            Self::Account | Self::Registration => false,
+        }
+    }
+}
+
 /// Whether a client signs users in, and why not. The first that applies of a
 /// deletion, a suspension, then the client being enabled or not.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

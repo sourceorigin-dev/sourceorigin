@@ -308,6 +308,16 @@ impl ClientCommand {
         Self::secret(console, &secret)
     }
 
+    /// Who manages `client`: its owner's account ID, a muted `operator` for
+    /// operators' own, or a muted dash for any other client no account owns.
+    fn owner(client: &Client) -> Cell {
+        if client.owner_id.is_some() || client.created_via.by_operators() {
+            Cell::owner(client.owner_id)
+        } else {
+            Cell::none()
+        }
+    }
+
     /// Prints a new secret alone on standard output, so scripts can capture it,
     /// and that it is shown only this once.
     fn secret(console: &Console, secret: &ClientSecret) -> Result<(), CliError> {
@@ -321,7 +331,15 @@ impl ClientCommand {
 report!([Client], self, out, {
     out.table(
         [
-            "ID", "AUTH", "STATUS", "GRANTS", "TRUSTED", "PAR", "OWNER", "NAME",
+            "ID",
+            "AUTH",
+            "STATUS",
+            "GRANTS",
+            "TRUSTED",
+            "PAR",
+            "OWNER",
+            "REGISTERED BY",
+            "NAME",
         ],
         "No clients.",
         self.iter().map(|client| {
@@ -332,7 +350,8 @@ report!([Client], self, out, {
                 Cell::new(Joined(&client.grant_types, ",")),
                 client.trusted.into(),
                 client.require_pushed_authorization_requests.into(),
-                Cell::owner(client.owner_id),
+                ClientCommand::owner(client),
+                Cell::new(client.created_via.registrant()),
                 Cell::new(&client.display_name),
             ]
         }),
@@ -352,7 +371,12 @@ report!(ClientDetail, self, out, {
     out.fields(&[
         ("Kind", Cell::new(self.kind)),
         ("Status", client.status().into()),
-        ("Owner", Cell::owner(client.owner_id)),
+        ("Owner", ClientCommand::owner(client)),
+        ("Registered by", Cell::new(client.created_via.registrant())),
+        (
+            "Registration token",
+            client.registration_token_id.map(Cell::new).into(),
+        ),
         ("Redirect URIs", list(&client.redirect_uris)),
         ("Post-logout URIs", list(&client.post_logout_uris)),
         ("Scopes", list(&client.allowed_scopes)),

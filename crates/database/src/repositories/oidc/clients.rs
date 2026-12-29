@@ -12,10 +12,10 @@ use crate::{
 use chrono::{DateTime, Duration, Utc};
 use serde::Serialize;
 use sourceorigin_common::{
-    ClientId, ClientSecretId, UserId,
+    ClientId, ClientSecretId, TokenId, UserId,
     admin::{ApprovedOrigin, Client, ClientDetail, ClientResource, SecretLifetime},
     clients::{
-        BackchannelLogoutUri, ClientField, ClientKind, ClientOwner, ClientRegistration,
+        BackchannelLogoutUri, ClientField, ClientKind, ClientOwner, ClientRegistration, CreatedVia,
         RedirectUri, RegistrationPolicy, RelatedOrigin,
     },
     protocol::oauth::GrantType,
@@ -57,8 +57,12 @@ pub struct StoredOidcClient {
     pub created_at: DateTime<Utc>,
     /// When its registration last changed.
     pub updated_at: DateTime<Utc>,
-    /// The account that manages it; `None` for clients operators manage.
+    /// The account that manages it; `None` when none does.
     pub owner_id: Option<UserId>,
+    /// How it was registered.
+    pub created_via: CreatedVia,
+    /// The registration token it registered itself with, while the token is kept.
+    pub registration_token_id: Option<TokenId>,
     /// When a token was last issued to it, to within an hour.
     pub last_used_at: Option<DateTime<Utc>>,
     /// When it was deleted. Its row stays, disabled, so its ID is never reused.
@@ -223,6 +227,8 @@ impl From<StoredOidcClient> for Client {
             backchannel_logout_uri: client.backchannel_logout_uri,
             registration_policy: client.registration_policy,
             owner_id: client.owner_id,
+            created_via: client.created_via,
+            registration_token_id: client.registration_token_id,
             last_used_at: client.last_used_at,
             suspended_at: client.suspended_at,
             deleted_at: client.deleted_at,
@@ -748,29 +754,6 @@ impl OidcRepository<'_> {
         Ok(self.clients(Some(id), None).await?.pop())
     }
 
-    /// How client `id` was registered, deleted or not: a fixture, since nothing
-    /// else reads it.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`DatabaseError::NotFound`] if no client has the ID, or another
-    /// [`DatabaseError`] if the query fails or the value is unknown.
-    #[cfg(any(test, feature = "test-util"))]
-    pub async fn created_via(
-        &mut self,
-        id: &ClientId,
-    ) -> Result<sourceorigin_common::clients::CreatedVia, DatabaseError> {
-        run!(
-            self,
-            fetch_one,
-            sqlx::query_scalar!(
-                r#"SELECT created_via AS "created_via: sourceorigin_common::clients::CreatedVia"
-                FROM oidc_clients WHERE id = $1"#,
-                id.as_str(),
-            )
-        )
-    }
-
     /// Lists every client, enabled, disabled or deleted, by ID.
     ///
     /// # Errors
@@ -809,8 +792,10 @@ impl OidcRepository<'_> {
                     c.enabled, c.grant_types AS "grant_types: JsonArray<GrantType>", c.trusted,
                     c.require_pushed_authorization_requests, c.backchannel_logout_uri,
                     c.created_at, c.updated_at,
-                    c.owner_id AS "owner_id: UserId", c.last_used_at, c.deleted_at,
-                    c.suspended_at,
+                    c.owner_id AS "owner_id: UserId",
+                    c.created_via AS "created_via: CreatedVia",
+                    c.initial_token_id AS "registration_token_id: TokenId",
+                    c.last_used_at, c.deleted_at, c.suspended_at,
                     c.registration_policy AS "registration_policy: RegistrationPolicy",
                     c.allowed_scopes AS "allowed_scopes: JsonArray<String>",
                     (

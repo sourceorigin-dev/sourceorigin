@@ -272,8 +272,9 @@ async fn pages_that_could_only_fail_refuse_at_once() {
     }
 }
 
-/// A client's page says whether it has a registration access token. An
-/// administrator revokes it with a reason, recorded as theirs.
+/// The page of a client that registered itself says so, never that operators
+/// manage it, and whether it has a registration access token. An administrator
+/// revokes that with a reason, recorded as theirs.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn an_administrator_revokes_a_registration_access_token() {
@@ -295,6 +296,8 @@ async fn an_administrator_revokes_a_registration_access_token() {
     let dashboard = harness.confirmed(&admin, &revoke, Utc::now()).await;
     let page = html(harness.visit(&dashboard, &overview).await).await;
     assert!(page.contains(&revoke), "{page}");
+    assert!(page.contains("Itself"), "{page}");
+    assert!(!page.contains("Operators"), "{page}");
 
     let refused = harness.post(&dashboard, &revoke, &[]).await;
     assert_eq!(refused.status(), StatusCode::BAD_REQUEST);

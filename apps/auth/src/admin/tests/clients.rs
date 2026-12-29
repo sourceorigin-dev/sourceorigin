@@ -23,9 +23,10 @@ async fn clients_record_where_they_were_registered() {
         let stored = harness
             .database
             .oidc()
-            .created_via(&client.id)
+            .find_client(client.id.as_str())
             .await
-            .expect("created_via");
-        assert_eq!(stored, via, "{operator:?}");
+            .expect("find")
+            .expect("client");
+        assert_eq!(stored.created_via, via, "{operator:?}");
     }
 }

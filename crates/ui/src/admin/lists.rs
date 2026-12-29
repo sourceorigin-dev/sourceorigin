@@ -166,7 +166,7 @@ pub async fn registration_token_list<'a>(
                 empty: "No registration tokens yet.",
                 filled: !rows.is_empty(),
                 for row in rows {
-                    <tr>
+                    <tr id=(row.token.id.to_string())>
                         <td><strong>(row.token.label.as_str())</strong><br><code>(row.token.id.to_string())</code></td>
                         <td>
                             if let Some(href) = &row.owner {

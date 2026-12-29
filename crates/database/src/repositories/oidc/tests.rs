@@ -295,8 +295,10 @@ async fn clients_record_who_registered_them() {
     ] {
         let client = registration(ClientKind::Public, &origin());
         oidc.create_client(&client, owner).await.expect("create");
-        let stored = oidc.created_via(&client.id).await.expect("created_via");
-        assert_eq!(stored, via, "{owner:?}");
+        let stored = (oidc.find_client(client.id.as_str()).await)
+            .expect("find")
+            .expect("client");
+        assert_eq!(stored.created_via, via, "{owner:?}");
     }
 }
 

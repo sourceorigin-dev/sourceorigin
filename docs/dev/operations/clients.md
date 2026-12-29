@@ -371,6 +371,19 @@ removes its secrets and consents.
 
 ## Clients that register themselves
 
+An app can register itself, with an initial access token or, where
+[open registration](#open-registration) is on, without one. On the dashboard,
+the **Clients** list marks it **Registered itself**. Its page says **Itself**
+under **Registered by** and links the registration token it used, until cleanup
+deletes the token. **Managed by** names the account that owns the token, or says
+**No account**.
+
+`auth-service client list` and `client show` print the same: `Itself` under
+**Registered by**, and a dash under **Owner** when no account owns the client.
+`client show` adds the token's ID under **Registration token**. With `--json`,
+the fields are `created_via`, which is `registration` for these clients, and
+`registration_token_id`.
+
 ### Initial access tokens
 
 On the dashboard, open **Registration tokens** to see each token, its owner,
