@@ -1537,6 +1537,7 @@ pub async fn handoff_proof<'a>(
 #[cfg(test)]
 mod tests {
     use super::{Action, Change, HandoffQuery, TabGroup, confirm, handoff_proof};
+    use sourceorigin_common::ResourceId;
     use std::collections::HashSet;
     use topcoat::{
         context::Cx,
@@ -1591,10 +1592,13 @@ mod tests {
     #[tokio::test]
     async fn each_rows_button_opens_its_own_dialog() {
         let cx = Cx::default();
+        let accept = format!("/resources/{}/offers/accept", ResourceId::new());
         let mut dialogs = HashSet::new();
         for scope in ["files-read", "files_read"] {
             let action = Action {
-                href: format!("/resources/1/delegations/accept?from_scope={scope}"),
+                href: format!(
+                    "{accept}?target=https%3A%2F%2Fnotes.example%2Fapi&from_scope={scope}&to_scope=notes"
+                ),
                 inline: true,
             };
             let row = view! { cx =>
