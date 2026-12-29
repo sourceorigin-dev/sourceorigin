@@ -159,7 +159,7 @@ pub(crate) enum ClientRegistryError {
 /// policy the client is registered under.
 #[derive(Debug, Error)]
 #[error(
-    "client {client}: {limit}, until an operator or administrator lifts its open registration limits"
+    "client {client} has open registration limits, which an operator or administrator can lift"
 )]
 pub(crate) struct PolicyBreach {
     /// The client.

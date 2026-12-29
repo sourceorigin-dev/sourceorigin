@@ -18,7 +18,7 @@ use crate::{
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 use sourceorigin_common::{
-    ClientId,
+    ClientId, ErrorChain,
     admin::{ClientResource, SecretLifetime},
     clients::{
         AllowedScopes, ClientField, ClientKind, ClientOwner, ClientRegistration,
@@ -599,6 +599,11 @@ impl From<InvalidSetting> for ApiError {
 }
 
 impl PolicyBreach {
+    /// The refusal as an administrator reads it on the dashboard, with the limit.
+    pub(crate) fn for_operators(&self) -> String {
+        ErrorChain(self).to_string()
+    }
+
     /// The refusal as an owner reads it in the console, naming what the limits
     /// don't allow.
     pub(crate) fn for_owner(&self) -> String {

@@ -402,7 +402,7 @@ async fn an_administrator_lifts_open_registration_limits() {
         harness.post(&dashboard, &settings, &fields).await
     };
     let refused = html(save(&[]).await).await;
-    assert!(refused.contains("open registration limits"), "{refused}");
+    assert!(refused.contains("not refresh_token"), "{refused}");
     assert_eq!(
         redirect(&save(&[("lift_open_limits", "on")]).await),
         format!("/clients/{}/overview", client.id)
