@@ -990,11 +990,18 @@ pub struct ClientRegistration {
 #[derive(Clone, Debug, PartialEq, Eq, Error)]
 pub enum AccountClientLimit {
     /// Trust, which skips the consent screen.
-    #[error("a client an account owns cannot be trusted")]
-    Trusted,
+    #[error("client {0} cannot be trusted, since an account owns it; save it as untrusted")]
+    Trusted(ClientId),
     /// A name containing a brand of [`RESERVED_BRANDS`], or a look-alike.
-    #[error("a client an account owns cannot have this name: {0}")]
-    ReservedName(#[from] ReservedDisplayName),
+    #[error(
+        "client {client} cannot have a name containing \"{brand}\", or a look-alike, since an account owns it; choose another name"
+    )]
+    ReservedName {
+        /// The client.
+        client: ClientId,
+        /// The brand its name contains.
+        brand: &'static str,
+    },
 }
 
 /// Focused tests for each field's rules.

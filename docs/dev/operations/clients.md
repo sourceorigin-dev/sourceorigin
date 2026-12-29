@@ -365,9 +365,17 @@ like. An account can have 10, and register 20 a day.
 
 Operators and administrators keep to the same two limits: `client update`,
 `client apply` and the dashboard refuse to trust a client an account owns, or to
-give it such a name, and say why. They refuse any other change to a client that
-already breaks a limit until the change fixes it too, with `--untrusted` or a new
-`--name`. On the dashboard, turn off **Trusted** or change the **App name**.
+give it such a name, and say why.
+
+If a client already breaks a limit, they refuse any other change to its settings
+until the change fixes that too. You can still disable, suspend or delete it. To
+fix it:
+
+- **Trust:** pass `--untrusted` to `client update`, leave `--trusted` out of
+  `client apply`, or turn off **Trusted** on the dashboard. The owner's own next
+  save ends the trust too.
+- **Name:** give it another one, with `--name` or as its **App name** on the
+  dashboard.
 
 They never appear in other accounts' consoles, while `client list` and the
 dashboard show every client. Owners can disable, enable and delete their

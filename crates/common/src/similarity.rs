@@ -139,9 +139,16 @@ impl ClientRegistration {
     /// Names the first [`AccountClientLimit`] the registration breaks.
     pub fn check_account_limits(&self) -> Result<(), AccountClientLimit> {
         if self.trusted {
-            return Err(AccountClientLimit::Trusted);
+            return Err(AccountClientLimit::Trusted(self.id.clone()));
         }
-        Ok(self.display_name.ensure_unreserved()?)
+        self.display_name
+            .ensure_unreserved()
+            .map_err(
+                |ReservedDisplayName(brand)| AccountClientLimit::ReservedName {
+                    client: self.id.clone(),
+                    brand,
+                },
+            )
     }
 }
 

@@ -107,19 +107,13 @@ pub(crate) enum ClientRegistryError {
         #[source]
         limit: OpenRegistrationLimit,
     },
-    /// An account owns the client, and the registration breaks a limit of those.
-    #[error("client {client}: {limit}")]
-    AccountOwned {
-        /// The client.
-        client: ClientId,
-        /// The limit it breaks.
-        #[source]
-        limit: AccountClientLimit,
-    },
     /// An update changed the client's ID or kind, which would orphan its grants
     /// or secrets.
     #[error("client {0}'s ID and kind cannot change; register a new client instead")]
     Immutable(ClientId),
+    /// An account owns the client, and the registration breaks a limit of those.
+    #[error(transparent)]
+    AccountOwned(#[from] AccountClientLimit),
     /// The account already manages [`MAX_OWNED_CLIENTS`] clients.
     #[error("an account may manage at most {MAX_OWNED_CLIENTS} clients")]
     QuotaExceeded,
@@ -359,12 +353,7 @@ impl<'a, 't> ClientRegistry<'a, 't> {
         resources: &[ClientResource],
     ) -> Result<(), ClientRegistryError> {
         if owner.is_some() {
-            registration.check_account_limits().map_err(|limit| {
-                ClientRegistryError::AccountOwned {
-                    client: registration.id.clone(),
-                    limit,
-                }
-            })?;
+            registration.check_account_limits()?;
         }
         let policy = registration.registration_policy;
         (policy.check(registration))

@@ -431,11 +431,11 @@ impl ClientRegistryError {
             | Self::OriginApproved { .. } => ApiError::conflict(message),
             Self::Public(_)
             | Self::MissingSecret(_)
+            | Self::AccountOwned(_)
             | Self::Immutable(_)
             | Self::Untrusted(_)
             | Self::NotRedirectOrigin { .. }
             | Self::Policy { .. }
-            | Self::AccountOwned { .. }
             | Self::PublicSuffix(_) => ApiError::bad_request(message),
             Self::Database(error) => error.into(),
             error @ Self::Crypto(_) => ApiError::internal(error),

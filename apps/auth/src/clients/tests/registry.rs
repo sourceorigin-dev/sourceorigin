@@ -369,28 +369,24 @@ async fn operators_keep_to_the_limits_of_accounts_clients() {
         display_name: "G00gle Notes".parse().expect("name"),
         ..client.clone()
     };
+    let owner = ClientOwner::Account(account.browser.user_id);
     for refused in [trusted, branded] {
         let expected = refused.check_account_limits().expect_err("a limit");
-        let created = ClientRegistration {
-            id: registration(ClientKind::Public, "https://notes.example").id,
-            ..refused.clone()
-        };
-        let owner = ClientOwner::Account(account.browser.user_id);
         for result in [
             replace(database, &refused).await.map(drop),
+            change(database, async |registry| {
+                registry.create(owner, &refused, None).await
+            })
+            .await
+            .map(drop),
             change(database, async |registry| {
                 registry.apply(refused, None, GracePeriod::default()).await
             })
             .await
             .map(drop),
-            change(database, async |registry| {
-                registry.create(owner, &created, None).await
-            })
-            .await
-            .map(drop),
         ] {
             assert!(
-                matches!(&result, Err(ClientRegistryError::AccountOwned { limit, .. }) if *limit == expected),
+                matches!(&result, Err(ClientRegistryError::AccountOwned(limit)) if *limit == expected),
                 "{result:?}"
             );
         }
