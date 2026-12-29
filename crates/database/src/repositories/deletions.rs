@@ -281,12 +281,32 @@ impl AccountDeletionRepository<'_> {
             "DELETE FROM authorization_codes WHERE user_id = $1",
             "DELETE FROM authorization_requests WHERE hinted_user_id = $1",
             "DELETE FROM oidc_consents WHERE user_id = $1",
-            "UPDATE refresh_token_families f
+            "WITH locked AS (
+                SELECT f.id FROM refresh_token_families f
+                JOIN resources r ON r.identifier = f.audience
+                WHERE r.owner_id = $1 AND f.revoked_at IS NULL
+                ORDER BY f.id
+                FOR UPDATE OF f
+            )
+            UPDATE refresh_token_families f
             SET revoked_at = now()
-            FROM resources r
-            WHERE r.owner_id = $1 AND f.audience = r.identifier AND f.revoked_at IS NULL",
-            "DELETE FROM oidc_consents c USING resources r
-            WHERE r.owner_id = $1 AND c.audience = r.identifier",
+            FROM locked
+            WHERE f.id = locked.id AND f.revoked_at IS NULL",
+            "WITH locked AS (
+                SELECT c.user_id, c.client_id, c.audience FROM oidc_consents c
+                JOIN resources r ON r.identifier = c.audience
+                WHERE r.owner_id = $1
+                ORDER BY c.user_id, c.client_id, c.audience
+                FOR UPDATE OF c
+            )
+            DELETE FROM oidc_consents c USING locked
+            WHERE (c.user_id, c.client_id, c.audience)
+                = (locked.user_id, locked.client_id, locked.audience)",
+            "SELECT FROM oidc_implicit_grants g
+            JOIN resources r ON r.id = g.resource_id
+            WHERE r.owner_id = $1
+            ORDER BY g.user_id, g.client_id, g.resource_id
+            FOR UPDATE OF g",
             "DELETE FROM sessions WHERE user_id = $1",
             "DELETE FROM administrators WHERE user_id = $1",
             "SELECT FROM announcements a

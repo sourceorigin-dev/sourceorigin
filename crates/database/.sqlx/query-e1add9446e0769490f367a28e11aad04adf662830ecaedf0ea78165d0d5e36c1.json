@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT FROM oidc_implicit_grants g\n            JOIN resources r ON r.id = g.resource_id\n            WHERE r.owner_id = $1\n            ORDER BY g.user_id, g.client_id, g.resource_id\n            FOR UPDATE OF g",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e1add9446e0769490f367a28e11aad04adf662830ecaedf0ea78165d0d5e36c1"
+}
