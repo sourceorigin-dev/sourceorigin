@@ -84,7 +84,8 @@ test('calling another API for a user', async ({ page, context, browser }) => {
   await bob.getByLabel('Required source scope', { exact: true }).fill('reviews:submit');
   await bob.getByLabel('Scope to grant here', { exact: true }).fill('statements:review');
   await bob.getByRole('button', { name: 'Allow delegation', exact: true }).click();
-  await expect(bob.getByText('Waiting for its owner to accept')).toBeVisible();
+  const waiting = bob.getByText(/^Waiting for @alice-\S+ to accept$/);
+  await expect(waiting).toBeVisible();
 
   // An offer not yet accepted shows on no consent page.
   const request = authorization(appId, `${app}/callback`, 'openid reviews:submit');
@@ -97,15 +98,16 @@ test('calling another API for a user', async ({ page, context, browser }) => {
   const offers = page.locator('section', {
     has: page.getByRole('heading', { name: 'Other APIs it may call' })
   });
-  await expect(offers.getByText('Waiting for an answer')).toBeVisible();
+  await expect(offers.getByText('managed by @bob')).toBeVisible();
+  await expect(offers.getByText('Waiting for your answer')).toBeVisible();
   await shoot(page, 'apps/delegation-offer', offers);
   // `shoot` rewrote the forms' fields too, so they post what the page holds again.
   await page.goto(reviewsPage);
   await offers.getByRole('button', { name: /^Accept delegation from Statements API/ }).click();
-  await expect(offers.getByText('Waiting for an answer')).toHaveCount(0);
+  await expect(offers.getByText('Waiting for your answer')).toHaveCount(0);
 
   await bob.goto(bob.url());
-  await expect(bob.getByText('Waiting for its owner to accept')).toHaveCount(0);
+  await expect(waiting).toHaveCount(0);
   await shoot(bob, 'apps/delegation', bob.locator('main'));
 
   await page.goto(consentPage);

@@ -334,7 +334,9 @@ auth-service resource answer https://api.sourceorigin.dev/ reviews:submit \
 ```
 
 Add `--decline` to decline it. `resource show` lists each resource's incoming
-and outgoing delegations, and whether each was accepted.
+and outgoing delegations, each with the other resource's owner and whether it
+was accepted. The owner is an account's handle, or `operator` for a resource no
+account owns.
 `resource scope sensitivity <identifier> <scope> true` blocks exchange into a
 scope, and `false` lets existing mappings grant it again. Supply `--reason`
 on each change.
@@ -343,8 +345,11 @@ In **Resources** on the dashboard, open the source and choose **Set the API
 client**. On the target, use **Add a delegation** to add a mapping, and
 **Revoke this delegation** beside one to end it. On the source, **Other APIs it
 may call** lists the mappings other resources offer it, each with **Accept** and
-**Decline this delegation**. Beside each scope, **Mark sensitive** and **Clear
-sensitivity** change whether exchange can grant it. Each change needs a reason.
+**Decline this delegation**. Both lists, and the pages confirming a change to a
+delegation, say who manages the other resource, with a link to the account, and
+what the delegation allows, in the scopes' own descriptions. Beside each scope,
+**Mark sensitive** and **Clear sensitivity** change whether exchange can grant
+it. Each change needs a reason.
 Account owners can
 [manage delegation in the developer console](../../user/apps/delegation.md).
 

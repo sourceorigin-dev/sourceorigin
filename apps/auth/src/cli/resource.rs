@@ -396,13 +396,21 @@ report!(ResourceDetail, self, out, {
     )?;
     out.section("Incoming delegations")?;
     out.table(
-        ["SOURCE", "NAME", "FROM SCOPE", "TO SCOPE", "ACCEPTED"],
+        [
+            "SOURCE",
+            "NAME",
+            "OWNER",
+            "FROM SCOPE",
+            "TO SCOPE",
+            "ACCEPTED",
+        ],
         "No delegations.",
         self.delegations.iter().map(|incoming| {
             let mapping = &incoming.mapping;
             [
                 Cell::new(&mapping.source),
                 Cell::new(&incoming.source_name),
+                Cell::manager(&incoming.terms),
                 Cell::new(&mapping.from_scope),
                 Cell::new(&mapping.to_scope),
                 incoming.accepted.into(),
@@ -411,13 +419,21 @@ report!(ResourceDetail, self, out, {
     )?;
     out.section("Outgoing delegations")?;
     out.table(
-        ["TARGET", "NAME", "FROM SCOPE", "TO SCOPE", "ACCEPTED"],
+        [
+            "TARGET",
+            "NAME",
+            "OWNER",
+            "FROM SCOPE",
+            "TO SCOPE",
+            "ACCEPTED",
+        ],
         "No delegations.",
         self.outgoing.iter().map(|outgoing| {
             let offer = &outgoing.offer;
             [
                 Cell::new(&offer.target),
                 Cell::new(&outgoing.target_name),
+                Cell::manager(&outgoing.terms),
                 Cell::new(&offer.from_scope),
                 Cell::new(&offer.to_scope),
                 outgoing.accepted.into(),

@@ -7,7 +7,7 @@ use crate::{
     security::SessionError,
     tests::{Browser, Replicas, api, change_resources},
 };
-use sourceorigin_common::{AuthenticationMethod, clients::ClientKind};
+use sourceorigin_common::{AuthenticationMethod, admin::DelegationTerms, clients::ClientKind};
 
 /// A resource an owner registers, with an identifier of its own.
 fn new(name: &str) -> NewResource {
@@ -317,4 +317,43 @@ async fn an_offer_from_another_owner_counts_once_accepted() {
             Err(ResourceRegistryError::UnknownDelegation)
         ));
     }
+}
+
+/// Both APIs of a delegation read who manages the other one, by the handle they
+/// have now, or that operators do, and what the two scopes mean.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn a_delegation_reads_who_manages_the_other_api() {
+    let database = Replicas::database().await;
+    let browser = Browser::new_account(&database).await;
+    let client = browser
+        .register_app(&database, ClientKind::Public, "https://notes.example")
+        .await;
+    let (source, source_uri) = api(&database, &client, "notes:read").await;
+    let files = format!("https://{}.example/api", browser.user_id);
+    let target = browser
+        .offer_files(&database, &files, source_uri.as_str())
+        .await;
+    let id = browser.user_id.to_string();
+    let suffix = id.rsplit('-').next().expect("suffix");
+    let handle = AccountService::new(database.clone())
+        .rename_handle(&browser.owner(&database).await, &format!("new-{suffix}"))
+        .await
+        .expect("rename");
+
+    let terms = |owner_id, owner_handle| DelegationTerms {
+        owner_id,
+        owner_handle,
+        from_description: "Read your notes".to_owned(),
+        to_description: "Read your files".to_owned(),
+        sensitive: false,
+    };
+    let detail = async |id| {
+        let detail = database.resources().detail(id).await.expect("detail");
+        detail.expect("API")
+    };
+    let offered = detail(source).await.outgoing.remove(0).terms;
+    assert_eq!(offered, terms(Some(browser.user_id), Some(handle)));
+    let granted = detail(target).await.delegations.remove(0).terms;
+    assert_eq!(granted, terms(None, None));
 }

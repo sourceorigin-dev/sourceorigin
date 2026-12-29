@@ -18,7 +18,7 @@ use parking_lot::{Mutex, MutexGuard};
 use serde::{Serialize, Serializer, ser::SerializeMap};
 use sourceorigin_common::{
     AccountStatus, UserId,
-    admin::{DeliveryStatus, Paging, SigningKeyState},
+    admin::{DelegationTerms, DeliveryStatus, Paging, SigningKeyState},
     alerts::AlertState,
     clients::ClientStatus,
     config::Variable,
@@ -581,6 +581,16 @@ impl Cell {
     /// `operator` for one no account owns.
     pub(super) fn owner(owner: Option<UserId>) -> Self {
         owner.map_or_else(|| Self::new("operator").style(Style::Muted), Self::new)
+    }
+
+    /// Who manages the other API of a delegation of `terms`: its owner's handle,
+    /// or their account ID without one, or a muted `operator` for one no account
+    /// owns.
+    pub(super) fn manager(terms: &DelegationTerms) -> Self {
+        match &terms.owner_handle {
+            Some(handle) => Self::new(format_args!("@{handle}")),
+            None => Self::owner(terms.owner_id),
+        }
     }
 
     /// This value, in `style`.

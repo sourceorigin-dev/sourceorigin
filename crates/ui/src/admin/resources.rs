@@ -2,11 +2,13 @@
 //! scopes it defines and the clients it admits.
 
 use super::{Action, Change, confirm, data_table, moment};
-use crate::{form::icon_link, icons::Icon, layout::page_head};
-use sourceorigin_common::admin::{
-    IncomingDelegation, OutgoingDelegation, Resource, ResourceAccess, ResourceDetail,
-    ScopeDefinition,
+use crate::{
+    delegations::{ShownDelegation, delegation},
+    form::icon_link,
+    icons::Icon,
+    layout::page_head,
 };
+use sourceorigin_common::admin::{Resource, ResourceAccess, ResourceDetail, ScopeDefinition};
 use topcoat::{
     Result,
     view::{View, component, view},
@@ -44,10 +46,10 @@ pub struct ResourcePage<'a> {
     /// that, and the change removing it.
     pub scopes: Vec<(&'a ScopeDefinition, Action, Action)>,
     /// Each delegation it allows, with the change revoking it.
-    pub delegations: Vec<(&'a IncomingDelegation, Action)>,
+    pub delegations: Vec<(ShownDelegation<'a>, Action)>,
     /// Each delegation another API offers it, with the change accepting it, until
     /// it is, and the change declining it.
-    pub offers: Vec<(&'a OutgoingDelegation, Option<Action>, Action)>,
+    pub offers: Vec<(ShownDelegation<'a>, Option<Action>, Action)>,
     /// Each client it admits, with the client's page and the change revoking its
     /// access.
     pub access: Vec<(&'a ResourceAccess, String, Action)>,
@@ -203,13 +205,10 @@ async fn token_exchange<'a>(
             </div>
             <ul class="list">
                 for (incoming, revoke) in &page.delegations {
-                    let subject = incoming.mapping.summary();
+                    let subject = incoming.summary();
                     <li>
-                        <div class="text">
-                            <strong>(incoming.source_name.as_str())</strong>
-                            <small>(incoming.summary())</small>
-                        </div>
-                        confirm(action: revoke, change: Change::RevokeDelegation, glyph: Icon::Trash, subject: subject.as_str())
+                        delegation(shown: incoming)
+                        confirm(action: revoke, change: Change::RevokeDelegation, glyph: Icon::Trash, subject: subject.as_str(), about: incoming)
                     </li>
                 }
             </ul>
@@ -219,16 +218,13 @@ async fn token_exchange<'a>(
             <header><h2 id="outgoing-heading">"Other APIs it may call"</h2></header>
             <ul class="list">
                 for (outgoing, accept, decline) in &page.offers {
-                    let subject = outgoing.offer.summary();
+                    let subject = outgoing.summary();
                     <li>
-                        <div class="text">
-                            <strong>(outgoing.target_name.as_str())</strong>
-                            <small>(outgoing.summary())</small>
-                        </div>
+                        delegation(shown: outgoing)
                         if let Some(accept) = accept {
-                            confirm(action: accept, change: Change::AcceptDelegation, subject: subject.as_str())
+                            confirm(action: accept, change: Change::AcceptDelegation, subject: subject.as_str(), about: outgoing)
                         }
-                        confirm(action: decline, change: Change::DeclineDelegation, glyph: Icon::Trash, subject: subject.as_str())
+                        confirm(action: decline, change: Change::DeclineDelegation, glyph: Icon::Trash, subject: subject.as_str(), about: outgoing)
                     </li>
                 }
             </ul>

@@ -160,6 +160,40 @@
 .list .text strong {
   font-weight: 600;
 }
+/* A delegation between two APIs, in a row, a dialog or a form: the other API and
+   who manages it, then what an app must be allowed and what that lets an API do,
+   each under the sentence it completes. Its owner wrote the text, so it breaks
+   anywhere rather than widen the page. */
+.delegation {
+  overflow-wrap: anywhere;
+}
+.delegation dl {
+  display: grid;
+  gap: 0.1rem;
+  max-width: 64ch;
+  margin: 0.5rem 0 0;
+}
+.delegation dt {
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+.delegation dd {
+  margin: 0;
+}
+.delegation dd + dt {
+  margin-top: 0.4rem;
+}
+.delegation dd code {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.delegation small {
+  display: block;
+}
+.delegation .badge {
+  margin-top: 0.5rem;
+  white-space: normal;
+}
 /* A row's own title, where each row is a section of its page, and the icon a
    row may start with. */
 .list .text h2 {
