@@ -322,6 +322,9 @@ fn one_event_per_kind() -> Vec<events::DomainEvent> {
             client_id: client_id.clone(),
             previous_expire_at: chrono::Utc::now(),
         }),
+        DomainEvent::Client(ClientEvent::RegistrationAccessRevoked {
+            client_id: client_id.clone(),
+        }),
         DomainEvent::RelatedOrigin(RelatedOriginEvent::Approved {
             client_id: client_id.clone(),
             origin: origin.clone().into(),
@@ -573,12 +576,19 @@ fn a_client_detail_extends_the_listed_client() {
         kind: clients::ClientKind::Public,
         created_at: at,
         updated_at: at,
+        registration_access: false,
         secrets: Vec::new(),
     };
     let listed = serde_json::to_value(&client).expect("serialize");
     let mut shown = serde_json::to_value(&detail).expect("serialize");
     let shown = shown.as_object_mut().expect("an object");
-    for extra in ["kind", "created_at", "updated_at", "secrets"] {
+    for extra in [
+        "kind",
+        "created_at",
+        "updated_at",
+        "registration_access",
+        "secrets",
+    ] {
         assert!(shown.remove(extra).is_some(), "{extra}");
     }
     assert_eq!(serde_json::Value::Object(shown.clone()), listed);

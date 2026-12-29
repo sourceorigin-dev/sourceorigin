@@ -8,6 +8,7 @@ use crate::{
 use sourceorigin_common::{
     ClientId,
     clients::{CreatedVia, OpenRegistrationLimit, RegistrationPolicy},
+    events::ClientEvent,
 };
 
 /// An OIDC application whose registration endpoint is open, or not.
@@ -166,6 +167,138 @@ async fn clients_register_and_manage_themselves() {
     assert!(deleted.deleted_at.is_some());
     let (status, _) = registrar.manage(Method::GET, &updated, None).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
+}
+
+/// Revoking a client's registration access token refuses it with `invalid_token`
+/// on every request, while the client signs users in, refreshes and keeps its
+/// secret, and another client's token still works. Revoking again is refused and
+/// records nothing.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn a_revoked_token_manages_nothing_and_its_client_keeps_working() {
+    let registrar = Registrar::new(true).await;
+    let database = &registrar.app.database;
+    let flow = Flow::new(true, false).await;
+    let id = &flow.client.id;
+    let token = crate::tests::change(database, async |clients| {
+        clients.issue_registration_token(id).await
+    })
+    .await
+    .expect("token");
+    let managed = json!({
+        "registration_client_uri": format!("{AUTH_ORIGIN}{}", routes::oidc::registration(id)),
+        "registration_access_token": token.expose(),
+    });
+    let (status, read) = registrar.manage(Method::GET, &managed, None).await;
+    assert_eq!(status, StatusCode::OK, "{read}");
+    let (_, other) = registrar.register(&public()).await;
+    let code = flow.code(REFRESH_SCOPES).await;
+    let issued = flow
+        .exchange(&code, Flow::verifier(), flow.basic.as_deref())
+        .await;
+    let issued = json(issued).await;
+    let before = (database.oidc().find_client(id.as_str()).await)
+        .expect("find")
+        .expect("client");
+
+    let revoke = async || {
+        crate::tests::change(database, async |clients| {
+            clients.revoke_registration_access(id).await
+        })
+        .await
+    };
+    revoke().await.expect("revoke");
+    assert!(matches!(
+        revoke().await,
+        Err(ClientRegistryError::NoRegistrationAccess(_))
+    ));
+    let history = database.events().history_for_client(id, 10).await;
+    let revocations = (history.expect("history").iter())
+        .filter(|stored| {
+            matches!(
+                stored.event.known(),
+                Some(DomainEvent::Client(
+                    ClientEvent::RegistrationAccessRevoked { .. }
+                ))
+            )
+        })
+        .count();
+    assert_eq!(revocations, 1);
+
+    for (method, metadata) in [
+        (Method::GET, None),
+        (Method::PUT, Some(&read)),
+        (Method::DELETE, None),
+    ] {
+        let (status, body) = registrar.manage(method.clone(), &managed, metadata).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED, "{method}");
+        assert_eq!(body["error"], OAuthCode::InvalidToken.as_str(), "{method}");
+    }
+    let after = (database.oidc().find_client(id.as_str()).await)
+        .expect("find")
+        .expect("client");
+    assert_eq!(
+        after,
+        StoredOidcClient {
+            last_used_at: after.last_used_at,
+            ..before
+        }
+    );
+    let refreshed = issued["refresh_token"].as_str().expect("refresh token");
+    assert_eq!(flow.refresh(refreshed).await.status(), StatusCode::OK);
+    let code = flow.code(REFRESH_SCOPES).await;
+    let signed_in = flow
+        .exchange(&code, Flow::verifier(), flow.basic.as_deref())
+        .await;
+    assert_eq!(signed_in.status(), StatusCode::OK);
+    let (status, _) = registrar.manage(Method::GET, &other, None).await;
+    assert_eq!(status, StatusCode::OK);
+}
+
+/// An update and a revocation of the same client run one at a time, whichever
+/// comes first: the update is refused after the revocation, and the token it
+/// issued before is revoked, so no token outlives the revocation.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn no_update_hands_out_a_token_past_a_revocation() {
+    let registrar = Registrar::new(true).await;
+    let database = &registrar.app.database;
+    for (update_first, updated) in [(true, StatusCode::OK), (false, StatusCode::UNAUTHORIZED)] {
+        let (_, registered) = registrar.register(&public()).await;
+        let id: ClientId = (registered["client_id"].as_str().expect("ID"))
+            .parse()
+            .expect("ID");
+        let mut holder = database.begin().await.expect("transaction");
+        holder.oidc().lock_client(&id).await.expect("lock");
+        let turn = tokio::sync::Notify::new();
+        let update = async {
+            if !update_first {
+                turn.notified().await;
+            }
+            registrar
+                .manage(Method::PUT, &registered, Some(&registered))
+                .await
+        };
+        let revoke = async {
+            if update_first {
+                turn.notified().await;
+            }
+            crate::tests::change(database, async |clients| {
+                clients.revoke_registration_access(&id).await
+            })
+            .await
+        };
+        let ((status, body), revoked, ()) = tokio::join!(update, revoke, async {
+            holder.until_blocked(1).await;
+            turn.notify_one();
+            holder.until_blocked(2).await;
+            holder.commit().await.expect("release");
+        });
+        assert_eq!(status, updated, "{body}");
+        revoked.expect("revoke");
+        let stored = database.oidc().registration_token(id.as_str()).await;
+        assert_eq!(stored.expect("digest"), None, "{update_first}");
+    }
 }
 
 /// An openly registered client is public, without refresh tokens or scopes

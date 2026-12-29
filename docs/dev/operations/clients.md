@@ -100,6 +100,29 @@ default and 30 days at most, so you can switch the app over without downtime.
 `--grace 0`, or **Stop them now**, revokes them at once, and asks first: for a secret that
 leaked, see [a leaked client secret](incidents.md#a-leaked-client-secret).
 
+## Revoke a registration access token
+
+A client that [registered itself](#clients-that-register-themselves) changes and
+deletes its own registration with a registration access token. Revoke the token
+when it leaked, or when the client shouldn't change itself any more:
+
+```sh
+auth-service client show c_k3v9q2m7x8r4t1w6y5z0
+auth-service client revoke-registration-access c_k3v9q2m7x8r4t1w6y5z0 --reason "Token leaked"
+```
+
+`client show` says whether the client has a **Registration access token**.
+Revoking it asks for confirmation. On the dashboard, the client's page shows the
+same under **Registration**: select **Revoke registration access token**, give a
+**Reason**, and select **Revoke the token**.
+
+The client keeps working, with the same settings, secrets and tokens. It can't
+get another registration access token, so from then on you or its owner change
+its settings. A client without a token is refused, and nothing is recorded.
+
+For a token that leaked, follow
+[a leaked registration access token](incidents.md#a-leaked-registration-access-token).
+
 ## Disable, suspend or delete a client
 
 - **Disable** stops the client signing users in, exchanging codes and
@@ -342,8 +365,9 @@ like. An account can have 10, and register 20 a day.
 
 They never appear in other accounts' consoles, while `client list` and the
 dashboard show every client. Owners can disable, enable and delete their
-clients, and rotate their secrets. Deleting a client, from either side, disables
-it, revokes its refresh tokens and removes its secrets and consents.
+clients, rotate their secrets and revoke their registration access tokens.
+Deleting a client, from either side, disables it, revokes its refresh tokens and
+removes its secrets and consents.
 
 ## Clients that register themselves
 
@@ -422,7 +446,8 @@ On the dashboard, open the client's **Settings**, select
 The client manages its own registration with its registration access token,
 which starts with `sorat_`. Origin Auth stores only its SHA-256 digest.
 Reads leave the token unchanged. A successful `PUT` replaces it.
-You can disable, suspend or delete the client without its token.
+You can disable, suspend or delete the client without its token, and
+[revoke the token](#revoke-a-registration-access-token).
 
 Cleanup deletes an openly registered client after 30 days without a token
 grant. It counts from registration until the first grant. Lifting the limits

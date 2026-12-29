@@ -1,7 +1,8 @@
 //! The OIDC clients, as the `client` command manages them: the list, one client's page,
-//! registering and changing one, enabling, disabling, suspending and deleting it, and rotating
-//! a confidential client's secret. The origins approved for a client's pages have their own
-//! pages, in [`origins`]. Applying a client a deployment manages stays the CLI's: see
+//! registering and changing one, enabling, disabling, suspending and deleting it, rotating
+//! a confidential client's secret, and revoking a registration access token. The origins
+//! approved for a client's pages have their own pages, in [`origins`]. Applying a client a
+//! deployment manages stays the CLI's: see
 //! [`AdminOperation::ApplyClient`](crate::admin::AdminOperation::ApplyClient).
 //!
 //! Every page of one client sits under its ID, at `/clients/{client}/overview` for the
@@ -106,11 +107,14 @@ pub(super) async fn detail(cx: &Cx) -> Result<Response> {
         }),
         delete: action(href!(delete, page()).resolve(cx)),
         secret: (found.kind == ClientKind::Confidential).then(|| href!(rotate, page()).resolve(cx)),
+        registration_access: (found.registration_access)
+            .then(|| action(href!(revoke_registration_access, page()).resolve(cx))),
     });
     let shown = ClientPage {
         client: row,
         trusted: client.trusted,
         open: client.registration_policy == RegistrationPolicy::Open,
+        registration_access: found.registration_access,
         resources: &client.resources,
         owner: client
             .owner_id
@@ -308,6 +312,8 @@ enum Toggle {
     Unsuspend,
     /// `client delete`.
     Delete,
+    /// `client revoke-registration-access`.
+    RevokeRegistrationAccess,
 }
 
 impl Toggle {
@@ -319,6 +325,7 @@ impl Toggle {
             Self::Suspend => Change::SuspendClient,
             Self::Unsuspend => Change::UnsuspendClient,
             Self::Delete => Change::DeleteClient,
+            Self::RevokeRegistrationAccess => Change::RevokeRegistrationAccess,
         }
     }
 
@@ -348,20 +355,34 @@ impl Toggle {
                     .await
             }
             Self::Delete => service.delete_client(operator, id, reason).await,
+            Self::RevokeRegistrationAccess => {
+                service
+                    .revoke_registration_access(operator, id, reason)
+                    .await
+            }
         }
     }
 
     /// Its page, for the client the path names: a `GET` asks to confirm it, and a
     /// `POST` makes it, then goes back to the client's page, or to the clients
-    /// once the client is deleted.
+    /// once the client is deleted. A client without a registration access token has
+    /// none to revoke, so that page answers at once with the registry's refusal.
     async fn page(self, cx: &Cx, form: Option<Form<ReasonForm>>) -> Result<Response> {
         let admin = App::confirmed(cx).await?;
         let service = &App::of(cx).service;
-        let id = App::changing(cx, admin).await?.client.id;
+        let found = App::changing(cx, admin).await?;
+        let id = found.client.id;
+        if matches!(self, Self::RevokeRegistrationAccess) && !found.registration_access {
+            return Err(AdminError::from(ClientRegistryError::NoRegistrationAccess(id)).into());
+        }
         let back = href!(detail, Client(id.clone())).resolve(cx);
         let done = match self {
             Self::Delete => href!(list).resolve(cx),
-            Self::Enable | Self::Disable | Self::Suspend | Self::Unsuspend => back.clone(),
+            Self::Enable
+            | Self::Disable
+            | Self::Suspend
+            | Self::Unsuspend
+            | Self::RevokeRegistrationAccess => back.clone(),
         };
         let change = self.change();
         let page = ReasonPage::new(change, &back);
@@ -401,6 +422,16 @@ pub(super) async fn unsuspend(cx: &Cx, form: Option<Form<ReasonForm>>) -> Result
 #[route([GET, POST] "/clients/{client}/delete")]
 pub(super) async fn delete(cx: &Cx, form: Option<Form<ReasonForm>>) -> Result<Response> {
     Toggle::Delete.page(cx, form).await
+}
+
+/// `/clients/{client}/revoke-registration-access`: revokes the token a client
+/// manages its own registration with.
+#[route([GET, POST] "/clients/{client}/revoke-registration-access")]
+pub(super) async fn revoke_registration_access(
+    cx: &Cx,
+    form: Option<Form<ReasonForm>>,
+) -> Result<Response> {
+    Toggle::RevokeRegistrationAccess.page(cx, form).await
 }
 
 impl From<OperatorDraft> for OperatorSettings {

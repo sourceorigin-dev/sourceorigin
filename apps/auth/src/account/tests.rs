@@ -639,6 +639,8 @@ operations! {
         UpdateClientRedirects,
         /// Rotate a client's secret.
         RotateClientSecret,
+        /// Revoke a client's registration access token.
+        RevokeRegistrationAccess,
         /// Delete a client.
         DeleteClient,
     }
@@ -689,7 +691,8 @@ impl Confirmation {
         change(database, async |registry| {
             registry
                 .create(ClientOwner::Account(user), &client, None)
-                .await
+                .await?;
+            registry.issue_registration_token(&client.id).await
         })
         .await
         .expect("client");
@@ -722,7 +725,7 @@ impl Confirmation {
 
     /// What the operations could change: the addresses and which is primary,
     /// how many passkeys, identities and clients there are, the client's redirect
-    /// URIs and secrets, and how many events the account has.
+    /// URIs, registration access and secrets, and how many events the account has.
     async fn snapshot(&self) -> impl Debug + PartialEq {
         let database = &self.service.database;
         let emails = database.emails().list(self.user).await.expect("emails");
@@ -738,6 +741,9 @@ impl Confirmation {
             .into_iter()
             .map(|client| client.redirect_uris)
             .collect();
+        let access = (database.oidc())
+            .registration_token(self.client.as_str())
+            .await;
         let secrets = database.oidc().client_secrets(&self.client).await;
         let events = database.events().history_for_user(self.user, 1000).await;
         (
@@ -745,6 +751,7 @@ impl Confirmation {
             passkeys.expect("passkeys").len(),
             identities.expect("identities").len(),
             clients,
+            access.expect("registration access token"),
             secrets.expect("secrets").len(),
             events.expect("history").len(),
         )
@@ -801,6 +808,10 @@ impl Confirming {
                     .rotate_client_secret(&client, GracePeriod::default())
                     .await
                     .map(drop)
+            }
+            Self::RevokeRegistrationAccess => {
+                let client = service.owned_client(owner, state.client.as_str()).await?;
+                service.revoke_registration_access(&client).await
             }
             Self::DeleteClient => {
                 let client = service.owned_client(owner, state.client.as_str()).await?;

@@ -502,6 +502,11 @@ impl EventRow<'_> {
                 previous_expire_at,
             }) => Description::new(format!("Client {client_id} got a new secret"))
                 .at("Earlier secrets work until", previous_expire_at),
+            DomainEvent::Client(ClientEvent::RegistrationAccessRevoked { client_id }) => {
+                Description::new(format!(
+                    "Client {client_id}'s registration access token revoked"
+                ))
+            }
             DomainEvent::Resource(ResourceEvent::Registered { resource_id }) => {
                 Description::new("Resource registered")
                     .with("Resource", resource_id)

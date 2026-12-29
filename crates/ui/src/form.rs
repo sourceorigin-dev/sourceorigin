@@ -74,6 +74,8 @@ sourceorigin_common::str_enum! {
         ClientEnabled = "client_enabled",
         /// An app was disabled.
         ClientDisabled = "client_disabled",
+        /// An app's registration access token stopped working.
+        ClientRegistrationAccessRevoked = "client_registration_access_revoked",
         /// An app was deleted.
         ClientDeleted = "client_deleted",
         /// An API was registered as a resource.
@@ -115,6 +117,9 @@ impl Notice {
             Self::ClientSaved | Self::ResourceChanged => "Your changes were saved.",
             Self::ClientEnabled => "The app was enabled.",
             Self::ClientDisabled => "The app was disabled.",
+            Self::ClientRegistrationAccessRevoked => {
+                "The app's registration access token was revoked."
+            }
             Self::ClientDeleted => "The app was deleted.",
             Self::ResourceRegistered => "The API was registered.",
             Self::ResourceDeleted => "The API was deleted.",

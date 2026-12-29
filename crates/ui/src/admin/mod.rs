@@ -806,6 +806,15 @@ changes! {
         reason: Some(REASON),
         danger: true,
     },
+    /// Revoking the token a client manages its own registration with.
+    RevokeRegistrationAccess {
+        title: "Revoke registration access token",
+        description: "Whoever holds it can no longer read, change or delete this client's registration, and the client can't get another one. The client keeps signing users in with its current settings, so check its redirect URIs if the token leaked. This cannot be undone.",
+        button: "Revoke the token",
+        label: title,
+        reason: Some(REASON),
+        danger: true,
+    },
     /// Registering an API as a resource operators manage.
     RegisterResource {
         title: "Register a resource",

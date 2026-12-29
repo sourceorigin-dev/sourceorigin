@@ -167,6 +167,22 @@ curl -X DELETE https://auth.example/oauth/register/c_k3v9q2m7x8r4t1w6y5z0 \
 Origin Auth answers `204 No Content`. The app stops working at once, as one
 deleted in the console does, and its client ID is never given out again.
 
+## Revoke a leaked token
+
+Anyone who holds the `sorat_` token can change your app's redirect URIs, or
+delete the app. If it leaks:
+
+- **The app is in your developer console**, because it registered with your
+  initial access token: [revoke the token](app-settings.md#revoke-the-registration-access-token)
+  in the app's **Settings** tab.
+- **The app isn't in your developer console**, such as one that registered
+  without an initial access token, or with one an operator issued without an
+  account: write to contact@sourceorigin.dev with its client ID. An Origin Auth
+  operator or administrator can revoke its token.
+
+The app keeps signing users in, but can no longer read, change or delete its own
+registration, and can't get another token.
+
 ## Troubleshooting
 
 - **"an account may have at most 10 usable registration tokens; revoke one to
@@ -176,8 +192,9 @@ deleted in the console does, and its client ID is never given out again.
   a valid initial access token. A supplied token must work even in open mode.
   Register the app in the [developer console](register-an-app.md).
 - **`401` with `invalid_token` when managing:** the token is not the app's
-  latest, or the app was deleted. A lost token can't be recovered: ask an
-  operator to delete the app, and register it again.
+  latest, it was [revoked](#revoke-a-leaked-token), or the app was deleted. A
+  lost token can't be recovered: ask an operator to delete the app, and register
+  it again.
 - **`invalid_redirect_uri`:** a redirect or post-logout URI breaks the
   [redirect URI rules](app-settings.md). The description names the URI.
 - **`invalid_client_metadata`:** another field is invalid, or breaks a limit of

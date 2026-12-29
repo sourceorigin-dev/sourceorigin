@@ -661,6 +661,13 @@ pub enum DomainEvent {
             /// When its earlier secrets stop working; now, for an immediate revocation.
             previous_expire_at: DateTime<Utc>,
         },
+        /// A client's registration access token was revoked: it no longer reads,
+        /// changes or deletes the registration.
+        #[serde(rename = "client_registration_access_revoked")]
+        RegistrationAccessRevoked {
+            /// The client.
+            client_id: ClientId,
+        },
     }),
     /// APIs registered as resources, and clients' access to them.
     Resource(ResourceEvent {
@@ -1237,7 +1244,8 @@ impl ClientEvent {
             | Self::Suspended { client_id, .. }
             | Self::SuspensionLifted { client_id, .. }
             | Self::Deleted { client_id, .. }
-            | Self::SecretRotated { client_id, .. } => Columns::client(client_id),
+            | Self::SecretRotated { client_id, .. }
+            | Self::RegistrationAccessRevoked { client_id, .. } => Columns::client(client_id),
         }
     }
 }

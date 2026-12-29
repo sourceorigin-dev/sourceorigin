@@ -452,6 +452,7 @@ impl AdminApplication {
             | Op::UnsuspendClient
             | Op::DeleteClient
             | Op::RotateClientSecret
+            | Op::RevokeRegistrationAccess
             | Op::ApproveRelatedOrigin
             | Op::RemoveRelatedOrigin
             | Op::ViewResource
@@ -544,6 +545,7 @@ impl AdminApplication {
             Op::UnsuspendClient => &clients::unsuspend,
             Op::DeleteClient => &clients::delete,
             Op::RotateClientSecret => &clients::rotate,
+            Op::RevokeRegistrationAccess => &clients::revoke_registration_access,
             Op::ListResources => &resources::list,
             Op::ViewResource => &resources::detail,
             Op::CreateResource => &resources::create,
@@ -731,6 +733,7 @@ impl AdminApplication {
             Op::SuspendClient => Change::SuspendClient,
             Op::UnsuspendClient => Change::UnsuspendClient,
             Op::DeleteClient => Change::DeleteClient,
+            Op::RevokeRegistrationAccess => Change::RevokeRegistrationAccess,
             Op::CreateResource => Change::RegisterResource,
             Op::RenameResource => Change::RenameResource,
             Op::DefineResourceScope => Change::DefineScope,

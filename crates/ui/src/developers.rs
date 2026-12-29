@@ -108,6 +108,9 @@ pub enum AppChange {
     /// Lets the app sign users in again, refresh tokens included, once confirmed
     /// with a passkey.
     Enable {},
+    /// Revokes the token the app manages its own registration with, once confirmed
+    /// with a passkey.
+    RevokeRegistrationAccess {},
     /// Deletes the app for good, once confirmed with a passkey.
     Delete {},
 }
@@ -219,7 +222,7 @@ impl AppLink<'_> {
         );
         let settings = Spot::setting(
             AppTab::Settings.label(),
-            "redirect uris callback scopes logout refresh disable enable delete rename",
+            "redirect uris callback scopes logout refresh disable enable delete rename revoke registration access token",
         );
         let secrets = Spot::setting(AppTab::Secrets.label(), "client secret rotate credentials");
         let tabs = [
@@ -654,7 +657,8 @@ async fn insights_report(
 
 /// An app's settings on `page`: its form, showing what a save that failed was
 /// given or the app as it is, with the service's `error` beside its input; then
-/// disabling or enabling it, and deleting it, whose confirmation `state` opens.
+/// disabling or enabling it, whether it has a registration access token and
+/// revoking it, and deleting the app, whose confirmation `state` opens.
 /// Each change needs a passkey confirmation unless `confirmed`.
 #[component]
 pub async fn app_settings<'a>(
@@ -662,6 +666,8 @@ pub async fn app_settings<'a>(
     page: &'a str,
     /// The app.
     client: ClientRow<'a>,
+    /// Whether the app has a registration access token.
+    registration_access: bool,
     /// What the failed save was given, and whether the deletion awaits
     /// confirmation.
     state: &'a AppSettingsState,
@@ -716,6 +722,28 @@ pub async fn app_settings<'a>(
                             change: change,
                             label: label,
                             class: "secondary small",
+                            confirm: !confirmed,
+                        )
+                    }
+                </li>
+                <li>
+                    <div class="text">
+                        <strong>"Registration access token"</strong>
+                        <small>
+                            if registration_access {
+                                "Whoever holds it can change this app's settings, redirect URIs included, or delete it. If it leaked, revoke it: the app keeps signing users in, but can't get another one."
+                            } else {
+                                "None: this app can't change its own settings."
+                            }
+                        </small>
+                    </div>
+                    if registration_access {
+                        change_form(
+                            action: page,
+                            change: AppChange::RevokeRegistrationAccess {},
+                            label: "Revoke",
+                            class: "danger small",
+                            aria_label: Some("Revoke the registration access token".to_owned()),
                             confirm: !confirmed,
                         )
                     }

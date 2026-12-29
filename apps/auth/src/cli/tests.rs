@@ -117,6 +117,13 @@ impl AdminOperation {
             Self::UnsuspendClient => &["client", "unsuspend", "notes", "--reason", "Fixed"],
             Self::DeleteClient => &["client", "delete", "notes", "--reason", "Retired"],
             Self::RotateClientSecret => &["client", "rotate-secret", "notes", "--reason", "Leaked"],
+            Self::RevokeRegistrationAccess => &[
+                "client",
+                "revoke-registration-access",
+                "notes",
+                "--reason",
+                "Leaked",
+            ],
             Self::ListResources => &["resource", "list"],
             Self::ViewResource => &["resource", "show", AN_API],
             Self::CreateResource => &[

@@ -605,7 +605,8 @@ Each alert says what to look at. Auth raises these:
 - Commands that change a lot describe the change and ask for confirmation:
   `user disable`, `user delete`, `user recover`, `user undo-recovery`,
   `admin revoke`, `client disable`, `client suspend`,
-  `client delete`, `client rotate-secret --grace 0`, `resource delete`,
+  `client delete`, `client rotate-secret --grace 0`,
+  `client revoke-registration-access`, `resource delete`,
   `keys revoke`, `keys rotate
   --now`, `keys rewrap`, `handle release`, `audit prune`, `announcement send`, and `account …
   message`, `passkeys revoke`,
@@ -626,7 +627,8 @@ Each alert says what to look at. Auth raises these:
   A result has the shape of the view the dashboard shows, as defined in
   `sourceorigin_common::admin`: `user search` (`UserPage`), `user show`
   (`UserDetail`), `audit list` (`EventPage`), `client list`, `client show`
-  (`ClientDetail`: a listed client with its kind, dates and secrets),
+  (`ClientDetail`: a listed client with its kind, dates, secrets and whether it
+  has a registration access token),
   `invite list`, `admin list`, `announcement list`, `announcement show`
   (`AnnouncementDetail`), `audit verify`'s result, and `alerts list`
   (`AlertDetail`, from `sourceorigin_common::alerts`). A single value is an

@@ -55,9 +55,9 @@ const REGISTRATION_WINDOW: chrono::Duration = chrono::Duration::days(1);
 /// staying within 5 keeps every approved origin working in every browser.
 pub(crate) const MAX_RELATED_ORIGIN_DOMAINS: usize = 5;
 
-/// Creates, updates, applies, enables, disables, rotates the secrets of and
-/// deletes clients, and approves their related origins, in one transaction,
-/// attributing each change to one actor.
+/// Creates, updates, applies, enables, disables, rotates the secrets of, revokes
+/// the registration access of and deletes clients, and approves their related
+/// origins, in one transaction, attributing each change to one actor.
 pub(crate) struct ClientRegistry<'a, 't> {
     /// Where the changes and their events are written; the caller commits it.
     tx: &'a mut DatabaseTransaction<'t>,
@@ -89,6 +89,9 @@ pub(crate) enum ClientRegistryError {
     /// Public clients authenticate without a secret.
     #[error("client {0} is public, so it has no secret")]
     Public(ClientId),
+    /// The client did not register itself, or its token was revoked already.
+    #[error("client {0} has no registration access token")]
+    NoRegistrationAccess(ClientId),
     /// A confidential client applied without its secret, which its deployment
     /// must provide.
     #[error("client {0} is confidential, so applying it needs its secret")]
@@ -372,6 +375,30 @@ impl<'a, 't> ClientRegistry<'a, 't> {
             .await
             .map_err(ClientRegistryError::lookup(id))?;
         Ok(token)
+    }
+
+    /// Revokes client `id`'s registration access token, so it no longer reads,
+    /// changes or deletes the registration. Everything else about the client
+    /// stays. Locks the client: an update made with the token either commits
+    /// first, and the token it issued is revoked, or is refused.
+    ///
+    /// # Errors
+    /// Fails if the client does not exist, was deleted or has no registration
+    /// access token, or the database fails.
+    pub(crate) async fn revoke_registration_access(
+        &mut self,
+        id: &ClientId,
+    ) -> Result<(), ClientRegistryError> {
+        self.locked(id).await?;
+        if !self.tx.oidc().clear_registration_token(id).await? {
+            return Err(ClientRegistryError::NoRegistrationAccess(id.clone()));
+        }
+        self.record(DomainEvent::Client(
+            ClientEvent::RegistrationAccessRevoked {
+                client_id: id.clone(),
+            },
+        ))
+        .await
     }
 
     /// Writes an update checked by the caller, and records the `changed` settings.

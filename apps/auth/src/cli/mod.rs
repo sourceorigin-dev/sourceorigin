@@ -293,6 +293,7 @@ impl Administration {
                 ClientCommand::Suspend { .. } => Op::SuspendClient,
                 ClientCommand::Unsuspend { .. } => Op::UnsuspendClient,
                 ClientCommand::RotateSecret { .. } => Op::RotateClientSecret,
+                ClientCommand::RevokeRegistrationAccess { .. } => Op::RevokeRegistrationAccess,
                 ClientCommand::Origin(OriginCommand::Add { .. }) => Op::ApproveRelatedOrigin,
                 ClientCommand::Origin(OriginCommand::Remove { .. }) => Op::RemoveRelatedOrigin,
             },
