@@ -622,7 +622,8 @@ impl From<ClientRegistryError> for ApiError {
             | ClientRegistryError::NotRedirectOrigin { .. }
             | ClientRegistryError::PublicSuffix(_)
             | ClientRegistryError::AccountOwned(_)) => Self::bad_request(error.to_string()),
-            error @ (ClientRegistryError::TooManyDomains(_)
+            error @ (ClientRegistryError::ManagesItself(_)
+            | ClientRegistryError::TooManyDomains(_)
             | ClientRegistryError::OriginApproved { .. }) => Self::conflict(error.to_string()),
             error @ ClientRegistryError::OriginNotApproved { .. } => {
                 Self::not_found(error.to_string())

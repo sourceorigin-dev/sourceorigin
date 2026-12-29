@@ -114,6 +114,12 @@ pub(crate) enum ClientRegistryError {
     /// An account owns the client, and the registration breaks a limit of those.
     #[error(transparent)]
     AccountOwned(#[from] AccountClientLimit),
+    /// The client would be trusted while it can change its own registration, which
+    /// saves it as untrusted.
+    #[error(
+        "client {0} cannot be trusted while it holds a registration access token, since its own next update would end the trust; revoke its registration access first, on its page or with `client revoke-registration-access`"
+    )]
+    ManagesItself(ClientId),
     /// The account already manages [`MAX_OWNED_CLIENTS`] clients.
     #[error("an account may manage at most {MAX_OWNED_CLIENTS} clients")]
     QuotaExceeded,
@@ -273,8 +279,9 @@ impl<'a, 't> ClientRegistry<'a, 't> {
     ///
     /// # Errors
     /// Fails if the client does not exist or was deleted, `edit` fails, changes
-    /// the ID or kind or breaks the registration's policy or the limits of
-    /// accounts' clients, or the database fails.
+    /// the ID or kind, breaks the registration's policy or the limits of
+    /// accounts' clients or trusts a client that holds a registration access
+    /// token, or the database fails.
     pub(crate) async fn update<E: From<ClientRegistryError>>(
         &mut self,
         id: &ClientId,
@@ -285,7 +292,7 @@ impl<'a, 't> ClientRegistry<'a, 't> {
         if registration.id != *id || registration.kind != current.kind {
             return Err(ClientRegistryError::Immutable(id.clone()).into());
         }
-        Self::within_limits(&registration, current.owner_id, &current.resources)?;
+        self.check_change(&current, &registration).await?;
         let changed = current.changes(&registration);
         if !changed.is_empty() {
             self.replace(&registration, changed.clone()).await?;
@@ -302,7 +309,8 @@ impl<'a, 't> ClientRegistry<'a, 't> {
     /// # Errors
     /// Fails if `secret` is missing for a confidential client or given for a public
     /// one, the client's kind differs, it was deleted, the registration breaks its
-    /// policy or the limits of accounts' clients, or the database fails.
+    /// policy or the limits of accounts' clients or trusts a client that holds a
+    /// registration access token, or the database fails.
     pub(crate) async fn apply(
         &mut self,
         mut registration: ClientRegistration,
@@ -329,7 +337,7 @@ impl<'a, 't> ClientRegistry<'a, 't> {
             return Err(ClientRegistryError::Immutable(id.clone()));
         }
         registration.registration_policy = current.registration_policy;
-        Self::within_limits(&registration, current.owner_id, &current.resources)?;
+        self.check_change(&current, &registration).await?;
         let mut applied = Applied::Unchanged;
         let changed = current.changes(&registration);
         if !changed.is_empty() {
@@ -342,6 +350,26 @@ impl<'a, 't> ClientRegistry<'a, 't> {
             applied = Applied::Updated;
         }
         Ok(applied)
+    }
+
+    /// Refuses a `registration` of the locked client `current` that breaks
+    /// [`Self::within_limits`], or that trusts it while it holds a registration
+    /// access token.
+    async fn check_change(
+        &mut self,
+        current: &StoredOidcClient,
+        registration: &ClientRegistration,
+    ) -> Result<(), ClientRegistryError> {
+        Self::within_limits(registration, current.owner_id, &current.resources)?;
+        if registration.trusted
+            && (self.tx.oidc())
+                .registration_token(current.id.as_str())
+                .await?
+                .is_some()
+        {
+            return Err(ClientRegistryError::ManagesItself(current.id.clone()));
+        }
+        Ok(())
     }
 
     /// Refuses a registration that breaks the policy it is registered under, for
