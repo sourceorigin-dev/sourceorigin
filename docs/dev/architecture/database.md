@@ -158,6 +158,12 @@ Important invariants:
   deleting a client or an account locks them first. So every such change
   share-locks `LockKey::ClientDeletion` before anything else, the account
   included, and never runs during a deletion.
+- Cleanup deletes rows in no particular order, so its batches skip a locked row
+  instead of waiting for it. That includes a row a delete would reach through a
+  foreign key: cleanup unlinks a code's families before it deletes the code,
+  locks a refresh token's family with the token, and keeps a session while a
+  family, a code, a device authorization, a dashboard handoff or a dashboard
+  session references it. A later batch deletes what one skipped.
 - Deleting a registration token unlinks its clients, so cleanup locks tokens
   before clients, while purging an account locks its clients before its tokens.
   Cleanup's statement therefore share-locks `LockKey::ClientDeletion` before it
@@ -564,8 +570,8 @@ extractors and authorization requests use, refreshes
 `last_seen_at` and `last_seen_ip` with `touch`, at most once every
 `LAST_SEEN_INTERVAL` (five minutes), so session reads rarely write. The IPs live
 as long as the row: the cleanup pass deletes an expired session, and a revoked one
-a day after revocation, once no refresh family or authorization code references
-it.
+a day after revocation, once no refresh family, authorization code, device
+authorization, dashboard handoff or dashboard session references it.
 
 The **Devices** settings tab lists the caller's active sessions
 (`AccountService::sessions`), signs one other out (`revoke_session`; refused for

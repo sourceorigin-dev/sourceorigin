@@ -130,50 +130,96 @@ fn configuration_errors_name_the_setting_without_credentials() {
     assert!(!error.to_string().contains("secret"));
 }
 
-/// Cleanup skips rows a live request has locked instead of waiting on them.
+/// Cleanup skips rows a live request has locked instead of waiting on them, and
+/// rows whose deletion would reach a locked one through a foreign key, so the two
+/// never deadlock. Here a request holds a rate limit, a code's refresh family with
+/// its newest token, and what still references each of three expired sessions. Cleanup deletes
+/// the rest once the request commits, and counts only the rows it deleted.
 #[tokio::test]
 #[ignore = "requires a disposable TEST_DATABASE_URL"]
 async fn cleanup_skips_rows_locked_by_requests() {
-    let pool = Database::test_pool().await;
-    let bucket = Uuid::now_v7().as_bytes().to_vec();
-    let request = loop {
-        sqlx::query!(
-            "INSERT INTO request_limits (bucket, requests, expires_at)
-            VALUES ($1, 1, now() - interval '1 minute')",
-            &bucket
-        )
-        .execute(&pool)
+    let database = Database::isolated(Database::test_config(2))
         .await
-        .expect("expired limit");
-        let mut request = pool.begin().await.expect("request transaction");
-        let locked = sqlx::query!(
-            r#"SELECT 1 AS "one!" FROM request_limits WHERE bucket=$1 FOR UPDATE"#,
-            &bucket
+        .expect("database");
+    sqlx::raw_sql(
+        "INSERT INTO request_limits (bucket, requests, expires_at)
+        VALUES ('limit', 1, now() - interval '1 minute');
+        INSERT INTO users (id, display_name) VALUES (uuidv7(), 'Cleanup');
+        INSERT INTO oidc_clients (id, display_name, allowed_scopes) VALUES ('app', 'App', '[]');
+        INSERT INTO sessions (
+            id, user_id, authentication_methods, authenticated_at, expires_at, last_seen_at
         )
-        .fetch_optional(&mut *request)
+        SELECT uuidv7(), id, '[]', now() - interval '3 days', now() - interval '1 minute', now()
+        FROM users, generate_series(1, 4);
+        INSERT INTO authorization_codes (
+            id, secret_digest, client_id, user_id, session_id, redirect_uri, scopes, audience,
+            expires_at, consumed_at, authentication, digest_key
+        )
+        SELECT uuidv7(), 'code', 'app', user_id, id, 'https://client.example', '[]', 'test',
+            now() - interval '2 days', now() - interval '2 days', '{}', 'test'
+        FROM sessions ORDER BY id LIMIT 1;
+        INSERT INTO refresh_token_families (
+            id, user_id, client_id, session_id, authorization_code_id, audience, scopes,
+            authentication
+        )
+        SELECT uuidv7(), user_id, client_id, session_id, id, audience, scopes, '{}'
+        FROM authorization_codes;
+        INSERT INTO refresh_tokens (id, family_id, secret_digest, expires_at, digest_key)
+        SELECT uuidv7(), id, 'old', now() - interval '1 minute', 'test'
+        FROM refresh_token_families;
+        INSERT INTO refresh_tokens (
+            id, family_id, secret_digest, expires_at, digest_key, predecessor_id
+        )
+        SELECT uuidv7(), family_id, 'new', now() + interval '1 day', 'test', id
+        FROM refresh_tokens;
+        INSERT INTO device_authorizations (
+            id, secret_digest, user_code_digest, digest_key, client_id, scopes, audience, status,
+            user_id, session_id, poll_interval, expires_at
+        )
+        SELECT uuidv7(), 'device', 'user code', 'test', 'app', '[]', 'test', 'approved',
+            user_id, id, 5, now() + interval '5 minutes'
+        FROM sessions ORDER BY id OFFSET 1 LIMIT 1;
+        INSERT INTO dashboard_handoffs (
+            code_digest, state_digest, session_id, return_to, expires_at
+        )
+        SELECT sha256('code'), sha256('state'), id, '/', now() + interval '5 minutes'
+        FROM sessions ORDER BY id OFFSET 2 LIMIT 1;
+        INSERT INTO dashboard_sessions (secret_digest, session_id, confirmed_at, expires_at)
+        SELECT sha256('dashboard'), id, now(), now() + interval '5 minutes'
+        FROM sessions ORDER BY id OFFSET 3 LIMIT 1;",
+    )
+    .execute(&database.pool)
+    .await
+    .expect("rows cleanup deletes, and those that reference them");
+    let mut request = database.pool.begin().await.expect("request transaction");
+    sqlx::raw_sql(
+        "DELETE FROM request_limits;
+        UPDATE refresh_token_families SET revoked_at = now();
+        SELECT FROM refresh_tokens WHERE secret_digest = 'new' FOR UPDATE;
+        DELETE FROM device_authorizations;
+        DELETE FROM dashboard_handoffs;
+        DELETE FROM dashboard_sessions;",
+    )
+    .execute(&mut *request)
+    .await
+    .expect("the request's locks");
+    let cleanup = async || {
+        let mut maintenance = database.maintenance();
+        tokio::time::timeout(
+            Database::TEST_WAIT,
+            maintenance.purge_expired_auth_state(1000),
+        )
         .await
-        .expect("lock");
-        if locked.is_some() {
-            break request;
-        }
+        .expect("cleanup must not wait on a locked row")
+        .expect("purge")
     };
-    let database = Database { pool: pool.clone() };
-    tokio::time::timeout(
-        Database::TEST_WAIT,
-        database.maintenance().purge_expired_auth_state(1000),
-    )
-    .await
-    .expect("cleanup must not wait on a locked row")
-    .expect("purge");
-    let remaining = sqlx::query_scalar!(
-        r#"SELECT count(*) AS "count!" FROM request_limits WHERE bucket=$1"#,
-        &bucket,
-    )
-    .fetch_one(&pool)
-    .await
-    .expect("count");
-    assert_eq!(remaining, 1);
-    request.rollback().await.expect("rollback request");
+    assert_eq!(cleanup().await, 0, "the request holds every row");
+    request.commit().await.expect("commit");
+    assert_eq!(
+        cleanup().await,
+        5,
+        "the code, its old token and three sessions"
+    );
 }
 
 /// A redeemed code outlives its one-day grace while its refresh family can still

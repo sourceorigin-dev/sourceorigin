@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE refresh_token_families f\n                SET authorization_code_id = NULL\n                WHERE f.ctid IN (\n                    SELECT family.ctid\n                    FROM refresh_token_families family\n                    JOIN authorization_codes code ON code.id = family.authorization_code_id\n                    JOIN sessions session ON session.id = family.session_id\n                    WHERE code.consumed_at < now() - interval '1 day'\n                    AND (\n                        family.revoked_at IS NOT NULL\n                        OR session.revoked_at IS NOT NULL\n                        OR session.expires_at <= now()\n                    )\n                    LIMIT $1\n                    FOR UPDATE OF family SKIP LOCKED\n                )",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f3a95d8a17acd59130ca9b527514a5849b850dd80b0ed3df3d7e99301fb57969"
+}

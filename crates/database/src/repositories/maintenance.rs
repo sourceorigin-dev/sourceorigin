@@ -131,23 +131,42 @@ impl MaintenanceRepository<'_> {
         purge!("authorization_requests" where "expires_at < now()
             OR consumed_at < now() - interval '1 day'");
         purge!("device_authorizations" where "expires_at < now() - interval '1 hour'");
+        run!(
+            self,
+            execute,
+            sqlx::query!(
+                "UPDATE refresh_token_families f
+                SET authorization_code_id = NULL
+                WHERE f.ctid IN (
+                    SELECT family.ctid
+                    FROM refresh_token_families family
+                    JOIN authorization_codes code ON code.id = family.authorization_code_id
+                    JOIN sessions session ON session.id = family.session_id
+                    WHERE code.consumed_at < now() - interval '1 day'
+                    AND (
+                        family.revoked_at IS NOT NULL
+                        OR session.revoked_at IS NOT NULL
+                        OR session.expires_at <= now()
+                    )
+                    LIMIT $1
+                    FOR UPDATE OF family SKIP LOCKED
+                )",
+                limit,
+            )
+        )?;
         purge!(
             "DELETE FROM authorization_codes c
             WHERE c.ctid IN (
                 SELECT code.ctid
                 FROM authorization_codes code
-                WHERE (code.consumed_at IS NULL AND code.expires_at < now())
-                OR (
-                    code.consumed_at < now() - interval '1 day'
-                    AND NOT EXISTS (
-                        SELECT 1
-                        FROM refresh_token_families family
-                        JOIN sessions session ON session.id = family.session_id
-                        WHERE family.authorization_code_id = code.id
-                        AND family.revoked_at IS NULL
-                        AND session.revoked_at IS NULL
-                        AND session.expires_at > now()
-                    )
+                WHERE (
+                    (code.consumed_at IS NULL AND code.expires_at < now())
+                    OR code.consumed_at < now() - interval '1 day'
+                )
+                AND NOT EXISTS (
+                    SELECT 1
+                    FROM refresh_token_families family
+                    WHERE family.authorization_code_id = code.id
                 )
                 LIMIT $1
                 FOR UPDATE OF code SKIP LOCKED
@@ -162,7 +181,7 @@ impl MaintenanceRepository<'_> {
                 WHERE token.expires_at < now()
                 OR family.revoked_at < now() - interval '1 day'
                 LIMIT $1
-                FOR UPDATE OF token SKIP LOCKED
+                FOR UPDATE OF token, family SKIP LOCKED
             )"
         );
         purge!(
@@ -270,6 +289,21 @@ impl MaintenanceRepository<'_> {
                     SELECT 1
                     FROM authorization_codes code
                     WHERE code.session_id = session.id
+                )
+                AND NOT EXISTS (
+                    SELECT 1
+                    FROM device_authorizations device
+                    WHERE device.session_id = session.id
+                )
+                AND NOT EXISTS (
+                    SELECT 1
+                    FROM dashboard_handoffs handoff
+                    WHERE handoff.session_id = session.id
+                )
+                AND NOT EXISTS (
+                    SELECT 1
+                    FROM dashboard_sessions dashboard
+                    WHERE dashboard.session_id = session.id
                 )
                 LIMIT $1
                 FOR UPDATE SKIP LOCKED
