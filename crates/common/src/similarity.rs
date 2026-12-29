@@ -24,7 +24,9 @@
 
 use crate::{
     Handle, HandleError,
-    clients::{DisplayName, RESERVED_BRANDS, ReservedDisplayName},
+    clients::{
+        AccountClientLimit, ClientRegistration, DisplayName, RESERVED_BRANDS, ReservedDisplayName,
+    },
     handle::RESERVED,
     protocol::resource::ResourceIdentifier,
 };
@@ -127,6 +129,19 @@ impl DisplayName {
             Some(brand) => Err(ReservedDisplayName(brand)),
             None => Ok(()),
         }
+    }
+}
+
+impl ClientRegistration {
+    /// Checks that an account may own a client registered like this.
+    ///
+    /// # Errors
+    /// Names the first [`AccountClientLimit`] the registration breaks.
+    pub fn check_account_limits(&self) -> Result<(), AccountClientLimit> {
+        if self.trusted {
+            return Err(AccountClientLimit::Trusted);
+        }
+        Ok(self.display_name.ensure_unreserved()?)
     }
 }
 

@@ -619,6 +619,7 @@ impl From<ClientRegistryError> for ApiError {
             ),
             error @ (ClientRegistryError::Untrusted(_)
             | ClientRegistryError::Policy { .. }
+            | ClientRegistryError::AccountOwned { .. }
             | ClientRegistryError::NotRedirectOrigin { .. }
             | ClientRegistryError::PublicSuffix(_)) => Self::bad_request(error.to_string()),
             error @ (ClientRegistryError::TooManyDomains(_)

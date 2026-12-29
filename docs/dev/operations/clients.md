@@ -226,10 +226,10 @@ sign-in**. See [passkey sign-in on your own pages](../../user/apps/passkey-sign-
   The dashboard's and the developer console's forms start with the same
   defaults for the kind chosen.
 - **Trusted** (`--trusted`) skips the consent screen. It is for first-party
-  clients only. Trusting a public client with a private-use scheme or an HTTP
-  loopback redirect URI, even one with a port, which it matches on any port,
-  lets any app on the device that claims them get its codes without asking
-  (RFC 8252 §8.6).
+  clients only, so a client an account owns can't have it. Trusting a public
+  client with a private-use scheme or an HTTP loopback redirect URI, even one
+  with a port, which it matches on any port, lets any app on the device that
+  claims them get its codes without asking (RFC 8252 §8.6).
 - **Pushed requests** (`--require-par`) make the client push its authorization
   requests, so none of their parameters travel through the browser.
   `update --no-require-par` lifts it.
@@ -362,6 +362,12 @@ another well-known brand (`RESERVED_BRANDS` in `sourceorigin_common::clients`), 
 look-alike: `sourceorigin_common::similarity` reads digits such as `0` as letters,
 and letters of other scripts, such as a Cyrillic `о`, as the Latin ones they look
 like. An account can have 10, and register 20 a day.
+
+Operators and administrators keep to the same two limits: `client update`,
+`client apply` and the dashboard refuse to trust a client an account owns, or to
+give it such a name, and say why. They refuse any other change to a client that
+already breaks a limit until the change fixes it too, with `--untrusted` or a new
+`--name`. On the dashboard, turn off **Trusted** or change the **App name**.
 
 They never appear in other accounts' consoles, while `client list` and the
 dashboard show every client. Owners can disable, enable and delete their
