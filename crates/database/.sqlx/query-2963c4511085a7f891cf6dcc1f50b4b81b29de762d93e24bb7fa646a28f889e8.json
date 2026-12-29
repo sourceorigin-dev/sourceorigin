@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id FROM refresh_token_families\n                WHERE client_id = ANY($1) AND revoked_at IS NULL\n                AND audience IN (SELECT identifier FROM resources WHERE id = ANY($2))\n                ORDER BY id\n                FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "2963c4511085a7f891cf6dcc1f50b4b81b29de762d93e24bb7fa646a28f889e8"
+}

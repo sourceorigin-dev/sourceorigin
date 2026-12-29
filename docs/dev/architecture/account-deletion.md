@@ -94,7 +94,9 @@ been restored meanwhile.
 2. deletes every client the account registered, leaving a tombstone with only
    its ID, settings and dates, so the ID is never reused, and signs out the
    devices signed in to them, whoever's they are;
-3. deletes the account with its emails, passkeys, identities, sessions, grants,
+3. deletes every API the account registered, with every refresh grant and
+   consent for it, those in progress included;
+4. deletes the account with its emails, passkeys, identities, sessions, grants,
    consents, email and announcement deliveries, picture and notifications, and
    the announcements to chosen accounts it was the last recipient of, which may
    concern it, then erases the
@@ -103,7 +105,7 @@ been restored meanwhile.
    them: cleanup deletes them a year later, when anyone may claim them, unless
    an operator releases one sooner (`handle release`). A [project name](database.md#handles)
    stays reserved even when its owner is purged;
-4. records `AccountEvent::Purged`, once the account is gone, so the purge's own
+5. records `AccountEvent::Purged`, once the account is gone, so the purge's own
    request data is not stored.
 
 The purge erases event personal data last, on purpose: a request that stored

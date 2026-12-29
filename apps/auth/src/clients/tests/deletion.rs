@@ -276,6 +276,7 @@ async fn deletion_ends_a_grant_in_progress() {
         user.user_id,
         user.session_id,
         &id,
+        id.as_str(),
         TokenId::new(),
     )
     .await;

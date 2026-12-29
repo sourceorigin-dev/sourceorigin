@@ -34,7 +34,8 @@ pub enum DatabaseError {
     /// (see `docs/dev/architecture/database.md`) or was cancelled by an operator.
     #[error("the database cancelled a statement that ran too long")]
     Cancelled(#[source] Box<sqlx::Error>),
-    /// A statement waited for a lock past its lock timeout.
+    /// A statement waited for a lock past its lock timeout, or found a row locked
+    /// that it does not wait for (`NOWAIT`).
     #[error("a database lock was not granted in time")]
     LockUnavailable(#[source] Box<sqlx::Error>),
     /// A stored column could not be decoded into its typed value, e.g. an ID
