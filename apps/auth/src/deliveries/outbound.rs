@@ -142,7 +142,8 @@ impl OutboundClient {
     }
 
     /// [`Self::send`], returning the successful response with its body unread,
-    /// and logging a transport failure's cause at `cause`.
+    /// and logging why a destination does not parse, or the transport failed, at
+    /// `cause`.
     async fn request(
         &self,
         method: Method,
@@ -150,7 +151,7 @@ impl OutboundClient {
         request: impl FnOnce(RequestBuilder) -> RequestBuilder,
         cause: Level,
     ) -> Result<reqwest::Response, DeliveryError> {
-        let url = self.check(destination)?;
+        let url = self.check(destination, cause)?;
         let response = request(self.client.request(method, url))
             .send_traced()
             .await
@@ -160,17 +161,11 @@ impl OutboundClient {
     }
 
     /// Parses `destination`, refusing anything but HTTPS and an IP literal host
-    /// that is not public. Names are checked when they resolve.
-    fn check(&self, destination: &str) -> Result<Url, DeliveryError> {
+    /// that is not public. Names are checked when they resolve. Why it does not
+    /// parse is logged at `level`.
+    fn check(&self, destination: &str, level: Level) -> Result<Url, DeliveryError> {
         let invalid = DeliveryError::Permanent(Failure::InvalidDestination);
-        #[cfg_attr(
-            dylint_lib = "standard_lints",
-            expect(
-                map_err_ignore,
-                reason = "A delivery's failure is stored as its `Failure` kind alone, never what a parser said of the destination"
-            )
-        )]
-        let url = Url::parse(destination).map_err(|_| invalid)?;
+        let url = Url::parse(destination).map_err(|error| Self::failed(&error, invalid, level))?;
         let address = match url.host() {
             _ if url.scheme() != "https" => return Err(invalid),
             None => return Err(invalid),
@@ -185,12 +180,17 @@ impl OutboundClient {
     }
 
     /// Classifies a request that failed in transport, before or while its
-    /// response arrived, and logs why at `level` (`WARN` or `DEBUG`): the
-    /// classification alone becomes the delivery's `last_error`.
+    /// response arrived, and logs why, without its URL, at `level`.
     fn transport_error(error: reqwest::Error, level: Level) -> DeliveryError {
         let failure = Self::classify(&error);
-        let error = error.without_url();
-        let error = ErrorChain(&error);
+        Self::failed(&error.without_url(), failure, level)
+    }
+
+    /// Logs `error`, why a request failed with `failure`, at `level` (`WARN` or
+    /// `DEBUG`), and returns `failure`, which alone becomes the delivery's
+    /// `last_error`. `error` must not hold the destination.
+    fn failed(error: &dyn StdError, failure: DeliveryError, level: Level) -> DeliveryError {
+        let error = ErrorChain(error);
         if level == Level::WARN {
             tracing::warn!(%error, failure = %ErrorChain(&failure), "outbound request failed");
         } else {
