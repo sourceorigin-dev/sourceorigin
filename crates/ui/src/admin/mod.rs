@@ -885,7 +885,7 @@ changes! {
     /// Accepting a delegation another API offers.
     AcceptDelegation {
         title: "Accept this delegation",
-        description: "This API's client can then exchange its tokens for ones at the other API, for the users who gave an app access here.",
+        description: "This API's client can then exchange its tokens for ones at the other API, for the users who gave an app access here, unless the permission is marked sensitive.",
         button: "Accept",
         reason: Some(REASON),
     },

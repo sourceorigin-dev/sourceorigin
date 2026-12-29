@@ -58,86 +58,161 @@ fn reviews(owner: Option<UserId>, terms: &DelegationTerms) -> ResourceDetail {
     }
 }
 
-/// The text of `shown`, its tags removed.
-async fn text(shown: &ShownDelegation<'_>) -> String {
+/// The terms of a delegation, by the account `owner_id` with `owner_handle`, whose
+/// target scope is `sensitive` or not.
+fn terms(owner_id: Option<UserId>, handle: Option<&str>, sensitive: bool) -> DelegationTerms {
+    DelegationTerms {
+        owner_id,
+        owner_handle: handle.map(|handle| handle.parse().expect("handle")),
+        from_description: "Submit reviews for you".to_owned(),
+        to_description: "Review <b>your</b> statements".to_owned(),
+        sensitive,
+    }
+}
+
+/// The HTML of `shown`.
+async fn html(shown: &ShownDelegation<'_>) -> String {
     let cx = Cx::default();
-    let html = view! { cx => delegation(shown: shown) }
+    view! { cx => delegation(shown: shown) }
         .single()
         .await
         .expect("the delegation")
-        .render(&cx);
+        .render(&cx)
+}
+
+/// The text of `html`, its tags removed.
+fn text(html: &str) -> String {
     html.split('<')
         .map(|part| part.split_once('>').map_or(part, |(_, text)| text))
         .collect()
 }
 
-/// An offer says who manages the API making it, as its viewer knows them, and
-/// what accepting it lets the first API do, in the scopes' own descriptions.
+/// A delegation names who manages the other API as its viewer knows them, on a
+/// line of its own. Only an administrator gets a link, to an account with a
+/// handle, and nobody reads its ID as text.
 #[tokio::test]
-async fn an_offer_says_who_makes_it_and_what_it_allows() {
+async fn a_delegation_names_who_manages_the_other_api() {
     let (me, them) = (UserId::new(), UserId::new());
-    let handle = Some("alice".parse().expect("handle"));
-    let owner = DelegationViewer::Owner;
-    let administrator = DelegationViewer::Administrator(None);
-    for (viewer, owner_id, owner_handle, manager, waiting) in [
-        (&owner, Some(them), &handle, "@alice", "your"),
-        (&owner, Some(me), &handle, "you", "your"),
-        (&owner, None, &None, "operators", "your"),
-        (&owner, Some(them), &None, "an account", "your"),
-        (&administrator, Some(me), &handle, "@alice", "an"),
-    ] {
-        let detail = reviews(
+    let page = format!("/users/{them}");
+    let administrator = DelegationViewer::Administrator(Some(page.clone()));
+    for (viewer, owner, handle, label, words) in [
+        (
+            DelegationViewer::Owner,
+            Some(them),
+            Some("alice"),
+            "@alice",
+            "@alice",
+        ),
+        (
+            DelegationViewer::Owner,
             Some(me),
-            &DelegationTerms {
-                owner_id,
-                owner_handle: owner_handle.clone(),
-                from_description: "Submit reviews for you".to_owned(),
-                to_description: "Review <b>your</b> statements".to_owned(),
-                sensitive: false,
-            },
-        );
-        let shown = ShownDelegation::offered(&detail, &detail.outgoing[0], viewer.clone());
-        assert_eq!(
-            text(&shown).await,
-            format!(
-                "Statements API managed by {manager}https://statements.example/api\
-                 When someone lets an app do this with Reviews API:\
-                 Submit reviews for you reviews:submit\
-                 Reviews API can also do this for them with Statements API:\
-                 Review &lt;b&gt;your&lt;/b&gt; statements statements:review\
-                 Waiting for {waiting} answer"
-            )
-        );
+            Some("owner"),
+            "You",
+            "you",
+        ),
+        (
+            DelegationViewer::Owner,
+            None,
+            None,
+            "Operators",
+            "operators",
+        ),
+        (
+            DelegationViewer::Owner,
+            Some(them),
+            None,
+            "An account",
+            "an account",
+        ),
+        (
+            administrator.clone(),
+            Some(them),
+            Some("alice"),
+            "@alice",
+            "@alice",
+        ),
+        (administrator, Some(them), None, "An account", "an account"),
+    ] {
+        let detail = reviews(Some(me), &terms(owner, handle, false));
+        let linked = handle.is_some() && viewer != DelegationViewer::Owner;
+        for shown in [
+            ShownDelegation::offered(&detail, &detail.outgoing[0], viewer.clone()),
+            ShownDelegation::granted(&detail, &detail.delegations[0], viewer.clone()),
+        ] {
+            let html = html(&shown).await;
+            let line = html.split_once("Managed by</dt>").expect("the line").1;
+            let line = line.split_once("</dd>").expect("the manager").0;
+            assert_eq!(text(line), label);
+            assert_eq!(html.contains(&page), linked, "{html}");
+            assert!(!text(&html).contains(&them.to_string()), "{html}");
+            let name = shown.summary();
+            let named = format!("https://statements.example/api, managed by {words},");
+            assert!(name.starts_with(&named), "{name}");
+        }
     }
 }
 
-/// A delegation an API gives reads the other way round, waits for the other
-/// API's manager, and says when exchange excludes its scope.
+/// A delegation says an API is allowed something only once it is accepted, and
+/// never when the scope is sensitive, and says whose answer it waits for.
 #[tokio::test]
-async fn a_delegation_given_waits_for_the_other_apis_manager() {
-    let detail = reviews(
-        Some(UserId::new()),
-        &DelegationTerms {
-            owner_id: Some(UserId::new()),
-            owner_handle: Some("alice".parse().expect("handle")),
-            from_description: "Review your statements".to_owned(),
-            to_description: "Submit reviews for you".to_owned(),
-            sensitive: true,
-        },
-    );
-    let shown = ShownDelegation::granted(
-        &detail,
-        &detail.delegations[0],
-        DelegationViewer::Administrator(Some("/users/alice".to_owned())),
-    );
-    assert_eq!(
-        text(&shown).await,
-        "Statements API managed by @alicehttps://statements.example/api\
-         When someone lets an app do this with Statements API:\
-         Review your statements statements:review\
-         Statements API can also do this for them with Reviews API:\
-         Submit reviews for you reviews:submit\
-         Sensitive · excluded from token exchange\
-         Waiting for @alice to accept"
-    );
+async fn a_delegation_promises_only_what_exchange_gives() {
+    let states = [
+        (false, false, " will be allowed"),
+        (false, true, " won’t be allowed"),
+        (true, false, " is then allowed"),
+        (true, true, " isn’t allowed"),
+    ];
+    for (accepted, sensitive, says) in states {
+        let terms = terms(Some(UserId::new()), Some("alice"), sensitive);
+        let mut detail = reviews(Some(UserId::new()), &terms);
+        detail.outgoing[0].accepted = accepted;
+        detail.delegations[0].accepted = accepted;
+        let (offer, given) = (&detail.outgoing[0], &detail.delegations[0]);
+        let administrator = DelegationViewer::Administrator(None);
+        for (shown, condition, waiting) in [
+            (
+                ShownDelegation::offered(&detail, offer, DelegationViewer::Owner),
+                "f you accept",
+                "Waiting for your answer",
+            ),
+            (
+                ShownDelegation::offered(&detail, offer, administrator),
+                "f it is accepted",
+                "Waiting for an answer",
+            ),
+            (
+                ShownDelegation::granted(&detail, given, DelegationViewer::Owner),
+                "f @alice accepts",
+                "Waiting for @alice to accept",
+            ),
+        ] {
+            let said = text(&html(&shown).await);
+            assert!(said.contains(says), "{said}");
+            assert_eq!(said.contains("marked sensitive"), sensitive, "{said}");
+            assert_eq!(said.contains(condition), !accepted, "{said}");
+            assert_eq!(said.contains(waiting), !accepted, "{said}");
+        }
+    }
+}
+
+/// The names and descriptions people wrote are escaped, and quoted wherever they
+/// show, so none reads as Origin Auth's.
+#[tokio::test]
+async fn what_people_wrote_is_quoted() {
+    let mut detail = reviews(None, &terms(None, None, false));
+    detail.outgoing[0].target_name = "Files API managed by operators".to_owned();
+    let shown = ShownDelegation::offered(&detail, &detail.outgoing[0], DelegationViewer::Owner);
+    let html = html(&shown).await;
+    for written in [
+        "Files API managed by operators",
+        "Reviews API",
+        "Submit reviews for you",
+        "Review &lt;b&gt;your&lt;/b&gt; statements",
+    ] {
+        let quoted = html
+            .matches(&format!(r#"<q dir="auto">{written}</q>"#))
+            .count();
+        assert!(quoted > 0, "{written}: {html}");
+        assert_eq!(html.matches(written).count(), quoted, "{written}: {html}");
+    }
 }

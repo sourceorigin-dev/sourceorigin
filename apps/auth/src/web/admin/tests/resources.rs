@@ -7,6 +7,7 @@ use crate::{
     tests::{api, change_resources},
     web::tests::value_after,
 };
+use sourceorigin_common::events::ResourceEvent;
 
 /// An administrator registers an API, and a refused registration keeps what was
 /// typed. Its page then defines a scope, lets a client request it and renames
@@ -161,8 +162,8 @@ async fn answers_apply_to_the_api_the_page_listed() {
 }
 
 /// The pages confirming an answer to a delegation, or its end, say who manages
-/// the other API and what the delegation allows, with no ID of either API, and
-/// one no longer there is not found.
+/// the other API and what the delegation allows, with no ID of either API.
+/// Revoking one no longer there is not found, and records nothing.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn confirming_a_delegation_shows_who_manages_the_other_api() {
@@ -207,6 +208,19 @@ async fn confirming_a_delegation_shows_who_manages_the_other_api() {
     }
     let revoked = harness.post(&dashboard, &revoke, &[REASON]).await;
     assert_eq!(redirect(&revoked), format!("/resources/{target}"));
-    let gone = harness.visit(&dashboard, &revoke).await;
+    let gone = harness.post(&dashboard, &revoke, &[REASON]).await;
     assert_eq!(gone.status(), StatusCode::NOT_FOUND);
+    let filter = EventFilter {
+        kind: Some("resource_delegation".into()),
+        ..EventFilter::default()
+    };
+    let events = database.events().list(&filter, 100).await.expect("events");
+    let revocations = events.iter().filter(|stored| {
+        matches!(
+            stored.event.known(),
+            Some(DomainEvent::Resource(ResourceEvent::Delegation { resource_id, revoked: true, .. }))
+                if *resource_id == target
+        )
+    });
+    assert_eq!(revocations.count(), 1);
 }

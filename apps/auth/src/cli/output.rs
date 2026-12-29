@@ -584,12 +584,13 @@ impl Cell {
     }
 
     /// Who manages the other API of a delegation of `terms`: its owner's handle,
-    /// or their account ID without one, or a muted `operator` for one no account
-    /// owns.
+    /// or a muted `an account` for one without, or `operator` for an API no
+    /// account owns.
     pub(super) fn manager(terms: &DelegationTerms) -> Self {
-        match &terms.owner_handle {
-            Some(handle) => Self::new(format_args!("@{handle}")),
-            None => Self::owner(terms.owner_id),
+        match (&terms.owner_handle, terms.owner_id) {
+            (Some(handle), _) => Self::new(format_args!("@{handle}")),
+            (None, Some(_)) => Self::new("an account").style(Style::Muted),
+            (None, None) => Self::owner(None),
         }
     }
 

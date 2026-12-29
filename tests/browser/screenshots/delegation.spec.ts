@@ -98,12 +98,12 @@ test('calling another API for a user', async ({ page, context, browser }) => {
   const offers = page.locator('section', {
     has: page.getByRole('heading', { name: 'Other APIs it may call' })
   });
-  await expect(offers.getByText('managed by @bob')).toBeVisible();
+  await expect(offers.getByText(/^@bob-\S+$/)).toBeVisible();
   await expect(offers.getByText('Waiting for your answer')).toBeVisible();
   await shoot(page, 'apps/delegation-offer', offers);
   // `shoot` rewrote the forms' fields too, so they post what the page holds again.
   await page.goto(reviewsPage);
-  await offers.getByRole('button', { name: /^Accept delegation from Statements API/ }).click();
+  await offers.getByRole('button', { name: /^Accept delegation from https:/ }).click();
   await expect(offers.getByText('Waiting for your answer')).toHaveCount(0);
 
   await bob.goto(bob.url());

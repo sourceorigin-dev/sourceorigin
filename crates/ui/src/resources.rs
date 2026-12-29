@@ -532,7 +532,7 @@ async fn outgoing_delegations<'a>(
                         target: outgoing.target_id, from_scope: offer.from_scope.to_string(),
                         to_scope: offer.to_scope.to_string(), accept: Checkbox(accept),
                     };
-                    let mapping = format!("{} {} to {}", outgoing.target_name, offer.from_scope, offer.to_scope);
+                    let mapping = shown.summary();
                     let decline = if outgoing.accepted { "Remove delegation" } else { "Decline delegation" };
                     <li>
                         delegation(shown: shown)
@@ -619,7 +619,7 @@ async fn delegation_settings<'a>(
                         delegation(shown: shown)
                         change_form(
                             action: page, change: remove, label: (Icon::Trash, "Revoke delegation"),
-                            aria_label: format!("Revoke delegation from {} {} to {}", incoming.source_name, item.from_scope, item.to_scope),
+                            aria_label: format!("Revoke delegation from {}", shown.summary()),
                             class: "icon-button danger tip-end", confirm: !confirmed,
                         )
                     </li>

@@ -31,13 +31,21 @@ manage that client. Keep its secret on the server.
    the offer allows, then select **Accept**. When one account manages both APIs,
    the delegation counts at once and needs no answer.
 
-   ![Reviews API's Other APIs it may call: Statements API, managed by @bob, offers to let Reviews API review statements for people who let an app submit reviews, waiting for your answer, with Accept and Decline delegation](../../images/apps/delegation-offer.png)
+   ![Reviews API's Other APIs it may call: Statements API, managed by @bob, would let Reviews API review statements for people who let an app submit reviews, if you accept, with Accept and Decline delegation](../../images/apps/delegation-offer.png)
 
-An offer names the account that manages the other API by its handle, such as
-**managed by @bob**. It says **managed by operators** for an API that Origin
-Auth's operators manage, and **managed by you** for one of your own. The API's
-name and the descriptions of its scopes are its owner's words, so check the
-handle before you accept.
+**Managed by** says who manages the other API:
+
+- a handle, such as **@bob**, for another person's API
+- **You** for one of your own
+- **Operators** for one that Origin Auth's operators manage
+- **An account** for one whose owner has no handle
+
+What is in quotation marks, such as the API's name and what its scopes allow,
+is its owner's words, which Origin Auth doesn't check. So look at who manages
+the API and at its identifier before you accept.
+
+The offer also says whether your API will be allowed to use the permission. If
+the other API marked its scope sensitive, it won't be, even if you accept.
 
 Until the first API's owner accepts it, a delegation does nothing: exchange
 refuses its scope, and consent pages don't show it. So the owner of another API
