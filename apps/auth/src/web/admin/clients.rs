@@ -437,7 +437,7 @@ impl From<OperatorDraft> for OperatorSettings {
 impl From<InvalidSetting> for Refusal {
     /// The form says which setting is invalid, and why.
     fn from(invalid: InvalidSetting) -> Self {
-        Self::Form(ApiError::bad_request(invalid.to_string()))
+        Self::Form(invalid.into())
     }
 }
 

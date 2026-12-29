@@ -3,14 +3,9 @@
 use crate::config::ConfigError;
 use crate::{
     AdminError, ClientRegistryError, KeyError, StartupError, UserRef, account::AccountError,
+    clients::InvalidSetting,
 };
-use sourceorigin_common::{
-    clients::{
-        InvalidCount, InvalidDisplayName, InvalidGrantTypes, InvalidRedirectUri,
-        InvalidRedirectUris,
-    },
-    config::SecretError,
-};
+use sourceorigin_common::config::SecretError;
 use sourceorigin_crypto::CryptoError;
 use sourceorigin_database::{DatabaseConnectionError, DatabaseError};
 use sourceorigin_telemetry::{TelemetryError, analytics::StoreError};
@@ -80,32 +75,9 @@ pub(super) enum CliError {
     /// A client change was refused.
     #[error(transparent)]
     Client(#[from] ClientRegistryError),
-    /// A display name, given or stored, is invalid.
+    /// A client's setting, given or stored, is invalid.
     #[error(transparent)]
-    DisplayName(#[from] InvalidDisplayName),
-    /// A redirect URI, given or stored, is invalid.
-    #[error(transparent)]
-    RedirectUri(#[from] InvalidRedirectUri),
-    /// A registration list has too few or too many values.
-    #[error("invalid {field}")]
-    Count {
-        /// The list, e.g. `redirect URIs`.
-        field: &'static str,
-        /// The allowed and given counts.
-        #[source]
-        source: InvalidCount,
-    },
-    /// The grant types are none, or one the client's kind may not have.
-    #[error("invalid grant types")]
-    GrantTypes(#[from] InvalidGrantTypes),
-    /// The redirect URIs are too many, none for a client that needs one, or a
-    /// private-use scheme on a confidential client.
-    #[error("invalid redirect URIs")]
-    RedirectUris(#[from] InvalidRedirectUris),
-    /// The post-logout URIs are too many, or a private-use scheme on a
-    /// confidential client.
-    #[error("invalid post-logout URIs")]
-    PostLogoutUris(#[source] InvalidRedirectUris),
+    Setting(#[from] InvalidSetting),
     /// The secret given with `--secret` could not be read.
     #[error("could not read the client secret given with --secret")]
     SecretUnreadable(#[from] SecretError),
@@ -137,11 +109,4 @@ pub(super) enum CliError {
     /// declarations.
     #[error("analytics not migrated")]
     AnalyticsMigration(#[source] StoreError),
-}
-
-impl CliError {
-    /// Names the registration list, e.g. `redirect URIs`, whose count was out of bounds.
-    pub(super) fn count(field: &'static str) -> impl FnOnce(InvalidCount) -> Self {
-        move |source| Self::Count { field, source }
-    }
 }

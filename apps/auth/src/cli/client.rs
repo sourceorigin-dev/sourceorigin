@@ -4,13 +4,16 @@ use super::{
     CliError, Confirm, Console, Why,
     output::{Cell, Joined, report},
 };
-use crate::{Applied, GracePeriod, PUBLIC_BASE_URL, Reason};
+use crate::{
+    Applied, GracePeriod, PUBLIC_BASE_URL, Reason,
+    clients::{ClientSettings, InvalidSetting, OperatorSettings},
+};
 use clap::{Args, Subcommand};
 use sourceorigin_common::{
     ClientId,
     admin::{ApprovedOrigin, Client, ClientDetail},
     clients::{
-        AllowedScopes, BackchannelLogoutUri, ClientKind, ClientRegistration, DisplayName,
+        BackchannelLogoutUri, ClientField, ClientKind, ClientRegistration, DisplayName,
         RedirectUri, RegistrationPolicy, RelatedOrigin,
     },
     config::{Origin, SecretReference},
@@ -529,38 +532,38 @@ impl ApplyClient {
 }
 
 impl CreateClient {
-    /// Checks the counts of the repeated options and builds the registration.
-    fn registration(self) -> Result<ClientRegistration, CliError> {
+    /// The registration these options describe, or the first setting that is
+    /// invalid.
+    fn registration(self) -> Result<ClientRegistration, InvalidSetting> {
         let kind = if self.confidential {
             ClientKind::Confidential
         } else {
             ClientKind::Public
         };
-        let scopes = if self.scopes.is_empty() {
-            kind.default_scopes().to_vec()
-        } else {
-            self.scopes
-        };
-        let grant_types = kind.grant_types(if self.grant_types.is_empty() {
-            kind.default_grant_types().to_vec()
-        } else {
-            self.grant_types
-        })?;
-        Ok(ClientRegistration {
-            id: self.id,
-            display_name: self.name,
-            kind,
-            redirect_uris: grant_types.redirect_uris(kind, self.redirect_uris)?,
-            post_logout_uris: kind
-                .post_logout_uris(self.post_logout_uris)
-                .map_err(CliError::PostLogoutUris)?,
-            allowed_scopes: AllowedScopes::new(scopes).map_err(CliError::count("scopes"))?,
-            grant_types,
-            trusted: self.trusted,
+        let settings = ClientSettings {
+            display_name: self.name.as_str().to_owned(),
+            redirect_uris: self.redirect_uris.iter().map(ToString::to_string).collect(),
+            post_logout_uris: (self.post_logout_uris.iter())
+                .map(ToString::to_string)
+                .collect(),
+            allowed_scopes: if self.scopes.is_empty() {
+                kind.default_scopes().to_vec()
+            } else {
+                self.scopes
+            },
+            grant_types: if self.grant_types.is_empty() {
+                kind.default_grant_types().to_vec()
+            } else {
+                self.grant_types
+            },
             require_pushed_authorization_requests: self.require_par,
-            backchannel_logout_uri: self.backchannel_logout_uri,
-            registration_policy: RegistrationPolicy::Standard,
-        })
+            backchannel_logout_uri: self.backchannel_logout_uri.map(|uri| uri.to_string()),
+        };
+        OperatorSettings {
+            settings,
+            trusted: self.trusted,
+        }
+        .registration(self.id, kind, RegistrationPolicy::Standard)
     }
 }
 
@@ -626,58 +629,63 @@ pub(super) struct UpdateClient {
 
 impl UpdateClient {
     /// Applies the changes to `client`'s stored registration, which must still be
-    /// valid where it is kept.
+    /// valid where it is kept. Fails on the first setting that is not, or on a URI
+    /// to remove that is not registered.
     fn apply(self, client: &StoredOidcClient) -> Result<ClientRegistration, CliError> {
-        let scopes = if self.scopes.is_empty() {
-            (client.allowed_scopes.iter())
-                .filter_map(|scope| scope.parse().ok())
-                .collect()
-        } else {
-            self.scopes
-        };
-        let grant_types = client.kind.grant_types(if self.grant_types.is_empty() {
-            client.grant_types.clone()
-        } else {
-            self.grant_types
-        })?;
-        Ok(ClientRegistration {
-            display_name: self.name.map_or_else(|| client.display_name.parse(), Ok)?,
-            kind: client.kind,
-            redirect_uris: grant_types.redirect_uris(
-                client.kind,
-                Self::edit(
-                    &client.redirect_uris,
-                    &self.remove_redirect_uris,
-                    self.add_redirect_uris,
-                )?,
+        let settings = ClientSettings {
+            display_name: (self.name.as_ref())
+                .map_or(client.display_name.as_str(), DisplayName::as_str)
+                .to_owned(),
+            redirect_uris: Self::edit(
+                &client.redirect_uris,
+                &self.remove_redirect_uris,
+                &self.add_redirect_uris,
             )?,
-            post_logout_uris: client
-                .kind
-                .post_logout_uris(Self::edit(
-                    &client.post_logout_uris,
-                    &self.remove_post_logout_uris,
-                    self.add_post_logout_uris,
-                )?)
-                .map_err(CliError::PostLogoutUris)?,
-            allowed_scopes: AllowedScopes::new(scopes).map_err(CliError::count("scopes"))?,
-            grant_types,
-            trusted: self.trusted || (client.trusted && !self.untrusted),
+            post_logout_uris: Self::edit(
+                &client.post_logout_uris,
+                &self.remove_post_logout_uris,
+                &self.add_post_logout_uris,
+            )?,
+            allowed_scopes: if self.scopes.is_empty() {
+                Self::stored_scopes(client)?
+            } else {
+                self.scopes
+            },
+            grant_types: if self.grant_types.is_empty() {
+                client.grant_types.clone()
+            } else {
+                self.grant_types
+            },
             require_pushed_authorization_requests: self.require_par
                 || (client.require_pushed_authorization_requests && !self.no_require_par),
             backchannel_logout_uri: match self.backchannel_logout_uri {
-                Some(uri) => Some(uri),
+                Some(uri) => Some(uri.to_string()),
                 None if self.no_backchannel_logout_uri => None,
-                None => client
-                    .backchannel_logout_uri
-                    .as_deref()
-                    .map(str::parse)
-                    .transpose()?,
+                None => client.backchannel_logout_uri.clone(),
             },
-            registration_policy: self
-                .registration_policy
-                .unwrap_or(client.registration_policy),
-            id: client.id.clone(),
-        })
+        };
+        let operator = OperatorSettings {
+            settings,
+            trusted: self.trusted || (client.trusted && !self.untrusted),
+        };
+        let policy = self
+            .registration_policy
+            .unwrap_or(client.registration_policy);
+        Ok(operator.registration(client.id.clone(), client.kind, policy)?)
+    }
+
+    /// The scopes `client` is stored with, or the first that auth does not define.
+    fn stored_scopes(client: &StoredOidcClient) -> Result<Vec<Scope>, InvalidSetting> {
+        (client.allowed_scopes.iter())
+            .map(|scope| {
+                scope.parse().map_err(|error| {
+                    InvalidSetting::new(
+                        ClientField::AllowedScopes,
+                        format!("stored scope {scope:?}: {error}"),
+                    )
+                })
+            })
+            .collect()
     }
 
     /// Removes `remove` from the `stored` URIs as written, so one registered under
@@ -685,16 +693,12 @@ impl UpdateClient {
     fn edit(
         stored: &[String],
         remove: &[String],
-        add: Vec<RedirectUri>,
-    ) -> Result<Vec<RedirectUri>, CliError> {
+        add: &[RedirectUri],
+    ) -> Result<Vec<String>, CliError> {
         if let Some(missing) = remove.iter().find(|uri| !stored.contains(uri)) {
             return Err(CliError::NotRegistered(missing.clone()));
         }
-        let kept = stored
-            .iter()
-            .filter(|uri| !remove.contains(uri))
-            .map(|uri| uri.parse())
-            .collect::<Result<Vec<_>, _>>()?;
-        Ok(kept.into_iter().chain(add).collect())
+        let kept = stored.iter().filter(|uri| !remove.contains(uri)).cloned();
+        Ok(kept.chain(add.iter().map(ToString::to_string)).collect())
     }
 }
