@@ -2,11 +2,6 @@
 
 /// Invitations and administrator rights: who may join, and who administers.
 mod access;
-/// Initial access tokens for dynamic client registration.
-mod registration;
-pub(crate) use registration::{
-    InvalidRegistrationToken, MAX_USABLE_REGISTRATION_TOKENS, NewRegistrationToken,
-};
 /// Accounts: finding, viewing, disabling and deleting them, their sessions and
 /// their handles.
 mod accounts;
@@ -22,6 +17,8 @@ mod events;
 mod keys;
 /// Recovering an account whose owner lost every passkey, and undoing it.
 mod recovery;
+/// Initial access tokens for dynamic client registration.
+mod registration;
 /// APIs registered as resources, their scopes and the clients they admit.
 mod resources;
 

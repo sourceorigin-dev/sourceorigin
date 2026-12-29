@@ -318,7 +318,8 @@ impl AccountPage for Tokens {
                 expires,
                 uses,
             } => {
-                let new = crate::admin::NewRegistrationToken::form(label, &expires, &uses)?;
+                let new =
+                    crate::registration_tokens::NewRegistrationToken::form(label, &expires, &uses)?;
                 let token = web.account.create_registration_token(&owner, new).await?;
                 Ok(Applied::Revealed(Self::Row {
                     created: Some(Revealed::new(token.expose().to_owned())),

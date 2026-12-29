@@ -55,6 +55,8 @@ mod passkey;
 mod pictures;
 /// Account recovery for owners who lost every passkey.
 mod recovery;
+/// Initial access tokens: issuing and revoking them, and those an account manages.
+mod registration_tokens;
 /// APIs registered as resources: their scopes, and the clients they admit.
 mod resources;
 /// Every HTTP path the service serves.
