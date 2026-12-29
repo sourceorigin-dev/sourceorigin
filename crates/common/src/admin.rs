@@ -12,7 +12,7 @@ use crate::{
     AccountStatus, AnnouncementId, AuthenticationMethod, ClientId, ClientSecretId, DeliveryId,
     EventId, Handle, PasskeyId, PictureId, RecoveryId, ResourceId, SessionId, TokenId, TraceId,
     UserId,
-    clients::{ClientKind, ClientStatus, RegistrationPolicy, RelatedOrigin},
+    clients::{ClientKind, ClientStatus, CreatedVia, RegistrationPolicy, RelatedOrigin},
     protocol::{
         jwt::KeyId,
         oauth::{ClientAuthMethod, GrantType},
@@ -631,9 +631,15 @@ pub struct Client {
     /// dynamic registration, whose clients are all standard.
     #[serde(default)]
     pub registration_policy: RegistrationPolicy,
-    /// The account that manages it; absent for clients operators manage.
+    /// The account that manages it; absent when none does.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub owner_id: Option<UserId>,
+    /// How it was registered.
+    pub created_via: CreatedVia,
+    /// The registration token it registered itself with, until cleanup deletes the
+    /// token; absent for any other client.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub registration_token_id: Option<TokenId>,
     /// When a token was last issued to it, to within an hour.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_used_at: Option<DateTime<Utc>>,

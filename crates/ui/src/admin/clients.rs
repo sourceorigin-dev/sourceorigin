@@ -19,9 +19,9 @@ use crate::{
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use sourceorigin_common::{
-    UserId,
+    TokenId, UserId,
     admin::{Client, ClientResource},
-    clients::{ClientKind, ClientStatus},
+    clients::{ClientKind, ClientStatus, CreatedVia},
 };
 use topcoat::{
     Result,
@@ -253,8 +253,13 @@ pub struct ClientPage<'a> {
     pub registration_access: bool,
     /// The resources it may request tokens for, beside itself.
     pub resources: &'a [ClientResource],
-    /// The account that manages it, and its page; none for operators'.
+    /// The account that manages it, and its page; none when no account does.
     pub owner: Option<(UserId, String)>,
+    /// How it was registered.
+    pub created_via: CreatedVia,
+    /// The registration token it registered itself with, and where the dashboard
+    /// lists it; none once cleanup deleted the token.
+    pub registration_token: Option<(TokenId, String)>,
     /// When it was registered.
     pub created_at: DateTime<Utc>,
     /// When its registration last changed.
@@ -300,16 +305,27 @@ pub async fn client_list<'a>(
                             </a>
                         </td>
                         <td><code>(client.id.as_str())</code></td>
-                        <td>(if client.owner_id.is_some() { "An account" } else { "Operators" })</td>
+                        <td>(if client.owner_id.is_some() { "An account" } else { without_owner(client.created_via) })</td>
                         <td>listed_status(client: client)</td>
                         <td class="right">
-                            if client.trusted { <span class="badge">"Trusted"</span> }
+                            if client.created_via == CreatedVia::Registration { <span class="badge neutral">"Registered itself"</span> }
+                            if client.trusted { " " <span class="badge">"Trusted"</span> }
                         </td>
                     </tr>
                 }
             )
         </section>
     })
+}
+
+/// Who manages a client without an owner, registered `created_via`: operators,
+/// for their own, or no account.
+const fn without_owner(created_via: CreatedVia) -> &'static str {
+    if created_via.by_operators() {
+        "Operators"
+    } else {
+        "No account"
+    }
 }
 
 /// A listed client's status, as a badge.
@@ -479,7 +495,7 @@ async fn client_facts<'a>(
                 if let Some((owner, href)) = &page.owner {
                     <a href=(href.as_str())>"Account " <code>(owner.to_string())</code></a>
                 } else {
-                    "Operators"
+                    (without_owner(page.created_via))
                 }
             </dd>
             <dt>"Redirect URIs"</dt>
@@ -519,6 +535,13 @@ async fn client_facts<'a>(
             <dt>"Registration limits"</dt><dd>(if page.open { "Open: public, sign-in scopes only, no API access, until lifted" } else { "None" })</dd>
             <dt>"Registration access token"</dt><dd>(if page.registration_access { "Active: its holder can change or delete this registration" } else { "None" })</dd>
             <dt>"Registered"</dt><dd>moment(at: page.created_at)</dd>
+            <dt>"Registered by"</dt>
+            <dd>
+                (page.created_via.registrant())
+                if let Some((token, href)) = &page.registration_token {
+                    ", with registration token " <a href=(href.as_str())><code>(token.to_string())</code></a>
+                }
+            </dd>
             <dt>"Changed"</dt><dd>moment(at: page.updated_at)</dd>
             <dt>"Last used"</dt>
             <dd>

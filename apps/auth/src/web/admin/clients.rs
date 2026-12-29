@@ -11,6 +11,7 @@
 use super::{
     AdminApplication as App, Administered, ReasonForm, ReasonPage, Refusal,
     origins::{self, OriginQuery},
+    registration,
 };
 use crate::{
     AdminError, AdminService, ClientRegistryError, Operator, Reason,
@@ -119,6 +120,11 @@ pub(super) async fn detail(cx: &Cx) -> Result<Response> {
         owner: client
             .owner_id
             .map(|owner| (owner, App::account(cx, owner))),
+        created_via: client.created_via,
+        registration_token: client.registration_token_id.map(|token| {
+            let tokens = href!(registration::list).resolve(cx);
+            (token, format!("{tokens}#{token}"))
+        }),
         created_at: found.created_at,
         updated_at: found.updated_at,
         secrets: &secrets,
