@@ -3,7 +3,7 @@
 //! left of the digests of opaque tokens.
 
 use super::{MaintenanceRepository, RepositoryExecutor, Unsigned};
-use crate::DatabaseError;
+use crate::{DatabaseError, LockKey};
 
 sourceorigin_common::str_enum! {
     /// The records that store an opaque token's secret as a keyed digest.
@@ -72,12 +72,13 @@ impl MaintenanceRepository<'_> {
     }
 
     /// Purges a bounded batch of expired ephemeral authentication state, of known devices unused
-    /// for 400 days, of event personal data older than 90 days, of deliveries finished over 7 or
-    /// 30 days ago, and of what an account no longer uses (revoked passkeys, unlinked identities
-    /// and ended recoveries over 90 days old, announcements and notifications over a year old,
-    /// and the handles of accounts purged over a year ago). Returns how many rows were deleted;
-    /// `batch_size` is clamped to 1..=1000 rows per table. Outside a transaction each table's
-    /// batch commits on its own.
+    /// for 400 days, of event personal data older than 90 days, of deliveries finished over 7 or 30
+    /// days ago, of registration tokens, but not their clients, revoked or expired over 90 days
+    /// ago, whichever came first, unless a client deletion is running, and of what an account no
+    /// longer uses (revoked passkeys, unlinked identities and ended recoveries over 90 days old,
+    /// announcements and notifications over a year old, and the handles of accounts purged over a
+    /// year ago). Returns how many rows were deleted; `batch_size` is clamped to 1..=1000 rows per
+    /// table. Outside a transaction each table's batch commits on its own.
     ///
     /// # Errors
     /// Returns [`DatabaseError`] if a delete fails.
@@ -88,7 +89,7 @@ impl MaintenanceRepository<'_> {
         let limit = i64::from(batch_size.clamp(1, MAX_PURGE_BATCH));
         let mut purged = 0;
         macro_rules! purge {
-            ($table:literal where $condition:literal) => {
+            ($table:literal where $condition:literal $(, $bind:expr)?) => {
                 purge!(
                     "DELETE FROM "
                         + $table
@@ -97,10 +98,11 @@ impl MaintenanceRepository<'_> {
                         + " WHERE "
                         + $condition
                         + " LIMIT $1 FOR UPDATE SKIP LOCKED)"
+                        $(, $bind)?
                 )
             };
-            ($statement:literal $(+ $more:literal)*) => {
-                purged += run!(self, execute, sqlx::query!($statement $(+ $more)*, limit))?
+            ($statement:literal $(+ $more:literal)* $(, $bind:expr)?) => {
+                purged += run!(self, execute, sqlx::query!($statement $(+ $more)*, limit $(, $bind)?))?
                     .rows_affected()
             };
         }
@@ -199,6 +201,9 @@ impl MaintenanceRepository<'_> {
         purge!("external_login_identities" where "revoked_at < now() - interval '90 days'");
         purge!("account_recoveries" where "CASE WHEN completed_at IS NULL THEN least(expires_at, cancelled_at)
             ELSE least(undone_at, settles_at) END < now() - interval '90 days'");
+        purge!("registration_tokens" where "(SELECT pg_try_advisory_xact_lock_shared($2))
+            AND least(revoked_at, expires_at) < now() - interval '90 days'",
+            LockKey::ClientDeletion.id());
         purge!("notifications" where "created_at < now() - interval '1 year'");
         purge!(
             "DELETE FROM announcement_recipients r

@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT 'passkey ' || friendly_name AS \"remaining!\" FROM passkey_credentials WHERE user_id = $1\n            UNION ALL SELECT 'identity ' || split_part(subject, '-', 1)\n            FROM external_login_identities WHERE user_id = $1\n            UNION ALL SELECT 'recovery ' || CASE WHEN cancelled_at IS NULL THEN 'new' ELSE 'old' END\n            FROM account_recoveries WHERE user_id = $1\n            UNION ALL SELECT 'device ' || user_agent_family FROM known_devices WHERE user_id = $1\n            UNION ALL SELECT 'notification ' || (payload ->> 'kind') FROM notifications\n            WHERE user_id = $1 AND payload ->> 'kind' IN ('old', 'new')\n            UNION ALL SELECT 'announcement ' || subject FROM announcements WHERE body = $1::text\n            UNION ALL SELECT 'recipient of ' || a.subject FROM announcement_recipients r\n            JOIN announcements a ON a.id = r.announcement_id\n            WHERE r.user_id = $1 AND a.body = $1::text\n            UNION ALL SELECT 'token ' || label FROM registration_tokens WHERE owner_id = $1\n            UNION ALL SELECT 'client of ' || display_name || CASE\n                WHEN initial_token_id IS NULL THEN ', unlinked' ELSE '' END\n            FROM oidc_clients WHERE owner_id = $1 AND enabled\n            UNION ALL SELECT 'handle ' || handle FROM handles WHERE handle = $2\n            ORDER BY 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "remaining!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "8fb135aa3be940ea91a004de286db80df19b11125ec59edc6db924e4dee634ae"
+}

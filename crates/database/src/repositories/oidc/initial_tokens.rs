@@ -3,6 +3,7 @@
 use super::{
     ClientId, DatabaseError, JsonArray, OidcRepository, RepositoryExecutor, TokenId, UserId,
 };
+use crate::repositories::Unsigned;
 use sourceorigin_common::{
     Handle,
     admin::{RegistrationToken, TokenClient},
@@ -58,6 +59,28 @@ impl OidcRepository<'_> {
                 owner.map(UserId::as_uuid),
             )
         )
+    }
+
+    /// How many of `owner`'s initial access tokens can still register a client.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DatabaseError`] if the query fails.
+    pub async fn count_usable_initial_tokens(
+        &mut self,
+        owner: UserId,
+    ) -> Result<u64, DatabaseError> {
+        Ok(run!(
+            self,
+            fetch_one,
+            sqlx::query_scalar!(
+                r#"SELECT count(*) AS "count!: Unsigned" FROM registration_tokens
+            WHERE owner_id = $1 AND revoked_at IS NULL
+            AND expires_at > clock_timestamp() AND remaining_uses IS DISTINCT FROM 0"#,
+                owner.as_uuid(),
+            )
+        )?
+        .into())
     }
 
     /// Returns the ID and optional owner of the usable token matching `digest`.
@@ -135,5 +158,23 @@ impl OidcRepository<'_> {
                 owner.map(UserId::as_uuid),
             )
         )
+    }
+
+    /// Makes token `id` expire now: a fixture for expiry.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DatabaseError`] if the update fails.
+    #[cfg(any(test, feature = "test-util"))]
+    pub async fn expire_initial_token(&mut self, id: TokenId) -> Result<(), DatabaseError> {
+        run!(
+            self,
+            execute,
+            sqlx::query!(
+                "UPDATE registration_tokens SET expires_at = clock_timestamp() WHERE id = $1",
+                id.as_uuid(),
+            )
+        )?;
+        Ok(())
     }
 }

@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"count!: Unsigned\" FROM registration_tokens\n            WHERE owner_id = $1 AND revoked_at IS NULL\n            AND expires_at > clock_timestamp() AND remaining_uses IS DISTINCT FROM 0",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!: Unsigned",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "b3d5c5c4e5770717e4495a04bd053f67044663a25e48590759e2bbbdbe709772"
+}

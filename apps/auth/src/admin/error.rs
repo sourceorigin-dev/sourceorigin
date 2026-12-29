@@ -1,6 +1,6 @@
 //! Admin failures, from the dashboard or the CLI, and their status and message.
 
-use super::UserRef;
+use super::{UserRef, service::MAX_USABLE_REGISTRATION_TOKENS};
 use crate::{
     ClientRegistryError, KeyError, deletion::DeletionError, handles::HandlesError,
     resources::ResourceRegistryError, security::ApiError,
@@ -47,6 +47,11 @@ pub(crate) enum AdminError {
     /// The caller cannot revoke a token with this ID.
     #[error("no unrevoked registration token has this ID")]
     RegistrationTokenNotFound,
+    /// The account already has [`MAX_USABLE_REGISTRATION_TOKENS`] usable tokens.
+    #[error(
+        "an account may have at most {MAX_USABLE_REGISTRATION_TOKENS} usable registration tokens; revoke one to create another"
+    )]
+    RegistrationTokenQuotaExceeded,
     /// No OIDC client has this ID.
     #[error("no OIDC client has this ID")]
     ClientNotFound,
@@ -252,6 +257,7 @@ impl AdminError {
             Self::UserNotFound => "user_not_found",
             Self::InvalidRegistrationToken(_) => "invalid_registration_token",
             Self::RegistrationTokenNotFound => "registration_token_not_found",
+            Self::RegistrationTokenQuotaExceeded => "registration_token_quota_exceeded",
             Self::InvitationNotFound => "invitation_not_found",
             Self::ClientNotFound => "client_not_found",
             Self::DeliveryNotFound { .. } => "delivery_not_found",
@@ -379,6 +385,7 @@ impl From<AdminError> for ApiError {
             | AdminError::AlreadyAdministrator
             | AdminError::NotAnAdministrator
             | AdminError::HandleReserved
+            | AdminError::RegistrationTokenQuotaExceeded
             | AdminError::AnnouncementSent
             | AdminError::AnnouncementChanged
             | AdminError::SigningKey(KeyError::Mismatched(_) | KeyError::NoActiveKey) => {
