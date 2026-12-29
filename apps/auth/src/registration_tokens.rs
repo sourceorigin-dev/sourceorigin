@@ -39,6 +39,9 @@ pub(crate) enum RegistrationTokenError {
     /// The limit allows no registrations.
     #[error("Enter at least one registration or leave the limit blank")]
     Empty,
+    /// The account to issue a token for is unknown or inactive.
+    #[error("no account has this ID, handle or verified email")]
+    UnknownOwner,
     /// No unrevoked registration token has the requested ID.
     #[error("no unrevoked registration token has this ID")]
     NotFound,
@@ -62,6 +65,7 @@ impl RegistrationTokenError {
             Self::Label | Self::Lifetime(_) | Self::Seconds(_) | Self::Uses(_) | Self::Empty => {
                 "invalid_registration_token"
             }
+            Self::UnknownOwner => "user_not_found",
             Self::NotFound => "registration_token_not_found",
             Self::QuotaExceeded => "registration_token_quota_exceeded",
             Self::Crypto(_) => "crypto",
@@ -80,7 +84,9 @@ impl From<RegistrationTokenError> for ApiError {
             | RegistrationTokenError::Seconds(_)
             | RegistrationTokenError::Uses(_)
             | RegistrationTokenError::Empty => Self::bad_request(message),
-            RegistrationTokenError::NotFound => Self::not_found(message),
+            RegistrationTokenError::UnknownOwner | RegistrationTokenError::NotFound => {
+                Self::not_found(message)
+            }
             RegistrationTokenError::QuotaExceeded => Self::conflict(message),
             error @ RegistrationTokenError::Crypto(_) => Self::internal(error),
             RegistrationTokenError::Database(error) => error.into(),
@@ -145,11 +151,30 @@ impl<'a, 't> RegistrationTokens<'a, 't> {
     }
 
     /// Stores the digest of a `new` token, which `owner` manages, or operators
-    /// when `None`, and returns the only copy of the token and its event. Callers
-    /// hold the owner's account lock. Fails with
-    /// [`RegistrationTokenError::QuotaExceeded`] if the owner already has
+    /// when `None`, and returns the only copy of the token and its event. The
+    /// owner's account stays locked until the transaction ends, so concurrent
+    /// issues count one another. Fails with
+    /// [`RegistrationTokenError::UnknownOwner`] if the account is unknown or
+    /// inactive, or [`RegistrationTokenError::QuotaExceeded`] if it already has
     /// [`MAX_USABLE_REGISTRATION_TOKENS`] usable tokens.
     pub(crate) async fn issue(
+        &mut self,
+        owner: Option<UserId>,
+        new: NewRegistrationToken,
+    ) -> Result<(InitialAccessToken, DomainEvent), RegistrationTokenError> {
+        if let Some(owner) = owner {
+            self.tx
+                .users()
+                .find_active_by_id_for_update(owner)
+                .await?
+                .ok_or(RegistrationTokenError::UnknownOwner)?;
+        }
+        self.issue_locked(owner, new).await
+    }
+
+    /// [`Self::issue`], in a transaction that already holds the lock on the active
+    /// account of `owner`, if any.
+    async fn issue_locked(
         &mut self,
         owner: Option<UserId>,
         new: NewRegistrationToken,
@@ -229,7 +254,9 @@ impl AccountService {
         let mut tx = self.database.begin().await?;
         owner.lock_confirmed(&mut tx).await?;
         let subject = Some(owner.user());
-        let (token, event) = RegistrationTokens::new(&mut tx).issue(subject, new).await?;
+        let (token, event) = RegistrationTokens::new(&mut tx)
+            .issue_locked(subject, new)
+            .await?;
         tx.record(&owner.context(), subject, event).await?;
         tx.commit().await?;
         Ok(token)

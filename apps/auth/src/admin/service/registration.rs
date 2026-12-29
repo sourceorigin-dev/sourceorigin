@@ -4,7 +4,6 @@ use super::{AdminError, AdminService, Operator, Reason};
 use crate::registration_tokens::{NewRegistrationToken, RegistrationTokens};
 use sourceorigin_common::{TokenId, UserId, admin::RegistrationToken};
 use sourceorigin_crypto::InitialAccessToken;
-use sourceorigin_database::DatabaseTransaction;
 
 impl AdminService {
     /// Lists all registration tokens, or only those managed by `owner`.
@@ -24,8 +23,8 @@ impl AdminService {
         new: NewRegistrationToken,
         reason: Reason,
     ) -> Result<InitialAccessToken, AdminError> {
-        let tx = self.database.begin().await?;
-        Self::issue(tx, operator, None, new, &reason).await
+        self.issue_registration_token(operator, None, new, reason)
+            .await
     }
 
     /// Locks the active account `owner` and returns a new token that it manages.
@@ -39,25 +38,22 @@ impl AdminService {
         new: NewRegistrationToken,
         reason: Reason,
     ) -> Result<InitialAccessToken, AdminError> {
-        let mut tx = self.database.begin().await?;
-        tx.users()
-            .find_active_by_id_for_update(owner)
-            .await?
-            .ok_or(AdminError::UserNotFound)?;
-        Self::issue(tx, operator, Some(owner), new, &reason).await
+        self.issue_registration_token(operator, Some(owner), new, reason)
+            .await
     }
 
-    /// Issues a `new` token in `tx`, which holds the account lock of `owner`, if
-    /// any, then authorizes the operator, records the event and commits.
-    async fn issue(
-        mut tx: DatabaseTransaction<'_>,
+    /// Issues a `new` token, which `owner` manages, or operators when `None`, then
+    /// authorizes the operator, records the event and commits.
+    async fn issue_registration_token(
+        &self,
         operator: &Operator,
         owner: Option<UserId>,
         new: NewRegistrationToken,
-        reason: &Reason,
+        reason: Reason,
     ) -> Result<InitialAccessToken, AdminError> {
+        let mut tx = self.database.begin().await?;
         let (token, event) = RegistrationTokens::new(&mut tx).issue(owner, new).await?;
-        Self::finish(tx, operator, reason, owner, vec![event]).await?;
+        Self::finish(tx, operator, &reason, owner, vec![event]).await?;
         Ok(token)
     }
 
