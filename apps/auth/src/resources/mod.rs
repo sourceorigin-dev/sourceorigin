@@ -10,7 +10,7 @@
 
 use sourceorigin_common::{
     ClientId, InvalidClientId, ResourceId, UserId,
-    admin::{Delegation, Offer, Resource},
+    admin::{Delegation, Resource},
     clients::{
         ClientKind, ClientOwner, DisplayName, InvalidDisplayName, InvalidScopeDescription,
         OpenRegistrationLimit, ReservedDisplayName, ScopeDescription,
@@ -69,8 +69,12 @@ pub(crate) enum ResourceEdit {
     },
     /// Accept or decline, as the source API, a mapping another API offers.
     Answer {
-        /// The offered permission.
-        offer: Offer,
+        /// The API offering it.
+        target: ResourceId,
+        /// The scope this API's tokens must carry.
+        from_scope: ResourceScope,
+        /// The scope offered at the target.
+        to_scope: ResourceScope,
         /// Whether to accept it; declining removes it.
         accept: bool,
     },
@@ -184,19 +188,17 @@ impl ResourceEdit {
     /// for tokens carrying `from`.
     ///
     /// # Errors
-    /// Fails if the identifier or a scope is not one.
+    /// Fails if a scope is not one.
     pub(crate) fn answer(
-        target: &str,
+        target: ResourceId,
         from: &str,
         to: &str,
         accept: bool,
     ) -> Result<Self, InvalidResourceInput> {
         Ok(Self::Answer {
-            offer: Offer {
-                target: target.trim().parse()?,
-                from_scope: from.trim().parse()?,
-                to_scope: to.trim().parse()?,
-            },
+            target,
+            from_scope: from.trim().parse()?,
+            to_scope: to.trim().parse()?,
             accept,
         })
     }
@@ -261,7 +263,7 @@ pub(crate) enum ResourceRegistryError {
     #[error("use a confidential client managed by this API’s owner")]
     InvalidBinding,
     /// No API is registered at the identifier a delegation change names: its
-    /// source, or the target offering it.
+    /// source, or the target the `resource answer` command names.
     #[error("no API is registered at {0}")]
     UnknownApi(ResourceIdentifier),
     /// Delegation requires a different API.
@@ -372,7 +374,15 @@ impl<'a, 't> ResourceRegistry<'a, 't> {
             ResourceEdit::Delegate { mapping, revoke } => {
                 self.delegate(id, mapping, revoke).await?
             }
-            ResourceEdit::Answer { offer, accept } => self.answer(id, offer, accept).await?,
+            ResourceEdit::Answer {
+                target,
+                from_scope,
+                to_scope,
+                accept,
+            } => {
+                self.answer(id, target, (&from_scope, &to_scope), accept)
+                    .await?
+            }
             ResourceEdit::Delete => Some(self.delete(id).await?),
         };
         if let Some(event) = event {
@@ -425,7 +435,14 @@ impl<'a, 't> ResourceRegistry<'a, 't> {
         mapping: Delegation,
         revoke: bool,
     ) -> Result<Option<DomainEvent>, ResourceRegistryError> {
-        let (target, source) = self.pair(id, &mapping.source).await?;
+        let source = &mapping.source;
+        let found = self
+            .tx
+            .resources()
+            .find_by_identifier(source.as_str())
+            .await?
+            .ok_or_else(|| ResourceRegistryError::UnknownApi(source.clone()))?;
+        let (target, source) = self.pair(id, found.id).await?;
         for (resource, name) in [(source.id, &mapping.from_scope), (id, &mapping.to_scope)] {
             if !self
                 .tx
@@ -458,34 +475,32 @@ impl<'a, 't> ResourceRegistry<'a, 't> {
         )
     }
 
-    /// Accepts or declines, as the source `id`, the delegation `offer`, under
-    /// both APIs' locks, and answers the event to record: none when it was
-    /// accepted already. Declining removes it, accepted or not.
+    /// Accepts or declines, as the source `id`, the delegation of the first of
+    /// `scopes` to the second at `target`, under both APIs' locks, and answers the
+    /// event to record: none when it was accepted already. Declining removes it,
+    /// accepted or not.
     ///
     /// # Errors
-    /// Fails if no API is at the target, it is `id` itself, `id` or the offer
-    /// does not exist, or the database fails.
+    /// Fails if `target` is `id` itself, either API or the offer does not exist,
+    /// or the database fails.
     async fn answer(
         &mut self,
         id: ResourceId,
-        offer: Offer,
+        target: ResourceId,
+        scopes: (&ResourceScope, &ResourceScope),
         accept: bool,
     ) -> Result<Option<DomainEvent>, ResourceRegistryError> {
-        let (_, target) = self.pair(id, &offer.target).await?;
-        let scopes = (&offer.from_scope, &offer.to_scope);
+        self.pair(id, target).await?;
         let mut resources = self.tx.resources();
+        let source = resources.detail(id).await?;
+        let offer = source
+            .and_then(|source| Some(source.offered(target, scopes)?.offer.clone()))
+            .ok_or(ResourceRegistryError::UnknownDelegation)?;
         let changed = if accept {
-            resources.accept(id, target.id, scopes).await?
+            resources.accept(id, target, scopes).await?
         } else {
-            resources.withdraw(id, target.id, scopes).await?
+            resources.withdraw(id, target, scopes).await?
         };
-        if !changed {
-            let source = resources.detail(id).await?;
-            let mut offers = source.iter().flat_map(|source| &source.outgoing);
-            if !offers.any(|known| known.offer == offer) {
-                return Err(ResourceRegistryError::UnknownDelegation);
-            }
-        }
         Ok(
             changed.then_some(DomainEvent::Resource(ResourceEvent::DelegationAnswered {
                 resource_id: id,
@@ -495,32 +510,25 @@ impl<'a, 't> ResourceRegistry<'a, 't> {
         )
     }
 
-    /// The resource `id` and the other API of a delegation, at `other`, both
-    /// locked in ID order.
+    /// The resource `id` and the other API of a delegation, `other`, both locked
+    /// in ID order.
     ///
     /// # Errors
-    /// Fails if no API is at `other`, it is `id` itself, `id` does not exist, or
-    /// the database fails.
+    /// Fails if `other` is `id` itself, either does not exist, or the database
+    /// fails.
     async fn pair(
         &mut self,
         id: ResourceId,
-        other: &ResourceIdentifier,
+        other: ResourceId,
     ) -> Result<(Resource, Resource), ResourceRegistryError> {
-        let found = self
-            .tx
-            .resources()
-            .find_by_identifier(other.as_str())
-            .await?
-            .ok_or_else(|| ResourceRegistryError::UnknownApi(other.clone()))?
-            .id;
-        if found == id {
+        if other == id {
             return Err(ResourceRegistryError::SameResource);
         }
-        if id.as_uuid() < found.as_uuid() {
+        if id.as_uuid() < other.as_uuid() {
             let this = self.locked(id).await?;
-            Ok((this, self.locked(found).await?))
+            Ok((this, self.locked(other).await?))
         } else {
-            let other = self.locked(found).await?;
+            let other = self.locked(other).await?;
             Ok((self.locked(id).await?, other))
         }
     }

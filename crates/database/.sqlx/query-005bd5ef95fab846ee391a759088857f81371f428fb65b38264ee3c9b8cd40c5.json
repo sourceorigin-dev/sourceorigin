@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.id AS \"target_id: ResourceId\", r.display_name AS target_name,\n                r.identifier AS \"target: ResourceIdentifier\",\n                d.from_scope AS \"from_scope: ResourceScope\", d.to_scope AS \"to_scope: ResourceScope\",\n                d.accepted_at IS NOT NULL AS \"accepted!\"\n            FROM resource_delegations d JOIN resources r ON r.id = d.to_resource_id\n            WHERE from_resource_id = $1 ORDER BY r.display_name, r.identifier, d.from_scope, d.to_scope",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "target_id: ResourceId",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "target_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "target: ResourceIdentifier",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "from_scope: ResourceScope",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "to_scope: ResourceScope",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "accepted!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "005bd5ef95fab846ee391a759088857f81371f428fb65b38264ee3c9b8cd40c5"
+}

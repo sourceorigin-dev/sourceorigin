@@ -8,14 +8,14 @@ use super::{
     clients::{self, Client},
 };
 use crate::{
-    Reason,
-    resources::{InvalidResourceInput, NewResource as Registered, ResourceEdit},
+    AdminError, Reason,
+    resources::{
+        InvalidResourceInput, NewResource as Registered, ResourceEdit, ResourceRegistryError,
+    },
 };
 use serde::{Deserialize, Serialize};
 use sourceorigin_common::{
-    ClientId, ResourceId,
-    admin::{Delegation, Offer},
-    protocol::resource::ResourceScope,
+    ClientId, ResourceId, admin::Delegation, protocol::resource::ResourceScope,
 };
 use sourceorigin_ui::{AdminResourceRow, Change, Crumb, Query, ResourcePage, Target};
 use topcoat::{
@@ -109,9 +109,12 @@ impl Query for DelegationQuery {}
 #[query_params(error = bad_request)]
 #[derive(Serialize)]
 struct OfferQuery {
-    /// The delegation, as the resource's page lists it.
-    #[serde(flatten)]
-    offer: Offer,
+    /// The API offering it.
+    target: ResourceId,
+    /// The scope the resource's tokens must carry.
+    from_scope: ResourceScope,
+    /// The scope offered there.
+    to_scope: ResourceScope,
 }
 
 impl Query for OfferQuery {}
@@ -238,7 +241,9 @@ pub(super) async fn detail(cx: &Cx) -> Result<Response> {
         .iter()
         .map(|outgoing| {
             let query = OfferQuery {
-                offer: outgoing.offer.clone(),
+                target: outgoing.target_id,
+                from_scope: outgoing.offer.from_scope.clone(),
+                to_scope: outgoing.offer.to_scope.clone(),
             };
             let accept = (!outgoing.accepted)
                 .then(|| query.on(&href!(accept_delegation, Resource(id)).resolve(cx)))
@@ -474,16 +479,29 @@ impl App {
     }
 
     /// The page of `change`, which accepts the delegation the query names, or, if
-    /// not `accept`, declines it.
+    /// not `accept`, declines it. One no longer offered is not found.
     async fn answer_change(
         cx: &Cx,
         form: Option<Form<ReasonForm>>,
         change: Change,
         accept: bool,
     ) -> Result<Response> {
-        let offer = query_params::<OfferQuery>(cx)?.offer.clone();
-        let subject = offer.summary();
-        let edit = ResourceEdit::Answer { offer, accept };
+        let query = query_params::<OfferQuery>(cx)?;
+        let admin = Self::admin(cx).await?;
+        let id = *path_param::<Resource>(cx)?;
+        let service = &Self::of(cx).service;
+        let found = service.resource_detail(&admin.operator, id).await?;
+        let subject = found
+            .offered(query.target, (&query.from_scope, &query.to_scope))
+            .ok_or(AdminError::from(ResourceRegistryError::UnknownDelegation))?
+            .offer
+            .summary();
+        let edit = ResourceEdit::Answer {
+            target: query.target,
+            from_scope: query.from_scope.clone(),
+            to_scope: query.to_scope.clone(),
+            accept,
+        };
         Self::resource_reason_change(cx, form, change, Some(&subject), edit).await
     }
 

@@ -134,7 +134,7 @@ impl AccountPage for Resource {
                 from_scope,
                 to_scope,
                 accept,
-            } => ResourceEdit::answer(&target, &from_scope, &to_scope, accept.0),
+            } => ResourceEdit::answer(target, &from_scope, &to_scope, accept.0),
             ResourceChange::Delete {} => Ok(ResourceEdit::Delete),
         }
         .map_err(OwnedResourceError::from)?;
