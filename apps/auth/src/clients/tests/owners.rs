@@ -57,9 +57,9 @@ async fn every_change_needs_a_confirmation() {
     let id = account.create(ClientKind::Confidential).await;
     let social = account.social().await.owner(&account.database).await;
     let client = account.find(social, &id).await;
-    let rename = || ClientPatch {
-        display_name: Some("Renamed".into()),
-        ..ClientPatch::default()
+    let rename = || ClientSettings {
+        display_name: "Renamed".into(),
+        ..ClientSettings::test("https://notes.example")
     };
     let mut deletion = account.database.begin().await.expect("transaction");
     let held = deletion.oidc().lock_client_deletions().await;
@@ -91,11 +91,14 @@ async fn every_change_needs_a_confirmation() {
     let grace = "0".parse().expect("grace period");
     let secret = service.rotate_client_secret(&client, grace).await;
     assert!(secret.expect("rotate").expose().starts_with("socs_"));
-    let patch = ClientPatch {
-        redirect_uris: Some(vec!["https://notes.example/auth".into()]),
+    let settings = ClientSettings {
+        redirect_uris: vec!["https://notes.example/auth".into()],
         ..rename()
     };
-    let changed = service.update_client(&client, patch).await.expect("change");
+    let changed = service
+        .update_client(&client, settings)
+        .await
+        .expect("change");
     assert_eq!(changed.display_name, "Renamed");
     assert_eq!(changed.redirect_uris, ["https://notes.example/auth"]);
     service
@@ -113,10 +116,7 @@ async fn confirmations_never_reach_owners_found_before_them() {
     let account = Account::new().await;
     let service = &account.service;
     let id = account.create(ClientKind::Confidential).await;
-    let redirect = ClientPatch {
-        redirect_uris: Some(vec!["https://attacker.example/callback".into()]),
-        ..ClientPatch::default()
-    };
+    let redirect = ClientSettings::test("https://attacker.example");
     for result in [
         account
             .confirmed_while_waiting(&id, async |client| {
@@ -181,58 +181,58 @@ async fn invalid_settings_name_their_field_first() {
     };
     let registered = account.service.create_client(&social, blank).await;
     invalid(registered.map(drop), ClientField::DisplayName);
-    for (patch, field) in [
+    for (settings, field) in [
         (
-            ClientPatch {
-                allowed_scopes: Some(Vec::new()),
-                ..ClientPatch::default()
+            ClientSettings {
+                allowed_scopes: Vec::new(),
+                ..ClientSettings::test("https://notes.example")
             },
             ClientField::AllowedScopes,
         ),
         (
-            ClientPatch {
-                redirect_uris: Some(vec!["http://notes.example/callback".into()]),
-                ..ClientPatch::default()
+            ClientSettings {
+                redirect_uris: vec!["http://notes.example/callback".into()],
+                ..ClientSettings::test("https://notes.example")
             },
             ClientField::RedirectUris,
         ),
         (
-            ClientPatch {
-                redirect_uris: Some(Vec::new()),
-                ..ClientPatch::default()
+            ClientSettings {
+                redirect_uris: Vec::new(),
+                ..ClientSettings::test("https://notes.example")
             },
             ClientField::RedirectUris,
         ),
         (
-            ClientPatch {
-                grant_types: Some(Vec::new()),
-                ..ClientPatch::default()
+            ClientSettings {
+                grant_types: Vec::new(),
+                ..ClientSettings::test("https://notes.example")
             },
             ClientField::GrantTypes,
         ),
         (
-            ClientPatch {
-                grant_types: Some(vec![GrantType::ClientCredentials]),
-                ..ClientPatch::default()
+            ClientSettings {
+                grant_types: vec![GrantType::ClientCredentials],
+                ..ClientSettings::test("https://notes.example")
             },
             ClientField::GrantTypes,
         ),
         (
-            ClientPatch {
-                display_name: Some(" ".into()),
-                ..ClientPatch::default()
+            ClientSettings {
+                display_name: " ".into(),
+                ..ClientSettings::test("https://notes.example")
             },
             ClientField::DisplayName,
         ),
         (
-            ClientPatch {
-                display_name: Some("SourceOrigin Settings".into()),
-                ..ClientPatch::default()
+            ClientSettings {
+                display_name: "SourceOrigin Settings".into(),
+                ..ClientSettings::test("https://notes.example")
             },
             ClientField::DisplayName,
         ),
     ] {
-        let changed = account.service.update_client(&client, patch).await;
+        let changed = account.service.update_client(&client, settings).await;
         invalid(changed.map(drop), field);
     }
 }
@@ -245,18 +245,19 @@ async fn only_the_authorization_code_grant_needs_a_redirect_uri() {
     let account = Account::new().await;
     let id = account.create(ClientKind::Public).await;
     let client = account.find(account.owner().await, &id).await;
-    let device = ClientPatch {
-        grant_types: Some(vec![GrantType::DeviceCode]),
-        redirect_uris: Some(Vec::new()),
-        ..ClientPatch::default()
+    let device = ClientSettings {
+        grant_types: vec![GrantType::DeviceCode],
+        redirect_uris: Vec::new(),
+        ..ClientSettings::test("https://notes.example")
     };
     let changed = account.service.update_client(&client, device).await;
     assert_eq!(changed.expect("change").redirect_uris, Vec::<String>::new());
 
     let client = account.find(account.owner().await, &id).await;
-    let browser = ClientPatch {
-        grant_types: Some(vec![GrantType::AuthorizationCode]),
-        ..ClientPatch::default()
+    let browser = ClientSettings {
+        grant_types: vec![GrantType::AuthorizationCode],
+        redirect_uris: Vec::new(),
+        ..ClientSettings::test("https://notes.example")
     };
     match account.service.update_client(&client, browser).await {
         Err(AccountError::Client(OwnedClientError::InvalidSetting(error))) => {

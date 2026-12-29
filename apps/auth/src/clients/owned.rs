@@ -68,30 +68,6 @@ pub(crate) struct NewClient {
     pub(crate) settings: ClientSettings,
 }
 
-/// A change an owner makes: each given setting replaces the stored one, and any
-/// change needs a passkey confirmation. The default changes nothing.
-#[derive(Default)]
-pub(crate) struct ClientPatch {
-    /// A new consent-screen name.
-    pub(crate) display_name: Option<String>,
-    /// New authorization callbacks.
-    pub(crate) redirect_uris: Option<Vec<String>>,
-    /// New post-logout pages.
-    pub(crate) post_logout_uris: Option<Vec<String>>,
-    /// New scopes.
-    pub(crate) allowed_scopes: Option<Vec<Scope>>,
-    /// New grant types.
-    pub(crate) grant_types: Option<Vec<GrantType>>,
-    /// Whether authorization requests must be pushed.
-    pub(crate) require_pushed_authorization_requests: Option<bool>,
-    /// Where logout tokens are posted: `Some(None)` stops posting them.
-    #[expect(
-        clippy::option_option,
-        reason = "A patch keeps the URI, removes it or sets it: the outer `None` keeps it."
-    )]
-    pub(crate) backchannel_logout_uri: Option<Option<String>>,
-}
-
 /// One of an owner's live clients, with its owner. Only
 /// [`AccountService::owned_client`] builds one, once it checked the client is the
 /// owner's, so the operations on it never check ownership again: it never
@@ -245,61 +221,6 @@ impl OperatorSettings {
         policy: RegistrationPolicy,
     ) -> Result<ClientRegistration, InvalidSetting> {
         self.settings.validated(id, kind, self.trusted, policy)
-    }
-}
-
-impl From<ClientSettings> for ClientPatch {
-    /// Replaces every setting an owner chooses with `settings`', as a form showing
-    /// them all saves them.
-    fn from(settings: ClientSettings) -> Self {
-        Self {
-            display_name: Some(settings.display_name),
-            redirect_uris: Some(settings.redirect_uris),
-            post_logout_uris: Some(settings.post_logout_uris),
-            allowed_scopes: Some(settings.allowed_scopes),
-            grant_types: Some(settings.grant_types),
-            require_pushed_authorization_requests: Some(
-                settings.require_pushed_authorization_requests,
-            ),
-            backchannel_logout_uri: Some(settings.backchannel_logout_uri),
-        }
-    }
-}
-
-impl ClientPatch {
-    /// The registration of `current` with the given settings replaced. It is
-    /// validated as a new one is, so a change cannot do what registration may not.
-    fn apply(self, current: &StoredOidcClient) -> Result<ClientRegistration, InvalidSetting> {
-        ClientSettings {
-            display_name: self
-                .display_name
-                .unwrap_or_else(|| current.display_name.clone()),
-            redirect_uris: self
-                .redirect_uris
-                .unwrap_or_else(|| current.redirect_uris.clone()),
-            post_logout_uris: self
-                .post_logout_uris
-                .unwrap_or_else(|| current.post_logout_uris.clone()),
-            allowed_scopes: self.allowed_scopes.unwrap_or_else(|| {
-                (current.allowed_scopes.iter())
-                    .filter_map(|scope| scope.parse().ok())
-                    .collect()
-            }),
-            grant_types: self
-                .grant_types
-                .unwrap_or_else(|| current.grant_types.clone()),
-            require_pushed_authorization_requests: self
-                .require_pushed_authorization_requests
-                .unwrap_or(current.require_pushed_authorization_requests),
-            backchannel_logout_uri: self
-                .backchannel_logout_uri
-                .unwrap_or_else(|| current.backchannel_logout_uri.clone()),
-        }
-        .registration(
-            current.id.clone(),
-            current.kind,
-            current.registration_policy,
-        )
     }
 }
 
@@ -464,21 +385,28 @@ impl AccountService {
         .await
     }
 
-    /// Changes the given settings of an owner's client, once they confirmed with
-    /// a passkey, and returns it. Every change needs the confirmation, like every
+    /// Replaces the settings of an owner's client with `settings`, validated as a
+    /// new client's are, once they confirmed with a passkey, and returns it. Its
+    /// kind and registration policy stay. Every change needs the confirmation, like every
     /// other change to a client: with a stolen session cookie, someone could
     /// otherwise add their own redirect URI and collect authorization codes, or
     /// widen what a client they control may ask for.
     pub(crate) async fn update_client(
         &self,
         owned: &OwnedClient,
-        patch: ClientPatch,
+        settings: ClientSettings,
     ) -> Result<OwnedClientView, AccountError> {
         let id = &owned.client.id;
         self.change_clients(&owned.owner, async |clients| {
             clients
                 .update(id, |current| {
-                    patch.apply(current).map_err(OwnedClientError::from)
+                    settings
+                        .registration(
+                            current.id.clone(),
+                            current.kind,
+                            current.registration_policy,
+                        )
+                        .map_err(OwnedClientError::from)
                 })
                 .await?;
             Self::read_client(clients.tx, id).await

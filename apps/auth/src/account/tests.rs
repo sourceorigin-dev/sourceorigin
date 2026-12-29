@@ -6,7 +6,7 @@ use super::*;
 use crate::{
     AdminError, GracePeriod, Operator, Reason,
     admin::tests::{Account, Harness, assert_refused, cli, operator},
-    clients::{ClientPatch, ClientSettings, NewClient},
+    clients::{ClientSettings, NewClient},
     config::EmailConfig,
     passkey::PasskeyError,
     security::ApiError,
@@ -796,11 +796,8 @@ impl Confirming {
             }
             Self::UpdateClientRedirects => {
                 let client = service.owned_client(owner, state.client.as_str()).await?;
-                let patch = ClientPatch {
-                    redirect_uris: Some(vec!["https://attacker.example/callback".into()]),
-                    ..ClientPatch::default()
-                };
-                service.update_client(&client, patch).await.map(drop)
+                let settings = ClientSettings::test("https://attacker.example");
+                service.update_client(&client, settings).await.map(drop)
             }
             Self::RotateClientSecret => {
                 let client = service.owned_client(owner, state.client.as_str()).await?;
