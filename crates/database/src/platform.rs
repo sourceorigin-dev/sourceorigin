@@ -4,7 +4,7 @@ use crate::{DatabaseConfig, DatabaseConnectionError, DatabaseError, RuntimeRole}
 use sqlx::migrate::Migrator;
 
 /// The platform's own migration history.
-static MIGRATOR: Migrator = sqlx::migrate!("./platform-migrations");
+pub(crate) static MIGRATOR: Migrator = sqlx::migrate!("./platform-migrations");
 
 /// A connection pool exposing only platform operations.
 #[derive(Clone)]
