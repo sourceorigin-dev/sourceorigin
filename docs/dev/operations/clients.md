@@ -478,9 +478,9 @@ own next update would end the trust. `client update`, `client apply` and the
 dashboard refuse it and say so. The dashboard keeps what you typed. Only a client
 without an owner can be trusted.
 
-1. Check the client's redirect URIs and other settings, which it chose itself.
-2. [Revoke its registration access token](#revoke-a-registration-access-token).
-   The client can no longer change its registration, so the trust lasts.
+1. [Revoke its registration access token](#revoke-a-registration-access-token).
+   Until then, the client can still change its settings.
+2. Check the client's redirect URIs and other settings, which it chose itself.
 3. Trust the client. For an openly registered one, lift its limits in the same
    change:
 

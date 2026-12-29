@@ -117,7 +117,7 @@ pub(crate) enum ClientRegistryError {
     /// The client would be trusted while it can change its own registration, which
     /// saves it as untrusted.
     #[error(
-        "client {0} cannot be trusted while it holds a registration access token, since its own next update would end the trust; revoke its registration access first, on its page or with `client revoke-registration-access`"
+        "client {0} cannot be trusted while it holds a registration access token, since its own next update would end the trust; revoke its registration access first"
     )]
     ManagesItself(ClientId),
     /// The account already manages [`MAX_OWNED_CLIENTS`] clients.
