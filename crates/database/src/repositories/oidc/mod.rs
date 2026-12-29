@@ -809,14 +809,28 @@ impl OidcRepository<'_> {
             fetch_all,
             sqlx::query_scalar!(
                 r#"WITH revoked AS (
-                    DELETE FROM oidc_consents
-                    WHERE user_id = $1 AND ($2::TEXT IS NULL OR client_id = $2)
-                    RETURNING client_id
+                    DELETE FROM oidc_consents c
+                    USING (
+                        SELECT client_id, audience FROM oidc_consents
+                        WHERE user_id = $1 AND ($2::TEXT IS NULL OR client_id = $2)
+                        ORDER BY client_id, audience
+                        FOR UPDATE
+                    ) held
+                    WHERE c.user_id = $1
+                    AND (c.client_id, c.audience) = (held.client_id, held.audience)
+                    RETURNING c.client_id
                 ),
                 implicit AS (
-                    DELETE FROM oidc_implicit_grants
-                    WHERE user_id = $1 AND ($2::TEXT IS NULL OR client_id = $2)
-                    RETURNING client_id
+                    DELETE FROM oidc_implicit_grants g
+                    USING (
+                        SELECT client_id, resource_id FROM oidc_implicit_grants
+                        WHERE user_id = $1 AND ($2::TEXT IS NULL OR client_id = $2)
+                        ORDER BY client_id, resource_id
+                        FOR UPDATE
+                    ) held
+                    WHERE g.user_id = $1
+                    AND (g.client_id, g.resource_id) = (held.client_id, held.resource_id)
+                    RETURNING g.client_id
                 )
                 SELECT client_id AS "client_id!: ClientId"
                 FROM (SELECT * FROM revoked UNION SELECT * FROM implicit) ended

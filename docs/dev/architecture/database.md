@@ -136,6 +136,10 @@ Important invariants:
   the account first, so the two never hold rows the other waits for. A change to
   an API touches many accounts' rows without locking the accounts: it share-locks
   `LockKey::ClientDeletion` instead, so it never runs during a deletion.
+  Untrusting a client ends many accounts' implicit grants under the client's lock
+  alone, even during a purge. So deleting an API, untrusting and an account's own
+  withdrawals lock several consents or implicit grants in primary key order,
+  consents first, and a purge locks its account's implicit grants in that order.
   - They lock these accounts before any session or client: a sign-in to one of
     them from the owner's browser locks it before the browser's session. A purge
     locks the purged account before them, and the console locks the owner's after
@@ -151,21 +155,24 @@ Important invariants:
     one API does: their families for these APIs in ID order, then their rows. If
     another transaction holds a family the first lock missed, the deletion fails
     instead of waiting (`FOR UPDATE NOWAIT`), as a refresh can hold a family while
-    it waits for the client. Nothing is deleted then, and the purge job tries again.
+    it waits for the client. Nothing is deleted then, and the purge job tries again
+    by itself. Revoking a client's access to an API can fail in the same way. A
+    person who does that, or deletes an API, tries again themselves.
   - Each client is locked before it, or an API that admits it, is deleted, which
     waits for the grants in progress: they share-lock it, so the deletion ends
     what they commit.
   - A purge deletes the account's clients before its APIs, since a token exchange
     share-locks its client before the API's delegation.
+  - A token exchange share-locks each delegation before its scope, in primary key
+    order. Deleting an API or removing a scope would lock the scopes first, then
+    cascade to the delegations, so it locks the API's delegations before that, in
+    the same order. No other change to the API runs meanwhile, so none is added.
   - A device's approval share-locks `LockKey::ClientDeletion` before the account,
     so no device signs in to a client while a deletion runs.
   - An account that connects after the lock isn't locked. It can still deadlock if
     it gains two consents or implicit grants, then withdraws both in one
     transaction, all while the deletion runs. PostgreSQL then cancels one of the
     two transactions.
-  - A token exchange share-locks a delegation before its scope, and deleting an
-    API cascades to them in the other order, so an exchange that starts in the
-    middle of that delete can still deadlock with it.
 - Creating a registration token for an account, in the console or from the CLI,
   locks the account, then counts its usable tokens, so concurrent creations
   cannot exceed the quota.

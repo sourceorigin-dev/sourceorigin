@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT FROM oidc_implicit_grants WHERE user_id = $1\n            ORDER BY client_id, resource_id FOR UPDATE",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3879646e81a3c9b87a43cb30acff8cf37c139ad6d960bb56e2a50c2c89ad7315"
+}

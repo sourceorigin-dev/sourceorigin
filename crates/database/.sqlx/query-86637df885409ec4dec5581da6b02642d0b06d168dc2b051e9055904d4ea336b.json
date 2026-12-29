@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH deleted AS (\n                    DELETE FROM resources WHERE id = ANY($1) RETURNING identifier\n                ),\n                families AS (\n                    UPDATE refresh_token_families f\n                    SET revoked_at = now()\n                    FROM (\n                        SELECT id FROM refresh_token_families\n                        WHERE audience = ANY(ARRAY(SELECT identifier FROM deleted))\n                        AND revoked_at IS NULL\n                        ORDER BY id\n                        FOR UPDATE NOWAIT\n                    ) live\n                    WHERE f.id = live.id\n                ),\n                implicit AS (\n                    DELETE FROM oidc_implicit_grants g\n                    USING (\n                        SELECT g.ctid FROM client_resource_access a\n                        JOIN oidc_implicit_grants g USING (client_id, resource_id)\n                        WHERE a.resource_id = ANY($1)\n                        ORDER BY g.user_id, g.client_id, g.resource_id\n                        FOR UPDATE OF g\n                    ) held\n                    WHERE g.ctid = held.ctid\n                )\n                DELETE FROM oidc_consents c\n                USING (\n                    SELECT user_id, client_id, audience FROM oidc_consents\n                    WHERE audience = ANY(ARRAY(SELECT identifier FROM deleted))\n                    ORDER BY user_id, client_id, audience\n                    FOR UPDATE\n                ) held\n                WHERE (c.user_id, c.client_id, c.audience)\n                    = (held.user_id, held.client_id, held.audience)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "86637df885409ec4dec5581da6b02642d0b06d168dc2b051e9055904d4ea336b"
+}

@@ -385,8 +385,15 @@ impl OidcRepository<'_> {
                     )
                 ),
                 untrusted AS (
-                    DELETE FROM oidc_implicit_grants g USING client
-                    WHERE g.client_id = client.id AND NOT $5
+                    DELETE FROM oidc_implicit_grants g
+                    USING (
+                        SELECT user_id, resource_id FROM oidc_implicit_grants
+                        WHERE client_id = $1 AND NOT $5
+                        ORDER BY user_id, resource_id
+                        FOR UPDATE
+                    ) held
+                    WHERE g.client_id = $1
+                    AND (g.user_id, g.resource_id) = (held.user_id, held.resource_id)
                 )
                 SELECT id FROM client",
                 registration.id.as_str(),

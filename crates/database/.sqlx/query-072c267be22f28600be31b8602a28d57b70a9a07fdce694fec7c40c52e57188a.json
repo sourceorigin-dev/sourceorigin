@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT FROM resource_delegations WHERE to_resource_id = $1 FOR SHARE",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "072c267be22f28600be31b8602a28d57b70a9a07fdce694fec7c40c52e57188a"
+}

@@ -224,6 +224,7 @@ impl ResourceRepository<'_> {
     }
 
     /// Reads the mappings for this hop, holding them and the scope flags until commit.
+    /// Locks each mapping before its scope, in primary key order.
     ///
     /// # Errors
     /// Returns a database error outside a transaction or if the query fails.
@@ -243,6 +244,7 @@ impl ResourceRepository<'_> {
             JOIN resource_scopes s ON (s.resource_id, s.name) = (d.to_resource_id, d.to_scope)
             WHERE d.from_resource_id = $1 AND d.to_resource_id = $2 AND NOT s.sensitive
                 AND d.accepted_at IS NOT NULL
+            ORDER BY d.from_scope, d.to_scope
             FOR SHARE OF d, s"#,
                 source.as_uuid(),
                 target.as_uuid()

@@ -270,18 +270,40 @@ impl ResourceRepository<'_> {
         )
     }
 
+    /// Locks every delegation from or to the resources `ids`, in primary key order.
+    /// An exchange locks its delegations before their scopes, so [`Self::delete`] and
+    /// [`Self::remove_scope`] call this before they delete a scope. Their callers keep
+    /// other changes to the resources from running, so no delegation is added meanwhile.
+    async fn lock_delegations(&mut self, ids: &[uuid::Uuid]) -> Result<(), DatabaseError> {
+        self.executor.require_transaction()?;
+        run!(
+            self,
+            execute,
+            sqlx::query!(
+                "SELECT FROM resource_delegations
+                WHERE from_resource_id = ANY($1) OR to_resource_id = ANY($1)
+                ORDER BY from_resource_id, from_scope, to_resource_id, to_scope
+                FOR UPDATE",
+                ids,
+            )
+        )?;
+        Ok(())
+    }
+
     /// Deletes the resources `ids`, with their scopes and the access clients had to
     /// them, revokes the refresh families issued for them, and removes the consents
     /// users gave for them: an identifier may be registered again, and must then
-    /// start from nothing. The caller first locks the clients they admit: their
-    /// families, then their rows.
+    /// start from nothing. The caller first keeps other changes to the resources from
+    /// running, then locks the clients they admit: their families, then their rows.
     ///
     /// # Errors
     ///
-    /// Returns [`DatabaseError::LockUnavailable`] if another transaction holds one
-    /// of the families, or another [`DatabaseError`] if the query fails.
+    /// Returns [`DatabaseError::OutsideTransaction`] outside a transaction,
+    /// [`DatabaseError::LockUnavailable`] if another transaction holds one of the
+    /// families, or another [`DatabaseError`] if a query fails.
     pub async fn delete(&mut self, ids: &[ResourceId]) -> Result<(), DatabaseError> {
         let ids: Vec<_> = ids.iter().map(|id| id.as_uuid()).collect();
+        self.lock_delegations(&ids).await?;
         run!(
             self,
             execute,
@@ -300,9 +322,27 @@ impl ResourceRepository<'_> {
                         FOR UPDATE NOWAIT
                     ) live
                     WHERE f.id = live.id
+                ),
+                implicit AS (
+                    DELETE FROM oidc_implicit_grants g
+                    USING (
+                        SELECT g.ctid FROM client_resource_access a
+                        JOIN oidc_implicit_grants g USING (client_id, resource_id)
+                        WHERE a.resource_id = ANY($1)
+                        ORDER BY g.user_id, g.client_id, g.resource_id
+                        FOR UPDATE OF g
+                    ) held
+                    WHERE g.ctid = held.ctid
                 )
-                DELETE FROM oidc_consents
-                WHERE audience = ANY(ARRAY(SELECT identifier FROM deleted))",
+                DELETE FROM oidc_consents c
+                USING (
+                    SELECT user_id, client_id, audience FROM oidc_consents
+                    WHERE audience = ANY(ARRAY(SELECT identifier FROM deleted))
+                    ORDER BY user_id, client_id, audience
+                    FOR UPDATE
+                ) held
+                WHERE (c.user_id, c.client_id, c.audience)
+                    = (held.user_id, held.client_id, held.audience)",
                 &ids,
             )
         )?;
@@ -345,16 +385,19 @@ impl ResourceRepository<'_> {
     }
 
     /// Removes the scope `name` from the resource `id`, and from the scopes
-    /// every client may request of it. Returns whether it was defined.
+    /// every client may request of it. Returns whether it was defined. The caller
+    /// first locks the resource, then the clients it admits.
     ///
     /// # Errors
     ///
-    /// Returns [`DatabaseError`] if the query fails.
+    /// Returns [`DatabaseError::OutsideTransaction`] outside a transaction, or
+    /// another [`DatabaseError`] if a query fails.
     pub async fn remove_scope(
         &mut self,
         id: ResourceId,
         name: &str,
     ) -> Result<bool, DatabaseError> {
+        self.lock_delegations(&[id.as_uuid()]).await?;
         Ok(run!(
             self,
             fetch_optional,
@@ -410,11 +453,13 @@ impl ResourceRepository<'_> {
     }
 
     /// Ends `client`'s access to the resource `id`, revoking its refresh
-    /// families and consents for it. Returns whether it had access.
+    /// families and consents for it. Returns whether it had access. The caller
+    /// first locks these families, then the client.
     ///
     /// # Errors
     ///
-    /// Returns [`DatabaseError`] if the query fails.
+    /// Returns [`DatabaseError::LockUnavailable`] if another transaction holds one
+    /// of the families, or another [`DatabaseError`] if the query fails.
     pub async fn revoke_access(
         &mut self,
         client: &ClientId,
@@ -433,10 +478,15 @@ impl ResourceRepository<'_> {
                 families AS (
                     UPDATE refresh_token_families f
                     SET revoked_at = now()
-                    FROM revoked
-                    WHERE f.client_id = $1
-                    AND f.audience = revoked.identifier
-                    AND f.revoked_at IS NULL
+                    FROM (
+                        SELECT id FROM refresh_token_families
+                        WHERE client_id = $1
+                        AND audience = (SELECT identifier FROM revoked)
+                        AND revoked_at IS NULL
+                        ORDER BY id
+                        FOR UPDATE NOWAIT
+                    ) live
+                    WHERE f.id = live.id
                 ),
                 consents AS (
                     DELETE FROM oidc_consents c USING revoked

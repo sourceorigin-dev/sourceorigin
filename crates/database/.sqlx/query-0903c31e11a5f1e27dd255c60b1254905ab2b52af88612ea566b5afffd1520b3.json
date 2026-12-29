@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT FROM resource_delegations\n                WHERE from_resource_id = ANY($1) OR to_resource_id = ANY($1)\n                ORDER BY from_resource_id, from_scope, to_resource_id, to_scope\n                FOR UPDATE",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0903c31e11a5f1e27dd255c60b1254905ab2b52af88612ea566b5afffd1520b3"
+}
