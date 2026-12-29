@@ -8,7 +8,6 @@ use super::{
 };
 use crate::{
     account::{AccountError, AccountService, Owner},
-    clients::PolicyBreach,
     security::ApiError,
 };
 use sourceorigin_common::{
@@ -129,6 +128,9 @@ impl From<OwnedResourceError> for ApiError {
     fn from(error: OwnedResourceError) -> Self {
         match error {
             OwnedResourceError::NotFound => Self::not_found("You have no API with this ID."),
+            OwnedResourceError::Invalid(InvalidResourceInput::Identifier(error)) => {
+                Self::bad_request(format!("Identifier: {error}"))
+            }
             OwnedResourceError::Invalid(error) => error.into(),
             OwnedResourceError::Registry(error) => error.for_owner(),
         }
@@ -172,7 +174,9 @@ impl ResourceRegistryError {
     /// an administrator reads the registry's.
     fn for_owner(self) -> ApiError {
         match self {
-            Self::Unknown => OwnedResourceError::NotFound.into(),
+            Self::Unknown => ApiError::not_found(
+                "An API this change names no longer exists. Reload the page and try again.",
+            ),
             Self::Exists { identifier, .. } => {
                 ApiError::conflict(format!("An API is already registered at {identifier}."))
             }
@@ -191,10 +195,7 @@ impl ResourceRegistryError {
             Self::NoAccess(client) => {
                 ApiError::not_found(format!("The app {client} has no access to this API."))
             }
-            Self::Policy(PolicyBreach { client, .. }) => ApiError::bad_request(format!(
-                "The app {client} registered itself without a token, so no API can give it \
-                 access until an administrator lifts its limits."
-            )),
+            Self::Policy(breach) => ApiError::bad_request(breach.for_owner()),
             error @ (Self::ReservedName(_)
             | Self::ReservedIdentifier(_)
             | Self::InvalidBinding

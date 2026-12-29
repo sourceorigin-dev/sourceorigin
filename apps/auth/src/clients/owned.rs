@@ -7,7 +7,9 @@
 //! validate the same settings for an administrator or operator, who also chooses
 //! any name and a client's trust.
 
-use super::{ClientRegistry, ClientRegistryError, MAX_DAILY_REGISTRATIONS, MAX_OWNED_CLIENTS};
+use super::{
+    ClientRegistry, ClientRegistryError, MAX_DAILY_REGISTRATIONS, MAX_OWNED_CLIENTS, PolicyBreach,
+};
 use crate::{
     GracePeriod,
     account::{AccountError, AccountService, Owner},
@@ -19,8 +21,8 @@ use sourceorigin_common::{
     ClientId,
     admin::{ClientResource, SecretLifetime},
     clients::{
-        AllowedScopes, ClientField, ClientKind, ClientOwner, ClientRegistration, RedirectUri,
-        RegistrationPolicy,
+        AllowedScopes, ClientField, ClientKind, ClientOwner, ClientRegistration,
+        OpenRegistrationLimit, RedirectUri, RegistrationPolicy,
     },
     protocol::oauth::{GrantType, Scope},
 };
@@ -592,6 +594,25 @@ impl From<InvalidSetting> for ApiError {
     }
 }
 
+impl PolicyBreach {
+    /// The refusal as an owner reads it in the console, naming what the limits
+    /// don't allow.
+    pub(crate) fn for_owner(&self) -> String {
+        let refused = match self.limit {
+            OpenRegistrationLimit::Grant(grant) => grant.as_str(),
+            OpenRegistrationLimit::Scope(scope) => scope.as_str(),
+            OpenRegistrationLimit::Resources => "access to an API",
+            OpenRegistrationLimit::Confidential => "a client secret",
+            OpenRegistrationLimit::Trusted => "skipping the consent screen",
+        };
+        format!(
+            "The app {} has open registration limits, which don't allow {refused}. Ask an \
+             administrator to lift them first.",
+            self.client
+        )
+    }
+}
+
 impl From<ClientRegistryError> for ApiError {
     /// A deleted client is as unknown as one that never existed. Refused related
     /// origins, which only the dashboard's administrators cause, name what to fix.
@@ -611,14 +632,14 @@ impl From<ClientRegistryError> for ApiError {
                 "You can have at most {MAX_OWNED_CLIENTS} apps. Delete one to register another."
             )),
             ClientRegistryError::DailyLimitExceeded => Self::conflict(format!(
-                "You can register at most {MAX_DAILY_REGISTRATIONS} apps a day, deleted ones \
-                 included. Try again tomorrow."
+                "You can register at most {MAX_DAILY_REGISTRATIONS} apps in 24 hours, deleted \
+                 ones included. Try again later."
             )),
             ClientRegistryError::Suspended(_) => Self::forbidden(
                 "This app was suspended by an administrator. Contact them to restore it.",
             ),
+            ClientRegistryError::Policy(breach) => Self::bad_request(breach.for_owner()),
             error @ (ClientRegistryError::Untrusted(_)
-            | ClientRegistryError::Policy(_)
             | ClientRegistryError::NotRedirectOrigin { .. }
             | ClientRegistryError::PublicSuffix(_)) => Self::bad_request(error.to_string()),
             error @ (ClientRegistryError::TooManyDomains(_)
