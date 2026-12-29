@@ -205,12 +205,6 @@ impl EventRow<'_> {
         serde_json::to_string_pretty(&self.event.event).unwrap_or_default()
     }
 
-    /// Whether it is something to look at: what an administrator or operator did,
-    /// or an event described as worrying.
-    fn worrying(&self) -> bool {
-        self.doer().badge.is_some() || self.describe().worrying
-    }
-
     /// What happened, in words, and the facts recorded with it, one of them
     /// marked for a feed where it tells the event from others like it. An event
     /// this release does not know is named by its kind, and worrying. Every kind is
@@ -632,7 +626,7 @@ impl EventRow<'_> {
                 .with("Recovery", recovery_id)
                 .with("Passkey", passkey_id),
             DomainEvent::Recovery(RecoveryEvent::Undone { recovery_id }) => {
-                Description::routine("Account recovery undone").with("Recovery", recovery_id)
+                Description::worrying("Account recovery undone").with("Recovery", recovery_id)
             }
             DomainEvent::Delivery(DeliveryEvent::Retried { delivery_id }) => {
                 Description::routine("Delivery made due again").with("Delivery", delivery_id)
@@ -663,7 +657,7 @@ impl EventRow<'_> {
                 Description::routine("Account data downloaded")
             }
             DomainEvent::Session(SessionEvent::SignedOutEverywhere { notification_id }) => {
-                Description::routine("Signed out everywhere with a security email's link")
+                Description::worrying("Signed out everywhere with a security email's link")
                     .with("Notification", notification_id)
             }
             DomainEvent::Account(AccountEvent::DeletionScheduled { purge_after }) => {
@@ -900,7 +894,7 @@ pub async fn event_rows<'a>(
                     let described = row.describe();
                     <li>
                         time(at: row.event.occurred_at, precision: Precision::Recent)
-                        state(row: row)
+                        state(row: row, worrying: described.worrying)
                         <div class="text">
                             <a href=(row.page.as_str())>(described.summary.as_str())</a>
                             if let Some(value) = described.glance() {
@@ -915,13 +909,16 @@ pub async fn event_rows<'a>(
     })
 }
 
-/// The dot saying whether `row`'s event is something to look at.
+/// The dot saying whether `row`'s event is something to look at: one described as
+/// `worrying`, or anything an administrator or operator did.
 #[component]
 async fn state<'a>(
     /// The event.
     row: &'a EventRow<'a>,
+    /// Whether its description is worrying, whoever caused it.
+    worrying: bool,
 ) -> Result<impl View> {
-    let worrying = row.worrying();
+    let worrying = worrying || row.doer().badge.is_some();
     Ok(view! {
         <span
             class=(class!("dot", "warning" if worrying, "ok" if !worrying))
@@ -984,7 +981,7 @@ pub async fn event_page<'a>(
             <header>
                 <div class="row nowrap grow">
                     icon_link(href: feed, kind: Icon::ArrowLeft, name: "Back to events", class: "tip-start")
-                    state(row: row)
+                    state(row: row, worrying: described.worrying)
                     <h2 id="event-heading">(described.summary.as_str())</h2>
                 </div>
                 moment(at: row.event.occurred_at)

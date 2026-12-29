@@ -1,15 +1,19 @@
 //! What a feed says of an event, and which it marks as worth a look.
 
-use super::EventRow;
+use super::{EventRow, event_rows};
 use chrono::Utc;
 use serde_json::json;
 use sourceorigin_common::{EventId, UserId, admin::Event};
+use topcoat::{
+    context::Cx,
+    view::{ViewExt, view},
+};
 
 /// An event is marked for what happened, or for an operator having done it, never
 /// for a word in its kind. One of a kind or payload version this release does not
 /// know is named by its kind, and always marked.
-#[test]
-fn an_event_is_marked_by_what_happened_and_who_did_it() {
+#[tokio::test]
+async fn an_event_is_marked_by_what_happened_and_who_did_it() {
     let user = json!({"type": "user", "user_id": UserId::new(), "session_id": null});
     let operator = json!({"type": "cli", "os_user": "jane", "host": "ops"});
     let withdrawn = json!({"kind": "consent_revoked", "data": {"client_id": "notes"}});
@@ -20,12 +24,22 @@ fn an_event_is_marked_by_what_happened_and_who_did_it() {
     let mut newer = withdrawn.clone();
     newer["version"] = json!(2);
     let unknown = json!({"kind": "from_a_newer_release", "version": 1, "data": {}});
-    for (actor, event, title, worrying) in [
-        (&user, &withdrawn, "Access withdrawn from notes", false),
-        (&operator, &withdrawn, "Access withdrawn from notes", true),
-        (&user, &scheduled, "Account deletion scheduled", true),
-        (&user, &newer, "consent revoked", true),
-        (&user, &unknown, "from a newer release", true),
+    for (actor, event, title, mark) in [
+        (&user, &withdrawn, "Access withdrawn from notes", "Routine"),
+        (
+            &operator,
+            &withdrawn,
+            "Access withdrawn from notes",
+            "Worth a look",
+        ),
+        (
+            &user,
+            &scheduled,
+            "Account deletion scheduled",
+            "Worth a look",
+        ),
+        (&user, &newer, "consent revoked", "Worth a look"),
+        (&user, &unknown, "from a newer release", "Worth a look"),
     ] {
         let event = Event {
             id: EventId::new(),
@@ -40,13 +54,23 @@ fn an_event_is_marked_by_what_happened_and_who_did_it() {
             device: None,
             erased: false,
         };
-        let row = EventRow {
+        let rows = &[EventRow {
             event: &event,
             page: String::new(),
             account: None,
             actor: None,
             trace: None,
-        };
-        assert_eq!((row.title().as_str(), row.worrying()), (title, worrying));
+        }];
+        let cx = Cx::default();
+        let feed = view! { cx => event_rows(rows: rows) }
+            .single()
+            .await
+            .expect("the feed")
+            .render(&cx);
+        assert!(feed.contains(&format!(">{title}</a>")), "{title}: {feed}");
+        assert!(
+            feed.contains(&format!(r#"title="{mark}""#)),
+            "{mark}: {feed}"
+        );
     }
 }
