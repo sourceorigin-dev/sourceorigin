@@ -9,7 +9,7 @@ use super::{
 use crate::{
     clients::{
         ClientDraft, ClientRow, Revealed, SecretRow, choice, client_form, client_status,
-        secret_panel, secrets_list,
+        secret_panel, secrets_list, undefined_scopes_notice,
     },
     developers::{SecretsState, app_secrets},
     form::Checkbox,
@@ -127,6 +127,8 @@ pub enum Registration<'a> {
     },
     /// The settings of the client named so.
     Edit {
+        /// The client, as it is stored.
+        client: &'a ClientRow<'a>,
         /// Its name.
         name: &'a str,
         /// Whether it registered itself openly, so its limits may be lifted.
@@ -175,13 +177,16 @@ pub async fn client_registration<'a>(
     refusal: Option<&'a str>,
 ) -> Result<impl View> {
     let (title, tip, label) = registration.words();
-    let (id, kind, open) = match registration {
-        Registration::New { id, kind } => (Some(id), Some(kind), false),
-        Registration::Edit { open, .. } => (None, None, open),
+    let (id, kind, client, open) = match registration {
+        Registration::New { id, kind } => (Some(id), Some(kind), None, false),
+        Registration::Edit { client, open, .. } => (None, None, Some(client), open),
     };
     Ok(view! {
         page_head(title: title, tip: tip)
         alert_notice(message: refusal)
+        if let Some(client) = client {
+            undefined_scopes_notice(client: client)
+        }
         client_form(
             action: action,
             change: (),

@@ -12,7 +12,7 @@ use crate::{
     clients::{
         ClientDraft, ClientRow, Connection, FieldError, Grace, Revealed, SecretRow, client_facts,
         client_form, client_status, copy, registration_token_status, secret_panel, secrets_list,
-        step_bar,
+        step_bar, undefined_scopes_notice,
     },
     form::{Checkbox, Precision, Query, change_form, icon_link, open, time},
     icons::Icon,
@@ -700,6 +700,7 @@ pub async fn app_settings<'a>(
         ClientStatus::Deleted { .. } => ("Deleted", "This app was deleted.", None),
     };
     Ok(view! {
+        undefined_scopes_notice(client: &client)
         client_form(
             action: page,
             change: AppChange::Save { draft: ClientDraft::default() },

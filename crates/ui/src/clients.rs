@@ -80,6 +80,14 @@ impl ClientRow<'_> {
             ClientKind::Public => "Browser or native app",
         }
     }
+
+    /// Its scopes auth no longer defines, space-separated: its form has no switch
+    /// for them, so saving the form removes them.
+    fn undefined_scopes(&self) -> String {
+        let undefined = |scope: &&String| scope.parse::<Scope>().is_err();
+        let scopes = self.allowed_scopes.iter().filter(undefined);
+        scopes.map(String::as_str).collect::<Vec<_>>().join(" ")
+    }
 }
 
 /// One of a confidential client's secrets: when it was made and when it stops
@@ -973,6 +981,25 @@ pub(crate) async fn secret_panel<'a>(
                 <div class="row"><a class="button" href=(next)>"I saved it"</a></div>
             </div>
         </section>
+    })
+}
+
+/// Which of `client`'s scopes saving its form removes, as auth no longer defines
+/// them, or nothing without one.
+#[component]
+pub(crate) async fn undefined_scopes_notice<'a>(
+    /// The client the form changes.
+    client: &'a ClientRow<'a>,
+) -> Result<impl View> {
+    let scopes = client.undefined_scopes();
+    Ok(view! {
+        if !scopes.is_empty() {
+            <p class="notice warning">
+                <span class="text">
+                    "Saving removes scopes that Origin Auth no longer defines: " <code>(scopes)</code>
+                </span>
+            </p>
+        }
     })
 }
 
