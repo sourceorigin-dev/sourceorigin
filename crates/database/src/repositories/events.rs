@@ -7,7 +7,7 @@
 //! then return [`Personal::Erased`] in its place.
 
 use super::{EventRepository, KindProbe, RepositoryExecutor, Unsigned};
-use crate::DatabaseError;
+use crate::{DatabaseError, telemetry::Committed};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -16,7 +16,7 @@ use sourceorigin_common::{
     events::{Actor, Browser, DomainEvent, EventContext, Platform, RequestOrigin, UserAgentFamily},
 };
 use sourceorigin_telemetry::Telemetry;
-use sqlx::types::Json;
+use sqlx::types::{Json, Uuid};
 use std::net::IpAddr;
 
 /// Key under which a [`Personal`] value serializes; matches its serde rename.
@@ -342,23 +342,65 @@ impl PersonalDetails {
     }
 }
 
-impl EventRepository<'_> {
-    /// Writes an event and its personal data, and returns the event's ID. Only
-    /// [`DatabaseTransaction::record`](crate::DatabaseTransaction::record) calls it,
-    /// so both rows always commit or roll back with the change they describe. The
-    /// event keeps the current trace ID, which links it to the request's telemetry.
-    pub(crate) async fn insert(
-        &mut self,
-        context: &EventContext,
-        subject: Option<UserId>,
-        event: &DomainEvent,
-    ) -> Result<EventId, DatabaseError> {
+/// The rows of events to insert, one vector per column.
+#[derive(Default)]
+struct EventRows {
+    /// Their IDs.
+    ids: Vec<Uuid>,
+    /// Their kinds.
+    kinds: Vec<String>,
+    /// Their payloads' versions.
+    versions: Vec<i16>,
+    /// Their payloads, without personal values.
+    payloads: Vec<Value>,
+    /// The accounts they concern.
+    subjects: Vec<Option<Uuid>>,
+    /// The clients they, or their actor, name.
+    clients: Vec<Option<String>>,
+    /// The sessions they, or their actor, name.
+    sessions: Vec<Option<Uuid>>,
+    /// Their payloads' personal values.
+    details: Vec<Json<PersonalDetails>>,
+}
+
+impl EventRows {
+    /// Adds the row of `recorded`, caused by `actor`.
+    fn push(&mut self, actor: &Actor, recorded: &Committed) -> Result<(), DatabaseError> {
+        let Committed {
+            id, subject, event, ..
+        } = recorded;
         let serialization = DatabaseError::operation;
         let TaggedEvent { kind, mut data } =
             serde_json::from_value(serde_json::to_value(event).map_err(serialization)?)
                 .map_err(serialization)?;
-        let details = PersonalDetails::extract(&mut data);
-        let id = EventId::new();
+        self.details.push(Json(PersonalDetails::extract(&mut data)));
+        self.ids.push(id.as_uuid());
+        self.kinds.push(kind);
+        self.versions.push(event.version());
+        self.payloads.push(data);
+        self.subjects.push(subject.map(UserId::as_uuid));
+        self.clients
+            .push((event.client_id().or(actor.client_id())).map(ClientId::to_string));
+        self.sessions
+            .push((event.session_id().or(actor.session_id())).map(SessionId::as_uuid));
+        Ok(())
+    }
+}
+
+impl EventRepository<'_> {
+    /// Writes `events`, caused as `context` says, in their order, and their personal
+    /// data. Only [`DatabaseTransaction`](crate::DatabaseTransaction) calls it, so
+    /// both rows always commit or roll back with the change they describe. The
+    /// events keep the current trace ID, which links them to the request's telemetry.
+    pub(crate) async fn insert(
+        &mut self,
+        context: &EventContext,
+        events: &[Committed],
+    ) -> Result<(), DatabaseError> {
+        let mut rows = EventRows::default();
+        for event in events {
+            rows.push(&context.actor, event)?;
+        }
         run!(
             self,
             execute,
@@ -366,36 +408,37 @@ impl EventRepository<'_> {
                 "INSERT INTO domain_events (
                     id, kind, version, payload, actor, subject_user_id, client_id, session_id,
                     trace_id
-                ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
-                id.as_uuid(),
-                kind,
-                event.version(),
-                data,
+                )
+                SELECT id, kind, version, payload, $8, subject, client, session, $9
+                FROM unnest(
+                    $1::uuid[], $2::text[], $3::smallint[], $4::jsonb[], $5::uuid[], $6::text[],
+                    $7::uuid[]
+                ) WITH ORDINALITY
+                    AS e(id, kind, version, payload, subject, client, session, position)
+                ORDER BY position",
+                &rows.ids,
+                &rows.kinds,
+                &rows.versions,
+                &rows.payloads,
+                &rows.subjects as _,
+                &rows.clients as _,
+                &rows.sessions as _,
                 Json(&context.actor) as _,
-                subject.map(UserId::as_uuid),
-                event
-                    .client_id()
-                    .or(context.actor.client_id())
-                    .map(ClientId::as_str),
-                event
-                    .session_id()
-                    .or(context.actor.session_id())
-                    .map(SessionId::as_uuid),
                 Telemetry::current_trace_id().map(String::from),
             )
         )?;
-        self.insert_personal(id, &context.origin, &details, context.reason.as_deref())
-            .await?;
-        Ok(id)
+        let reason = context.reason.as_deref();
+        self.insert_personal(&rows.ids, &context.origin, &rows.details, reason)
+            .await
     }
 
-    /// Writes the personal data of the event `id`: where its request came from,
-    /// its payload's personal values and its reason.
+    /// Writes the personal data of the events `ids`: where their request came from,
+    /// each payload's personal values, `details`, and their reason.
     async fn insert_personal(
         &mut self,
-        id: EventId,
+        ids: &[Uuid],
         origin: &RequestOrigin,
-        details: &PersonalDetails,
+        details: &[Json<PersonalDetails>],
         reason: Option<&str>,
     ) -> Result<(), DatabaseError> {
         let family = origin.user_agent_family;
@@ -405,12 +448,14 @@ impl EventRepository<'_> {
             sqlx::query!(
                 "INSERT INTO event_personal_data (
                     event_id, client_ip, user_agent_family, platform, details, reason
-                ) VALUES ($1, $2, $3, $4, $5, $6)",
-                id.as_uuid(),
+                )
+                SELECT id, $2, $3, $4, details, $6
+                FROM unnest($1::uuid[], $5::jsonb[]) AS e(id, details)",
+                ids,
                 origin.client_ip as _,
                 family.map(|family| family.browser.as_str()),
                 family.map(|family| family.platform.as_str()),
-                Json(details) as _,
+                details as _,
                 reason,
             )
         )?;
@@ -660,7 +705,9 @@ impl EventRepository<'_> {
             )
         )?;
         if let Some(origin) = origin {
-            (self.insert_personal(id, origin, &PersonalDetails::default(), None)).await?;
+            let details = [Json(PersonalDetails::default())];
+            self.insert_personal(&[id.as_uuid()], origin, &details, None)
+                .await?;
         }
         Ok(id)
     }

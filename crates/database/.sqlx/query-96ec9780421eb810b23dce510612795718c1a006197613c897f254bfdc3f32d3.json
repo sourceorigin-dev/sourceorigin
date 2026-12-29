@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO event_personal_data (\n                    event_id, client_ip, user_agent_family, platform, details, reason\n                )\n                SELECT id, $2, $3, $4, details, $6\n                FROM unnest($1::uuid[], $5::jsonb[]) AS e(id, details)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Inet",
+        "Text",
+        "Text",
+        "JsonbArray",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "96ec9780421eb810b23dce510612795718c1a006197613c897f254bfdc3f32d3"
+}
