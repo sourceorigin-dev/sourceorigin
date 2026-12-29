@@ -52,8 +52,11 @@ enum Value {
     Moment(DateTime<Utc>),
 }
 
-/// An event in words: what happened, and the facts recorded with it.
+/// An event in words: what happened, and the facts recorded with it, and whether
+/// it is something to look at.
 struct Description {
+    /// Whether it is something to look at, whoever caused it.
+    worrying: bool,
     /// What happened, in one line.
     summary: String,
     /// The facts, each named.
@@ -64,9 +67,20 @@ struct Description {
 }
 
 impl Description {
-    /// `summary` alone.
-    fn new(summary: impl Into<String>) -> Self {
+    /// `summary` alone, of a routine event.
+    fn routine(summary: impl Into<String>) -> Self {
+        Self::new(false, summary)
+    }
+
+    /// `summary` alone, of an event to look at.
+    fn worrying(summary: impl Into<String>) -> Self {
+        Self::new(true, summary)
+    }
+
+    /// `summary` alone, of an event to look at if `worrying`.
+    fn new(worrying: bool, summary: impl Into<String>) -> Self {
         Self {
+            worrying,
             summary: summary.into(),
             facts: Vec::new(),
             glance: None,
@@ -140,9 +154,13 @@ impl EventRow<'_> {
         self.event.kind().unwrap_or("unknown")
     }
 
-    /// The event, if this release knows its kind and payload.
+    /// The event, if this release knows its kind and payload version: one it does
+    /// not carries its `version`.
     fn known(&self) -> Option<DomainEvent> {
-        serde_json::from_value(self.event.event.clone()).ok()
+        match self.event.event.get("version") {
+            Some(_) => None,
+            None => serde_json::from_value(self.event.event.clone()).ok(),
+        }
     }
 
     /// What happened, in one line: what its page is titled.
@@ -188,148 +206,20 @@ impl EventRow<'_> {
     }
 
     /// Whether it is something to look at: what an administrator or operator did,
-    /// a kind this release does not know, a failure, a replay, a report, a sign-in
-    /// on a new device, a disabled account, a suspended client, a recovery, a
-    /// deletion, or an alert. Every kind is named, so a new one cannot be added
-    /// without deciding.
-    #[deny(clippy::wildcard_enum_match_arm)]
+    /// or an event described as worrying.
     fn worrying(&self) -> bool {
-        self.doer().badge.is_some()
-            || self.known().is_none_or(|event| match event {
-                DomainEvent::Session(SessionEvent::SignedIn { new_device, .. }) => new_device,
-                DomainEvent::Audit(AuditEvent::ChainVerified(verification)) => {
-                    verification.broken.is_some()
-                }
-                DomainEvent::Account(
-                    AccountEvent::Disabled { .. }
-                    | AccountEvent::CompromiseReported { .. }
-                    | AccountEvent::DeletionScheduled { .. }
-                    | AccountEvent::Purged {},
-                )
-                | DomainEvent::Session(SessionEvent::SignInFailed { .. })
-                | DomainEvent::Grant(
-                    GrantEvent::Revoked {
-                        reason: GrantRevocation::RefreshReplay | GrantRevocation::CodeReplay,
-                        ..
-                    }
-                    | GrantEvent::CodeReplayed { .. }
-                    | GrantEvent::CodeRedemptionFailed { .. },
-                )
-                | DomainEvent::Client(ClientEvent::Suspended { .. })
-                | DomainEvent::Recovery(
-                    RecoveryEvent::Started { .. } | RecoveryEvent::Completed { .. },
-                )
-                | DomainEvent::Alert(AlertEvent::Raised { .. }) => true,
-                DomainEvent::Account(
-                    AccountEvent::Created { .. }
-                    | AccountEvent::Enabled {}
-                    | AccountEvent::Viewed {}
-                    | AccountEvent::Exported {}
-                    | AccountEvent::UsageStatisticsChanged { .. }
-                    | AccountEvent::Restored {},
-                )
-                | DomainEvent::Session(
-                    SessionEvent::Revoked { .. }
-                    | SessionEvent::DashboardSignedIn { .. }
-                    | SessionEvent::DashboardSignedOut { .. }
-                    | SessionEvent::SignedOutEverywhere { .. },
-                )
-                | DomainEvent::Passkey(
-                    PasskeyEvent::Confirmed { .. }
-                    | PasskeyEvent::Added { .. }
-                    | PasskeyEvent::Renamed { .. }
-                    | PasskeyEvent::Removed { .. },
-                )
-                | DomainEvent::Identity(
-                    IdentityEvent::Linked { .. } | IdentityEvent::Unlinked { .. },
-                )
-                | DomainEvent::Email(
-                    EmailEvent::Added { .. }
-                    | EmailEvent::Verified { .. }
-                    | EmailEvent::PrimaryChanged { .. }
-                    | EmailEvent::Removed { .. },
-                )
-                | DomainEvent::Grant(
-                    GrantEvent::ConsentGranted { .. }
-                    | GrantEvent::DeviceAuthorized { .. }
-                    | GrantEvent::ConsentRevoked { .. }
-                    | GrantEvent::Issued { .. }
-                    | GrantEvent::Exchanged { .. }
-                    | GrantEvent::Revoked {
-                        reason: GrantRevocation::ClientRevoked | GrantRevocation::PolicyRejected,
-                        ..
-                    },
-                )
-                | DomainEvent::RegistrationToken(
-                    RegistrationTokenEvent::Created { .. } | RegistrationTokenEvent::Revoked { .. },
-                )
-                | DomainEvent::Invitation(
-                    InvitationEvent::Created { .. }
-                    | InvitationEvent::Mailed { .. }
-                    | InvitationEvent::Redeemed { .. }
-                    | InvitationEvent::Revoked { .. },
-                )
-                | DomainEvent::Administrator(
-                    AdministratorEvent::Granted {} | AdministratorEvent::Revoked {},
-                )
-                | DomainEvent::Profile(
-                    ProfileEvent::HandleChanged { .. }
-                    | ProfileEvent::DisplayNameChanged { .. }
-                    | ProfileEvent::PictureChanged { .. }
-                    | ProfileEvent::PictureRemoved {},
-                )
-                | DomainEvent::Handle(
-                    HandleEvent::ProjectNameConfirmed { .. }
-                    | HandleEvent::Released { .. }
-                    | HandleEvent::Reserved { .. }
-                    | HandleEvent::Unreserved { .. },
-                )
-                | DomainEvent::Client(
-                    ClientEvent::Registered { .. }
-                    | ClientEvent::Updated { .. }
-                    | ClientEvent::Enabled { .. }
-                    | ClientEvent::Disabled { .. }
-                    | ClientEvent::SuspensionLifted { .. }
-                    | ClientEvent::Deleted { .. }
-                    | ClientEvent::SecretRotated { .. }
-                    | ClientEvent::RegistrationAccessRevoked { .. },
-                )
-                | DomainEvent::Resource(
-                    ResourceEvent::Registered { .. }
-                    | ResourceEvent::Updated { .. }
-                    | ResourceEvent::Binding { .. }
-                    | ResourceEvent::Sensitivity { .. }
-                    | ResourceEvent::Delegation { .. }
-                    | ResourceEvent::DelegationAnswered { .. }
-                    | ResourceEvent::Deleted { .. }
-                    | ResourceEvent::AccessGranted { .. }
-                    | ResourceEvent::AccessRevoked { .. },
-                )
-                | DomainEvent::Recovery(RecoveryEvent::Undone { .. })
-                | DomainEvent::Delivery(
-                    DeliveryEvent::Retried { .. } | DeliveryEvent::Cancelled { .. },
-                )
-                | DomainEvent::RelatedOrigin(
-                    RelatedOriginEvent::Approved { .. } | RelatedOriginEvent::Removed { .. },
-                )
-                | DomainEvent::Audit(AuditEvent::HistoryPruned { .. })
-                | DomainEvent::Messaging(
-                    MessagingEvent::AnnouncementSent { .. } | MessagingEvent::MessageSent {},
-                )
-                | DomainEvent::Alert(AlertEvent::Updated { .. } | AlertEvent::Cleared { .. })
-                | DomainEvent::NotificationPreference(NotificationPreferenceEvent::Changed(_))
-                | DomainEvent::SigningKey(SigningKeyEvent::Changed { .. }) => false,
-            })
+        self.doer().badge.is_some() || self.describe().worrying
     }
 
     /// What happened, in words, and the facts recorded with it, one of them
     /// marked for a feed where it tells the event from others like it. An event
-    /// this release does not know is named by its kind. Every kind is named, so
-    /// a new one cannot be added without words for the dashboard.
+    /// this release does not know is named by its kind, and worrying. Every kind is
+    /// named, so a new one cannot be added without words for the dashboard and
+    /// whether it is something to look at.
     #[deny(clippy::wildcard_enum_match_arm)]
     fn describe(&self) -> Description {
         let Some(event) = self.known() else {
-            return Description::new(self.kind().replace('_', " "));
+            return Description::worrying(self.kind().replace('_', " "));
         };
         let method = |method: AuthenticationMethod| match method {
             AuthenticationMethod::Passkey => "a passkey",
@@ -339,7 +229,7 @@ impl EventRow<'_> {
             DomainEvent::Account(AccountEvent::Created {
                 method: how,
                 invited,
-            }) => Description::new(format!("Account created with {}", method(how)))
+            }) => Description::routine(format!("Account created with {}", method(how)))
                 .with("Invited", if invited { "yes" } else { "no" }),
             DomainEvent::Session(SessionEvent::SignedIn {
                 session_id,
@@ -356,7 +246,7 @@ impl EventRow<'_> {
                     None if new_device => format!("Signed in with {} on a new device", method(how)),
                     None => format!("Signed in with {}", method(how)),
                 };
-                Description::new(summary)
+                Description::new(new_device, summary)
                     .with("Session", session_id)
                     .with("New device", if new_device { "yes" } else { "no" })
             }
@@ -372,65 +262,65 @@ impl EventRow<'_> {
                     SignInFailure::UnknownAccount => "no account matched",
                     SignInFailure::AccountUnavailable => "the account cannot sign in this way",
                 };
-                Description::new(format!("Sign-in with {} failed: {why}", method(how)))
+                Description::worrying(format!("Sign-in with {} failed: {why}", method(how)))
             }
             DomainEvent::Session(SessionEvent::Revoked { session_id, reason }) => {
-                Description::new(format!("Session ended: {}", Self::revocation(&reason)))
+                Description::routine(format!("Session ended: {}", Self::revocation(&reason)))
                     .with("Session", session_id)
             }
             DomainEvent::Passkey(PasskeyEvent::Confirmed { session_id }) => {
-                Description::new("Passkey confirmed, for a protected change")
+                Description::routine("Passkey confirmed, for a protected change")
                     .with("Session", session_id)
             }
             DomainEvent::Passkey(PasskeyEvent::Added { passkey_id }) => {
-                Description::new("Passkey added").with("Passkey", passkey_id)
+                Description::routine("Passkey added").with("Passkey", passkey_id)
             }
             DomainEvent::Passkey(PasskeyEvent::Renamed { passkey_id }) => {
-                Description::new("Passkey renamed").with("Passkey", passkey_id)
+                Description::routine("Passkey renamed").with("Passkey", passkey_id)
             }
             DomainEvent::Passkey(PasskeyEvent::Removed { passkey_id }) => {
-                Description::new("Passkey removed").with("Passkey", passkey_id)
+                Description::routine("Passkey removed").with("Passkey", passkey_id)
             }
             DomainEvent::Identity(IdentityEvent::Linked { provider, subject }) => {
-                Description::new(format!("{} sign-in linked", provider.name()))
+                Description::routine(format!("{} sign-in linked", provider.name()))
                     .personal("Subject", &subject)
             }
             DomainEvent::Identity(IdentityEvent::Unlinked { provider }) => {
-                Description::new(format!("{} sign-in unlinked", provider.name()))
+                Description::routine(format!("{} sign-in unlinked", provider.name()))
             }
             DomainEvent::Email(EmailEvent::Added {
                 email_id,
                 address,
                 provider,
-            }) => Description::new("Email address added")
+            }) => Description::routine("Email address added")
                 .personal("Address", &address)
                 .at_a_glance()
                 .with("Email", email_id)
                 .maybe("From", provider.map(Provider::name)),
             DomainEvent::Email(EmailEvent::Verified { email_id }) => {
-                Description::new("Email address confirmed").with("Email", email_id)
+                Description::routine("Email address confirmed").with("Email", email_id)
             }
             DomainEvent::Email(EmailEvent::PrimaryChanged {
                 email_id,
                 previous_email_id,
-            }) => Description::new("Primary email address changed")
+            }) => Description::routine("Primary email address changed")
                 .with("Now", email_id)
                 .maybe("Before", previous_email_id),
             DomainEvent::Email(EmailEvent::Removed { email_id }) => {
-                Description::new("Email address removed").with("Email", email_id)
+                Description::routine("Email address removed").with("Email", email_id)
             }
             DomainEvent::Grant(GrantEvent::ConsentGranted { client_id, scopes }) => {
-                Description::new(format!("Access approved for {client_id}"))
+                Description::routine(format!("Access approved for {client_id}"))
                     .with("Scopes", scopes.join(" "))
                     .at_a_glance()
             }
             DomainEvent::Grant(GrantEvent::DeviceAuthorized {
                 client_id,
                 session_id,
-            }) => Description::new(format!("Device signed in to {client_id} with a code"))
+            }) => Description::routine(format!("Device signed in to {client_id} with a code"))
                 .with("Session", session_id),
             DomainEvent::Grant(GrantEvent::ConsentRevoked { client_id }) => {
-                Description::new(format!("Access withdrawn from {client_id}"))
+                Description::routine(format!("Access withdrawn from {client_id}"))
             }
             DomainEvent::Grant(GrantEvent::Exchanged {
                 client_id,
@@ -449,7 +339,7 @@ impl EventRow<'_> {
                     source_name.as_ref().unwrap_or(&source),
                     target_name.as_ref().unwrap_or(&target),
                 );
-                Description::new(format!("{from} used {to} for a user"))
+                Description::routine(format!("{from} used {to} for a user"))
                     .with("Client", client_id)
                     .with("From", source)
                     .with("To", target)
@@ -460,7 +350,7 @@ impl EventRow<'_> {
                 client_id,
                 family_id,
                 scopes,
-            }) => Description::new(format!("Tokens issued to {client_id}"))
+            }) => Description::routine(format!("Tokens issued to {client_id}"))
                 .with("Scopes", scopes.join(" "))
                 .at_a_glance()
                 .maybe("Refresh family", family_id),
@@ -469,17 +359,22 @@ impl EventRow<'_> {
                 family_id,
                 reason,
             }) => {
-                let why = match reason {
-                    GrantRevocation::ClientRevoked => "the app revoked it",
-                    GrantRevocation::RefreshReplay => "a refresh token was used twice",
-                    GrantRevocation::PolicyRejected => "the app's policy no longer allows it",
-                    GrantRevocation::CodeReplay => "its authorization code was used twice",
+                let (worrying, why) = match reason {
+                    GrantRevocation::ClientRevoked => (false, "the app revoked it"),
+                    GrantRevocation::RefreshReplay => (true, "a refresh token was used twice"),
+                    GrantRevocation::PolicyRejected => {
+                        (false, "the app's policy no longer allows it")
+                    }
+                    GrantRevocation::CodeReplay => (true, "its authorization code was used twice"),
                 };
-                Description::new(format!("Refresh grant of {client_id} revoked: {why}"))
-                    .with("Refresh family", family_id)
+                Description::new(
+                    worrying,
+                    format!("Refresh grant of {client_id} revoked: {why}"),
+                )
+                .with("Refresh family", family_id)
             }
             DomainEvent::Grant(GrantEvent::CodeReplayed { client_id }) => {
-                Description::new(format!("{client_id} redeemed an authorization code twice"))
+                Description::worrying(format!("{client_id} redeemed an authorization code twice"))
             }
             DomainEvent::Grant(GrantEvent::CodeRedemptionFailed { client_id, reason }) => {
                 let why = match reason {
@@ -487,21 +382,21 @@ impl EventRow<'_> {
                     CodeRedemptionFailure::RedirectMismatch => "the redirect URI differed",
                     CodeRedemptionFailure::InvalidVerifier => "the PKCE verifier was wrong",
                 };
-                Description::new(format!(
+                Description::worrying(format!(
                     "{client_id} failed to redeem an authorization code: {why}"
                 ))
             }
             DomainEvent::RegistrationToken(RegistrationTokenEvent::Created { token_id }) => {
-                Description::new("Registration token created").with("Token", token_id)
+                Description::routine("Registration token created").with("Token", token_id)
             }
             DomainEvent::RegistrationToken(RegistrationTokenEvent::Revoked { token_id }) => {
-                Description::new("Registration token revoked").with("Token", token_id)
+                Description::routine("Registration token revoked").with("Token", token_id)
             }
             DomainEvent::Invitation(InvitationEvent::Created {
                 invitation_id,
                 expires_at,
             }) => {
-                let created = Description::new("Invitation created");
+                let created = Description::routine("Invitation created");
                 match invitation_id {
                     Some(id) => created.with("Invitation", id),
                     None => created,
@@ -511,84 +406,85 @@ impl EventRow<'_> {
             DomainEvent::Invitation(InvitationEvent::Mailed {
                 invitation_id,
                 recipient,
-            }) => Description::new("Invitation mailed")
+            }) => Description::routine("Invitation mailed")
                 .with("Invitation", invitation_id)
                 .personal("To", &recipient)
                 .at_a_glance(),
             DomainEvent::Invitation(InvitationEvent::Redeemed { invitation_id }) => {
-                Description::new("Invitation redeemed").with("Invitation", invitation_id)
+                Description::routine("Invitation redeemed").with("Invitation", invitation_id)
             }
             DomainEvent::Invitation(InvitationEvent::Revoked { invitation_id }) => {
-                Description::new("Invitation revoked").with("Invitation", invitation_id)
+                Description::routine("Invitation revoked").with("Invitation", invitation_id)
             }
             DomainEvent::Account(AccountEvent::Disabled { reason })
                 if self.event.reason.is_none() =>
             {
-                Description::new("Account disabled").personal("Reason", &reason)
+                Description::worrying("Account disabled").personal("Reason", &reason)
             }
             DomainEvent::Account(AccountEvent::Disabled { .. }) => {
-                Description::new("Account disabled")
+                Description::worrying("Account disabled")
             }
             DomainEvent::Account(AccountEvent::Enabled {}) => {
-                Description::new("Account enabled again")
+                Description::routine("Account enabled again")
             }
             DomainEvent::Account(AccountEvent::Viewed {}) => {
-                Description::new("Account details viewed")
+                Description::routine("Account details viewed")
             }
             DomainEvent::Administrator(AdministratorEvent::Granted {}) => {
-                Description::new("Administrator rights granted")
+                Description::routine("Administrator rights granted")
             }
             DomainEvent::Administrator(AdministratorEvent::Revoked {}) => {
-                Description::new("Administrator rights revoked")
+                Description::routine("Administrator rights revoked")
             }
             DomainEvent::Session(SessionEvent::DashboardSignedIn { session_id }) => {
-                Description::new("Signed in to the admin dashboard").with("Session", session_id)
+                Description::routine("Signed in to the admin dashboard").with("Session", session_id)
             }
             DomainEvent::Session(SessionEvent::DashboardSignedOut { session_id }) => {
-                Description::new("Signed out of the admin dashboard").with("Session", session_id)
+                Description::routine("Signed out of the admin dashboard")
+                    .with("Session", session_id)
             }
             DomainEvent::Profile(ProfileEvent::HandleChanged { old, new }) => {
-                Description::new("Handle changed")
+                Description::routine("Handle changed")
                     .personal("From", &old)
                     .personal("To", &new)
                     .at_a_glance()
             }
             DomainEvent::Profile(ProfileEvent::DisplayNameChanged { old, new }) => {
-                Description::new("Display name changed")
+                Description::routine("Display name changed")
                     .personal("From", &old)
                     .personal("To", &new)
                     .at_a_glance()
             }
             DomainEvent::Profile(ProfileEvent::PictureChanged { picture_id }) => {
-                Description::new("Profile picture changed").with("Picture", picture_id)
+                Description::routine("Profile picture changed").with("Picture", picture_id)
             }
             DomainEvent::Profile(ProfileEvent::PictureRemoved {}) => {
-                Description::new("Profile picture removed")
+                Description::routine("Profile picture removed")
             }
             DomainEvent::Handle(HandleEvent::ProjectNameConfirmed { project_id, name }) => {
-                Description::new("Project name confirmed")
+                Description::routine("Project name confirmed")
                     .with("Project", project_id)
                     .personal("Name", &name)
             }
             DomainEvent::Handle(HandleEvent::Released { handle }) => {
-                Description::new("Handle released for anyone to claim")
+                Description::routine("Handle released for anyone to claim")
                     .personal("Handle", &handle)
                     .at_a_glance()
             }
             DomainEvent::Handle(HandleEvent::Reserved { handle }) => {
-                Description::new(format!("Handle @{handle} reserved"))
+                Description::routine(format!("Handle @{handle} reserved"))
             }
             DomainEvent::Handle(HandleEvent::Unreserved { handle }) => {
-                Description::new(format!("Handle @{handle} no longer reserved"))
+                Description::routine(format!("Handle @{handle} no longer reserved"))
             }
             DomainEvent::Client(ClientEvent::Registered { client_id, kind }) => {
-                Description::new(format!("Client {client_id} registered"))
+                Description::routine(format!("Client {client_id} registered"))
                     .with("Client kind", kind)
                     .at_a_glance()
             }
             DomainEvent::Client(ClientEvent::Updated { client_id, changed }) => {
                 let changed: Vec<_> = changed.iter().map(ToString::to_string).collect();
-                Description::new(format!("Client {client_id} updated"))
+                Description::routine(format!("Client {client_id} updated"))
                     .with(
                         "Changed",
                         if changed.is_empty() {
@@ -600,46 +496,46 @@ impl EventRow<'_> {
                     .at_a_glance()
             }
             DomainEvent::Client(ClientEvent::Enabled { client_id }) => {
-                Description::new(format!("Client {client_id} enabled"))
+                Description::routine(format!("Client {client_id} enabled"))
             }
             DomainEvent::Client(ClientEvent::Disabled { client_id }) => {
-                Description::new(format!("Client {client_id} disabled"))
+                Description::routine(format!("Client {client_id} disabled"))
             }
             DomainEvent::Client(ClientEvent::Suspended { client_id }) => {
-                Description::new(format!("Client {client_id} suspended by an operator"))
+                Description::worrying(format!("Client {client_id} suspended by an operator"))
             }
             DomainEvent::Client(ClientEvent::SuspensionLifted { client_id }) => {
-                Description::new(format!("Client {client_id}'s suspension lifted"))
+                Description::routine(format!("Client {client_id}'s suspension lifted"))
             }
             DomainEvent::Client(ClientEvent::Deleted { client_id }) => {
-                Description::new(format!("Client {client_id} deleted"))
+                Description::routine(format!("Client {client_id} deleted"))
             }
             DomainEvent::Client(ClientEvent::SecretRotated {
                 client_id,
                 previous_expire_at,
-            }) => Description::new(format!("Client {client_id} got a new secret"))
+            }) => Description::routine(format!("Client {client_id} got a new secret"))
                 .at("Earlier secrets work until", previous_expire_at),
             DomainEvent::Client(ClientEvent::RegistrationAccessRevoked { client_id }) => {
-                Description::new(format!(
+                Description::routine(format!(
                     "Client {client_id}'s registration access token revoked"
                 ))
             }
             DomainEvent::Resource(ResourceEvent::Registered { resource_id }) => {
-                Description::new("Resource registered")
+                Description::routine("Resource registered")
                     .with("Resource", resource_id)
                     .at_a_glance()
             }
             DomainEvent::Resource(ResourceEvent::Binding {
                 resource_id,
                 client_id,
-            }) => Description::new("API client changed")
+            }) => Description::routine("API client changed")
                 .with("Resource", resource_id)
                 .maybe("Client", client_id),
             DomainEvent::Resource(ResourceEvent::Sensitivity {
                 resource_id,
                 scope,
                 sensitive,
-            }) => Description::new("Scope sensitivity changed")
+            }) => Description::routine("Scope sensitivity changed")
                 .with("Resource", resource_id)
                 .with("Scope", scope)
                 .with("Sensitive", sensitive),
@@ -647,7 +543,7 @@ impl EventRow<'_> {
                 resource_id,
                 mapping,
                 revoked,
-            }) => Description::new(if revoked {
+            }) => Description::routine(if revoked {
                 "Delegation revoked"
             } else {
                 "Delegation added"
@@ -660,7 +556,7 @@ impl EventRow<'_> {
                 resource_id,
                 offer,
                 accepted,
-            }) => Description::new(if accepted {
+            }) => Description::routine(if accepted {
                 "Delegation accepted"
             } else {
                 "Delegation declined"
@@ -687,13 +583,13 @@ impl EventRow<'_> {
                         format!("Scope {scope} removed from a resource")
                     }
                 };
-                Description::new(summary)
+                Description::routine(summary)
                     .with("Resource", resource_id)
                     .at_a_glance()
                     .maybe("Changed", unrecorded)
             }
             DomainEvent::Resource(ResourceEvent::Deleted { resource_id }) => {
-                Description::new("Resource deleted")
+                Description::routine("Resource deleted")
                     .with("Resource", resource_id)
                     .at_a_glance()
             }
@@ -701,14 +597,14 @@ impl EventRow<'_> {
                 resource_id,
                 client_id,
                 scopes,
-            }) => Description::new(format!("Client {client_id} given access to a resource"))
+            }) => Description::routine(format!("Client {client_id} given access to a resource"))
                 .with("Resource", resource_id)
                 .at_a_glance()
                 .with("Scopes", scopes.join(" ")),
             DomainEvent::Resource(ResourceEvent::AccessRevoked {
                 resource_id,
                 client_id,
-            }) => Description::new(format!("Client {client_id} lost access to a resource"))
+            }) => Description::routine(format!("Client {client_id} lost access to a resource"))
                 .with("Resource", resource_id)
                 .at_a_glance(),
             DomainEvent::Recovery(RecoveryEvent::Started {
@@ -725,111 +621,116 @@ impl EventRow<'_> {
                     ),
                     None => "Account recovery started".to_owned(),
                 };
-                Description::new(summary)
+                Description::worrying(summary)
                     .with("Recovery", recovery_id)
                     .at("Link valid until", expires_at)
             }
             DomainEvent::Recovery(RecoveryEvent::Completed {
                 recovery_id,
                 passkey_id,
-            }) => Description::new("Recovery link used: a passkey was enrolled")
+            }) => Description::worrying("Recovery link used: a passkey was enrolled")
                 .with("Recovery", recovery_id)
                 .with("Passkey", passkey_id),
             DomainEvent::Recovery(RecoveryEvent::Undone { recovery_id }) => {
-                Description::new("Account recovery undone").with("Recovery", recovery_id)
+                Description::routine("Account recovery undone").with("Recovery", recovery_id)
             }
             DomainEvent::Delivery(DeliveryEvent::Retried { delivery_id }) => {
-                Description::new("Delivery made due again").with("Delivery", delivery_id)
+                Description::routine("Delivery made due again").with("Delivery", delivery_id)
             }
             DomainEvent::Delivery(DeliveryEvent::Cancelled { delivery_id }) => {
-                Description::new("Delivery cancelled").with("Delivery", delivery_id)
+                Description::routine("Delivery cancelled").with("Delivery", delivery_id)
             }
             DomainEvent::RelatedOrigin(RelatedOriginEvent::Approved { client_id, origin }) => {
-                Description::new(format!(
+                Description::routine(format!(
                     "Origin {} approved for {client_id}'s passkey sign-in",
                     Self::origin(&origin)
                 ))
             }
             DomainEvent::RelatedOrigin(RelatedOriginEvent::Removed { client_id, origin }) => {
-                Description::new(format!(
+                Description::routine(format!(
                     "Origin {} removed from {client_id}",
                     Self::origin(&origin)
                 ))
             }
             DomainEvent::Account(AccountEvent::CompromiseReported { event_id }) => {
-                Description::new("The owner reported an event as not theirs")
+                Description::worrying("The owner reported an event as not theirs")
                     .with("Reported event", event_id)
             }
             DomainEvent::SigningKey(SigningKeyEvent::Changed { key_id, change }) => {
-                Description::new(format!("Signing key {change}")).with("Key", key_id)
+                Description::routine(format!("Signing key {change}")).with("Key", key_id)
             }
             DomainEvent::Account(AccountEvent::Exported {}) => {
-                Description::new("Account data downloaded")
+                Description::routine("Account data downloaded")
             }
             DomainEvent::Session(SessionEvent::SignedOutEverywhere { notification_id }) => {
-                Description::new("Signed out everywhere with a security email's link")
+                Description::routine("Signed out everywhere with a security email's link")
                     .with("Notification", notification_id)
             }
             DomainEvent::Account(AccountEvent::DeletionScheduled { purge_after }) => {
-                Description::new("Account deletion scheduled").at("Purged after", purge_after)
+                Description::worrying("Account deletion scheduled").at("Purged after", purge_after)
             }
-            DomainEvent::Account(AccountEvent::Restored {}) => Description::new("Account restored"),
-            DomainEvent::Account(AccountEvent::Purged {}) => Description::new("Account purged"),
+            DomainEvent::Account(AccountEvent::Restored {}) => {
+                Description::routine("Account restored")
+            }
+            DomainEvent::Account(AccountEvent::Purged {}) => {
+                Description::worrying("Account purged")
+            }
             DomainEvent::Audit(AuditEvent::HistoryPruned { through, deleted }) => {
-                Description::new(format!(
+                Description::routine(format!(
                     "Audit history pruned through position {through}: {deleted} events deleted"
                 ))
             }
-            DomainEvent::Audit(AuditEvent::ChainVerified(verification)) => {
-                Description::new(match &verification.broken {
+            DomainEvent::Audit(AuditEvent::ChainVerified(verification)) => Description::new(
+                verification.broken.is_some(),
+                match &verification.broken {
                     None => "Audit chain verified: intact".to_owned(),
                     Some(broken) => format!(
                         "Audit chain verified: broken at position {}: {}",
                         broken.position, broken.problem
                     ),
-                })
-                .with("Events checked", verification.events_checked)
-            }
+                },
+            )
+            .with("Events checked", verification.events_checked),
             DomainEvent::Messaging(MessagingEvent::AnnouncementSent {
                 announcement_id,
                 recipients,
                 essential,
-            }) => Description::new(if essential {
+            }) => Description::routine(if essential {
                 format!("Essential announcement sent to {recipients} accounts")
             } else {
                 format!("Announcement sent to {recipients} accounts")
             })
             .with("Announcement", announcement_id),
             DomainEvent::Messaging(MessagingEvent::MessageSent {}) => {
-                Description::new("Message sent to the account")
+                Description::routine("Message sent to the account")
             }
             DomainEvent::NotificationPreference(NotificationPreferenceEvent::Changed(
                 preference,
-            )) => Description::new(preference.change()),
+            )) => Description::routine(preference.change()),
             DomainEvent::Account(AccountEvent::UsageStatisticsChanged { included }) => {
-                Description::new(crate::settings::statistics_change(included))
+                Description::routine(crate::settings::statistics_change(included))
             }
             DomainEvent::Alert(AlertEvent::Raised { alert_id, alert }) => {
-                Self::alert("Alert raised", alert_id, &alert)
+                Self::alert(true, "Alert raised", alert_id, &alert)
             }
             DomainEvent::Alert(AlertEvent::Updated {
                 alert_id,
                 alert,
                 status,
-            }) => Self::alert("Alert updated", alert_id, &alert)
+            }) => Self::alert(false, "Alert updated", alert_id, &alert)
                 .with("Status", status)
                 .at_a_glance(),
             DomainEvent::Alert(AlertEvent::Cleared { alert_id, alert }) => {
-                Self::alert("Alert cleared", alert_id, &alert)
+                Self::alert(false, "Alert cleared", alert_id, &alert)
             }
         }
     }
 
-    /// What happened to the alert `id`, which says `alert`, with where it found the
-    /// chain broken, for a broken chain.
-    fn alert(what: &str, id: AlertId, alert: &Alert) -> Description {
+    /// What happened to the alert `id`, which says `alert`, something to look at if
+    /// `worrying`, with where it found the chain broken, for a broken chain.
+    fn alert(worrying: bool, what: &str, id: AlertId, alert: &Alert) -> Description {
         let description =
-            Description::new(format!("{what}: {}", alert.subject())).with("Alert", id);
+            Description::new(worrying, format!("{what}: {}", alert.subject())).with("Alert", id);
         match alert {
             Alert::AuditChainBroken(broken) | Alert::CheckpointRefused(broken) => description
                 .with("Position", broken.position)

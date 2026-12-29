@@ -1,4 +1,4 @@
-//! Which events a feed marks as worth a look.
+//! What a feed says of an event, and which it marks as worth a look.
 
 use super::EventRow;
 use chrono::Utc;
@@ -6,7 +6,8 @@ use serde_json::json;
 use sourceorigin_common::{EventId, UserId, admin::Event};
 
 /// An event is marked for what happened, or for an operator having done it, never
-/// for a word in its kind; one this release does not know is always marked.
+/// for a word in its kind. One of a kind or payload version this release does not
+/// know is named by its kind, and always marked.
 #[test]
 fn an_event_is_marked_by_what_happened_and_who_did_it() {
     let user = json!({"type": "user", "user_id": UserId::new(), "session_id": null});
@@ -16,11 +17,15 @@ fn an_event_is_marked_by_what_happened_and_who_did_it() {
         "kind": "account_deletion_scheduled",
         "data": {"purge_after": Utc::now()},
     });
-    for (actor, event, worrying) in [
-        (&user, &withdrawn, false),
-        (&operator, &withdrawn, true),
-        (&user, &scheduled, true),
-        (&user, &json!({"kind": "from_a_newer_release"}), true),
+    let mut newer = withdrawn.clone();
+    newer["version"] = json!(2);
+    let unknown = json!({"kind": "from_a_newer_release", "version": 1, "data": {}});
+    for (actor, event, title, worrying) in [
+        (&user, &withdrawn, "Access withdrawn from notes", false),
+        (&operator, &withdrawn, "Access withdrawn from notes", true),
+        (&user, &scheduled, "Account deletion scheduled", true),
+        (&user, &newer, "consent revoked", true),
+        (&user, &unknown, "from a newer release", true),
     ] {
         let event = Event {
             id: EventId::new(),
@@ -42,6 +47,6 @@ fn an_event_is_marked_by_what_happened_and_who_did_it() {
             actor: None,
             trace: None,
         };
-        assert_eq!(row.worrying(), worrying, "{event:?}");
+        assert_eq!((row.title().as_str(), row.worrying()), (title, worrying));
     }
 }
