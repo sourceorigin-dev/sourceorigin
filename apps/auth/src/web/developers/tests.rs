@@ -31,8 +31,8 @@ use sourceorigin_common::{
 use sourceorigin_database::Database;
 use sourceorigin_telemetry::analytics::Store;
 use sourceorigin_ui::{
-    AppChange, AppSettingsState, Checkbox, ClientDraft, Grace, Lines, MISSING, NewAppChange, Query,
-    ResourceChange, ResourcesChange, SecretsChange,
+    AppChange, AppSettingsState, Checkbox, ClientDraft, Grace, Lines, NewAppChange, Query,
+    ResourceChange, ResourcesChange, SecretsChange, missing,
 };
 use topcoat::router::content::Form;
 
@@ -71,13 +71,14 @@ fn secret(page: &str) -> &str {
     secret
 }
 
-/// That `response` is the console's refusal of a page it does not show, below the
-/// account's bar, whose navigation marks `current`, the console's page it is under.
-async fn assert_missing(response: Response, current: &str) {
+/// That `response` is the console's refusal of the page of an app or an API, as
+/// `what` names it, below the account's bar, whose navigation marks the console's
+/// page of those.
+async fn assert_missing(response: Response, what: &str) {
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
     let page = html(response).await;
-    assert!(page.contains(MISSING), "{page}");
-    let section = format!(r#"title="{current}" aria-current="page">"#);
+    assert!(page.contains(&missing(what)), "{page}");
+    let section = format!(r#"title="Your {what}s" aria-current="page">"#);
     assert!(page.contains(&section), "{page}");
 }
 
@@ -239,7 +240,7 @@ async fn public_apps_are_registered_then_deleted() {
     );
     assert!(!page.contains(">Secrets</a>"), "{page}");
     let secrets = developers::of(APP_SECRETS, &id);
-    assert_missing(browser.visit(&replicas.a, &secrets).await, "Your apps").await;
+    assert_missing(browser.visit(&replicas.a, &secrets).await, "app").await;
 
     let settings = developers::of(APP_SETTINGS, &id);
     let deleting = AppSettingsState {
@@ -262,7 +263,7 @@ async fn public_apps_are_registered_then_deleted() {
     let page = html(browser.following(&deleted).visit(&replicas.a, HOME).await).await;
     assert!(page.contains("The app was deleted."), "{page}");
     assert!(page.contains("You have no apps yet."), "{page}");
-    assert_missing(browser.visit(&replicas.a, &overview).await, "Your apps").await;
+    assert_missing(browser.visit(&replicas.a, &overview).await, "app").await;
 }
 
 /// An app's settings say whether it has a registration access token, and revoke
@@ -342,22 +343,22 @@ async fn other_accounts_apps_are_missing() {
     for id in [&theirs, &unknown] {
         for route in [APP, APP_INSIGHTS, APP_SETTINGS, APP_SECRETS] {
             let path = developers::of(route, id);
-            assert_missing(browser.visit(&replicas.a, &path).await, "Your apps").await;
+            assert_missing(browser.visit(&replicas.a, &path).await, "app").await;
         }
         for route in [APP, APP_SETTINGS] {
             let path = developers::of(route, id);
             assert_missing(
                 browser.post(&replicas, &path, &AppChange::Delete {}).await,
-                "Your apps",
+                "app",
             )
             .await;
         }
         let revoke = AppChange::RevokeRegistrationAccess {};
         let path = developers::of(APP_SETTINGS, id);
-        assert_missing(browser.post(&replicas, &path, &revoke).await, "Your apps").await;
+        assert_missing(browser.post(&replicas, &path, &revoke).await, "app").await;
         let rotate = SecretsChange::Rotate { grace: None };
         let path = developers::of(APP_SECRETS, id);
-        assert_missing(browser.post(&replicas, &path, &rotate).await, "Your apps").await;
+        assert_missing(browser.post(&replicas, &path, &rotate).await, "app").await;
     }
     let client = database
         .oidc()
@@ -651,9 +652,9 @@ async fn resources_are_registered_changed_and_deleted() {
     assert!(page.contains("no client has ID nobody"), "{page}");
 
     let stranger = Browser::new_account(&database).await;
-    assert_missing(stranger.visit(&replicas.a, &here).await, "Your APIs").await;
+    assert_missing(stranger.visit(&replicas.a, &here).await, "API").await;
     let delete = ResourceChange::Delete {};
-    assert_missing(stranger.post(&replicas, &here, &delete).await, "Your APIs").await;
+    assert_missing(stranger.post(&replicas, &here, &delete).await, "API").await;
 
     let deleted = browser.post(&replicas, &here, &delete).await;
     assert_eq!(redirect(&deleted), RESOURCES);
@@ -661,7 +662,7 @@ async fn resources_are_registered_changed_and_deleted() {
         cookie(&deleted, BrowserCookie::Notice).0,
         "resource_deleted"
     );
-    assert_missing(browser.visit(&replicas.a, &here).await, "Your APIs").await;
+    assert_missing(browser.visit(&replicas.a, &here).await, "API").await;
 }
 
 /// An answer posted from a page read earlier applies only to the API that page

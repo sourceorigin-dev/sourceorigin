@@ -179,6 +179,7 @@ impl AccountPage for NotificationPage {
     const SECTION: Section = Section::Account;
     const PATH: &'static str = settings::NOTIFICATION;
     const TITLE: &'static str = Tab::Notifications.label();
+    const NAMES: &'static str = "notification";
     type Row = NotificationState;
     no_change!();
 

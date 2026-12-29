@@ -54,6 +54,8 @@ pub(super) trait AccountPage: 'static {
     /// Its title in the browser when it cannot render, or the browser is not
     /// signed in.
     const TITLE: &'static str;
+    /// What `{id}` names in its route, as the page says when the account has none.
+    const NAMES: &'static str = "app";
     /// What its form posts, named by the form's hidden `action` field.
     type Change: DeserializeOwned + Send;
     /// Its query: which of its rows is open, and what only the answer to a change
@@ -395,7 +397,8 @@ impl WebApplication {
                     head: Child::default(),
                     page: Child::default(),
                 };
-                let missing = Messages::alert(Alert::Page(sourceorigin_ui::MISSING));
+                let missing = sourceorigin_ui::missing(P::NAMES);
+                let missing = Messages::alert(Alert::Page(&missing));
                 self.account_page(cx, reader, (StatusCode::NOT_FOUND, missing), &[], framed)
                     .await
             }

@@ -92,6 +92,7 @@ impl AccountPage for Resource {
     const SECTION: Section = Section::Developers;
     const PATH: &'static str = RESOURCE;
     const TITLE: &'static str = Title::Resource.as_str();
+    const NAMES: &'static str = "API";
     type Change = ResourceChange;
     type Row = Reopened<ResourceChange>;
 
