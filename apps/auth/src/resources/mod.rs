@@ -8,12 +8,13 @@
 //! Nothing is cached: every request reads the access it needs from the database,
 //! so a change applies to the next request on every replica.
 
+use crate::clients::PolicyBreach;
 use sourceorigin_common::{
     ClientId, InvalidClientId, ResourceId, UserId,
     admin::{Delegation, Resource},
     clients::{
         ClientKind, ClientOwner, DisplayName, InvalidDisplayName, InvalidScopeDescription,
-        OpenRegistrationLimit, ReservedDisplayName, ScopeDescription,
+        ReservedDisplayName, ScopeDescription,
     },
     events::{DomainEvent, EventContext, ResourceEvent},
     protocol::resource::{
@@ -249,16 +250,8 @@ pub(crate) enum ResourceRegistryError {
     #[error("client {0} has no access to the resource")]
     NoAccess(ClientId),
     /// The client keeps open registration's limits, which admit no resource.
-    #[error(
-        "client {client}: {limit}, until an operator or administrator lifts its open registration limits"
-    )]
-    Policy {
-        /// The client.
-        client: ClientId,
-        /// The limit it breaks.
-        #[source]
-        limit: OpenRegistrationLimit,
-    },
+    #[error(transparent)]
+    Policy(#[from] PolicyBreach),
     /// Only a confidential client of the same owner may represent this resource.
     #[error("use a confidential client managed by this API’s owner")]
     InvalidBinding,
@@ -652,7 +645,7 @@ impl<'a, 't> ResourceRegistry<'a, 't> {
         };
         (registered.registration_policy)
             .admits_resources()
-            .map_err(|limit| ResourceRegistryError::Policy {
+            .map_err(|limit| PolicyBreach {
                 client: client.clone(),
                 limit,
             })?;

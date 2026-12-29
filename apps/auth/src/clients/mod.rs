@@ -97,16 +97,8 @@ pub(crate) enum ClientRegistryError {
     #[error("client {0} is confidential, so applying it needs its secret")]
     MissingSecret(ClientId),
     /// The registration breaks a limit of the policy it is registered under.
-    #[error(
-        "client {client}: {limit}, until an operator or administrator lifts its open registration limits"
-    )]
-    Policy {
-        /// The client.
-        client: ClientId,
-        /// The limit it breaks.
-        #[source]
-        limit: OpenRegistrationLimit,
-    },
+    #[error(transparent)]
+    Policy(#[from] PolicyBreach),
     /// An update changed the client's ID or kind, which would orphan its grants
     /// or secrets.
     #[error("client {0}'s ID and kind cannot change; register a new client instead")]
@@ -161,6 +153,20 @@ pub(crate) enum ClientRegistryError {
     /// The database failed.
     #[error("client registration database operation failed")]
     Database(#[from] DatabaseError),
+}
+
+/// A client's registration, or its access to a resource, that breaks a limit of the
+/// policy the client is registered under.
+#[derive(Debug, Error)]
+#[error(
+    "client {client}: {limit}, until an operator or administrator lifts its open registration limits"
+)]
+pub(crate) struct PolicyBreach {
+    /// The client.
+    pub(crate) client: ClientId,
+    /// The limit it breaks.
+    #[source]
+    pub(crate) limit: OpenRegistrationLimit,
 }
 
 /// What [`ClientRegistry::apply`] changed.
@@ -352,9 +358,9 @@ impl<'a, 't> ClientRegistry<'a, 't> {
                 [] => Ok(()),
                 _ => policy.admits_resources(),
             })
-            .map_err(|limit| ClientRegistryError::Policy {
-                client: registration.id.clone(),
-                limit,
+            .map_err(|limit| {
+                let client = registration.id.clone();
+                PolicyBreach { client, limit }.into()
             })
     }
 

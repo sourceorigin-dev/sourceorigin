@@ -578,7 +578,7 @@ impl From<OwnedClientError> for ApiError {
     /// Answers as each failure's own mapping does.
     fn from(error: OwnedClientError) -> Self {
         match error {
-            OwnedClientError::NotFound => Self::not_found("You have no client with this ID."),
+            OwnedClientError::NotFound => Self::not_found("You have no app with this ID."),
             OwnedClientError::InvalidSetting(error) => error.into(),
             OwnedClientError::Registry(error) => error.into(),
         }
@@ -602,23 +602,23 @@ impl From<ClientRegistryError> for ApiError {
                 OwnedClientError::NotFound.into()
             }
             ClientRegistryError::Public(_) => {
-                Self::bad_request("This client is public, so it has no secret to rotate.")
+                Self::bad_request("This app is public, so it has no secret to rotate.")
             }
             ClientRegistryError::NoRegistrationAccess(_) => {
                 Self::conflict("This app has no registration access token.")
             }
             ClientRegistryError::QuotaExceeded => Self::conflict(format!(
-                "You can have at most {MAX_OWNED_CLIENTS} clients. Delete one to register another."
+                "You can have at most {MAX_OWNED_CLIENTS} apps. Delete one to register another."
             )),
             ClientRegistryError::DailyLimitExceeded => Self::conflict(format!(
-                "You can register at most {MAX_DAILY_REGISTRATIONS} clients a day, deleted ones \
+                "You can register at most {MAX_DAILY_REGISTRATIONS} apps a day, deleted ones \
                  included. Try again tomorrow."
             )),
             ClientRegistryError::Suspended(_) => Self::forbidden(
-                "This client was suspended by an administrator. Contact them to restore it.",
+                "This app was suspended by an administrator. Contact them to restore it.",
             ),
             error @ (ClientRegistryError::Untrusted(_)
-            | ClientRegistryError::Policy { .. }
+            | ClientRegistryError::Policy(_)
             | ClientRegistryError::NotRedirectOrigin { .. }
             | ClientRegistryError::PublicSuffix(_)) => Self::bad_request(error.to_string()),
             error @ (ClientRegistryError::TooManyDomains(_)

@@ -3,10 +3,12 @@
 //! so any other resource is not found, and nothing checks ownership again.
 
 use super::{
-    InvalidResourceInput, NewResource, ResourceEdit, ResourceRegistry, ResourceRegistryError,
+    InvalidResourceInput, MAX_OWNED_RESOURCES, MAX_RESOURCE_SCOPES, NewResource, ResourceEdit,
+    ResourceRegistry, ResourceRegistryError,
 };
 use crate::{
     account::{AccountError, AccountService, Owner},
+    clients::PolicyBreach,
     security::ApiError,
 };
 use sourceorigin_common::{
@@ -126,9 +128,9 @@ impl From<OwnedResourceError> for ApiError {
     /// Answers as each failure's own mapping does.
     fn from(error: OwnedResourceError) -> Self {
         match error {
-            OwnedResourceError::NotFound => Self::not_found("You have no resource with this ID."),
+            OwnedResourceError::NotFound => Self::not_found("You have no API with this ID."),
             OwnedResourceError::Invalid(error) => error.into(),
-            OwnedResourceError::Registry(error) => error.into(),
+            OwnedResourceError::Registry(error) => error.for_owner(),
         }
     }
 }
@@ -141,8 +143,8 @@ impl From<InvalidResourceInput> for ApiError {
 }
 
 impl From<ResourceRegistryError> for ApiError {
-    /// A refusal says what to fix, in the registry's own words, to an owner and
-    /// an administrator alike; a failure of the database is internal.
+    /// A refusal says what to fix, in the registry's own words; a failure
+    /// of the database is internal.
     fn from(error: ResourceRegistryError) -> Self {
         let message = error.to_string();
         match error {
@@ -159,8 +161,47 @@ impl From<ResourceRegistryError> for ApiError {
             | ResourceRegistryError::UnknownScope(_)
             | ResourceRegistryError::UnknownApi(_)
             | ResourceRegistryError::UnknownClient(_)
-            | ResourceRegistryError::Policy { .. } => Self::bad_request(message),
+            | ResourceRegistryError::Policy(_) => Self::bad_request(message),
             ResourceRegistryError::Database(error) => error.into(),
+        }
+    }
+}
+
+impl ResourceRegistryError {
+    /// The refusal as an owner reads it: the console's words, app and API, where
+    /// an administrator reads the registry's.
+    fn for_owner(self) -> ApiError {
+        match self {
+            Self::Unknown => OwnedResourceError::NotFound.into(),
+            Self::Exists { identifier, .. } => {
+                ApiError::conflict(format!("An API is already registered at {identifier}."))
+            }
+            Self::QuotaExceeded => ApiError::conflict(format!(
+                "You can have at most {MAX_OWNED_RESOURCES} APIs. Delete one to register another."
+            )),
+            Self::TooManyScopes => ApiError::conflict(format!(
+                "An API can define at most {MAX_RESOURCE_SCOPES} scopes."
+            )),
+            Self::UnknownScope(scope) => {
+                ApiError::bad_request(format!("The API defines no scope {scope}."))
+            }
+            Self::UnknownClient(client) => {
+                ApiError::bad_request(format!("No app has the client ID {client}."))
+            }
+            Self::NoAccess(client) => {
+                ApiError::not_found(format!("The app {client} has no access to this API."))
+            }
+            Self::Policy(PolicyBreach { client, .. }) => ApiError::bad_request(format!(
+                "The app {client} registered itself without a token, so no API can give it \
+                 access until an administrator lifts its limits."
+            )),
+            error @ (Self::ReservedName(_)
+            | Self::ReservedIdentifier(_)
+            | Self::InvalidBinding
+            | Self::UnknownApi(_)
+            | Self::SameResource
+            | Self::UnknownDelegation
+            | Self::Database(_)) => error.into(),
         }
     }
 }
