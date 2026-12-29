@@ -1029,3 +1029,6 @@ pub(crate) fn step_bar(step: AuthorizationStepKind, count: f64, requested: Optio
         ..Bar::of(label, count)
     }
 }
+
+#[cfg(test)]
+mod tests;
