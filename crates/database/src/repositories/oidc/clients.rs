@@ -531,11 +531,12 @@ impl OidcRepository<'_> {
     }
 
     /// Deletes a client, leaving its row as a tombstone so its ID is never reused: disables it,
-    /// revokes its refresh families, and removes its secrets, consents, access to resources and, by triggers, its
-    /// related origins, name, redirect URIs and back-channel logout URI. Pending authorization
-    /// requests and codes stop working. The caller locks the client's families first, as
-    /// [`TokenRepository::lock_client_families`](crate::TokenRepository::lock_client_families)
-    /// explains; a family another transaction holds is skipped.
+    /// revokes its refresh families, and removes its secrets, consents, access to resources and,
+    /// by triggers, its related origins, name, redirect URIs and back-channel logout URI. Pending
+    /// authorization requests and codes stop working. The caller first locks the client's
+    /// accounts, with [`UserRepository::lock_connected`](crate::UserRepository::lock_connected),
+    /// then the client, so this sees what the grants in progress commit; a family another
+    /// transaction holds is skipped.
     ///
     /// # Errors
     ///

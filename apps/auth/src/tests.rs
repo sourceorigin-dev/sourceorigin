@@ -800,6 +800,19 @@ pub(crate) async fn refresh_grant(
     family: TokenId,
 ) -> (TokenId, Vec<u8>) {
     let mut tx = database.begin().await.expect("transaction");
+    let token = refresh_grant_in(&mut tx, user_id, session_id, client, family).await;
+    tx.commit().await.expect("commit");
+    token
+}
+
+/// [`refresh_grant`], in `tx`.
+pub(crate) async fn refresh_grant_in(
+    tx: &mut DatabaseTransaction<'_>,
+    user_id: UserId,
+    session_id: SessionId,
+    client: &ClientId,
+    family: TokenId,
+) -> (TokenId, Vec<u8>) {
     let session = tx
         .sessions()
         .find_by_id(session_id)
@@ -851,7 +864,6 @@ pub(crate) async fn refresh_grant(
         )
         .await
         .expect("family");
-    tx.commit().await.expect("commit");
     (token, digest)
 }
 

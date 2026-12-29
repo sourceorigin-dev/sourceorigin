@@ -663,8 +663,8 @@ impl TokenRepository<'_> {
     }
 
     /// Locks the live families of `clients` until the transaction ends, in ID order. A refresh
-    /// locks its family before its client, so a change that locks the client and then writes its
-    /// families, such as a deletion, takes these first. Every statement that locks several
+    /// locks its family before its client, so a change to an API, which locks a client and then
+    /// writes its families, takes these first. Every statement that locks several
     /// families locks them in ID order, so two never wait for each other's families.
     ///
     /// # Errors

@@ -165,7 +165,7 @@ impl Owner {
     /// request's cookie found it and as `locked` holds it now. A confirmation
     /// replaces the cookie, so a request sent with the old one never gains a
     /// confirmation that commits while it waits for the lock.
-    fn confirmed(&self, locked: &StoredSession) -> Result<(), SessionError> {
+    pub(crate) fn confirmed(&self, locked: &StoredSession) -> Result<(), SessionError> {
         <Confirmed>::check(&self.session)?;
         <Confirmed>::check(locked)
     }

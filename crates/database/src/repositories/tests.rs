@@ -122,6 +122,7 @@ async fn row_locks_need_a_transaction() {
             .lock_client_families(std::slice::from_ref(&client)),
         database.users().find_active_by_id_for_update(user),
         database.users().find_by_id_for_update(user),
+        database.users().lock_connected(&[], None),
     );
     assert!(matches!(
         database.oidc().consume_code(token, &[], &client).await,

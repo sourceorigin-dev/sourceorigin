@@ -497,32 +497,16 @@ impl<'a, 't> ClientRegistry<'a, 't> {
     /// Deletes a client, keeping its row disabled so its ID, tokens' `aud`, is never
     /// reused. It stops working at once: its refresh families are revoked, its
     /// secrets and consents removed, and its devices signed out, each recorded as
-    /// [`RevocationReason::RelyingPartyLogout`] caused by the client. A family made
-    /// meanwhile never works, since refreshing needs an enabled client, and no
-    /// device is approved meanwhile, since approvals share-lock client deletions.
+    /// [`RevocationReason::RelyingPartyLogout`] caused by the client. It waits for the
+    /// grants in progress and ends them too, and no device is approved meanwhile,
+    /// since approvals share-lock client deletions.
     ///
     /// # Errors
     /// Fails if the client does not exist or was already deleted, or the database
     /// fails.
     pub(crate) async fn delete(&mut self, id: &ClientId) -> Result<(), ClientRegistryError> {
-        self.delete_if(id, async |_| Ok(())).await
-    }
-
-    /// Locks client deletions, then the client's device accounts, unrevoked
-    /// refresh families and the client itself. Deletes client `id` only if
-    /// `authorize` succeeds in the same transaction.
-    ///
-    /// # Errors
-    /// Returns the authorization error or any error from [`Self::delete`].
-    pub(crate) async fn delete_if<E: From<ClientRegistryError>>(
-        &mut self,
-        id: &ClientId,
-        authorize: impl AsyncFnOnce(&mut DatabaseTransaction<'_>) -> Result<(), E>,
-    ) -> Result<(), E> {
-        let devices = self.lock_for_deletion(std::slice::from_ref(id)).await?;
-        self.locked(id).await?;
-        authorize(self.tx).await?;
-        self.delete_locked(id, devices).await.map_err(E::from)
+        self.lock_for_deletion(id).await?;
+        self.delete_locked(id).await
     }
 
     /// Deletes one ownerless open registration unused since `before`. Takes the
@@ -538,7 +522,7 @@ impl<'a, 't> ClientRegistry<'a, 't> {
         let Some(id) = self.tx.oidc().idle_open_client(before).await? else {
             return Ok(false);
         };
-        let devices = self.lock_for_deletion(std::slice::from_ref(&id)).await?;
+        self.lock_for_deletion(&id).await?;
         let client = match self.locked(&id).await {
             Err(ClientRegistryError::Deleted(_)) => return Ok(false),
             client => client?,
@@ -548,17 +532,18 @@ impl<'a, 't> ClientRegistry<'a, 't> {
         {
             return Ok(false);
         }
-        self.delete_locked(&id, devices).await?;
+        self.delete_locked(&id).await?;
         Ok(true)
     }
 
-    /// Deletes locked client `id` and revokes its device sessions for the locked
-    /// accounts in `devices`. Fails if the client is missing or the database fails.
-    async fn delete_locked(
-        &mut self,
-        id: &ClientId,
-        devices: Vec<UserId>,
-    ) -> Result<(), ClientRegistryError> {
+    /// Deletes client `id` and revokes its device sessions, once the grants in progress
+    /// commit, so it ends those too. The caller took the locks of
+    /// [`Self::lock_for_deletion`] once, before anything else.
+    ///
+    /// # Errors
+    /// Fails if the client is missing or was already deleted, or the database fails.
+    pub(crate) async fn delete_locked(&mut self, id: &ClientId) -> Result<(), ClientRegistryError> {
+        self.locked(id).await?;
         self.tx
             .oidc()
             .delete_client(id)
@@ -574,7 +559,7 @@ impl<'a, 't> ClientRegistry<'a, 't> {
         let reason = RevocationReason::RelyingPartyLogout {
             client_id: id.clone(),
         };
-        for user in devices {
+        for user in self.tx.sessions().device_accounts(id).await? {
             (self.tx.revoke_device_sessions(&context, id, user, &reason)).await?;
         }
         self.record(DomainEvent::Client(ClientEvent::Deleted {
@@ -583,24 +568,19 @@ impl<'a, 't> ClientRegistry<'a, 't> {
         .await
     }
 
-    /// Locks what deleting `clients` changes before the clients themselves: client
-    /// deletions, then the accounts signed in to them on a device, in ID order,
-    /// then the clients' refresh families. Returns the accounts, which no device
-    /// approval adds to until the transaction ends. A transaction that locks an
-    /// account or a session before deleting a client takes
-    /// [`OidcRepository::lock_client_deletions`](sourceorigin_database::OidcRepository::lock_client_deletions),
-    /// then these accounts, before it.
+    /// Locks client deletions, then the accounts connected to client `id`, as
+    /// [`UserRepository::lock_connected`](sourceorigin_database::UserRepository::lock_connected)
+    /// says, for [`Self::delete_locked`].
     ///
     /// # Errors
     /// Fails if the database fails.
-    async fn lock_for_deletion(
+    pub(crate) async fn lock_for_deletion(
         &mut self,
-        clients: &[ClientId],
-    ) -> Result<Vec<UserId>, ClientRegistryError> {
+        id: &ClientId,
+    ) -> Result<(), ClientRegistryError> {
         self.tx.oidc().lock_client_deletions().await?;
-        let devices = self.tx.sessions().lock_device_accounts(clients).await?;
-        self.tx.tokens().lock_client_families(clients).await?;
-        Ok(devices)
+        let client = std::slice::from_ref(id);
+        Ok(self.tx.users().lock_connected(client, None).await?)
     }
 
     /// Makes `secret` the locked confidential client `id`'s secret without an end,

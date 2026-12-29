@@ -4,7 +4,8 @@ use super::{RepositoryExecutor, Unsigned, UserRepository};
 use crate::DatabaseError;
 use chrono::{DateTime, Utc};
 use sourceorigin_common::{
-    AccountStatus, Handle, PictureId, UserId, admin::User, protocol::directory::PublicAccount,
+    AccountStatus, ClientId, Handle, PictureId, UserId, admin::User,
+    protocol::directory::PublicAccount,
 };
 
 /// A user account row, with its current handle.
@@ -203,6 +204,64 @@ impl UserRepository<'_> {
             Some(_) => self.find_by_id(id).await,
             None => Ok(None),
         }
+    }
+
+    /// Locks, in ID order, every account connected to one of `clients` by a device's session, a
+    /// consent or an implicit grant, or to any client for an API `owner` manages by a refresh
+    /// family, a consent or an implicit grant. Deleting the clients or purging the owner ends
+    /// these, so it calls this once, under
+    /// [`OidcRepository::lock_client_deletions`](crate::OidcRepository::lock_client_deletions) and
+    /// before it locks a session or a client. An account that connects later is not locked.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DatabaseError::OutsideTransaction`] outside a transaction, or
+    /// another [`DatabaseError`] if the query fails.
+    pub async fn lock_connected(
+        &mut self,
+        clients: &[ClientId],
+        owner: Option<UserId>,
+    ) -> Result<(), DatabaseError> {
+        self.executor.require_transaction()?;
+        let clients: Vec<&str> = clients.iter().map(ClientId::as_str).collect();
+        run!(
+            self,
+            fetch_all,
+            sqlx::query_scalar!(
+                "WITH api AS (
+                    SELECT a.client_id, a.resource_id, r.identifier
+                    FROM client_resource_access a
+                    JOIN resources r ON r.id = a.resource_id
+                    WHERE r.owner_id = $2
+                )
+                SELECT id FROM users
+                WHERE id IN (
+                    SELECT user_id FROM sessions
+                    WHERE client_id = ANY($1) AND revoked_at IS NULL AND expires_at > now()
+                    UNION ALL
+                    SELECT user_id FROM oidc_consents WHERE client_id = ANY($1)
+                    UNION ALL
+                    SELECT user_id FROM oidc_implicit_grants WHERE client_id = ANY($1)
+                    UNION ALL
+                    SELECT f.user_id FROM api
+                    JOIN refresh_token_families f
+                        ON f.client_id = api.client_id AND f.audience = api.identifier
+                    WHERE f.revoked_at IS NULL
+                    UNION ALL
+                    SELECT c.user_id FROM api
+                    JOIN oidc_consents c
+                        ON c.client_id = api.client_id AND c.audience = api.identifier
+                    UNION ALL
+                    SELECT g.user_id FROM api
+                    JOIN oidc_implicit_grants g USING (client_id, resource_id)
+                )
+                ORDER BY id
+                FOR NO KEY UPDATE",
+                &clients as &[&str],
+                owner.map(UserId::as_uuid),
+            )
+        )?;
+        Ok(())
     }
 
     /// Finds an active account by its current handle, for tests that look up

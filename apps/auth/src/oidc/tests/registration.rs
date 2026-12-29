@@ -418,8 +418,8 @@ async fn open_registration_keeps_its_limits() {
     grant().await.expect("granted once lifted");
 }
 
-/// A refresh holding its family can still read the client while a registration
-/// deletion waits for that family.
+/// A refresh holding its account, which consented to the client, can still read the
+/// client while a registration deletion waits for that account.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn registration_deletion_waits_for_refresh_before_locking_the_client() {
@@ -434,10 +434,14 @@ async fn registration_deletion_waits_for_refresh_before_locking_the_client() {
         .await
         .expect("lift limits");
     let user = Browser::new_account(database).await;
-    let family = TokenId::new();
-    crate::tests::refresh_grant(database, user.user_id, user.session_id, &client.id, family).await;
+    (database.oidc())
+        .save_consent(user.user_id, &client.id, client.id.as_str(), &[])
+        .await
+        .expect("consent");
     let mut refresh = database.begin().await.expect("transaction");
-    refresh.tokens().lock_family(family).await.expect("family");
+    (refresh.users().find_by_id_for_update(user.user_id).await)
+        .expect("lock")
+        .expect("account");
     let ((status, body), ()) =
         tokio::join!(registrar.manage(Method::DELETE, &registered, None), async {
             refresh.until_blocked(1).await;
@@ -450,6 +454,30 @@ async fn registration_deletion_waits_for_refresh_before_locking_the_client() {
             refresh.commit().await.expect("commit");
         });
     assert_eq!(status, StatusCode::NO_CONTENT, "{body}");
+}
+
+/// A deletion whose token is revoked while it waits for the client is refused, and
+/// the client keeps working.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn a_token_revoked_meanwhile_deletes_nothing() {
+    let registrar = Registrar::new(true).await;
+    let (_, registered) = registrar.register(&public()).await;
+    let id: ClientId = serde_json::from_value(registered["client_id"].clone()).expect("client ID");
+    let database = &registrar.app.database;
+    let mut revocation = database.begin().await.expect("transaction");
+    let cleared = revocation.oidc().clear_registration_token(&id).await;
+    assert!(cleared.expect("clear"));
+    let ((status, body), ()) =
+        tokio::join!(registrar.manage(Method::DELETE, &registered, None), async {
+            revocation.until_blocked(1).await;
+            revocation.commit().await.expect("commit");
+        });
+    assert_eq!(status, StatusCode::UNAUTHORIZED, "{body}");
+    assert_eq!(body["error"], OAuthCode::InvalidToken.as_str());
+    let client = database.oidc().find_client(id.as_str()).await;
+    let client = client.expect("find").expect("client");
+    assert!(client.enabled && client.deleted_at.is_none());
 }
 
 /// Closed registration challenges missing and unknown credentials.

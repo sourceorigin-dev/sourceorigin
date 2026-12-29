@@ -47,7 +47,7 @@ async fn owners_find_only_their_own_clients() {
 }
 
 /// Every change to a client needs a recent passkey confirmation: changing any
-/// setting, pausing or resuming it. A refused change leaves the client as it was.
+/// setting, pausing, resuming or deleting it. A refused change leaves the client as it was.
 /// A confirmed owner rotates its secret and changes its settings.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
@@ -61,10 +61,14 @@ async fn every_change_needs_a_confirmation() {
         display_name: Some("Renamed".into()),
         ..ClientPatch::default()
     };
+    let mut deletion = account.database.begin().await.expect("transaction");
+    let held = deletion.oidc().lock_client_deletions().await;
+    held.expect("a deletion in progress, which an unconfirmed one never waits for");
     for refused in [
         service.update_client(&client, rename()).await.map(drop),
         service.set_client_enabled(&client, false).await,
         service.set_client_enabled(&client, true).await,
+        service.delete_client(&client).await,
     ] {
         assert!(
             matches!(
@@ -74,6 +78,7 @@ async fn every_change_needs_a_confirmation() {
             "{refused:?}"
         );
     }
+    deletion.rollback().await.expect("still in progress");
     let kept = account.database.oidc().find_client(id.as_str()).await;
     let kept = kept.expect("lookup").expect("client");
     assert_eq!(
@@ -128,9 +133,6 @@ async fn confirmations_never_reach_owners_found_before_them() {
             .confirmed_while_waiting(&id, async |client| {
                 service.set_client_enabled(client, false).await
             })
-            .await,
-        account
-            .confirmed_while_waiting(&id, async |client| service.delete_client(client).await)
             .await,
     ] {
         assert!(
