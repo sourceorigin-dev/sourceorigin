@@ -3,7 +3,7 @@
 //! without a passkey, and enrolling another passkey.
 
 use super::{
-    PasskeyApplication, PasskeyError, PasskeyName,
+    PasskeyApplication, PasskeyError,
     ceremonies::{AdminProofCeremony, Ceremony, ConfirmationCeremony, EnrollmentCeremony},
     types::{AuthenticationFinish, EnrollmentStart, RegistrationFinish},
 };
@@ -216,7 +216,7 @@ impl PasskeyApplication {
         headers: HeaderMap,
         Json(input): Json<RegistrationFinish>,
     ) -> Result<StatusCode, ApiError> {
-        let friendly_name = PasskeyName::parse(&input.friendly_name)?;
+        let friendly_name = input.name()?;
 
         let EnrollmentCeremony { state, .. } = app
             .consume(

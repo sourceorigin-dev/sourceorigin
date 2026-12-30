@@ -21,7 +21,7 @@ use crate::{
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sourceorigin_common::{
-    ClientId,
+    ClientId, MAX_NAME_CHARS,
     admin::AuthorizationStepKind,
     clients::{ClientKind, ClientStatus},
     protocol::oauth::Scope,
@@ -897,7 +897,7 @@ pub async fn token_fields<'a>(
 ) -> Result<impl View> {
     Ok(view! {
         <label>"Label"
-            <input name="label" required="" maxlength="80" autocomplete="off" placeholder="Notes installer" value=(label)>
+            <input name="label" required="" maxlength=(MAX_NAME_CHARS.to_string()) autocomplete="off" placeholder="Notes installer" value=(label)>
         </label>
         <label>"Valid for"
             <input name="expires" required="" pattern="[0-9]+[mhd]" value=(expires)>

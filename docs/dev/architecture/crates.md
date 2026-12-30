@@ -25,7 +25,7 @@ The `server` feature adds what auth and sourceorigin.dev share beyond them:
 
 - the other IDs, handles, account status, authentication methods, providers
   and `Personal<T>`;
-- the rule every name a person chooses follows (`is_valid_name` and
+- the rule every name a person chooses follows (`Name` and
   `MAX_NAME_CHARS`);
 - the vocabulary macros, `str_enum!` and `open_str_enum!`;
 - the client registration types (`clients`);

@@ -2,12 +2,12 @@
 //! with an account picker.
 
 use super::{
-    PasskeyApplication, PasskeyError, PasskeyName,
+    PasskeyApplication, PasskeyError,
     acceptance::SignIn,
     ceremonies::{
         AuthenticationCeremony, Ceremony, DiscoverCeremony, LoginCeremony, RegistrationCeremony,
     },
-    types::{AuthenticationFinish, DisplayName, LoginStart, RegistrationFinish, RegistrationStart},
+    types::{AuthenticationFinish, LoginStart, RegistrationFinish, RegistrationStart},
 };
 use crate::deletion::Deletions;
 use crate::emails::{EmailError, Emails};
@@ -21,7 +21,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use sourceorigin_common::{
-    AuthenticationMethod, ErrorChain, Handle, UserId,
+    AuthenticationMethod, ErrorChain, Handle, InvalidName, Name, UserId,
     email::NormalizedEmail,
     events::{AccountEvent, Actor, DomainEvent, EventContext, InvitationEvent},
 };
@@ -44,7 +44,9 @@ impl PasskeyApplication {
             "" => handle.as_str(),
             name => name,
         };
-        let display_name = DisplayName::parse(display_name)?;
+        let display_name: Name = display_name
+            .parse()
+            .map_err(|InvalidName| PasskeyError::InvalidDisplayName)?;
         let invitation = match input
             .invitation
             .as_deref()
@@ -101,7 +103,7 @@ impl PasskeyApplication {
         headers: HeaderMap,
         Json(input): Json<RegistrationFinish>,
     ) -> Result<Response, ApiError> {
-        let friendly_name = PasskeyName::parse(&input.friendly_name)?;
+        let friendly_name = input.name()?;
         let RegistrationCeremony {
             user_id,
             handle,

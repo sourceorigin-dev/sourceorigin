@@ -17,7 +17,7 @@ post-quantum key exchange `X25519MLKEM768` first over TLS 1.3. The others are fo
 SourceOrigin's own servers, and compile nothing unless enabled: `server`,
 `admin`, `config`, `email`, `events`, `similarity` and `sqlx`. `server` holds
 what auth and sourceorigin.dev share beyond the SDKs: client registrations
-(`clients`), handles (`handle`), the rule names follow (`is_valid_name`), the
+(`clients`), handles (`handle`), the rule names follow (`Name`), the
 public IP ranges (`net`), auth's settings
 API bodies and response headers, the IDs and vocabularies of accounts and their
 records, and the `str_enum!` and `open_str_enum!` macros. `admin`, `events` and

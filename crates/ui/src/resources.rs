@@ -10,7 +10,7 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use sourceorigin_common::{
-    ResourceId,
+    MAX_NAME_CHARS, ResourceId,
     admin::{Resource, ResourceDetail},
 };
 use topcoat::{
@@ -237,7 +237,7 @@ pub async fn owned_resources<'a>(
                 </small>
                 <label>
                     "Name"
-                    <input name="display_name" required="" maxlength="80" autocomplete="off" value=(name) aria-describedby="name-help">
+                    <input name="display_name" required="" maxlength=(MAX_NAME_CHARS.to_string()) autocomplete="off" value=(name) aria-describedby="name-help">
                 </label>
                 <small class="field-help" id="name-help">"Users see it when an app asks for access to your API."</small>
             )
@@ -310,7 +310,7 @@ pub async fn resource_settings<'a>(
                 confirm: !confirmed,
                 <label>
                     "Name"
-                    <input name="display_name" required="" maxlength="80" autocomplete="off" value=(renamed.unwrap_or(&resource.display_name)) autofocus="">
+                    <input name="display_name" required="" maxlength=(MAX_NAME_CHARS.to_string()) autocomplete="off" value=(renamed.unwrap_or(&resource.display_name)) autofocus="">
                 </label>
             )
         )

@@ -1,72 +1,13 @@
-//! Validated names and the browser API's request and response bodies.
+//! The browser API's request and response bodies.
 
 use super::PasskeyError;
 use axum::Json;
 use serde::{Deserialize, Serialize};
-use sourceorigin_common::{
-    MAX_NAME_CHARS, RecoveryId, TokenId, clients::RelatedOrigin, is_valid_name,
-};
+use sourceorigin_common::{InvalidName, Name, RecoveryId, TokenId, clients::RelatedOrigin};
 use webauthn_rs::prelude::{PublicKeyCredential, RegisterPublicKeyCredential};
 
 /// Friendly name used when the browser omits a credential label.
 const DEFAULT_PASSKEY_NAME: &str = "Passkey";
-
-/// Declares a validated name type, called `$noun` in messages, by the rule of every
-/// name ([`is_valid_name`]). `parse` trims a name
-/// from a request; deserializing keeps the stored text exactly and runs the same
-/// check, so stored ceremony state stays valid too.
-macro_rules! validated_name {
-    ($(#[$meta:meta])* $name:ident, $invalid:ident, $noun:literal) => {
-        $(#[$meta])*
-        #[derive(Clone, Serialize, Deserialize)]
-        #[serde(try_from = "String", into = "String")]
-        pub(crate) struct $name(String);
-        impl $name {
-            /// The message refusing a name, which states the whole rule.
-            pub(super) fn refusal() -> String {
-                format!(
-                    "Choose a {} of 1 to {MAX_NAME_CHARS} characters, without control characters.",
-                    $noun
-                )
-            }
-            /// Accepts a name from a request, trimmed, if it satisfies the rule.
-            pub(crate) fn parse(value: &str) -> Result<Self, PasskeyError> {
-                Self::try_from(value.trim().to_owned())
-            }
-            /// Borrows the validated text.
-            pub(crate) fn as_str(&self) -> &str {
-                &self.0
-            }
-        }
-        impl TryFrom<String> for $name {
-            type Error = PasskeyError;
-            /// Accepts `value` unchanged if it satisfies the rule, as names read
-            /// back from stored ceremony state are.
-            fn try_from(value: String) -> Result<Self, Self::Error> {
-                if is_valid_name(&value) {
-                    Ok(Self(value))
-                } else {
-                    Err(PasskeyError::$invalid)
-                }
-            }
-        }
-        impl From<$name> for String {
-            /// Unwraps the validated text for storage.
-            fn from(value: $name) -> Self {
-                value.0
-            }
-        }
-    };
-}
-
-validated_name! {
-    /// An account's display name.
-    DisplayName, InvalidDisplayName, "display name"
-}
-validated_name! {
-    /// A passkey's label.
-    PasskeyName, InvalidPasskeyName, "passkey name"
-}
 
 /// Registration authenticator selection, rather than a different authentication provider.
 /// The Google variant exposes webauthn-rs's Android/GMS Core selection workaround;
@@ -153,6 +94,14 @@ impl RegistrationFinish {
     /// Label used when the browser sends none.
     fn default_name() -> String {
         DEFAULT_PASSKEY_NAME.into()
+    }
+
+    /// The passkey's name, trimmed.
+    pub(super) fn name(&self) -> Result<Name, PasskeyError> {
+        self.friendly_name
+            .trim()
+            .parse()
+            .map_err(|InvalidName| PasskeyError::InvalidPasskeyName)
     }
 }
 

@@ -15,7 +15,7 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use sourceorigin_common::{
-    ClientId, ResourceId,
+    ClientId, MAX_NAME_CHARS, ResourceId,
     admin::{Delegation, DelegationTerms},
     protocol::resource::ResourceScope,
 };
@@ -179,7 +179,7 @@ pub(super) async fn create(
             </label>
             <label>
                 "Name"
-                <input name="display_name" required="" maxlength="80" autocomplete="off" value=(name)>
+                <input name="display_name" required="" maxlength=(MAX_NAME_CHARS.to_string()) autocomplete="off" value=(name)>
             </label>
         )
     };
@@ -306,7 +306,7 @@ pub(super) async fn rename(cx: &Cx, form: Option<Form<Administered<Rename>>>) ->
             reason: reason,
             <label>
                 "Name"
-                <input name="display_name" required="" maxlength="80" autocomplete="off" value=(name) autofocus="">
+                <input name="display_name" required="" maxlength=(MAX_NAME_CHARS.to_string()) autocomplete="off" value=(name) autofocus="">
             </label>
         )
     };

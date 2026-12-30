@@ -2,7 +2,7 @@
 //! during its probation, and the owner's undo of it with an older passkey.
 
 use super::{
-    PasskeyApplication, PasskeyError, PasskeyName,
+    PasskeyApplication, PasskeyError,
     acceptance::Accepted,
     ceremonies::{Ceremony, RecoveryCeremony, UndoCeremony},
     types::{AuthenticationFinish, RecoveryStart, RecoveryUndo, RegistrationFinish, UndoOutcome},
@@ -17,7 +17,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use sourceorigin_common::{
-    PasskeyId, RecoveryId, UserId,
+    Name, PasskeyId, RecoveryId, UserId,
     events::{Actor, DomainEvent, RecoveryEvent},
 };
 use sourceorigin_database::DatabaseTransaction;
@@ -64,7 +64,7 @@ impl PasskeyApplication {
         headers: HeaderMap,
         Json(input): Json<RegistrationFinish>,
     ) -> Result<Response, ApiError> {
-        let friendly_name = PasskeyName::parse(&input.friendly_name)?;
+        let friendly_name = input.name()?;
         let RecoveryCeremony {
             recovery_id,
             user_id,
@@ -238,7 +238,7 @@ impl AccountService {
         recovery_id: RecoveryId,
         user_id: UserId,
         key: Passkey,
-        friendly_name: PasskeyName,
+        friendly_name: Name,
         request: RequestContext,
     ) -> Result<ProbationPasskey, AccountError> {
         tx.users()

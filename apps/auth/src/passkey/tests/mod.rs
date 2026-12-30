@@ -7,7 +7,6 @@ use super::{
         AuthenticationCeremony, Ceremony, ConfirmationCeremony, DiscoverCeremony,
         EnrollmentCeremony, RegistrationCeremony,
     },
-    types::DisplayName,
 };
 use crate::{
     account::{AccountError, AccountService, Owner, Subject},

@@ -19,7 +19,7 @@ use crate::{
 };
 use clap::{Args, Subcommand};
 use sourceorigin_common::{
-    ClientId, EmailId, EventId, MAX_NAME_CHARS, NotificationId, PasskeyId, Provider, SessionId,
+    ClientId, EmailId, EventId, InvalidName, NotificationId, PasskeyId, Provider, SessionId,
     UserId,
     admin::KnownDevice,
     events::HistoryActor,
@@ -116,7 +116,7 @@ enum Name {
     /// refresh the profile.
     Set {
         /// The new name.
-        #[arg(help = format!("The new name: 1 to {MAX_NAME_CHARS} characters, without control characters"))]
+        #[arg(help = format!("The new name: {InvalidName}"))]
         name: String,
         /// Why.
         #[command(flatten)]
