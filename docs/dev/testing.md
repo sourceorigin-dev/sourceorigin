@@ -41,13 +41,12 @@ just test -p auth-service -E 'test(step_up)'
 `tests/` directory: `tests/mod.rs` holds the shared fixtures, and each flow gets
 a file.
 
-Each test's thread has an 8 MiB stack, which `.cargo/config.toml` sets with
-`RUST_MIN_STACK`, whatever the shell sets: a page's view is one deep future,
-and an unoptimized or coverage build of the larger pages needs more than Rust's
-2 MiB to render it. The server's own threads keep Rust's 2 MiB, which
-`auth-service`'s `main` sets for them, under `cargo run` too, so a page too deep
-for them still shows in CI's browser suite, which runs the debug binary.
-A preview runs a release build, which needs less.
+Each test's thread has Rust's default stack, 2 MiB, as the server's threads
+have, so a test whose page is too deep for the server fails with `has overflowed
+its stack`. An unoptimized or coverage build spreads a page over more stack than
+a release build. When a page repeats a component, box the component's view with
+`.boxed()`, as the dashboard's `confirm` does. Leave `RUST_MIN_STACK` unset in
+your shell: it changes the stack of the tests' threads, not of the server's.
 
 They need no network. Passkey ceremonies use a software authenticator
 (`SoftPasskey`), GitHub sign-in a local HTTP server that stands in for GitHub's

@@ -136,13 +136,7 @@ pub(super) async fn detail(cx: &Cx) -> Result<Response> {
     let page = view! { cx =>
         sourceorigin_ui::client_page(page: shown, now: Utc::now())
     };
-    Box::pin(App::render(
-        cx,
-        StatusCode::OK,
-        Crumb::Name(App::title(&found)),
-        page,
-    ))
-    .await
+    App::render(cx, StatusCode::OK, Crumb::Name(App::title(&found)), page).await
 }
 
 /// `/clients/new`: registers a client operators manage, then goes on to its page,
@@ -175,13 +169,7 @@ pub(super) async fn create(cx: &Cx, form: Option<Form<NewClientForm>>) -> Result
         id: &shown.id,
         kind: shown.kind(),
     };
-    Box::pin(App::registration_page(
-        cx,
-        registration,
-        &shown.settings,
-        refusal.as_deref(),
-    ))
-    .await
+    App::registration_page(cx, registration, &shown.settings, refusal.as_deref()).await
 }
 
 /// `/clients/{client}/settings`: changes a client's registration, every setting
@@ -220,13 +208,7 @@ pub(super) async fn edit(cx: &Cx, form: Option<Form<OperatorDraft>>) -> Result<R
         name: App::title(&found),
         open: found.client.registration_policy == RegistrationPolicy::Open,
     };
-    Box::pin(App::registration_page(
-        cx,
-        registration,
-        &shown,
-        refusal.as_deref(),
-    ))
-    .await
+    App::registration_page(cx, registration, &shown, refusal.as_deref()).await
 }
 
 /// `/clients/{client}/secret`: a confidential client's secrets, and rotating
@@ -303,7 +285,7 @@ pub(super) async fn rotate(
             refusal: refusal,
         )
     };
-    Box::pin(App::render(cx, StatusCode::OK, "Client secrets", page)).await
+    App::render(cx, StatusCode::OK, "Client secrets", page).await
 }
 
 /// A change to a client that only needs confirming, as its `client` command
@@ -546,6 +528,6 @@ impl App {
                 refusal: refusal,
             )
         };
-        Box::pin(App::render(cx, StatusCode::OK, title, page)).await
+        App::render(cx, StatusCode::OK, title, page).await
     }
 }

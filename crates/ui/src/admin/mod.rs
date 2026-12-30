@@ -87,7 +87,7 @@ use serde::{Deserialize, Serialize};
 use sourceorigin_common::{AccountStatus, TraceId, admin::EventSearch};
 use topcoat::{
     Result,
-    view::{Child, View, class, component, view},
+    view::{Child, View, ViewExt as _, class, component, view},
 };
 
 /// What the dashboard asks auth's handoff page for, which always asks for a
@@ -1212,9 +1212,9 @@ async fn message_fields<'a>(
 /// shows and its button is named by. With a `glyph`, the button is that icon
 /// alone, at the end of its row, named by its tip.
 #[component]
-pub(crate) async fn confirm<'a>(
+pub(crate) async fn confirm(
     /// The dashboard action the button belongs to.
-    action: &'a Action,
+    action: &Action,
     /// The change the button makes.
     change: Change,
     #[into]
@@ -1224,12 +1224,12 @@ pub(crate) async fn confirm<'a>(
     #[into]
     #[default]
     /// What the dialog names as the subject, if any.
-    subject: Option<&'a str>,
+    subject: Option<&str>,
     #[into]
     #[default]
     /// The delegation the change acts on, if any, which the dialog shows in place
     /// of the subject.
-    about: Option<&'a ShownDelegation<'a>>,
+    about: Option<&ShownDelegation<'_>>,
     /// The hidden fields posted with the change.
     #[default]
     child: Child<'_>,
@@ -1274,7 +1274,8 @@ pub(crate) async fn confirm<'a>(
         } else {
             <a class=(class) href=(action.href.as_str()) aria-label=(name.as_deref()) data-tip=(tip)>(label)</a>
         }
-    })
+    }
+    .boxed())
 }
 
 /// A page of its own under an account, which an administrator only reads, its
