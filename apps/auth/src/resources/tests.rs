@@ -210,7 +210,7 @@ async fn updates_record_what_changed() {
             Some(DomainEvent::Resource(ResourceEvent::Updated {
                 resource_id,
                 change,
-            })) if *resource_id == id => change.clone(),
+            })) if *resource_id == id => Some(change.clone()),
             _ => None,
         })
         .collect();
@@ -227,6 +227,7 @@ async fn updates_record_what_changed() {
             },
             ResourceChange::ScopeRemoved { scope },
         ]
+        .map(Some)
     );
 }
 

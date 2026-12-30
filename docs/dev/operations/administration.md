@@ -518,8 +518,9 @@ open the same pages.
 An event about a changed app names the settings that changed. One about a
 changed API says that it was renamed, or which of its scopes was added,
 described anew or removed. On the terminal, `audit list --json` shows the same.
-The event never holds the new name or description. A change recorded before
-events said what changed reads "not recorded".
+The event never holds the new name or description. For a change recorded before
+events said what changed, the event's page reads "not recorded", and `--json`
+shows an empty `changed` for an app and no `change` for an API.
 
 The **Audit** page shows the last verification, and **Verify now** runs
 another. Auth also verifies the chain on its own once no verification, other
