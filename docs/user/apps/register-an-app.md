@@ -87,8 +87,8 @@ Back in the console, **Your apps** lists the app with the day it was last used.
   For a scope of an API, see [registering an API](apis.md#troubleshooting).
 - **The plus beside Your apps is disabled.** An account can have 10 apps at
   once. Delete one to register another.
-- **Registering is refused for today.** An account can register 20 apps a day,
-  deleted ones included.
+- **Registering is refused for now.** An account can register 20 apps in 24
+  hours, deleted ones included.
 - **An app's page answers `404`.** The app was deleted, or another account
   registered it.
 

@@ -98,7 +98,7 @@ pub use asset::{Asset, FONTS, STYLESHEET};
 pub use charts::{Bar, Charted, Hue, Point, Series, compact};
 pub use clients::{
     ClientDraft, ClientRow, Connection, FieldError, Grace, GrantChoice, Revealed, ScopeChoice,
-    SecretRow,
+    SecretRow, grant_description,
 };
 pub use delegations::{DelegationViewer, ShownDelegation, delegation};
 pub use developers::{

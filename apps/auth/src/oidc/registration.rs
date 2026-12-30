@@ -12,7 +12,7 @@
 use super::{Challenge, OAuthCode, OAuthError, OidcApplication, Reject};
 use crate::{
     ClientRegistry, ClientRegistryError,
-    clients::{ClientSettings, InvalidSetting},
+    clients::{ClientSettings, InvalidSetting, PolicyBreach},
     routes,
     security::RequestContext,
 };
@@ -239,7 +239,7 @@ impl From<ClientRegistryError> for OAuthError {
     /// other failure `server_error`.
     fn from(error: ClientRegistryError) -> Self {
         match error {
-            ClientRegistryError::Policy { limit, .. } => {
+            ClientRegistryError::Policy(PolicyBreach { limit, .. }) => {
                 OAuthCode::InvalidClientMetadata.reject(limit.to_string())
             }
             ClientRegistryError::Unknown(_) | ClientRegistryError::Deleted(_) => {

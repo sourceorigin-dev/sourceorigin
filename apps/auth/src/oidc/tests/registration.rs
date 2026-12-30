@@ -3,6 +3,7 @@
 use super::*;
 use crate::{
     ClientRegistryError,
+    clients::PolicyBreach,
     resources::{ResourceEdit, ResourceRegistryError},
 };
 use sourceorigin_common::{
@@ -358,10 +359,10 @@ async fn open_registration_keeps_its_limits() {
                 .await
         })
         .await,
-        Err(ClientRegistryError::Policy {
+        Err(ClientRegistryError::Policy(PolicyBreach {
             limit: OpenRegistrationLimit::Grant(GrantType::RefreshToken),
             ..
-        })
+        }))
     ));
     let widen = |policy| {
         let id = id.clone();
@@ -388,10 +389,10 @@ async fn open_registration_keeps_its_limits() {
     };
     assert!(matches!(
         widen(RegistrationPolicy::Open).await,
-        Err(ClientRegistryError::Policy {
+        Err(ClientRegistryError::Policy(PolicyBreach {
             limit: OpenRegistrationLimit::Grant(GrantType::RefreshToken),
             ..
-        })
+        }))
     ));
     let other = crate::tests::registration(ClientKind::Public, "https://notes.example");
     crate::tests::register(database, &other)
@@ -407,10 +408,10 @@ async fn open_registration_keeps_its_limits() {
     };
     assert!(matches!(
         grant().await,
-        Err(ResourceRegistryError::Policy {
+        Err(ResourceRegistryError::Policy(PolicyBreach {
             limit: OpenRegistrationLimit::Resources,
             ..
-        })
+        }))
     ));
     widen(RegistrationPolicy::Standard).await.expect("lifted");
     grant().await.expect("granted once lifted");

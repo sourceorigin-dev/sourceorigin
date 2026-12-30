@@ -606,7 +606,10 @@ async fn resources_are_registered_changed_and_deleted() {
     let refused = browser.post(&replicas, RESOURCES, &register("notes")).await;
     assert_eq!(refused.status(), StatusCode::BAD_REQUEST);
     let page = html(refused).await;
-    assert!(page.contains("is not an absolute URL"), "{page}");
+    assert!(
+        page.contains(r#"API identifier: resource "notes" is not an absolute URL"#),
+        "{page}"
+    );
 
     let registered = browser
         .post(&replicas, RESOURCES, &register(&identifier))
@@ -648,7 +651,7 @@ async fn resources_are_registered_changed_and_deleted() {
     let refused = browser.post(&replicas, &here, &nobody).await;
     assert_eq!(refused.status(), StatusCode::BAD_REQUEST);
     let page = html(refused).await;
-    assert!(page.contains("no client has ID nobody"), "{page}");
+    assert!(page.contains("No app has the client ID nobody."), "{page}");
 
     let stranger = Browser::new_account(&database).await;
     assert_missing(stranger.visit(&replicas.a, &here).await, "Your APIs").await;
