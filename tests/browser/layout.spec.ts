@@ -1,11 +1,18 @@
 /**
  * The settings and sign-in pages at every window size from a small phone to a
- * wide desktop, where nothing scrolls sideways, nor an API's page on a phone
- * whatever its names; and the theme and sidebar preferences, which pages keep
- * across navigations.
+ * wide desktop, where nothing scrolls sideways, nor an API's page or an app's consent
+ * page on a phone, whatever their names; and the theme and sidebar preferences,
+ * which pages keep across navigations.
  */
 import { expect, test } from '@playwright/test';
-import { scrollsSideways, signedUp, signUp, viewports, withPasskeys } from './helpers';
+import {
+  authorization,
+  scrollsSideways,
+  signedUp,
+  signUp,
+  viewports,
+  withPasskeys
+} from './helpers';
 
 /**
  * The shell at every size: the sidebar beside the page on wide windows, a drawer
@@ -55,7 +62,7 @@ test('the settings and sign-in pages fit every window size', async ({ browser })
 });
 
 /** The names and descriptions people write wrap, however long their words. */
-test("an API's page fits a phone, whatever its names", async ({ browser }) => {
+test("an API's page and a consent page fit a phone, whatever their names", async ({ browser }) => {
   const page = await signedUp(browser, `names-${Date.now().toString(36)}`);
   const word = 'W'.repeat(70);
   await page.setViewportSize({ width: 390, height: 844 });
@@ -73,6 +80,17 @@ test("an API's page fits a phone, whatever its names", async ({ browser }) => {
   await page.getByRole('button', { name: 'Define scope', exact: true }).click();
   await expect(page.getByText(`Read ${word}`)).toBeVisible();
   expect(await scrollsSideways(page), "its scope's description").toBe(false);
+  // An app of that name, whose consent page says it in sentences too.
+  const redirectUri = 'https://names-e2e.test/callback';
+  await page.goto('/developers/new');
+  await page.getByLabel('App name', { exact: true }).fill(word);
+  await page.getByLabel('No, it runs in the browser or on a device').check();
+  await page.getByRole('textbox', { name: 'Redirect URIs', exact: true }).fill(redirectUri);
+  await page.getByRole('button', { name: 'Register app', exact: true }).click();
+  const client = (await page.locator('#client-id').textContent()) ?? '';
+  await page.goto(authorization(client, redirectUri).url);
+  await expect(page.getByRole('heading', { name: `Continue to ${word}?` })).toBeVisible();
+  expect(await scrollsSideways(page), 'its consent page').toBe(false);
 });
 
 /** The theme and the sidebar's width are chosen once and kept across pages. */
