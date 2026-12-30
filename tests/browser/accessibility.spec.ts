@@ -192,6 +192,13 @@ test("the dashboard's pages", async ({ browser }) => {
   const link = admin.getByRole('row').filter({ hasText: api }).getByRole('link');
   await link.click();
   const resource = new URL(admin.url()).pathname;
+  // A scope, whose row has buttons.
+  await openDashboard(admin, `${resource}/scopes/define`);
+  await admin.getByLabel('Scope', { exact: true }).fill('notes:read');
+  await admin.getByLabel('Description', { exact: true }).fill('Read your notes');
+  await admin.getByLabel('Reason').fill('Check a scope');
+  await admin.getByRole('button', { name: 'Define', exact: true }).click();
+  await expect(admin).toHaveURL(new RegExp(`${resource}$`));
   for (const suffix of [
     '',
     '/bind',
