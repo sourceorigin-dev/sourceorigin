@@ -92,15 +92,15 @@ anything is consumed.
 Nothing references a resource by key from a grant. `ResourceRepository`
 therefore ends the grants itself, in the statement that removes what they rely
 on: revoking a client's access ends its families and consents for the resource, and
-deleting a resource revokes every family and deletes every consent for it, as
-purging its owner does. `ResourceRegistry` (`apps/auth/src/resources`)
-is the one place that changes resources, for the console, the dashboard and the
-`resource` command, and records each change's event.
+deleting a resource revokes every family and deletes every consent for it.
+`ResourceRegistry` (`apps/auth/src/resources`) is the one place that changes
+resources, for the console, the dashboard, the `resource` command and the purge
+of their owner, and records each change's event.
 
 A change to what a client may request of a resource (granting, revoking,
 removing a scope, deleting the resource) first locks the clients it concerns:
-their families, then their rows, in ID order, as a client's own change does. A
-token being issued holds its client's row share-locked through issuance
+their families for the resource, then their rows, in ID order. A token being
+issued holds its client's row share-locked through issuance
 (`ClientPolicy::share`), so the change waits for it, and a request that comes
 after sees the change.
 

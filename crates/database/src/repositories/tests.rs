@@ -119,7 +119,7 @@ async fn row_locks_need_a_transaction() {
         database.tokens().lock_family(token),
         database
             .tokens()
-            .lock_client_families(std::slice::from_ref(&client)),
+            .lock_client_families(std::slice::from_ref(&client), &[]),
         database.users().find_active_by_id_for_update(user),
         database.users().find_by_id_for_update(user),
         database.users().lock_connected(&[], None),

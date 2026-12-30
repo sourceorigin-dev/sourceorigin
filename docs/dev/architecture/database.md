@@ -142,13 +142,21 @@ Important invariants:
     them, out of ID order; the advisory lock keeps two deletions from holding
     each other's.
   - A browser's own sign-out, or its sign-in to another account, ends one session
-    and its families without that session's account. So deletions skip a family
-    another transaction holds: a sign-out, which revokes it, or a refresh. A
-    deleted client's can never refresh again, since the client stays disabled, and
-    a refresh that finds its API deleted revokes the family. An account that holds
-    only families of a deleted client is therefore not locked.
-  - Each client is locked before it is deleted, which waits for the grants in
-    progress: they share-lock it, so the deletion ends what they commit.
+    and its families without that session's account. So deleting a client skips a
+    family another transaction holds: it can never refresh again, since the client
+    stays disabled. An account that holds only families of a deleted client is
+    therefore not locked.
+  - Deleting an API ends every grant for it, so its identifier always starts from
+    nothing. A purge locks the clients the account's APIs admit once, as deleting
+    one API does: their families for these APIs in ID order, then their rows. If
+    another transaction holds a family the first lock missed, the deletion fails
+    instead of waiting (`FOR UPDATE NOWAIT`), as a refresh can hold a family while
+    it waits for the client. Nothing is deleted then, and the purge job tries again.
+  - Each client is locked before it, or an API that admits it, is deleted, which
+    waits for the grants in progress: they share-lock it, so the deletion ends
+    what they commit.
+  - A purge deletes the account's clients before its APIs, since a token exchange
+    share-locks its client before the API's delegation.
   - A device's approval share-locks `LockKey::ClientDeletion` before the account,
     so no device signs in to a client while a deletion runs.
   - An account that connects after the lock isn't locked. It can still deadlock if
@@ -202,9 +210,9 @@ Important invariants:
   take `administrators().lock()` before the account lock, as grants and
   disabling do, so the last active administrator's account cannot be deleted.
   Callers then lock the connected accounts, end the account's sessions and delete
-  the clients it manages. `deletions().purge` then deletes the rows that reference
-  the account without cascading, its APIs, the announcements to chosen accounts it
-  was the last recipient of, its clients' related origins from the events about
+  the clients it manages, then its APIs. `deletions().purge` then deletes the rows
+  that reference the account without cascading, the announcements to chosen accounts
+  it was the last recipient of, its clients' related origins from the events about
   them, the account itself, then the personal data of the events it is the subject
   or actor of, in the same transaction. The APIs go before the account, since a
   token exchange locks an API's delegation before it records an event about the

@@ -500,8 +500,7 @@ async fn personal_data_stored_during_a_purge_is_erased() {
 /// The lock a purge takes first covers whoever has a device's session, a consent or an
 /// implicit grant of an app the purged account manages, or a refresh family, a consent
 /// or an implicit grant of any app for its APIs. Nobody else waits for the purge, not
-/// even an account with only a refresh family of its app, nor does it wait for a
-/// browser's sign-out, which holds a family but not its account.
+/// even an account with only a refresh family of its app.
 #[tokio::test]
 #[ignore = "requires a disposable TEST_DATABASE_URL"]
 async fn a_purge_locks_every_connected_account() {
@@ -600,19 +599,6 @@ async fn a_purge_locks_every_connected_account() {
     .await
     .expect("accounts nobody locked");
     assert_eq!(free, [bystander]);
-
-    let mut sign_out = pool.begin().await.expect("transaction");
-    sqlx::raw_sql(&format!(
-        "UPDATE refresh_token_families SET revoked_at = now() WHERE user_id = '{family_to_api}'"
-    ))
-    .execute(&mut *sign_out)
-    .await
-    .expect("a browser's sign-out holds a family");
-    purge.oidc().delete_client(&own).await.expect("the app");
-    let mut deletions = purge.deletions();
-    let purged = tokio::time::timeout(Database::TEST_WAIT, deletions.purge(owner)).await;
-    let purged = purged.expect("the purge skips the family");
-    assert!(purged.expect("purge"));
 }
 
 /// A purge waits for a token exchange to one of the account's APIs without blocking
@@ -649,6 +635,7 @@ async fn a_purge_never_deadlocks_with_a_token_exchange() {
     let backend = Database::backend(&mut connection).await;
     let purging = tokio::spawn(async move {
         let mut tx = DatabaseTransaction::new(connection.begin().await?);
+        tx.resources().delete(&[resource(target)]).await?;
         tx.deletions().purge(owner).await?;
         tx.commit().await
     });

@@ -270,37 +270,43 @@ impl ResourceRepository<'_> {
         )
     }
 
-    /// Deletes the resource `id`, with its scopes and the access clients had to
-    /// it, revokes the refresh families issued for it, and removes the consents
-    /// users gave for it: its identifier may be registered again, and must then
-    /// start from nothing. Returns whether there was one.
+    /// Deletes the resources `ids`, with their scopes and the access clients had to
+    /// them, revokes the refresh families issued for them, and removes the consents
+    /// users gave for them: an identifier may be registered again, and must then
+    /// start from nothing. The caller first locks the clients they admit: their
+    /// families, then their rows.
     ///
     /// # Errors
     ///
-    /// Returns [`DatabaseError`] if the query fails.
-    pub async fn delete(&mut self, id: ResourceId) -> Result<bool, DatabaseError> {
-        Ok(run!(
+    /// Returns [`DatabaseError::LockUnavailable`] if another transaction holds one
+    /// of the families, or another [`DatabaseError`] if the query fails.
+    pub async fn delete(&mut self, ids: &[ResourceId]) -> Result<(), DatabaseError> {
+        let ids: Vec<_> = ids.iter().map(|id| id.as_uuid()).collect();
+        run!(
             self,
-            fetch_optional,
-            sqlx::query_scalar!(
+            execute,
+            sqlx::query!(
                 "WITH deleted AS (
-                    DELETE FROM resources WHERE id = $1 RETURNING identifier
+                    DELETE FROM resources WHERE id = ANY($1) RETURNING identifier
                 ),
                 families AS (
                     UPDATE refresh_token_families f
                     SET revoked_at = now()
-                    FROM deleted
-                    WHERE f.audience = deleted.identifier AND f.revoked_at IS NULL
-                ),
-                consents AS (
-                    DELETE FROM oidc_consents c USING deleted
-                    WHERE c.audience = deleted.identifier
+                    FROM (
+                        SELECT id FROM refresh_token_families
+                        WHERE audience = ANY(ARRAY(SELECT identifier FROM deleted))
+                        AND revoked_at IS NULL
+                        ORDER BY id
+                        FOR UPDATE NOWAIT
+                    ) live
+                    WHERE f.id = live.id
                 )
-                SELECT identifier FROM deleted",
-                id.as_uuid(),
+                DELETE FROM oidc_consents
+                WHERE audience = ANY(ARRAY(SELECT identifier FROM deleted))",
+                &ids,
             )
-        )?
-        .is_some())
+        )?;
+        Ok(())
     }
 
     /// Defines the scope `name` of the resource `id`, described as

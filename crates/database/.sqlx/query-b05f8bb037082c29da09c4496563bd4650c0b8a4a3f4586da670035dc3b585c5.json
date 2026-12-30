@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH deleted AS (\n                    DELETE FROM resources WHERE id = ANY($1) RETURNING identifier\n                ),\n                families AS (\n                    UPDATE refresh_token_families f\n                    SET revoked_at = now()\n                    FROM (\n                        SELECT id FROM refresh_token_families\n                        WHERE audience = ANY(ARRAY(SELECT identifier FROM deleted))\n                        AND revoked_at IS NULL\n                        ORDER BY id\n                        FOR UPDATE NOWAIT\n                    ) live\n                    WHERE f.id = live.id\n                )\n                DELETE FROM oidc_consents\n                WHERE audience = ANY(ARRAY(SELECT identifier FROM deleted))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b05f8bb037082c29da09c4496563bd4650c0b8a4a3f4586da670035dc3b585c5"
+}

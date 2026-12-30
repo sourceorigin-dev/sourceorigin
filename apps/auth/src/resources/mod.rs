@@ -2,8 +2,9 @@
 //! (RFC 8707), the scopes each defines, and the clients each admits. Each change
 //! happens in the caller's transaction, with the event that records it, so the
 //! caller can check inside the same transaction that its user still may make it.
-//! `AdminService` uses it for the `resource` command and the dashboard, and
-//! `AccountService` for the resources accounts own ([`owned`]).
+//! `AdminService` uses it for the `resource` command and the dashboard,
+//! `AccountService` for the resources accounts own ([`owned`]), and a purge to
+//! delete those of its account.
 //!
 //! Nothing is cached: every request reads the access it needs from the database,
 //! so a change applies to the next request on every replica.
@@ -272,7 +273,8 @@ pub(crate) enum ResourceRegistryError {
 
 impl<'a, 't> ResourceRegistry<'a, 't> {
     /// Changes resources in `tx`, recording each change as made in `context`. The
-    /// caller share-locks client deletions before anything else in `tx`.
+    /// caller locks client deletions before anything else in `tx`: shared, or
+    /// exclusively for a purge.
     #[must_use]
     pub(crate) const fn new(tx: &'a mut DatabaseTransaction<'t>, context: EventContext) -> Self {
         Self { tx, context }
@@ -376,7 +378,10 @@ impl<'a, 't> ResourceRegistry<'a, 't> {
                 self.answer(id, target, (&from_scope, &to_scope), accept)
                     .await?
             }
-            ResourceEdit::Delete => Some(self.delete(id).await?),
+            ResourceEdit::Delete => {
+                self.delete(id).await?;
+                None
+            }
         };
         if let Some(event) = event {
             self.tx.record(&self.context, None, event).await?;
@@ -555,15 +560,45 @@ impl<'a, 't> ResourceRegistry<'a, 't> {
     ///
     /// # Errors
     /// Fails if the resource does not exist or the database fails.
-    async fn delete(&mut self, id: ResourceId) -> Result<DomainEvent, ResourceRegistryError> {
+    async fn delete(&mut self, id: ResourceId) -> Result<(), ResourceRegistryError> {
         self.locked(id).await?;
-        self.lock_admitted(id).await?;
-        if !self.tx.resources().delete(id).await? {
-            return Err(ResourceRegistryError::Unknown);
+        self.lock_admitted(&[id]).await?;
+        self.delete_locked(&[id]).await
+    }
+
+    /// Locks the clients that the resources `owner` manages admit, as
+    /// [`Self::lock_clients`] does, and returns those resources, for
+    /// [`Self::delete_locked`]. The caller locked client deletions, so no other
+    /// change to a resource runs.
+    ///
+    /// # Errors
+    /// Fails if the database fails.
+    pub(crate) async fn lock_owned(
+        &mut self,
+        owner: UserId,
+    ) -> Result<Vec<ResourceId>, ResourceRegistryError> {
+        let resources = self.tx.resources().list(Some(owner)).await?;
+        let ids: Vec<ResourceId> = resources.iter().map(|resource| resource.id).collect();
+        self.lock_admitted(&ids).await?;
+        Ok(ids)
+    }
+
+    /// Deletes the resources `ids`, whose admitted clients the caller locked, with
+    /// every grant for them, and records each deletion.
+    ///
+    /// # Errors
+    /// Fails if another transaction holds a refresh family for one that the first
+    /// lock missed, or the database fails.
+    pub(crate) async fn delete_locked(
+        &mut self,
+        ids: &[ResourceId],
+    ) -> Result<(), ResourceRegistryError> {
+        self.tx.resources().delete(ids).await?;
+        for &resource_id in ids {
+            let deleted = DomainEvent::Resource(ResourceEvent::Deleted { resource_id });
+            self.tx.record(&self.context, None, deleted).await?;
         }
-        Ok(DomainEvent::Resource(ResourceEvent::Deleted {
-            resource_id: id,
-        }))
+        Ok(())
     }
 
     /// Defines the scope `name` of the resource `id`, described as `description`,
@@ -603,7 +638,7 @@ impl<'a, 't> ResourceRegistry<'a, 't> {
         name: &str,
     ) -> Result<DomainEvent, ResourceRegistryError> {
         self.locked(id).await?;
-        self.lock_admitted(id).await?;
+        self.lock_admitted(&[id]).await?;
         if !self.tx.resources().remove_scope(id, name).await? {
             return Err(ResourceRegistryError::UnknownScope(name.to_owned()));
         }
@@ -635,7 +670,7 @@ impl<'a, 't> ResourceRegistry<'a, 't> {
             return Err(ResourceRegistryError::UnknownScope(unknown.to_string()));
         }
         let unknown = || ResourceRegistryError::UnknownClient(client.clone());
-        match self.lock_clients(std::slice::from_ref(client)).await {
+        match self.lock_clients(std::slice::from_ref(client), &[id]).await {
             Err(ResourceRegistryError::Database(DatabaseError::NotFound)) => return Err(unknown()),
             locked => locked?,
         }
@@ -669,7 +704,7 @@ impl<'a, 't> ResourceRegistry<'a, 't> {
         id: ResourceId,
     ) -> Result<DomainEvent, ResourceRegistryError> {
         self.locked(id).await?;
-        match self.lock_clients(std::slice::from_ref(client)).await {
+        match self.lock_clients(std::slice::from_ref(client), &[id]).await {
             Err(ResourceRegistryError::Database(DatabaseError::NotFound)) => {
                 return Err(ResourceRegistryError::NoAccess(client.clone()));
             }
@@ -684,25 +719,31 @@ impl<'a, 't> ResourceRegistry<'a, 't> {
         }))
     }
 
-    /// Locks the clients the resource `id` admits, as [`Self::lock_clients`] does.
-    async fn lock_admitted(&mut self, id: ResourceId) -> Result<(), ResourceRegistryError> {
-        let detail = self.tx.resources().detail(id).await?;
-        let admitted: Vec<ClientId> = (detail.into_iter())
-            .flat_map(|detail| detail.access)
-            .map(|access| access.client_id)
-            .collect();
-        self.lock_clients(&admitted).await
+    /// Locks the clients the resources `ids` admit, as [`Self::lock_clients`] does.
+    async fn lock_admitted(&mut self, ids: &[ResourceId]) -> Result<(), ResourceRegistryError> {
+        let mut admitted = Vec::new();
+        for id in ids {
+            let detail = self.tx.resources().detail(*id).await?;
+            let access = detail.into_iter().flat_map(|detail| detail.access);
+            admitted.extend(access.map(|access| access.client_id));
+        }
+        self.lock_clients(&admitted, ids).await
     }
 
-    /// Locks `clients` until the transaction ends, their refresh families first,
-    /// as a client's own change does, then their rows in ID order. A change to
-    /// what they may request of a resource then waits for a token being issued
-    /// to one of them, which holds its row share-locked, and a token request that
-    /// comes after sees the change.
-    async fn lock_clients(&mut self, clients: &[ClientId]) -> Result<(), ResourceRegistryError> {
+    /// Locks `clients` until the transaction ends, their refresh families for the
+    /// resources `ids` first, as a refresh does, then their rows in ID order. A
+    /// change to what they may request of these then waits for a token being
+    /// issued to one of them, which holds its row share-locked, and a token request
+    /// that comes after sees the change.
+    async fn lock_clients(
+        &mut self,
+        clients: &[ClientId],
+        ids: &[ResourceId],
+    ) -> Result<(), ResourceRegistryError> {
         let mut clients = clients.to_vec();
         clients.sort();
-        self.tx.tokens().lock_client_families(&clients).await?;
+        clients.dedup();
+        self.tx.tokens().lock_client_families(&clients, ids).await?;
         for client in &clients {
             self.tx.oidc().lock_client(client).await?;
         }

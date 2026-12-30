@@ -1,7 +1,7 @@
 //! Resources against a real database: what a client may be granted, and the
 //! grants that end with a resource or with a client's access to it.
 use crate::{
-    Database, DatabaseTransaction, InsertUser,
+    Database, DatabaseError, InsertUser,
     repositories::{ResourceRepository, UserRepository},
 };
 use sourceorigin_common::{
@@ -135,7 +135,7 @@ async fn grants_end_with_the_access_and_the_resource_they_rely_on() {
     assert_eq!(detail.access.len(), 1);
     assert_eq!(detail.access[0].scopes, Vec::<String>::new());
 
-    assert!(resources.delete(id).await.expect("delete"));
+    resources.delete(&[id]).await.expect("delete");
     assert!(revoked(&pool, second_family).await);
     assert_eq!(consents(&pool, identifier.as_str()).await, 0);
     assert!(
@@ -147,42 +147,34 @@ async fn grants_end_with_the_access_and_the_resource_they_rely_on() {
     );
 }
 
-/// Purging an account deletes the resources it owns, with their scopes and the
-/// access clients had to them, and ends what other accounts granted for them:
-/// their refresh families are revoked and their consents removed.
+/// Deleting a resource never passes over a refresh family another transaction holds,
+/// nor waits for it: it fails and deletes nothing. Once the family is free, the
+/// deletion ends every grant.
 #[tokio::test]
 #[ignore = "requires a disposable TEST_DATABASE_URL"]
-async fn purging_an_owner_ends_its_resources_and_the_grants_for_them() {
+async fn a_held_family_fails_the_deletion_of_its_resource() {
     let pool = Database::test_pool().await;
-    let owner = account(&pool).await;
-    let (id, identifier) = resource(&pool, ClientOwner::Account(owner)).await;
-    let (client, family) = granted(&pool, identifier.as_str()).await;
-    let read: ResourceScope = "notes:read".parse().expect("scope");
+    let (id, identifier) = resource(&pool, ClientOwner::Operator).await;
+    let (_, family) = granted(&pool, identifier.as_str()).await;
     let mut resources = ResourceRepository::from_pool(&pool);
-    resources
-        .grant_access(&client, id, std::slice::from_ref(&read))
-        .await
-        .expect("access");
 
-    let mut tx = DatabaseTransaction::new(pool.begin().await.expect("transaction"));
-    tx.deletions()
-        .schedule(owner, chrono::Utc::now())
-        .await
-        .expect("schedule");
-    assert!(tx.deletions().purge(owner).await.expect("purge"));
-    tx.commit().await.expect("commit");
-
-    assert!(resources.detail(id).await.expect("detail").is_none());
-    let left = sqlx::query_scalar!(
-        r#"SELECT
-            (SELECT count(*) FROM resource_scopes WHERE resource_id = $1)
-            + (SELECT count(*) FROM client_resource_access WHERE resource_id = $1) AS "count!""#,
-        id.as_uuid()
+    let mut holder = pool.begin().await.expect("transaction");
+    sqlx::query!(
+        "SELECT id FROM refresh_token_families WHERE id = $1 FOR UPDATE",
+        family
     )
-    .fetch_one(&pool)
+    .fetch_one(&mut *holder)
     .await
-    .expect("rows");
-    assert_eq!(left, 0);
+    .expect("hold the family");
+    assert!(matches!(
+        resources.delete(&[id]).await,
+        Err(DatabaseError::LockUnavailable(_))
+    ));
+    assert!(resources.detail(id).await.expect("detail").is_some());
+    assert_eq!(consents(&pool, identifier.as_str()).await, 1);
+    holder.rollback().await.expect("release");
+
+    resources.delete(&[id]).await.expect("delete");
     assert!(revoked(&pool, family).await);
     assert_eq!(consents(&pool, identifier.as_str()).await, 0);
 }

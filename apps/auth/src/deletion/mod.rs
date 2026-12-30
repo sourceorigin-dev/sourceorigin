@@ -20,6 +20,7 @@ use crate::{
     ClientRegistry,
     account::{AccountError, AccountService, Owner},
     passkey::PasskeyApplication,
+    resources::ResourceRegistry,
     security::{BrowserCookie, RequestContext, Session, SignedIn},
 };
 use axum::http::{HeaderMap, header::InvalidHeaderValue};
@@ -166,13 +167,14 @@ impl<'a, 't> Deletions<'a, 't> {
     }
 
     /// Deletes `user`, which [`Self::lock`] locked, in any status: ends its
-    /// sessions and grants, which tells their clients, deletes the clients it
-    /// manages, then purges it. It locks the accounts connected to those clients and
-    /// to the account's APIs before it ends the sessions: a sign-in to one of them
-    /// from `user`'s browser locks it before the browser's session.
+    /// sessions and grants, which tells their clients, deletes the clients and the
+    /// APIs it manages, then purges it. It locks the accounts connected to these
+    /// before it ends the sessions: a sign-in to one of them from `user`'s browser
+    /// locks it before the browser's session. The grants in progress for the APIs
+    /// commit before it deletes anything, so they end too.
     ///
     /// # Errors
-    /// Fails when a client cannot be deleted or persistence fails.
+    /// Fails when a client or an API cannot be deleted or persistence fails.
     pub(crate) async fn purge(&mut self, user: &StoredUser) -> Result<(), DeletionError> {
         let owned: Vec<ClientId> = (self.tx.oidc().list_owned_clients(user.id).await?)
             .into_iter()
@@ -189,10 +191,16 @@ impl<'a, 't> Deletions<'a, 't> {
             RevocationReason::AccountDeletion,
         )
         .await?;
+        let apis = ResourceRegistry::new(self.tx, self.context.clone())
+            .lock_owned(user.id)
+            .await?;
         let mut clients = ClientRegistry::new(self.tx, self.context.clone());
         for client in &owned {
             clients.delete_locked(client).await?;
         }
+        ResourceRegistry::new(self.tx, self.context.clone())
+            .delete_locked(&apis)
+            .await?;
         if !self.tx.deletions().purge(user.id).await? {
             return Err(DeletionError::NotFound);
         }

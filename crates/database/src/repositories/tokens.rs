@@ -5,7 +5,8 @@ use crate::{DatabaseError, SessionAuthentication, StoredOidcClient};
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 use sourceorigin_common::{
-    ClientId, SessionId, TokenId, UserId, clients::ClientKind, protocol::oauth::GrantType,
+    ClientId, ResourceId, SessionId, TokenId, UserId, clients::ClientKind,
+    protocol::oauth::GrantType,
 };
 use sqlx::types::Json;
 use thiserror::Error;
@@ -662,10 +663,10 @@ impl TokenRepository<'_> {
         Ok(())
     }
 
-    /// Locks the live families of `clients` until the transaction ends, in ID order. A refresh
-    /// locks its family before its client, so a change to an API, which locks a client and then
-    /// writes its families, takes these first. Every statement that locks several
-    /// families locks them in ID order, so two never wait for each other's families.
+    /// Locks the live families issued to `clients` for the APIs `resources` until the
+    /// transaction ends, in ID order. A refresh locks its family before its client, so a change
+    /// to an API, which locks a client and then writes these, takes them first. Every statement
+    /// that locks several families locks them in ID order, so two never wait for each other's.
     ///
     /// # Errors
     ///
@@ -674,18 +675,22 @@ impl TokenRepository<'_> {
     pub async fn lock_client_families(
         &mut self,
         clients: &[ClientId],
+        resources: &[ResourceId],
     ) -> Result<(), DatabaseError> {
         self.executor.require_transaction()?;
         let clients: Vec<&str> = clients.iter().map(ClientId::as_str).collect();
+        let resources: Vec<_> = resources.iter().map(|id| id.as_uuid()).collect();
         run!(
             self,
             fetch_all,
             sqlx::query_scalar!(
                 "SELECT id FROM refresh_token_families
                 WHERE client_id = ANY($1) AND revoked_at IS NULL
+                AND audience IN (SELECT identifier FROM resources WHERE id = ANY($2))
                 ORDER BY id
                 FOR UPDATE",
                 &clients as &[&str],
+                &resources,
             )
         )?;
         Ok(())

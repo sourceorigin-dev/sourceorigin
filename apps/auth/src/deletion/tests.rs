@@ -9,8 +9,8 @@ use crate::{
     resources::{NewResource, ResourceEdit},
     security::SessionError,
     tests::{
-        Browser, Replicas, change, change_resources, operator, reason, refresh_grant, register,
-        registration, sign_out, verified_address,
+        Browser, Replicas, change, change_resources, operator, reason, refresh_grant,
+        refresh_grant_in, register, registration, sign_out, verified_address,
     },
 };
 use axum::http::header;
@@ -129,6 +129,29 @@ impl Fixture {
         )
         .await;
         (client.id, token, digest)
+    }
+
+    /// Registers an API `browser`'s account manages, and returns its identifier and
+    /// another's client, which may request `notes:read` of it.
+    async fn own_api(&self, browser: &Browser) -> (String, ClientId) {
+        let api = format!("https://{}.example/api", browser.user_id);
+        let resource = NewResource::typed(&api, "Notes API").expect("resource");
+        let owner = browser.owner(&self.database).await;
+        let id = (self.account.create_resource(&owner, &resource).await).expect("registered");
+        let client = registration(ClientKind::Public, "https://client.example");
+        register(&self.database, &client).await.expect("client");
+        change_resources(&self.database, async |resources| {
+            for edit in [
+                ResourceEdit::put_scope("notes:read", "Read your notes"),
+                ResourceEdit::grant(client.id.as_str(), "notes:read"),
+            ] {
+                resources.edit(id, edit.expect("edit")).await?;
+            }
+            Ok(())
+        })
+        .await
+        .expect("the client's access");
+        (api, client.id)
     }
 
     /// Registers a client `browser`'s account manages, and returns its ID.
@@ -977,26 +1000,10 @@ async fn a_purge_locks_connected_accounts_first() {
         TokenId::new(),
     )
     .await;
-    let api = format!("https://{}.example/api", owner.user_id);
-    let resource = NewResource::typed(&api, "Notes API").expect("resource");
-    let account = owner.owner(database).await;
-    let id = (fixture.account.create_resource(&account, &resource).await).expect("registered");
+    let (api, client) = fixture.own_api(&owner).await;
     let read = vec!["notes:read".to_owned()];
-    let client = registration(ClientKind::Public, "https://client.example");
-    register(database, &client).await.expect("client");
-    change_resources(database, async |resources| {
-        for edit in [
-            ResourceEdit::put_scope("notes:read", "Read your notes"),
-            ResourceEdit::grant(client.id.as_str(), "notes:read"),
-        ] {
-            resources.edit(id, edit.expect("edit")).await?;
-        }
-        Ok(())
-    })
-    .await
-    .expect("the client's access");
     (database.oidc())
-        .save_consent(user.user_id, &client.id, &api, &read)
+        .save_consent(user.user_id, &client, &api, &read)
         .await
         .expect("consent");
 
@@ -1018,4 +1025,46 @@ async fn a_purge_locks_connected_accounts_first() {
     holder.commit().await.expect("commit");
     purge.await.expect("purge task").expect("purge");
     assert_eq!(fixture.status(owner.user_id).await, None);
+}
+
+/// A purge waits for the grants in progress for the account's APIs, then ends them
+/// with the APIs: here an account's first sign-in to another's app commits a consent
+/// and a refresh family for one of them while the purge waits.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn a_purge_ends_a_grant_in_progress_for_an_api() {
+    let fixture = Fixture::new().await;
+    let database = &fixture.database;
+    let owner = Browser::new_account(database).await;
+    let user = Browser::new_account(database).await;
+    let (api, client) = fixture.own_api(&owner).await;
+
+    let mut grant = database.begin().await.expect("transaction");
+    let shared = grant.oidc().share_client(&client).await.expect("share");
+    assert!(shared.is_some_and(|client| client.scopes_for(&api).is_some()));
+    (grant.oidc())
+        .save_consent(user.user_id, &client, &api, &["notes:read".to_owned()])
+        .await
+        .expect("consent");
+    refresh_grant_in(
+        &mut grant,
+        user.user_id,
+        user.session_id,
+        &client,
+        &api,
+        TokenId::new(),
+    )
+    .await;
+    let admin = fixture.admin.clone();
+    let purge =
+        tokio::spawn(async move { admin.purge_user(&operator(), owner.user_id, reason()).await });
+    grant.until_blocked(1).await;
+    grant.commit().await.expect("commit");
+    purge.await.expect("purge task").expect("purge");
+
+    let consents = database.oidc().list_consents(user.user_id).await;
+    assert_eq!(consents.expect("consents"), []);
+    let families = database.tokens().list_for_user(user.user_id).await;
+    let families = families.expect("families");
+    assert!(families.len() == 1 && families[0].revoked_at.is_some());
 }

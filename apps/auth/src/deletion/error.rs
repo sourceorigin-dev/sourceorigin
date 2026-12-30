@@ -1,7 +1,7 @@
 //! Failures of deleting, restoring or purging an account, and their one
 //! conversion to responses.
 
-use crate::{ClientRegistryError, security::ApiError};
+use crate::{ClientRegistryError, resources::ResourceRegistryError, security::ApiError};
 use sourceorigin_crypto::CryptoError;
 use sourceorigin_database::DatabaseError;
 use std::time::Duration;
@@ -40,6 +40,9 @@ pub(crate) enum DeletionError {
     /// A client the account manages could not be deleted.
     #[error(transparent)]
     Client(#[from] ClientRegistryError),
+    /// An API the account manages could not be deleted.
+    #[error(transparent)]
+    Resource(#[from] ResourceRegistryError),
     /// The restore token could not be generated.
     #[error(transparent)]
     Crypto(#[from] CryptoError),
@@ -73,6 +76,7 @@ impl From<DeletionError> for ApiError {
                 Self::conflict("This account is not scheduled for deletion.")
             }
             DeletionError::Client(error) => error.into(),
+            DeletionError::Resource(error) => error.into(),
             DeletionError::Database(error) => error.into(),
             error @ DeletionError::Crypto(_) => Self::internal(error),
         }

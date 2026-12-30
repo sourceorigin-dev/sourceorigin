@@ -258,11 +258,11 @@ impl AccountDeletionRepository<'_> {
     /// Deletes the account and everything that identifies its person. Returns `false` if the
     /// account does not exist. Callers first lock the administrator list, so purges take turns,
     /// then the account and those [connected](crate::UserRepository::lock_connected) to its apps
-    /// and APIs, and record its last events afterwards.
+    /// and APIs, delete these apps and APIs, and record its last events afterwards.
     ///
-    /// It deletes the rows that reference the account without cascading, its APIs, the account
-    /// itself (which cascades and releases its handles), its deliveries, and last the personal
-    /// data of every event it is the subject or actor of. Those events keep only pseudonymous IDs.
+    /// It deletes the rows that reference the account without cascading, the account itself
+    /// (which cascades and releases its handles), its deliveries, and last the personal data
+    /// of every event it is the subject or actor of. Those events keep only pseudonymous IDs.
     ///
     /// # Errors
     ///
@@ -281,18 +281,6 @@ impl AccountDeletionRepository<'_> {
             "DELETE FROM authorization_codes WHERE user_id = $1",
             "DELETE FROM authorization_requests WHERE hinted_user_id = $1",
             "DELETE FROM oidc_consents WHERE user_id = $1",
-            "UPDATE refresh_token_families f
-            SET revoked_at = now()
-            FROM (
-                SELECT family.id FROM refresh_token_families family
-                JOIN resources r ON r.identifier = family.audience
-                WHERE r.owner_id = $1 AND family.revoked_at IS NULL
-                FOR UPDATE OF family SKIP LOCKED
-            ) free
-            WHERE f.id = free.id",
-            "DELETE FROM oidc_consents c USING resources r
-            WHERE r.owner_id = $1 AND c.audience = r.identifier",
-            "DELETE FROM resources WHERE owner_id = $1",
             "DELETE FROM sessions WHERE user_id = $1",
             "DELETE FROM administrators WHERE user_id = $1",
             "SELECT FROM announcements a
