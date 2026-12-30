@@ -3,6 +3,8 @@
 
 /// Authorization, login continuation and consent.
 mod authorize;
+/// Bearer tokens, as `UserInfo` and the registration endpoints take them.
+mod bearer;
 /// The device authorization grant: its endpoint, the user's decision and the
 /// device's polls.
 mod device;
@@ -53,7 +55,7 @@ use sourceorigin_common::{
     TokenId,
     config::Origin,
     protocol::{
-        challenge::{AuthScheme, BearerChallenge, BearerCredentials, BearerError},
+        challenge::AuthScheme,
         claims::{Acr, ProfileClaims},
         jwt::{Algorithm, Claim, TokenType},
         metadata::ServerMetadata,
@@ -610,28 +612,6 @@ impl OidcApplication {
             .await?
             .filter(|client| client.enabled)
             .ok_or_else(|| code.reject("client_id is not a registered, enabled client"))
-    }
-
-    /// The bearer token `headers` carry, `what` the endpoint expects (RFC 6750
-    /// §2.1). A missing token is challenged without an error code, and a
-    /// malformed `Authorization` header with `invalid_request` (RFC 6750 §3.1).
-    fn bearer<'h>(headers: &'h HeaderMap, what: &str) -> Result<&'h str, OAuthError> {
-        let bearer = || format!("send {what} as {} credentials", AuthScheme::Bearer);
-        let values = headers.get_all(header::AUTHORIZATION);
-        match BearerCredentials::read(values.iter().map(HeaderValue::as_bytes)) {
-            BearerCredentials::Token(token) => Ok(token),
-            BearerCredentials::Missing => Err(OAuthCode::InvalidToken
-                .reject(bearer())
-                .challenged(Challenge::Bearer(BearerChallenge::default()))),
-            BearerCredentials::Malformed => Err(OAuthCode::InvalidRequest
-                .reject(format!(
-                    "the Authorization header is malformed: {}",
-                    bearer()
-                ))
-                .challenged(Challenge::Bearer(BearerChallenge::error(
-                    BearerError::InvalidRequest,
-                )))),
-        }
     }
 
     /// Decodes HTTP Basic client credentials into an ID and secret.

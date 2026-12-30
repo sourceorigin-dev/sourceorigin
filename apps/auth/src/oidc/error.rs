@@ -13,7 +13,7 @@ use axum::{
 use sourceorigin_common::{
     ErrorChain,
     protocol::{
-        challenge::BearerChallenge,
+        challenge::{BearerChallenge, BearerError},
         oauth::{ErrorDescription, ErrorResponse, InvalidScope},
     },
 };
@@ -88,13 +88,18 @@ pub(crate) enum Challenge {
     /// The client sent an `Authorization` header to authenticate itself, where only
     /// HTTP Basic is accepted (RFC 6749 §5.2).
     Basic,
-    /// A bearer token at `UserInfo`, missing or rejected (RFC 6750 §3).
+    /// A bearer token, missing or rejected (RFC 6750 §3).
     Bearer(BearerChallenge),
 }
 
 impl Challenge {
-    /// The HTTP status the challenge is sent with: 401, or 403 for a token that
-    /// lacks a scope.
+    /// A Bearer challenge for `error`, with no other parameters.
+    pub(super) fn bearer(error: BearerError) -> Self {
+        Self::Bearer(BearerChallenge::error(error))
+    }
+
+    /// The HTTP status the challenge is sent with: 400 for a malformed
+    /// `Authorization` header, 403 for a token that lacks a scope, 401 otherwise.
     fn status(&self) -> StatusCode {
         match self {
             Self::Basic => StatusCode::UNAUTHORIZED,

@@ -9,7 +9,7 @@
 //! Initial access tokens grant standard registration. Without one, the
 //! operator must have enabled open registration and its limits apply.
 
-use super::{Challenge, OAuthCode, OAuthError, OidcApplication, Reject};
+use super::{Challenge, OAuthCode, OAuthError, OidcApplication, Reject, bearer::Bearer};
 use crate::{
     ClientRegistry, ClientRegistryError,
     clients::{ClientSettings, InvalidSetting, PolicyBreach},
@@ -18,15 +18,16 @@ use crate::{
 };
 use axum::{
     Json,
-    extract::{Path, State, rejection::JsonRejection},
-    http::{HeaderMap, StatusCode, header},
+    extract::{FromRequestParts, Path, State, rejection::JsonRejection},
+    http::{StatusCode, header, request::Parts},
+    response::{IntoResponse, Response},
 };
 use serde::{Deserialize, Serialize};
 use sourceorigin_common::{
     ClientId,
     clients::{ClientField, ClientKind, ClientOwner, RegistrationPolicy},
     protocol::{
-        challenge::{BearerChallenge, BearerError},
+        challenge::BearerError,
         oauth::{ClientAuthMethod, GrantType, ResponseType, Scope},
     },
 };
@@ -255,6 +256,58 @@ impl From<ClientRegistryError> for OAuthError {
     }
 }
 
+/// Extracts the digest of the initial access token a registration sends, which is
+/// still to be looked up. `None` without an `Authorization` header, which only open
+/// registration accepts.
+pub(super) struct InitialAccess(Option<Digest>);
+
+impl FromRequestParts<OidcApplication> for InitialAccess {
+    type Rejection = OAuthError;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        app: &OidcApplication,
+    ) -> Result<Self, OAuthError> {
+        if app.open_registration && !parts.headers.contains_key(header::AUTHORIZATION) {
+            return Ok(Self(None));
+        }
+        let Bearer { token, .. } =
+            Bearer::<InitialAccessToken>::from_request_parts(parts, app).await?;
+        Ok(Self(Some(InitialAccessToken::digest_presented(&token))))
+    }
+}
+
+/// Extracts the client the path names and the registration access token sent to
+/// manage it, which is still to be verified. Refuses a path that names no client ID
+/// with `invalid_token`.
+pub(super) struct Management {
+    /// The client.
+    id: ClientId,
+    /// The registration access token.
+    token: String,
+}
+
+impl FromRequestParts<OidcApplication> for Management {
+    type Rejection = Response;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        app: &OidcApplication,
+    ) -> Result<Self, Response> {
+        let Path(id) = Path::<String>::from_request_parts(parts, app)
+            .await
+            .map_err(IntoResponse::into_response)?;
+        let Bearer { token, .. } =
+            Bearer::<RegistrationAccessToken>::from_request_parts(parts, app)
+                .await
+                .map_err(IntoResponse::into_response)?;
+        let id = id
+            .parse()
+            .map_err(|error| OidcApplication::refused_token(error).into_response())?;
+        Ok(Self { id, token })
+    }
+}
+
 impl OidcApplication {
     /// Registers a client (RFC 7591 §3) and returns its configuration and
     /// registration access token. A supplied initial access token must be valid.
@@ -263,15 +316,9 @@ impl OidcApplication {
     pub(super) async fn register(
         State(app): State<Self>,
         context: RequestContext,
-        headers: HeaderMap,
+        InitialAccess(digest): InitialAccess,
         body: Result<Json<RegistrationRequest>, JsonRejection>,
     ) -> Result<(StatusCode, Json<RegisteredClient>), OAuthError> {
-        let digest = if app.open_registration && !headers.contains_key(header::AUTHORIZATION) {
-            None
-        } else {
-            let bearer = Self::bearer(&headers, "an initial access token")?;
-            Some(InitialAccessToken::digest_presented(bearer))
-        };
         let mut tx = app.database.begin().await?;
         let invalid = || Self::refused_token("the initial access token is not usable");
         let (initial, owner, policy) = if let Some(digest) = digest {
@@ -318,16 +365,14 @@ impl OidcApplication {
     /// access token (RFC 7592 §2.1). Invalid credentials receive a Bearer challenge.
     pub(super) async fn read_registration(
         State(app): State<Self>,
-        headers: HeaderMap,
-        Path(id): Path<String>,
+        Management { id, token }: Management,
     ) -> Result<Json<RegisteredClient>, OAuthError> {
-        let (id, token) = Self::presented(&headers, &id)?;
         let mut tx = app.database.begin().await?;
         Self::matches(
             tx.oidc().share_registration_token(&id).await?,
-            &RegistrationAccessToken::digest_presented(token),
+            &RegistrationAccessToken::digest_presented(&token),
         )?;
-        let answer = app.answer(&mut tx, &id, token, None).await?;
+        let answer = app.answer(&mut tx, &id, &token, None).await?;
         tx.commit().await?;
         Ok(Json(answer))
     }
@@ -338,16 +383,14 @@ impl OidcApplication {
     pub(super) async fn update_registration(
         State(app): State<Self>,
         context: RequestContext,
-        headers: HeaderMap,
-        Path(id): Path<String>,
+        Management { id, token }: Management,
         body: Result<Json<RegistrationRequest>, JsonRejection>,
     ) -> Result<Json<RegisteredClient>, OAuthError> {
-        let (id, token) = Self::presented(&headers, &id)?;
         let mut tx = app.database.begin().await?;
         Self::verify(
             &mut tx,
             &id,
-            &RegistrationAccessToken::digest_presented(token),
+            &RegistrationAccessToken::digest_presented(&token),
         )
         .await?;
         let mut request = RegistrationRequest::read(body)?;
@@ -376,11 +419,9 @@ impl OidcApplication {
     pub(super) async fn delete_registration(
         State(app): State<Self>,
         context: RequestContext,
-        headers: HeaderMap,
-        Path(id): Path<String>,
+        Management { id, token }: Management,
     ) -> Result<StatusCode, OAuthError> {
-        let (id, token) = Self::presented(&headers, &id)?;
-        let presented = RegistrationAccessToken::digest_presented(token);
+        let presented = RegistrationAccessToken::digest_presented(&token);
         Self::matches(
             app.database.oidc().registration_token(id.as_str()).await?,
             &presented,
@@ -391,13 +432,6 @@ impl OidcApplication {
         ClientRegistry::delete_locked(&mut locked, &context.client(&id)).await?;
         tx.commit().await?;
         Ok(StatusCode::NO_CONTENT)
-    }
-
-    /// Parses the client ID from the path and reads the unverified Bearer token
-    /// from `headers`. Invalid input receives a Bearer challenge.
-    fn presented<'h>(headers: &'h HeaderMap, id: &str) -> Result<(ClientId, &'h str), OAuthError> {
-        let token = Self::bearer(headers, "the registration access token")?;
-        Ok((id.parse().map_err(Self::refused_token)?, token))
     }
 
     /// Locks client `id` in `tx`, then checks that `presented` is its registration
@@ -430,9 +464,7 @@ impl OidcApplication {
     fn refused_token(reason: impl std::fmt::Display) -> OAuthError {
         OAuthCode::InvalidToken
             .reject(format!("the token is invalid: {reason}"))
-            .challenged(Challenge::Bearer(BearerChallenge::error(
-                BearerError::InvalidToken,
-            )))
+            .challenged(Challenge::bearer(BearerError::InvalidToken))
     }
 
     /// Client `id`'s configuration as `tx` changed it, managed with `token`, with a
