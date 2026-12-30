@@ -91,6 +91,12 @@ impl ResourceIdentifier {
     }
 }
 
+#[cfg(feature = "server")]
+impl ResourceIdentifier {
+    /// Most bytes in one.
+    pub const MAX_BYTES: usize = MAX_RESOURCE_IDENTIFIER_BYTES;
+}
+
 impl FromStr for ResourceIdentifier {
     type Err = InvalidResourceIdentifier;
     /// Applies the rules in [`ResourceIdentifier`]'s description.

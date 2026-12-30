@@ -35,8 +35,10 @@ use std::{fmt, net::IpAddr, ops::Deref, str::FromStr};
 use thiserror::Error;
 use url::{Host, Url};
 
-/// Longest description of a resource's scope, in characters.
-const MAX_SCOPE_DESCRIPTION_CHARS: usize = 200;
+/// Most Unicode characters in the description of a resource's scope. A form's
+/// `maxlength` counts UTF-16 units instead, so a character outside the Basic
+/// Multilingual Plane counts as two there.
+pub const MAX_SCOPE_DESCRIPTION_CHARS: usize = 200;
 /// Brands only operators may name a client after, since an account's client with
 /// one would read as theirs on the consent page. A name containing one, or a
 /// look-alike, is refused for clients accounts own (see

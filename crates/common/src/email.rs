@@ -5,8 +5,8 @@ use std::str::FromStr;
 use thiserror::Error;
 use unicode_normalization::UnicodeNormalization;
 
-/// Maximum byte length of a normalized email address.
-const MAX_EMAIL_BYTES: usize = 254;
+/// Maximum byte length of an email address, as typed and normalized.
+pub const MAX_EMAIL_BYTES: usize = 254;
 /// Maximum byte length of the local component.
 const MAX_LOCAL_BYTES: usize = 64;
 /// Maximum byte length of a DNS label.
