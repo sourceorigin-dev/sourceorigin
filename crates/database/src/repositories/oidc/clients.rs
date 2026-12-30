@@ -13,12 +13,13 @@ use chrono::{DateTime, Duration, Utc};
 use serde::Serialize;
 use sourceorigin_common::{
     ClientId, ClientSecretId, TokenId, UserId,
-    admin::{ApprovedOrigin, Client, ClientDetail, ClientResource, SecretLifetime},
+    admin::{ApprovedOrigin, Client, ClientDetail, SecretLifetime},
     clients::{
         BackchannelLogoutUri, ClientField, ClientKind, ClientOwner, ClientRegistration, CreatedVia,
         RedirectUri, RegistrationPolicy, RelatedOrigin,
     },
     protocol::oauth::GrantType,
+    resources::ClientResource,
 };
 use sqlx::types::Json;
 use std::{

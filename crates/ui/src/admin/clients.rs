@@ -20,9 +20,10 @@ use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use sourceorigin_common::{
     TokenId, UserId,
-    admin::{Client, ClientResource},
+    admin::Client,
     clients::{ClientKind, ClientStatus, CreatedVia},
     protocol::constants::MAX_IDENTIFIER_BYTES,
+    resources::ClientResource,
 };
 use topcoat::{
     Result,

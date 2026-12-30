@@ -7,7 +7,7 @@
 //!
 //! - `server`: what auth and sourceorigin.dev share beyond the SDKs: accounts'
 //!   identifiers and vocabularies, handles, the rule names follow, client
-//!   registrations, the public IP
+//!   registrations, what APIs offer, the public IP
 //!   ranges, auth's views of an account, the headers of every response, and the
 //!   `str_enum!` and `open_str_enum!` macros. `admin`, `events` and `similarity`
 //!   enable it.
@@ -99,6 +99,9 @@ pub mod net;
 pub mod notifications;
 /// The auth protocol's wire documents, shared by auth and the SDKs.
 pub mod protocol;
+/// What an API offers other APIs, and what an app may ask of it.
+#[cfg(feature = "server")]
+pub mod resources;
 /// Look-alike detection for handles, client names and the names reserved from them.
 #[cfg(feature = "similarity")]
 pub mod similarity;

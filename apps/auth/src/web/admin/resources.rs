@@ -16,11 +16,12 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use sourceorigin_common::{
     ClientId, MAX_NAME_CHARS, ResourceId,
-    admin::{Delegation, DelegationTerms},
+    admin::DelegationTerms,
     protocol::{
         constants::MAX_IDENTIFIER_BYTES,
         resource::{ResourceIdentifier, ResourceScope},
     },
+    resources::Delegation,
 };
 use sourceorigin_ui::{
     AdminResourceRow, Change, Crumb, DelegationViewer, Query, ResourcePage, ShownDelegation, Target,

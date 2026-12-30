@@ -16,8 +16,9 @@ use crate::{
     protocol::{
         jwt::KeyId,
         oauth::{ClientAuthMethod, GrantType},
-        resource::{ResourceIdentifier, ResourceScope},
+        resource::ResourceScope,
     },
+    resources::{ClientResource, Delegation, Offer},
 };
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Deserializer, Serialize};
@@ -440,17 +441,6 @@ pub struct ResourceAccess {
     pub granted_at: DateTime<Utc>,
 }
 
-/// One incoming permission the target API's owner has granted.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Delegation {
-    /// The API receiving the original token.
-    pub source: ResourceIdentifier,
-    /// The scope its token must carry.
-    pub from_scope: ResourceScope,
-    /// The scope it may get at this API.
-    pub to_scope: ResourceScope,
-}
-
 /// Who manages the other API of a delegation, and what its scopes let an app do.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct DelegationTerms {
@@ -482,18 +472,6 @@ pub struct IncomingDelegation {
     pub terms: DelegationTerms,
     /// Whether the source API's owner accepted it.
     pub accepted: bool,
-}
-
-/// A permission another API offers an API: its tokens carrying
-/// `from_scope` may become `to_scope` at `target`.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Offer {
-    /// The API offering it.
-    pub target: ResourceIdentifier,
-    /// The scope the API's tokens must carry.
-    pub from_scope: ResourceScope,
-    /// The scope it may get at `target`.
-    pub to_scope: ResourceScope,
 }
 
 /// An outgoing permission, with its target API's name and whether this API's
@@ -566,15 +544,6 @@ impl ResourceDetail {
             (None, _) => "None".to_owned(),
         }
     }
-}
-
-/// A resource a client may ask for tokens for, with the scopes it may request.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ClientResource {
-    /// The resource's identifier.
-    pub resource: String,
-    /// The scopes of the resource the client may request.
-    pub scopes: Vec<String>,
 }
 
 /// An OIDC client: everything but its secret.

@@ -5,14 +5,12 @@ use serde_json::json;
 use sourceorigin_common::{
     AnnouncementId, AuthenticationMethod, EmailId, EventId, NotificationId, Provider, ResourceId,
     TokenId,
-    admin::{
-        ClientResource, DashboardSession, RecoveryPasskey, Resource, ResourceAccess,
-        ScopeDefinition,
-    },
+    admin::{DashboardSession, RecoveryPasskey, Resource, ResourceAccess, ScopeDefinition},
     clients::ClientKind,
     events::{Browser, Platform, UserAgentFamily},
     notifications::{EmailCategory, NotificationPreference},
     protocol::oauth::GrantType,
+    resources::ClientResource,
 };
 
 /// Every section but the events serializes under its documented name and shape.

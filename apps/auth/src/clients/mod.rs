@@ -13,7 +13,6 @@
 use chrono::{DateTime, Utc};
 use sourceorigin_common::{
     ClientId, UserId,
-    admin::ClientResource,
     clients::{
         ClientField, ClientKind, ClientOwner, ClientRegistration, OpenRegistrationLimit,
         RegistrationPolicy, RelatedOrigin,
@@ -22,6 +21,7 @@ use sourceorigin_common::{
         Actor, ClientEvent, DomainEvent, EventContext, RelatedOriginEvent, RequestOrigin,
         RevocationReason,
     },
+    resources::ClientResource,
 };
 use sourceorigin_crypto::{ClientSecret, CryptoError, RegistrationAccessToken};
 use sourceorigin_database::{

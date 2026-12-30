@@ -4,11 +4,9 @@ use super::{DelegationViewer, ShownDelegation, delegation};
 use chrono::Utc;
 use sourceorigin_common::{
     ResourceId, UserId,
-    admin::{
-        Delegation, DelegationTerms, IncomingDelegation, Offer, OutgoingDelegation, Resource,
-        ResourceDetail,
-    },
+    admin::{DelegationTerms, IncomingDelegation, OutgoingDelegation, Resource, ResourceDetail},
     protocol::resource::ResourceScope,
+    resources::{Delegation, Offer},
 };
 use topcoat::{
     context::Cx,
