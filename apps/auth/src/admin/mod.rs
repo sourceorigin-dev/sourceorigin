@@ -30,8 +30,7 @@ pub(crate) use operation::AdminOperation;
 use operator::AdminSession;
 pub(crate) use operator::{InvalidOperatorName, Operator, OperatorName};
 pub(crate) use overview::{Kinds, Overview, Problem};
-pub(crate) use service::ALERTS_SHOWN;
-pub(crate) use service::{AdminService, NewRegistrationToken};
+pub(crate) use service::{ALERTS_SHOWN, AdminService};
 pub(crate) use sign_in::{DashboardCookie, DashboardSignIn, SignedInAdmin};
 pub(crate) use traces::{SHOWN, Trace};
 pub(crate) use types::{

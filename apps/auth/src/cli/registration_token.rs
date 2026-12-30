@@ -5,8 +5,7 @@ use super::{
     output::{Cell, Joined, report},
 };
 use crate::{
-    UserRef,
-    admin::{NewRegistrationToken, RegistrationExpiry},
+    AdminError, UserRef, admin::RegistrationExpiry, registration_tokens::NewRegistrationToken,
 };
 use clap::Subcommand;
 use sourceorigin_common::{TokenId, admin::RegistrationToken};
@@ -59,16 +58,14 @@ impl RegistrationTokenCommand {
             out,
             ..
         } = console;
-        let resolve = async |owner: Option<UserRef>| match owner {
-            Some(user) => service.find_user(operator, &user).await.map(Some),
-            None => Ok(None),
-        };
         match self {
-            Self::List { owner } => out.emit(
-                &service
-                    .list_registration_tokens(operator, resolve(owner).await?)
-                    .await?[..],
-            )?,
+            Self::List { owner } => {
+                let owner = match owner {
+                    Some(user) => Some(console.user(&user).await?),
+                    None => None,
+                };
+                out.emit(&service.list_registration_tokens(operator, owner).await?[..])?;
+            }
             Self::Create {
                 label,
                 expires,
@@ -76,10 +73,21 @@ impl RegistrationTokenCommand {
                 owner,
                 why,
             } => {
-                let new = NewRegistrationToken::new(label, expires, uses)?;
-                let token = service
-                    .create_registration_token(operator, resolve(owner).await?, new, why.reason)
-                    .await?;
+                let new =
+                    NewRegistrationToken::new(label, expires, uses).map_err(AdminError::from)?;
+                let token = match owner {
+                    Some(user) => {
+                        let owner = console.user(&user).await?;
+                        service
+                            .create_account_registration_token(operator, owner, new, why.reason)
+                            .await?
+                    }
+                    None => {
+                        service
+                            .create_registration_token(operator, new, why.reason)
+                            .await?
+                    }
+                };
                 out.single("token", token.expose())?;
             }
             Self::Revoke { id, why } => {

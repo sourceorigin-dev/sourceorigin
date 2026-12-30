@@ -1,10 +1,10 @@
 //! Initial access tokens, including those issued by accounts.
 
 use super::{
-    AdminApplication as App, ReasonForm, ReasonPage,
+    AdminApplication as App, Administered, ReasonForm, ReasonPage, Refused,
     clients::{self, Client},
 };
-use crate::{Reason, admin::NewRegistrationToken};
+use crate::{AdminError, Reason, registration_tokens::NewRegistrationToken};
 use chrono::Utc;
 use serde::Deserialize;
 use sourceorigin_common::{ClientId, TokenId};
@@ -27,8 +27,6 @@ struct Create {
     expires: String,
     /// How many clients it may register, blank for unlimited.
     uses: String,
-    /// Why the administrator needs it.
-    reason: String,
 }
 
 /// Lists every registration token with its owner and clients.
@@ -60,18 +58,23 @@ pub(super) async fn list(cx: &Cx) -> Result<Response> {
 
 /// Creates an operator token and shows it once, after confirmation.
 #[route([GET,POST] "/registration-tokens/new")]
-pub(super) async fn create(cx: &Cx, form: Option<Form<Create>>) -> Result<Response> {
+pub(super) async fn create(cx: &Cx, form: Option<Form<Administered<Create>>>) -> Result<Response> {
     let admin = App::admin(cx).await?;
     let back = href!(list).resolve(cx);
     let revealed = App::revealed(cx, admin).map(Revealed::new);
     if revealed.is_none() {
         App::confirm(cx, admin).await?;
     }
-    let result = App::change(cx, form, |input: Create| async move {
-        let new = NewRegistrationToken::form(input.label, &input.expires, &input.uses)?;
+    let result = App::change(cx, form, async |form| {
+        let Create {
+            label,
+            expires,
+            uses,
+        } = form.change;
+        let new = NewRegistrationToken::form(label, &expires, &uses).map_err(AdminError::from)?;
         App::of(cx)
             .service
-            .create_registration_token(&admin.operator, None, new, Reason::parse(input.reason)?)
+            .create_registration_token(&admin.operator, new, Reason::parse(form.reason)?)
             .await
     })
     .await?;
@@ -82,14 +85,11 @@ pub(super) async fn create(cx: &Cx, form: Option<Form<Create>>) -> Result<Respon
         Some(Err(refused)) => Some(refused),
         None => None,
     };
-    let (label, expires, uses, reason) = refused.as_ref().map_or(("", "7d", "1", None), |r| {
-        (
-            r.form.label.as_str(),
-            r.form.expires.as_str(),
-            r.form.uses.as_str(),
-            Some(r.form.reason.as_str()),
-        )
+    let (label, expires, uses) = refused.as_ref().map_or(("", "7d", "1"), |r| {
+        let typed = &r.form.change;
+        (&typed.label, &typed.expires, &typed.uses)
     });
+    let reason = refused.as_ref().map(Refused::reason);
     let (refusal, created) = (refused.as_deref(), &revealed);
     let page = view! {cx =>
         match created {

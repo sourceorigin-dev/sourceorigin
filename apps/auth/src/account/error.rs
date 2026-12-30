@@ -13,6 +13,7 @@ use crate::{
     passkey::PasskeyError,
     pictures::PictureError,
     recovery::RecoveryError,
+    registration_tokens::RegistrationTokenError,
     resources::OwnedResourceError,
     security::{ApiError, SessionError},
     sessions::SessionsError,
@@ -56,6 +57,9 @@ pub(crate) enum AccountError {
     /// One of the owner's resources could not be registered or changed.
     #[error(transparent)]
     Resource(#[from] OwnedResourceError),
+    /// One of the owner's registration tokens could not be created or revoked.
+    #[error(transparent)]
+    RegistrationToken(#[from] RegistrationTokenError),
     /// A recovery link was refused, or a recovery could not be undone.
     #[error(transparent)]
     Recovery(#[from] RecoveryError),
@@ -88,6 +92,7 @@ impl From<AccountError> for ApiError {
             AccountError::Notification(error) => error.into(),
             AccountError::Client(error) => error.into(),
             AccountError::Resource(error) => error.into(),
+            AccountError::RegistrationToken(error) => error.into(),
             AccountError::Recovery(error) => error.into(),
             AccountError::Deletion(error) => error.into(),
             AccountError::Owner(error) => error.into(),

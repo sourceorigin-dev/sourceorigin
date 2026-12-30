@@ -3,7 +3,9 @@
 use super::*;
 use crate::{
     account::{AccountError, AccountService},
-    admin::service::MAX_USABLE_REGISTRATION_TOKENS,
+    registration_tokens::{
+        MAX_USABLE_REGISTRATION_TOKENS, NewRegistrationToken, RegistrationTokenError,
+    },
 };
 use sourceorigin_common::clients::ClientKind;
 use sourceorigin_crypto::InitialAccessToken;
@@ -40,10 +42,15 @@ impl Issuer {
 
     /// Creates a token as an operator does at the terminal, for `owner` if any.
     async fn create_for(&self, owner: Option<UserId>) -> Result<InitialAccessToken, AdminError> {
-        self.harness
-            .service()
-            .create_registration_token(&cli(), owner, Self::token(), reason("Notes"))
-            .await
+        let (service, new, why) = (self.harness.service(), Self::token(), reason("Notes"));
+        match owner {
+            Some(owner) => {
+                service
+                    .create_account_registration_token(&cli(), owner, new, why)
+                    .await
+            }
+            None => service.create_registration_token(&cli(), new, why).await,
+        }
     }
 
     /// Asserts that neither the account nor an operator can create one more
@@ -53,15 +60,20 @@ impl Issuer {
         assert!(
             matches!(
                 refused,
-                Err(AccountError::Operator(
-                    AdminError::RegistrationTokenQuotaExceeded
+                Err(AccountError::RegistrationToken(
+                    RegistrationTokenError::QuotaExceeded
                 ))
             ),
             "{case}: {refused:?}"
         );
         let refused = self.create_for(Some(self.browser.user_id)).await;
         assert!(
-            matches!(refused, Err(AdminError::RegistrationTokenQuotaExceeded)),
+            matches!(
+                refused,
+                Err(AdminError::RegistrationToken(
+                    RegistrationTokenError::QuotaExceeded
+                ))
+            ),
             "{case}: {refused:?}"
         );
     }
@@ -126,13 +138,17 @@ async fn an_account_has_at_most_ten_usable_registration_tokens() {
     assert!(
         matches!(
             (&own, &operator),
-            (Ok(_), Err(AdminError::RegistrationTokenQuotaExceeded))
-                | (
-                    Err(AccountError::Operator(
-                        AdminError::RegistrationTokenQuotaExceeded
-                    )),
-                    Ok(_)
-                )
+            (
+                Ok(_),
+                Err(AdminError::RegistrationToken(
+                    RegistrationTokenError::QuotaExceeded
+                ))
+            ) | (
+                Err(AccountError::RegistrationToken(
+                    RegistrationTokenError::QuotaExceeded
+                )),
+                Ok(_)
+            )
         ),
         "{own:?}, {operator:?}"
     );
