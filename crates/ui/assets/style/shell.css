@@ -521,6 +521,8 @@ body.admin .main::before {
 }
 .result-title {
   flex: none;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   font-size: 0.88rem;
 }
 .result-title mark {
@@ -576,6 +578,11 @@ body.admin .main::before {
 }
 /* It may be a name someone gave, of one long word. */
 .page-head h1 {
+  overflow-wrap: anywhere;
+}
+/* It may repeat what was searched for. */
+.page-head .badge {
+  white-space: normal;
   overflow-wrap: anywhere;
 }
 .page-head .lead {

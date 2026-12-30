@@ -110,6 +110,25 @@ test("the dashboard's top bar fits every window size", async ({ browser }) => {
 });
 
 /**
+ * Analytics, whose wide tables scroll in their cards, and Users, which repeats
+ * what was searched for, fit a phone. A page's timings reach ClickHouse a few
+ * seconds after it is left, so Analytics is reloaded until it rates one.
+ */
+test('Analytics and a long search on Users fit a phone', async ({ browser }) => {
+  const admin = await administrator(browser, `wide-${Date.now().toString(36)}`);
+  await admin.setViewportSize({ width: 320, height: 568 });
+  await openDashboard(admin, `/users?q=${'x'.repeat(80)}`);
+  expect(await scrollsSideways(admin), 'Users').toBe(false);
+  await expect(async () => {
+    await openDashboard(admin, '/analytics');
+    await expect(
+      admin.getByRole('cell', { name: /^(Good|Needs improvement|Poor):/ })
+    ).not.toHaveCount(0, { timeout: 500 });
+  }).toPass({ timeout: 30_000 });
+  expect(await scrollsSideways(admin), 'Analytics').toBe(false);
+});
+
+/**
  * The top bar's search finds the dashboard's pages at once, and the accounts
  * the server finds as the administrator types; granting rights lists the
  * accounts its search finds without a press of its button.
