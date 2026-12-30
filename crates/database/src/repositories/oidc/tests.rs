@@ -248,7 +248,13 @@ async fn purging_an_owner_needs_its_live_clients_deleted() {
             .await
     };
     assert!(purge().await.is_err(), "a live client keeps its owner");
-    oidc.delete_client(&client.id).await.expect("delete");
+    let delete = async |id: &ClientId| {
+        let mut tx = DatabaseTransaction::new(pool.begin().await.expect("transaction"));
+        let mut locked = tx.lock_client_deletion(id).await.expect("lock");
+        locked.delete_next().await.expect("delete");
+        tx.commit().await.expect("commit");
+    };
+    delete(&client.id).await;
     let dynamic = registration(ClientKind::Public, &origin());
     oidc.create_client(&dynamic, ClientOwner::Registration(Some(owner)))
         .await
@@ -257,7 +263,7 @@ async fn purging_an_owner_needs_its_live_clients_deleted() {
         purge().await.is_err(),
         "a registered client keeps its owner"
     );
-    oidc.delete_client(&dynamic.id).await.expect("delete");
+    delete(&dynamic.id).await;
     purge()
         .await
         .expect("tombstones never block purging their owner");
@@ -368,7 +374,8 @@ async fn purging_an_owner_erases_its_clients_origins() {
     tx.record(&signing_in, Some(person.id), signed_in(related.into()))
         .await
         .expect("sign-in");
-    tx.oidc().delete_client(&client.id).await.expect("delete");
+    let mut apps = tx.lock_owned_deletions(owner.id).await.expect("lock");
+    apps.delete_next().await.expect("delete");
     assert!(tx.deletions().purge(owner.id).await.expect("purge"));
     tx.commit().await.expect("commit");
 

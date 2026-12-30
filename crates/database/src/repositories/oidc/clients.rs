@@ -6,7 +6,7 @@
 
 use super::OidcRedirectKind;
 use crate::{
-    DatabaseError, LockKey,
+    DatabaseError, DatabaseTransaction, LockKey,
     repositories::{JsonArray, OidcRepository, RepositoryExecutor, Unsigned},
 };
 use chrono::{DateTime, Duration, Utc};
@@ -21,7 +21,10 @@ use sourceorigin_common::{
     protocol::oauth::GrantType,
 };
 use sqlx::types::Json;
-use std::collections::BTreeSet;
+use std::{
+    collections::BTreeSet,
+    ops::{Deref, DerefMut},
+};
 
 /// A registered client with its URI allowlists. A deleted client is still
 /// returned, disabled, with its `deleted_at`, but without its name, redirect URIs
@@ -291,6 +294,101 @@ impl RedirectRows {
     }
 }
 
+/// A transaction that locked the deletion of some clients, and the only way to delete
+/// them: client deletions, then the accounts connected to the clients, are locked.
+/// [`DatabaseTransaction::lock_client_deletion`] and
+/// [`DatabaseTransaction::lock_owned_deletions`] make one. It borrows the transaction,
+/// which can't be committed or rolled back directly while this is in use, and lends it for
+/// the changes between two deletions. Never replace the lent transaction.
+pub struct ClientDeletionLocked<'a, 't> {
+    /// The transaction that holds the locks.
+    tx: &'a mut DatabaseTransaction<'t>,
+    /// The clients still to delete.
+    clients: std::vec::IntoIter<ClientId>,
+}
+
+impl ClientDeletionLocked<'_, '_> {
+    /// The client [`Self::delete_next`] deletes, `None` once each is deleted.
+    #[must_use]
+    pub fn next_client(&self) -> Option<&ClientId> {
+        self.clients.as_slice().first()
+    }
+
+    /// Deletes [`Self::next_client`], leaving its row as a tombstone so its ID is never
+    /// reused: disables it, revokes its refresh families, and removes its secrets, consents,
+    /// access to resources and, by triggers, its related origins, name, redirect URIs and
+    /// back-channel logout URI. Pending authorization requests and codes stop working. The
+    /// caller first locks the client, so this sees what the grants in progress commit; a
+    /// family another transaction holds is skipped.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DatabaseError::NotFound`] if no client is left, or it is unknown or already
+    /// deleted, or another [`DatabaseError`] if the query fails.
+    pub async fn delete_next(&mut self) -> Result<(), DatabaseError> {
+        let id = self.clients.next().ok_or(DatabaseError::NotFound)?;
+        self.tx.oidc().delete_client(&id).await
+    }
+}
+
+impl<'t> Deref for ClientDeletionLocked<'_, 't> {
+    type Target = DatabaseTransaction<'t>;
+
+    fn deref(&self) -> &Self::Target {
+        self.tx
+    }
+}
+
+impl DerefMut for ClientDeletionLocked<'_, '_> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        self.tx
+    }
+}
+
+impl<'t> DatabaseTransaction<'t> {
+    /// Locks the deletion of client `id` until the transaction ends: client deletions,
+    /// then every account connected to it by a device's session, a consent or an implicit
+    /// grant, in ID order. Call it before the transaction locks any account, session or client.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DatabaseError`] if a query fails.
+    pub async fn lock_client_deletion(
+        &mut self,
+        id: &ClientId,
+    ) -> Result<ClientDeletionLocked<'_, 't>, DatabaseError> {
+        self.oidc().lock_client_deletions().await?;
+        let clients = vec![id.clone()];
+        self.users().lock_connected(&clients, None).await?;
+        Ok(ClientDeletionLocked {
+            tx: self,
+            clients: clients.into_iter(),
+        })
+    }
+
+    /// Locks the deletion of every client `owner` manages, as
+    /// [`Self::lock_client_deletion`] does for one, with the accounts connected to the
+    /// owner's APIs, to purge the owner. The caller locked client deletions, then the
+    /// owner's account.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DatabaseError`] if a query fails.
+    pub async fn lock_owned_deletions(
+        &mut self,
+        owner: UserId,
+    ) -> Result<ClientDeletionLocked<'_, 't>, DatabaseError> {
+        self.oidc().lock_client_deletions().await?;
+        let clients = self.oidc().list_owned_clients(owner).await?;
+        let clients: Vec<_> = clients.into_iter().map(|client| client.id).collect();
+        self.users().lock_connected(&clients, Some(owner)).await?;
+        Ok(ClientDeletionLocked {
+            tx: self,
+            clients: clients.into_iter(),
+        })
+    }
+}
+
 impl OidcRepository<'_> {
     /// Registers a new, enabled client managed by `owner`. A confidential client
     /// has no secret until [`Self::insert_client_secret`] adds one.
@@ -543,19 +641,9 @@ impl OidcRepository<'_> {
         )
     }
 
-    /// Deletes a client, leaving its row as a tombstone so its ID is never reused: disables it,
-    /// revokes its refresh families, and removes its secrets, consents, access to resources and,
-    /// by triggers, its related origins, name, redirect URIs and back-channel logout URI. Pending
-    /// authorization requests and codes stop working. The caller first locks the client's
-    /// accounts, with [`UserRepository::lock_connected`](crate::UserRepository::lock_connected),
-    /// then the client, so this sees what the grants in progress commit; a family another
-    /// transaction holds is skipped.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`DatabaseError::NotFound`] for an unknown or already deleted client, or another
-    /// [`DatabaseError`] if the query fails.
-    pub async fn delete_client(&mut self, id: &ClientId) -> Result<(), DatabaseError> {
+    /// Deletes client `id`, as [`ClientDeletionLocked::delete_next`] says, which alone
+    /// calls it.
+    async fn delete_client(&mut self, id: &ClientId) -> Result<(), DatabaseError> {
         run!(
             self,
             fetch_one,

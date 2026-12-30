@@ -257,8 +257,8 @@ impl AccountDeletionRepository<'_> {
 
     /// Deletes the account and everything that identifies its person. Returns `false` if the
     /// account does not exist. Callers first lock the administrator list, so purges take turns,
-    /// then the account and those [connected](crate::UserRepository::lock_connected) to its apps
-    /// and APIs, delete these apps and APIs, and record its last events afterwards.
+    /// then the account and those connected to its apps and APIs (`lock_owned_deletions`),
+    /// delete these apps and APIs, and record its last events afterwards.
     ///
     /// It deletes the rows that reference the account without cascading, the account itself
     /// (which cascades and releases its handles), its deliveries, and last the personal data
