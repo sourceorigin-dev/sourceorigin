@@ -12,8 +12,8 @@ impl AdminService {
         operator: &Operator,
         owner: Option<UserId>,
     ) -> Result<Vec<RegistrationToken>, AdminError> {
-        operator.authorize_read(&self.database).await?;
-        Ok(self.database.oidc().initial_tokens(owner).await?)
+        let database = self.database.read(operator).await?;
+        Ok(database.oidc().initial_tokens(owner).await?)
     }
 
     /// Returns a new token that operators manage.

@@ -20,8 +20,8 @@ impl AdminService {
         &self,
         operator: &Operator,
     ) -> Result<Vec<Client>, AdminError> {
-        operator.authorize_read(&self.database).await?;
-        Ok(Self::views(self.database.oidc().list_clients().await?))
+        let database = self.database.read(operator).await?;
+        Ok(Self::views(database.oidc().list_clients().await?))
     }
 
     /// Describes one OIDC client, deleted or not, with the lifetimes of its
@@ -31,8 +31,8 @@ impl AdminService {
         operator: &Operator,
         id: &ClientId,
     ) -> Result<ClientDetail, AdminError> {
-        operator.authorize_read(&self.database).await?;
-        let mut tx = self.database.begin().await?;
+        let database = self.database.read(operator).await?;
+        let mut tx = database.begin().await?;
         let detail = tx
             .oidc()
             .client_detail(id)
@@ -183,8 +183,8 @@ impl AdminService {
         &self,
         operator: &Operator,
     ) -> Result<Vec<ApprovedOrigin>, AdminError> {
-        operator.authorize_read(&self.database).await?;
-        Ok(self.database.oidc().related_origins().await?)
+        let database = self.database.read(operator).await?;
+        Ok(database.oidc().related_origins().await?)
     }
 
     /// Approves `origin` for client `id`'s pages to sign users in with passkeys

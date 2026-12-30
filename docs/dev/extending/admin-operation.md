@@ -53,11 +53,12 @@ Add the method to `AdminService`, in the module of its area under
 `apps/auth/src/admin/service/`, such as `accounts.rs`. It takes the
 `Operator` first, and checks it itself:
 
-- **A read** calls `operator.authorize_read(&self.database)` before it reads
-  anything, and returns views from `sourceorigin_common::admin`, which the dashboard
-  renders and the CLI prints as JSON: `Self::views` converts stored records into
-  them. A read of an account's personal data records a view with
-  `operator.record_view`, as `view_user` does.
+- **A read** gets the database from `self.database.read(operator)`, which first
+  checks that the operator may read, and returns views from
+  `sourceorigin_common::admin`, which the dashboard renders and the CLI prints
+  as JSON: `Self::views` converts stored records into them. A read of an
+  account's personal data records a view with `operator.record_view`, as
+  `view_user` does.
 - **A change** takes the operator's `Reason` and runs in one transaction. On an
   account, it locks the account with `operator.lock(&mut tx, user_id)` first,
   which refuses another administrator's account unless the CLI acts. It ends

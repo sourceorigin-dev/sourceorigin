@@ -149,8 +149,8 @@ impl AdminService {
         operator: &Operator,
         user_id: UserId,
     ) -> Result<Vec<Recovery>, AdminError> {
-        operator.authorize_read(&self.database).await?;
-        let mut tx = self.database.begin().await?;
+        let database = self.database.read(operator).await?;
+        let mut tx = database.begin().await?;
         let since = Utc::now() - PROBATION;
         let recent = tx.recoveries().recent(user_id, since).await?;
         operator.record_view(&mut tx, user_id).await?;

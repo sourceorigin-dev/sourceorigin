@@ -24,8 +24,8 @@ impl AdminService {
         &self,
         operator: &Operator,
     ) -> Result<Vec<Invitation>, AdminError> {
-        operator.authorize_read(&self.database).await?;
-        Ok(self.database.security().list_invitations().await?)
+        let database = self.database.read(operator).await?;
+        Ok(database.security().list_invitations().await?)
     }
 
     /// Creates a single-use signup invitation, valid for `expires_in`, for `reason`, whatever
@@ -157,8 +157,8 @@ impl AdminService {
         &self,
         operator: &Operator,
     ) -> Result<Vec<Administrator>, AdminError> {
-        operator.authorize_read(&self.database).await?;
-        Ok(self.database.administrators().list().await?)
+        let database = self.database.read(operator).await?;
+        Ok(database.administrators().list().await?)
     }
 
     /// Makes the active account `user_id` an administrator, for `reason`, which its owner sees

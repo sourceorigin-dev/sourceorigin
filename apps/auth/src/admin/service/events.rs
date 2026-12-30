@@ -12,7 +12,7 @@ use sourceorigin_common::{
     admin::{DeliveryChannel, Event, EventPage, EventSearch, Paging},
     events::{AccountEvent, Actor, AuditEvent, DeliveryEvent, DomainEvent, RequestOrigin},
 };
-use sourceorigin_database::{DeliveryStatus, DeliverySummary, EventFilter, StoredEvent};
+use sourceorigin_database::{Database, DeliveryStatus, DeliverySummary, EventFilter, StoredEvent};
 use std::collections::HashMap;
 
 /// Events per page.
@@ -27,7 +27,7 @@ impl AdminService {
         operator: &Operator,
         search: EventSearch,
     ) -> Result<EventPage, AdminError> {
-        operator.authorize_read(&self.database).await?;
+        let database = self.database.read(operator).await?;
         let viewed = DomainEvent::Account(AccountEvent::Viewed {}).kind();
         let views = search.views || search.kind.is_some() || search.id.is_some();
         let mut filter = EventFilter {
@@ -37,12 +37,12 @@ impl AdminService {
             kind: search.kind.map(|kind| kind.as_str().to_owned()),
             ..EventFilter::default()
         };
-        let mut events = self.database.events();
+        let mut events = database.events();
         let total = events.count(&filter).await?;
         let paging = Paging::new(search.page, total, u32::from(EVENT_PAGE_SIZE));
         filter.offset = u32::try_from(paging.offset()).unwrap_or(u32::MAX);
         let stored = events.list(&filter, u32::from(EVENT_PAGE_SIZE)).await?;
-        let administrators = self.administrators_of(&stored).await?;
+        let administrators = Self::administrators_of(database, &stored).await?;
         let events = stored
             .into_iter()
             .map(|stored| {
@@ -77,7 +77,7 @@ impl AdminService {
     /// The current handles of the administrators who caused `events`, by account,
     /// each looked up once. An account purged since has none.
     async fn administrators_of(
-        &self,
+        database: &Database,
         events: &[StoredEvent],
     ) -> Result<HashMap<UserId, Option<Handle>>, AdminError> {
         let mut handles = HashMap::new();
@@ -85,7 +85,7 @@ impl AdminService {
             if let Some(&Actor::Admin { user_id, .. }) = event.actor.known()
                 && !handles.contains_key(&user_id)
             {
-                let user = self.database.users().find_by_id(user_id).await?;
+                let user = database.users().find_by_id(user_id).await?;
                 handles.insert(user_id, user.map(|user| user.handle));
             }
         }
@@ -100,9 +100,9 @@ impl AdminService {
         operator: &Operator,
         keys: &AuditKeys,
     ) -> Result<AuditVerification, AdminError> {
-        operator.authorize_read(&self.database).await?;
-        let verification = AuditChain::new(self.database.clone()).verify(keys).await?;
-        let mut tx = self.database.begin().await?;
+        let database = self.database.read(operator).await?;
+        let verification = AuditChain::new(database.clone()).verify(keys).await?;
+        let mut tx = database.begin().await?;
         operator.hold_rights(&mut tx).await?;
         AuditChain::record(tx, &operator.reading(), &verification).await?;
         Ok(verification)
@@ -118,8 +118,8 @@ impl AdminService {
         operator: &Operator,
         page: Option<u32>,
     ) -> Result<AuditPage, AdminError> {
-        operator.authorize_read(&self.database).await?;
-        Ok(AuditChain::new(self.database.clone()).page(page).await?)
+        let database = self.database.read(operator).await?;
+        Ok(AuditChain::new(database.clone()).page(page).await?)
     }
 
     /// Deletes every event through the checkpoint at `through`, which becomes the
@@ -134,8 +134,8 @@ impl AdminService {
         through: u64,
         reason: Reason,
     ) -> Result<u64, AdminError> {
-        operator.authorize_read(&self.database).await?;
-        AuditChain::new(self.database.clone())
+        let database = self.database.read(operator).await?;
+        AuditChain::new(database.clone())
             .check_prunable(keys, through)
             .await?;
         let mut tx = self.database.begin().await?;
@@ -154,9 +154,8 @@ impl AdminService {
         channel: Option<DeliveryChannel>,
         limit: u32,
     ) -> Result<Vec<DeliverySummary>, AdminError> {
-        operator.authorize_read(&self.database).await?;
-        Ok(self
-            .database
+        let database = self.database.read(operator).await?;
+        Ok(database
             .deliveries()
             .list(status, channel.map(DeliveryChannel::as_str), limit)
             .await?)

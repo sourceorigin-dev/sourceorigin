@@ -19,8 +19,8 @@ impl AdminService {
         &self,
         operator: &Operator,
     ) -> Result<Vec<Resource>, AdminError> {
-        operator.authorize_read(&self.database).await?;
-        Ok(self.database.resources().list(None).await?)
+        let database = self.database.read(operator).await?;
+        Ok(database.resources().list(None).await?)
     }
 
     /// Describes the resource `id`, with its scopes and the clients it admits.
@@ -29,8 +29,8 @@ impl AdminService {
         operator: &Operator,
         id: ResourceId,
     ) -> Result<ResourceDetail, AdminError> {
-        operator.authorize_read(&self.database).await?;
-        let detail = self.database.resources().detail(id).await?;
+        let database = self.database.read(operator).await?;
+        let detail = database.resources().detail(id).await?;
         Ok(detail.ok_or(ResourceRegistryError::Unknown)?)
     }
 
@@ -41,9 +41,8 @@ impl AdminService {
         operator: &Operator,
         identifier: &ResourceIdentifier,
     ) -> Result<Resource, AdminError> {
-        operator.authorize_read(&self.database).await?;
-        let found = self
-            .database
+        let database = self.database.read(operator).await?;
+        let found = database
             .resources()
             .find_by_identifier(identifier.as_str())
             .await?;

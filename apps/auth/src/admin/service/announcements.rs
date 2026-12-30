@@ -8,7 +8,7 @@ use sourceorigin_common::{
     admin::{Announcement, AnnouncementDetail},
     events::{DomainEvent, MessagingEvent},
 };
-use sourceorigin_database::{DraftedAnnouncement, Recipients};
+use sourceorigin_database::{AnnouncementRepository, Database, DraftedAnnouncement, Recipients};
 
 /// Announcements listed, the latest first.
 const ANNOUNCEMENT_LIST_SIZE: u32 = 100;
@@ -19,9 +19,8 @@ impl AdminService {
         &self,
         operator: &Operator,
     ) -> Result<Vec<Announcement>, AdminError> {
-        operator.authorize_read(&self.database).await?;
-        Ok(self
-            .database
+        let database = self.database.read(operator).await?;
+        Ok(database
             .announcements()
             .list(ANNOUNCEMENT_LIST_SIZE)
             .await?)
@@ -34,8 +33,8 @@ impl AdminService {
         operator: &Operator,
         id: AnnouncementId,
     ) -> Result<AnnouncementDetail, AdminError> {
-        operator.authorize_read(&self.database).await?;
-        let mut announcements = self.database.announcements();
+        let database = self.database.read(operator).await?;
+        let mut announcements = database.announcements();
         let announcement = announcements
             .find(id)
             .await?
@@ -59,9 +58,10 @@ impl AdminService {
         operator: &Operator,
         draft: &AnnouncementDraft,
     ) -> Result<AnnouncementId, AdminError> {
-        let accounts = self.chosen(operator, &draft.recipients).await?;
+        let database = self.database.read(operator).await?;
+        let accounts = Self::chosen(database, &draft.recipients).await?;
         let id = AnnouncementId::new();
-        let mut tx = self.database.begin().await?;
+        let mut tx = database.begin().await?;
         tx.announcements()
             .insert_draft(&Self::drafted(id, draft, accounts.as_deref()))
             .await?;
@@ -77,15 +77,16 @@ impl AdminService {
         id: AnnouncementId,
         draft: &AnnouncementDraft,
     ) -> Result<u64, AdminError> {
-        let accounts = self.chosen(operator, &draft.recipients).await?;
-        let mut tx = self.database.begin().await?;
+        let database = self.database.read(operator).await?;
+        let accounts = Self::chosen(database, &draft.recipients).await?;
+        let mut tx = database.begin().await?;
         let Some(revision) = tx
             .announcements()
             .update_draft(&Self::drafted(id, draft, accounts.as_deref()))
             .await?
         else {
             tx.rollback().await?;
-            return Err(self.unchangeable(id).await);
+            return Err(Self::unchangeable(database.announcements(), id).await);
         };
         tx.commit().await?;
         Ok(revision)
@@ -97,11 +98,11 @@ impl AdminService {
         operator: &Operator,
         id: AnnouncementId,
     ) -> Result<(), AdminError> {
-        operator.authorize_read(&self.database).await?;
-        if self.database.announcements().discard(id).await? {
+        let database = self.database.read(operator).await?;
+        if database.announcements().discard(id).await? {
             Ok(())
         } else {
-            Err(self.unchangeable(id).await)
+            Err(Self::unchangeable(database.announcements(), id).await)
         }
     }
 
@@ -121,8 +122,9 @@ impl AdminService {
     ) -> Result<u64, AdminError> {
         let mut tx = self.database.begin().await?;
         let Some(sent) = tx.announcements().send(id, revision).await? else {
+            let refusal = Self::unchangeable(tx.announcements(), id).await;
             tx.rollback().await?;
-            return Err(self.unchangeable(id).await);
+            return Err(refusal);
         };
         let event = DomainEvent::Messaging(MessagingEvent::AnnouncementSent {
             announcement_id: id,
@@ -133,22 +135,18 @@ impl AdminService {
         Ok(sent.recipients)
     }
 
-    /// The accounts `recipients` names, each once, or `None` for everyone. An
-    /// account that does not exist is named in the refusal. It first checks that
-    /// `operator` may read, all that drafting or editing a draft needs.
+    /// The accounts of `database` that `recipients` names, each once, or `None`
+    /// for everyone. An account that does not exist is named in the refusal.
     async fn chosen(
-        &self,
-        operator: &Operator,
+        database: &Database,
         recipients: &AnnouncementRecipients,
     ) -> Result<Option<Vec<UserId>>, AdminError> {
-        operator.authorize_read(&self.database).await?;
         let AnnouncementRecipients::Accounts(users) = recipients else {
             return Ok(None);
         };
         let mut accounts = Vec::with_capacity(users.len());
         for user in users {
-            let account = self
-                .lookup(user)
+            let account = Self::lookup(database, user)
                 .await?
                 .ok_or_else(|| AdminError::UnknownRecipient(user.clone()))?;
             if !accounts.contains(&account) {
@@ -173,10 +171,14 @@ impl AdminService {
         }
     }
 
-    /// Why the announcement `id` could not change or be sent: it was sent, it
-    /// does not exist, or, still a draft, it changed since its sender checked it.
-    async fn unchangeable(&self, id: AnnouncementId) -> AdminError {
-        match self.database.announcements().find(id).await {
+    /// Why the one of `announcements` with this `id` could not change or be sent:
+    /// it was sent, it does not exist, or, still a draft, it changed since its
+    /// sender checked it.
+    async fn unchangeable(
+        mut announcements: AnnouncementRepository<'_>,
+        id: AnnouncementId,
+    ) -> AdminError {
+        match announcements.find(id).await {
             Ok(Some(found)) if found.sent_at.is_some() => AdminError::AnnouncementSent,
             Ok(Some(_)) => AdminError::AnnouncementChanged,
             Ok(None) => AdminError::AnnouncementNotFound,

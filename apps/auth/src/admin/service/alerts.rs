@@ -20,8 +20,8 @@ impl AdminService {
         operator: &Operator,
         shown: AlertsShown,
     ) -> Result<Vec<AlertDetail>, AdminError> {
-        operator.authorize_read(&self.database).await?;
-        let mut snapshot = self.database.begin_snapshot().await?;
+        let database = self.database.read(operator).await?;
+        let mut snapshot = database.begin_snapshot().await?;
         let alerts = snapshot.alerts().list(shown, ALERTS_SHOWN).await?;
         Ok(Self::with_updates(&mut snapshot, alerts).await?)
     }

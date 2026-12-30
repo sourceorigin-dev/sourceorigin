@@ -130,10 +130,10 @@ impl AdminService {
     /// # Errors
     /// Fails when the operator may not read, or a query fails.
     pub(crate) async fn overview(&self, operator: &Operator) -> Result<Overview, AdminError> {
-        operator.authorize_read(&self.database).await?;
+        let database = self.database.read(operator).await?;
         let now = Utc::now();
         let (hour, week) = (now - Duration::hours(1), now - Duration::days(7));
-        let mut events = self.database.events();
+        let mut events = database.events();
         let mut rate = async |kind: &str| -> Result<Rate, AdminError> {
             let kinds = [kind.to_owned()];
             let last_hour = events.count_since(None, &kinds, hour).await?;
@@ -149,14 +149,14 @@ impl AdminService {
             failed_sign_ins,
             sign_ins,
             app_sign_ins,
-            active_sessions: self.database.sessions().count_active().await?,
-            accounts: self.database.users().count().await?,
-            administrators: u64::try_from(self.database.administrators().list().await?.len())
+            active_sessions: database.sessions().count_active().await?,
+            accounts: database.users().count().await?,
+            administrators: u64::try_from(database.administrators().list().await?.len())
                 .unwrap_or(u64::MAX),
             events: newest_events,
-            newest: self.database.users().newest(NEWEST_SHOWN).await?,
-            email_backlog: self.database.deliveries().backlog::<Email>().await?,
-            open_alerts: self.database.alerts().open_count().await?,
+            newest: database.users().newest(NEWEST_SHOWN).await?,
+            email_backlog: database.deliveries().backlog::<Email>().await?,
+            open_alerts: database.alerts().open_count().await?,
             now,
         })
     }

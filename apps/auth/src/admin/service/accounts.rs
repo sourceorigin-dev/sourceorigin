@@ -5,7 +5,6 @@ use super::AdminService;
 use crate::{
     admin::{AdminError, DashboardSignIn, HandleProblem, Letter, Operator, Reason, UserRef},
     deletion::Deletions,
-    handles::Handles,
     security::Session,
 };
 use sourceorigin_common::{
@@ -17,7 +16,7 @@ use sourceorigin_common::{
     email::NormalizedEmail,
     events::{AccountEvent, DomainEvent, HandleEvent, RevocationReason},
 };
-use sourceorigin_database::{DatabaseTransaction, StoredUser};
+use sourceorigin_database::{Database, DatabaseTransaction, StoredUser};
 
 /// Accounts per search page.
 const USER_PAGE_SIZE: u16 = 50;
@@ -30,23 +29,22 @@ impl AdminService {
         operator: &Operator,
         user: &UserRef,
     ) -> Result<UserId, AdminError> {
-        operator.authorize_read(&self.database).await?;
-        self.lookup(user).await?.ok_or(AdminError::UserNotFound)
+        let database = self.database.read(operator).await?;
+        Self::lookup(database, user)
+            .await?
+            .ok_or(AdminError::UserNotFound)
     }
 
-    /// The ID of the account `user` names, as [`Self::find_user`] finds it, for an
-    /// operator already authorized to read.
-    pub(super) async fn lookup(&self, user: &UserRef) -> Result<Option<UserId>, AdminError> {
+    /// The ID of the account `user` names in `database`, as [`Self::find_user`]
+    /// finds it.
+    pub(super) async fn lookup(
+        database: &Database,
+        user: &UserRef,
+    ) -> Result<Option<UserId>, AdminError> {
         Ok(match user {
-            UserRef::Id(id) => self
-                .database
-                .users()
-                .find_by_id(*id)
-                .await?
-                .map(|user| user.id),
+            UserRef::Id(id) => database.users().find_by_id(*id).await?.map(|user| user.id),
             UserRef::Handle(handle) => match Handle::parse(handle) {
-                Ok(handle) => self
-                    .database
+                Ok(handle) => database
                     .users()
                     .find_by_handle(&handle)
                     .await?
@@ -54,8 +52,7 @@ impl AdminService {
                 Err(_) => None,
             },
             UserRef::Email(address) => match NormalizedEmail::parse(address) {
-                Ok(address) => self
-                    .database
+                Ok(address) => database
                     .emails()
                     .find_active_verified(address.as_str())
                     .await?
@@ -71,8 +68,8 @@ impl AdminService {
         operator: &Operator,
         user_id: UserId,
     ) -> Result<Handle, AdminError> {
-        operator.authorize_read(&self.database).await?;
-        self.database
+        let database = self.database.read(operator).await?;
+        database
             .users()
             .find_by_id(user_id)
             .await?
@@ -90,10 +87,10 @@ impl AdminService {
         administrators: bool,
         page: Option<u32>,
     ) -> Result<UserPage, AdminError> {
-        operator.authorize_read(&self.database).await?;
+        let database = self.database.read(operator).await?;
         let query = query.trim();
         let query = query.strip_prefix('@').unwrap_or(query);
-        let mut users = self.database.users();
+        let mut users = database.users();
         let total = users.count_matching(query, administrators).await?;
         let paging = Paging::new(page, total, u32::from(USER_PAGE_SIZE));
         let users = users
@@ -110,8 +107,8 @@ impl AdminService {
         operator: &Operator,
         user_id: UserId,
     ) -> Result<UserDetail, AdminError> {
-        operator.authorize_read(&self.database).await?;
-        let mut tx = self.database.begin().await?;
+        let database = self.database.read(operator).await?;
+        let mut tx = database.begin().await?;
         let user = tx
             .users()
             .find_by_id(user_id)
@@ -313,8 +310,8 @@ impl AdminService {
         &self,
         operator: &Operator,
     ) -> Result<Vec<HandleProblem>, AdminError> {
-        operator.authorize_read(&self.database).await?;
-        let mut handles = self.database.handles();
+        let database = self.database.read(operator).await?;
+        let mut handles = database.handles();
         let reserved = handles.list_reserved().await?;
         Ok(handles
             .list_current()
@@ -354,7 +351,7 @@ impl AdminService {
         reason: Reason,
         allow_reserved: bool,
     ) -> Result<(), AdminError> {
-        let handles = Handles::new(&self.database);
+        let handles = self.database.handles();
         if !allow_reserved {
             handles.ensure_unreserved(&handle).await?;
         }
@@ -394,8 +391,8 @@ impl AdminService {
         &self,
         operator: &Operator,
     ) -> Result<Vec<ReleasedHandle>, AdminError> {
-        operator.authorize_read(&self.database).await?;
-        Ok(Self::views(self.database.handles().list_released().await?))
+        let database = self.database.read(operator).await?;
+        Ok(Self::views(database.handles().list_released().await?))
     }
 
     /// Lists the handles administrators reserved, by handle. The handle rules
@@ -407,8 +404,8 @@ impl AdminService {
         &self,
         operator: &Operator,
     ) -> Result<Vec<ReservedHandle>, AdminError> {
-        operator.authorize_read(&self.database).await?;
-        Ok(Self::views(self.database.handles().list_reserved().await?))
+        let database = self.database.read(operator).await?;
+        Ok(Self::views(database.handles().list_reserved().await?))
     }
 
     /// Reserves `handle` and its look-alikes for `reason`. Signup, settings

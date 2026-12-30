@@ -14,8 +14,8 @@ impl AdminService {
         &self,
         operator: &Operator,
     ) -> Result<Vec<SigningKey>, AdminError> {
-        operator.authorize_read(&self.database).await?;
-        Ok(Self::views(self.database.signing_keys().list().await?))
+        let database = self.database.read(operator).await?;
+        Ok(Self::views(database.signing_keys().list().await?))
     }
 
     /// Publishes a `next` signing key in `keys`, or keeps the one already

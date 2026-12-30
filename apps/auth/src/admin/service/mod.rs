@@ -24,7 +24,7 @@ mod resources;
 
 pub(crate) use alerts::ALERTS_SHOWN;
 
-use super::{AdminError, Operator, Reason};
+use super::{AdminDatabase, AdminError, Operator, Reason};
 use sourceorigin_common::{UserId, events::DomainEvent};
 use sourceorigin_database::{Database, DatabaseTransaction};
 
@@ -33,13 +33,13 @@ use sourceorigin_database::{Database, DatabaseTransaction};
 /// a domain event attributed to the operator in the same transaction; a mutation takes the
 /// operator's [`Reason`], which its events carry. Every operation checks its [`Operator`]:
 /// reads require an administrator to still hold their rights and session, signed in with a
-/// passkey (`Operator::authorize_read`), and mutations recheck them after their last write.
+/// passkey (`AdminDatabase::read`), and mutations recheck them after their last write.
 /// Those on accounts refuse administrator accounts unless the CLI acts, and nothing revokes,
 /// disables or deletes the last active administrator.
 #[derive(Clone)]
 pub(crate) struct AdminService {
     /// Accounts, sessions, invitations, clients, events, deliveries and administrators.
-    pub(super) database: Database,
+    pub(super) database: AdminDatabase,
     /// Whether email is enabled, so a recovery link or an invitation can be
     /// mailed.
     mails: bool,
@@ -50,7 +50,10 @@ impl AdminService {
     /// `mails`, as email is enabled.
     #[must_use]
     pub(crate) const fn new(database: Database, mails: bool) -> Self {
-        Self { database, mails }
+        Self {
+            database: AdminDatabase::new(database),
+            mails,
+        }
     }
 
     /// Whether email is enabled, so an invitation can be mailed: pages offer to
