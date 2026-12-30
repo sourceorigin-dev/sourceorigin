@@ -213,7 +213,7 @@ pub async fn client_registration<'a>(
                     checked: settings.lift_open_limits.0,
                     label: view! { "Lift open registration limits" },
                     detail: view! {
-                        "It registered itself without a token, so it stays public, untrusted, with the authorization code grant and the openid, profile and email scopes alone, and no API may give it access. Lift the limits to change any setting; trusting it or giving it a reserved name also needs its registration access revoked."
+                        "It registered itself without a token, so it stays public, untrusted, with the authorization code grant and the openid, profile and email scopes alone, and no API may give it access. Lift the limits to change any setting; trusting it also needs its registration access revoked."
                     },
                 )
             }

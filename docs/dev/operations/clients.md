@@ -483,16 +483,26 @@ you typed. Only a client without an owner can have either.
 1. [Revoke its registration access token](#revoke-a-registration-access-token).
    Until then, the client can still change its settings.
 2. Check the client's redirect URIs and other settings, which it chose itself.
-3. Trust the client, or give it the name with `--name`. To trust an openly
-   registered one, lift its limits in the same change:
+3. Make the change you came for:
 
-   ```sh
-   auth-service client update c_k3v9q2m7x8r4t1w6y5z0 --trusted --registration-policy standard --reason "Notes CLI is ours"
-   ```
+   - **Trust the client.** For an openly registered one, lift its limits in the
+     same change:
 
-   On the dashboard, open the client's **Settings**, turn on **Trusted** and, for an
-   openly registered client, **Lift open registration limits**. The name is its
-   **App name**. Give a reason and select **Save changes**.
+     ```sh
+     auth-service client update c_k3v9q2m7x8r4t1w6y5z0 --trusted --registration-policy standard --reason "Notes CLI is ours"
+     ```
+
+     On the dashboard, open the client's **Settings**, turn on **Trusted** and, for
+     an openly registered client, **Lift open registration limits**. Give a reason
+     and select **Save changes**.
+   - **Give it a reserved name.** It needs neither trust nor its limits lifted:
+
+     ```sh
+     auth-service client update c_k3v9q2m7x8r4t1w6y5z0 --name "SourceOrigin Notes" --reason "Notes CLI is ours"
+     ```
+
+     On the dashboard, open the client's **Settings**, change its **App name**,
+     give a reason and select **Save changes**.
 
 If a client already is trusted or has a reserved name, and still holds its token,
 any other change to its settings is refused until you revoke the token, or end
