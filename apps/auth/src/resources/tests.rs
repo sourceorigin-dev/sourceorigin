@@ -8,6 +8,7 @@ use crate::{
     tests::{Browser, Replicas, api, change_resources},
 };
 use sourceorigin_common::{AuthenticationMethod, admin::DelegationTerms, clients::ClientKind};
+use sourceorigin_database::EventFilter;
 
 /// A resource an owner registers, with an identifier of its own.
 fn new(name: &str) -> NewResource {
@@ -167,6 +168,67 @@ async fn edits_name_what_exists() {
     edit(id, ResourceEdit::put_scope("notes:read", "Read every note"))
         .await
         .expect("describe anew");
+}
+
+/// Renaming a resource and changing its scopes each record what changed, and a
+/// change to what it already is records nothing.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn updates_record_what_changed() {
+    let database = Replicas::database().await;
+    let name = "Notes API".parse().expect("name");
+    let identifier = new("Notes API").identifier;
+    let id = change_resources(&database, async |resources| {
+        let id = resources
+            .create(ClientOwner::Operator, &identifier, &name)
+            .await?;
+        for edit in [
+            ResourceEdit::rename("Notes API"),
+            ResourceEdit::rename("Notes"),
+            ResourceEdit::put_scope("notes:read", "Read your notes"),
+            ResourceEdit::put_scope("notes:read", "Read your notes"),
+            ResourceEdit::put_scope("notes:read", "Read every note"),
+            Ok(ResourceEdit::RemoveScope("notes:read".to_owned())),
+        ] {
+            resources.edit(id, edit.expect("edit")).await?;
+        }
+        Ok(id)
+    })
+    .await
+    .expect("changes");
+    let filter = EventFilter {
+        kind: Some("resource_updated".into()),
+        ..EventFilter::default()
+    };
+    let events = database
+        .events()
+        .list(&filter, 1_000)
+        .await
+        .expect("events");
+    let recorded: Vec<_> = (events.iter().rev())
+        .filter_map(|stored| match stored.event.known() {
+            Some(DomainEvent::Resource(ResourceEvent::Updated {
+                resource_id,
+                change,
+            })) if *resource_id == id => Some(change.clone()),
+            _ => None,
+        })
+        .collect();
+    let scope = "notes:read".to_owned();
+    assert_eq!(
+        recorded,
+        [
+            ResourceChange::Renamed,
+            ResourceChange::ScopeAdded {
+                scope: scope.clone()
+            },
+            ResourceChange::ScopeDescribed {
+                scope: scope.clone()
+            },
+            ResourceChange::ScopeRemoved { scope },
+        ]
+        .map(Some)
+    );
 }
 
 /// Each change to what a client may request of a resource waits for a token

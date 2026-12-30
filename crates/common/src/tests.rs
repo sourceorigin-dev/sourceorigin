@@ -167,6 +167,7 @@ fn one_event_per_kind() -> Vec<events::DomainEvent> {
         }),
         DomainEvent::Resource(ResourceEvent::Updated {
             resource_id: ResourceId::new(),
+            change: Some(events::ResourceChange::Renamed),
         }),
         DomainEvent::Resource(ResourceEvent::Binding {
             resource_id: ResourceId::new(),
@@ -503,6 +504,25 @@ fn invitations_created_before_their_id_still_decode() {
             ..
         })
     ));
+}
+
+/// A change to an API stored before events said what changed still reads as known.
+#[cfg(feature = "events")]
+#[test]
+fn api_changes_recorded_before_what_changed_still_decode() {
+    let resource_id = ResourceId::new();
+    let stored = serde_json::json!({
+        "kind": "resource_updated",
+        "data": {"resource_id": resource_id},
+    });
+    let event: events::DomainEvent = serde_json::from_value(stored).expect("decode");
+    assert_eq!(
+        event,
+        events::DomainEvent::Resource(events::ResourceEvent::Updated {
+            resource_id,
+            change: None,
+        })
+    );
 }
 
 /// An announcement's text splits into paragraphs at blank lines, even ones of

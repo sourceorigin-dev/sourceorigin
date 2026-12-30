@@ -18,8 +18,8 @@ use sourceorigin_common::{
         CodeRedemptionFailure, DeliveryEvent, DomainEvent, EmailEvent, EventKind, GrantEvent,
         GrantRevocation, HandleEvent, IdentityEvent, InvitationEvent, JobName, MessagingEvent,
         NotificationPreferenceEvent, PasskeyEvent, ProfileEvent, RecordedOrigin, RecoveryEvent,
-        RegistrationTokenEvent, RelatedOriginEvent, ResourceEvent, RevocationReason, SessionEvent,
-        SignInFailure, SigningKeyEvent,
+        RegistrationTokenEvent, RelatedOriginEvent, ResourceChange, ResourceEvent,
+        RevocationReason, SessionEvent, SignInFailure, SigningKeyEvent,
     },
 };
 use std::fmt::Display;
@@ -552,10 +552,28 @@ impl EventRow<'_> {
             .with("Target", &offer.target)
             .with("From", &offer.from_scope)
             .with("To", &offer.to_scope),
-            DomainEvent::Resource(ResourceEvent::Updated { resource_id }) => {
-                Description::new("Resource changed")
+            DomainEvent::Resource(ResourceEvent::Updated {
+                resource_id,
+                change,
+            }) => {
+                let unrecorded = change.is_none().then_some("not recorded");
+                let summary = match change {
+                    None => "Resource changed".to_owned(),
+                    Some(ResourceChange::Renamed) => "Resource renamed".to_owned(),
+                    Some(ResourceChange::ScopeAdded { scope }) => {
+                        format!("Scope {scope} added to a resource")
+                    }
+                    Some(ResourceChange::ScopeDescribed { scope }) => {
+                        format!("Description of a resource's scope {scope} changed")
+                    }
+                    Some(ResourceChange::ScopeRemoved { scope }) => {
+                        format!("Scope {scope} removed from a resource")
+                    }
+                };
+                Description::new(summary)
                     .with("Resource", resource_id)
                     .at_a_glance()
+                    .maybe("Changed", unrecorded)
             }
             DomainEvent::Resource(ResourceEvent::Deleted { resource_id }) => {
                 Description::new("Resource deleted")

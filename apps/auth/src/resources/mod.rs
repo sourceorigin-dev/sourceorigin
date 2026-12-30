@@ -17,7 +17,7 @@ use sourceorigin_common::{
         ClientKind, ClientOwner, DisplayName, InvalidDisplayName, InvalidScopeDescription,
         ReservedDisplayName, ScopeDescription,
     },
-    events::{DomainEvent, EventContext, ResourceEvent},
+    events::{DomainEvent, EventContext, ResourceChange, ResourceEvent},
     protocol::resource::{
         InvalidResourceIdentifier, InvalidResourceScope, ResourceIdentifier, ResourceScope,
     },
@@ -344,7 +344,7 @@ impl<'a, 't> ResourceRegistry<'a, 't> {
         let event = match edit {
             ResourceEdit::Rename(name) => self.rename(id, &name).await?,
             ResourceEdit::PutScope(name, description) => {
-                Some(self.put_scope(id, &name, &description).await?)
+                self.put_scope(id, &name, &description).await?
             }
             ResourceEdit::RemoveScope(name) => Some(self.remove_scope(id, &name).await?),
             ResourceEdit::Grant(client, scopes) => Some(self.grant(&client, id, &scopes).await?),
@@ -552,6 +552,7 @@ impl<'a, 't> ResourceRegistry<'a, 't> {
         self.tx.resources().rename(id, name).await?;
         Ok(Some(DomainEvent::Resource(ResourceEvent::Updated {
             resource_id: id,
+            change: Some(ResourceChange::Renamed),
         })))
     }
 
@@ -602,7 +603,8 @@ impl<'a, 't> ResourceRegistry<'a, 't> {
     }
 
     /// Defines the scope `name` of the resource `id`, described as `description`,
-    /// or describes it anew.
+    /// or describes it anew, and answers the event to record: none for a
+    /// description it already has.
     ///
     /// # Errors
     /// Fails if the resource does not exist, already defines
@@ -612,17 +614,23 @@ impl<'a, 't> ResourceRegistry<'a, 't> {
         id: ResourceId,
         name: &ResourceScope,
         description: &ScopeDescription,
-    ) -> Result<DomainEvent, ResourceRegistryError> {
+    ) -> Result<Option<DomainEvent>, ResourceRegistryError> {
         self.locked(id).await?;
         let defined = self.tx.resources().scopes(id).await?;
-        let known = defined.iter().any(|scope| scope.name == name.as_str());
-        if !known && defined.len() >= MAX_RESOURCE_SCOPES {
-            return Err(ResourceRegistryError::TooManyScopes);
-        }
+        let scope = name.to_string();
+        let change = match defined.iter().find(|known| known.name == scope) {
+            Some(known) if known.description == description.as_str() => return Ok(None),
+            Some(_) => ResourceChange::ScopeDescribed { scope },
+            None if defined.len() >= MAX_RESOURCE_SCOPES => {
+                return Err(ResourceRegistryError::TooManyScopes);
+            }
+            None => ResourceChange::ScopeAdded { scope },
+        };
         self.tx.resources().put_scope(id, name, description).await?;
-        Ok(DomainEvent::Resource(ResourceEvent::Updated {
+        Ok(Some(DomainEvent::Resource(ResourceEvent::Updated {
             resource_id: id,
-        }))
+            change: Some(change),
+        })))
     }
 
     /// Removes the scope `name` from the resource `id`, and from what every
@@ -644,6 +652,9 @@ impl<'a, 't> ResourceRegistry<'a, 't> {
         }
         Ok(DomainEvent::Resource(ResourceEvent::Updated {
             resource_id: id,
+            change: Some(ResourceChange::ScopeRemoved {
+                scope: name.to_owned(),
+            }),
         }))
     }
 

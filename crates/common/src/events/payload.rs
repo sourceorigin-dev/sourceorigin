@@ -125,6 +125,29 @@ pub enum RevocationReason {
     SignOutLink,
 }
 
+/// What an update to a resource changed.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ResourceChange {
+    /// It got another name.
+    Renamed,
+    /// It defines a new scope.
+    ScopeAdded {
+        /// The scope.
+        scope: String,
+    },
+    /// A scope it defines got another description.
+    ScopeDescribed {
+        /// The scope.
+        scope: String,
+    },
+    /// It no longer defines a scope.
+    ScopeRemoved {
+        /// The scope.
+        scope: String,
+    },
+}
+
 crate::str_enum! {
     /// Why a refresh family was revoked.
     pub enum GrantRevocation {
