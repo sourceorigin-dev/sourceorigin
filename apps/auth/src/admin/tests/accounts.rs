@@ -58,7 +58,7 @@ async fn an_event_is_found_by_its_id() {
     };
     let views = events(EventSearch {
         user: Some(user),
-        kind: Some("account_viewed".into()),
+        kind: Some("account_viewed".parse().expect("kind")),
         ..EventSearch::default()
     })
     .await;
@@ -152,7 +152,7 @@ async fn disabling_ends_sessions_and_is_recorded() {
             &administrator,
             EventSearch {
                 user: Some(user.user_id),
-                kind: Some("account_disabled".into()),
+                kind: Some("account_disabled".parse().expect("kind")),
                 ..EventSearch::default()
             },
         )

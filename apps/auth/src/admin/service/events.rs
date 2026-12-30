@@ -9,7 +9,7 @@ use crate::{
 };
 use sourceorigin_common::{
     DeliveryId, Handle, Personal, UserId,
-    admin::{Event, EventPage, EventSearch, Paging},
+    admin::{DeliveryChannel, Event, EventPage, EventSearch, Paging},
     events::{AccountEvent, Actor, AuditEvent, DeliveryEvent, DomainEvent, RequestOrigin},
 };
 use sourceorigin_database::{DeliveryStatus, DeliverySummary, EventFilter, StoredEvent};
@@ -34,7 +34,7 @@ impl AdminService {
             id: search.id,
             subject: search.user,
             except_kind: (!views).then(|| viewed.to_owned()),
-            kind: search.kind,
+            kind: search.kind.map(|kind| kind.as_str().to_owned()),
             ..EventFilter::default()
         };
         let mut events = self.database.events();
@@ -151,14 +151,14 @@ impl AdminService {
         &self,
         operator: &Operator,
         status: Option<DeliveryStatus>,
-        channel: Option<&str>,
+        channel: Option<DeliveryChannel>,
         limit: u32,
     ) -> Result<Vec<DeliverySummary>, AdminError> {
         operator.authorize_read(&self.database).await?;
         Ok(self
             .database
             .deliveries()
-            .list(status, channel, limit)
+            .list(status, channel.map(DeliveryChannel::as_str), limit)
             .await?)
     }
 

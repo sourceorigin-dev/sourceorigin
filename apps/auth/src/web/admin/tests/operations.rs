@@ -90,23 +90,19 @@ async fn invitations_offer_mailing_only_while_email_is_on() {
     assert!(!form.contains(r#"name="email""#), "{form}");
 }
 
-sourceorigin_database::test_channels! {
-    /// A delivery no worker sends, which the dashboard's tests list, cancel and retry.
-    Unsent = "test_dashboard_unsent": () => ();
-}
-
-/// The deliveries page lists a channel's deliveries, filtered by status, each with
-/// the change it may take: a pending one is cancelled from its row's dialog, and
+/// The deliveries page lists deliveries, filtered by status and by channel, each
+/// with the change it may take: a pending one is cancelled from its row's dialog, and
 /// then retried, each recorded as the administrator's: the dashboard acts as the
 /// administrator signed in to it, never as the terminal.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn deliveries_are_cancelled_and_retried_from_the_dashboard() {
-    let harness = Harness::new().await;
+    let harness = Harness::isolated().await;
     let admin = harness.admin().await;
-    let delivery = NewDelivery::<Unsent> {
-        destination: "https://receiver.example".into(),
-        recipient: (),
+    let invitation = TokenId::new();
+    let delivery = NewDelivery::<Invitation> {
+        destination: format!("invitation {invitation}"),
+        recipient: invitation,
         payload: (),
     };
     let id = harness
@@ -120,18 +116,24 @@ async fn deliveries_are_cancelled_and_retried_from_the_dashboard() {
         format!("/deliveries/{id}/retry"),
     );
     let dashboard = harness.confirmed(&admin, &cancel, Utc::now()).await;
-    let listed = format!("/deliveries?status=&channel={}", Unsent::NAME);
-    let page = html(harness.visit(&dashboard, &listed).await).await;
+    let listed = "/deliveries?status=&channel=invitation";
+    let page = html(harness.visit(&dashboard, listed).await).await;
     assert!(page.contains(&format!(r#"action="{cancel}""#)), "{page}");
     assert!(
         !page.contains(&retry),
         "a pending delivery is not retried: {page}"
     );
-    let failed = format!("/deliveries?status=failed&channel={}", Unsent::NAME);
-    let page = html(harness.visit(&dashboard, &failed).await).await;
-    assert!(page.contains("No delivery matches"), "{page}");
-    let unknown = harness.visit(&dashboard, "/deliveries?status=lost").await;
-    assert_eq!(unknown.status(), StatusCode::BAD_REQUEST);
+    for other in [
+        "/deliveries?status=failed&channel=",
+        "/deliveries?status=&channel=email",
+    ] {
+        let page = html(harness.visit(&dashboard, other).await).await;
+        assert!(page.contains("No delivery matches"), "{other}: {page}");
+    }
+    for unknown in ["/deliveries?status=lost", "/deliveries?channel=lost"] {
+        let refused = harness.visit(&dashboard, unknown).await;
+        assert_eq!(refused.status(), StatusCode::BAD_REQUEST, "{unknown}");
+    }
 
     let post = async |path: &str| {
         let url = format!("{DASHBOARD}{path}");
@@ -140,7 +142,7 @@ async fn deliveries_are_cancelled_and_retried_from_the_dashboard() {
             .await
     };
     assert_eq!(redirect(&post(&cancel).await), "/deliveries");
-    let page = html(harness.visit(&dashboard, &listed).await).await;
+    let page = html(harness.visit(&dashboard, listed).await).await;
     assert!(page.contains(&format!(r#"action="{retry}""#)), "{page}");
     assert!(page.contains("Cancelled"), "{page}");
     let refused = html(post(&cancel).await).await;

@@ -23,7 +23,7 @@ pub(super) async fn overview(cx: &Cx) -> Result<Response> {
     let administrators = App::administrator_ids(cx, admin).await?;
     let events_page = href!(lists::events).resolve(cx);
     let failures = EventSearch {
-        kind: Some(Kinds::FAILED.to_owned()),
+        kind: Some(Kinds::FAILED.parse()?),
         ..EventSearch::default()
     }
     .on(&events_page)?;

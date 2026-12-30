@@ -15,8 +15,8 @@ use sourceorigin_common::{
     alerts::Alert,
     events::{
         AccountEvent, Actor, AdministratorEvent, AlertEvent, AuditEvent, ClientEvent,
-        CodeRedemptionFailure, DeliveryEvent, DomainEvent, EmailEvent, GrantEvent, GrantRevocation,
-        HandleEvent, IdentityEvent, InvitationEvent, JobName, MessagingEvent,
+        CodeRedemptionFailure, DeliveryEvent, DomainEvent, EmailEvent, EventKind, GrantEvent,
+        GrantRevocation, HandleEvent, IdentityEvent, InvitationEvent, JobName, MessagingEvent,
         NotificationPreferenceEvent, PasskeyEvent, ProfileEvent, RecordedOrigin, RecoveryEvent,
         RegistrationTokenEvent, RelatedOriginEvent, ResourceEvent, RevocationReason, SessionEvent,
         SignInFailure, SigningKeyEvent,
@@ -768,7 +768,7 @@ pub async fn event_list<'a>(
     #[into]
     #[default]
     /// The event kind filtered on, if any.
-    kind: Option<&'a str>,
+    kind: Option<EventKind>,
     /// Whether administrators' views of accounts are shown.
     #[default]
     views: bool,
@@ -779,6 +779,10 @@ pub async fn event_list<'a>(
     /// The pages through the events.
     pages: &'a Pager,
 ) -> Result<impl View> {
+    let pattern = EventKind::all()
+        .map(EventKind::as_str)
+        .collect::<Vec<_>>()
+        .join("|");
     Ok(view! {
         page_head(
             title: "Events",
@@ -801,12 +805,20 @@ pub async fn event_list<'a>(
             <input
                 type="search"
                 name="kind"
-                value=(kind)
+                value=(kind.map(EventKind::as_str))
                 placeholder="Filter by kind, e.g. session_revoked"
                 aria-label="Event kind"
                 autocomplete="off"
+                list="event-kinds"
+                pattern=(pattern)
+                title="An event kind, e.g. session_revoked"
                 data-live="event-count event-toggle event-results"
             >
+            <datalist id="event-kinds">
+                for kind in EventKind::all() {
+                    <option value=(kind.as_str())></option>
+                }
+            </datalist>
             if views {
                 <input type="hidden" name="views" value="on">
             }

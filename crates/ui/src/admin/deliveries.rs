@@ -88,7 +88,7 @@ pub async fn delivery_list<'a>(
     #[into]
     #[default]
     /// The channel chosen, if any.
-    channel: Option<&'a str>,
+    channel: Option<DeliveryChannel>,
     /// The deliveries, newest first.
     rows: &'a [DeliveryRow<'a>],
     /// The most deliveries shown.
@@ -153,8 +153,7 @@ pub async fn delivery_list<'a>(
 }
 
 /// The form choosing which deliveries the list shows, with the `status` and the
-/// `channel` chosen, if any, which sends them to `action` by `GET`. A channel
-/// that is none of [`DeliveryChannel`]'s, as a link may name, is listed too.
+/// `channel` chosen, if any, which sends them to `action` by `GET`.
 #[component]
 async fn filters<'a>(
     /// Where the form posts.
@@ -162,9 +161,8 @@ async fn filters<'a>(
     /// The status chosen, if any.
     status: Option<DeliveryStatus>,
     /// The channel chosen, if any.
-    channel: Option<&'a str>,
+    channel: Option<DeliveryChannel>,
 ) -> Result<impl View> {
-    let other = channel.filter(|channel| channel.parse::<DeliveryChannel>().is_err());
     Ok(view! {
         <form method="get" action=(action) class="row filters">
             <select name="status" aria-label="Status">
@@ -176,10 +174,7 @@ async fn filters<'a>(
             <select name="channel" aria-label="Channel">
                 <option value="" selected=(channel.is_none())>"Every channel"</option>
                 for each in DeliveryChannel::ALL {
-                    <option value=(each.as_str()) selected=(channel == Some(each.as_str()))>(each.label())</option>
-                }
-                if let Some(other) = other {
-                    <option value=(other) selected="">(other)</option>
+                    <option value=(each.as_str()) selected=(channel == Some(each))>(each.label())</option>
                 }
             </select>
             <button class="secondary small">"Filter"</button>

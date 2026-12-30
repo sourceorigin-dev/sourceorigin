@@ -2,7 +2,7 @@
 //! over them (see `docs/dev/security/audit-history.md`).
 
 use super::{
-    CliError, Confirm, Console, Why,
+    Cli, CliError, Confirm, Console, Why,
     output::{Cell, Style, report},
 };
 use crate::{
@@ -13,7 +13,7 @@ use clap::{Args, Subcommand};
 use sourceorigin_common::{
     EventId,
     admin::{Event, EventPage, EventSearch},
-    events::Actor,
+    events::{Actor, EventKind},
 };
 use std::path::PathBuf;
 
@@ -149,9 +149,9 @@ pub(super) struct ListEvents {
     /// Only events concerning this account: its handle, ID or verified email.
     #[arg(long)]
     user: Option<UserRef>,
-    /// Only events of this kind, e.g. `session_revoked`.
-    #[arg(long)]
-    kind: Option<String>,
+    /// Only events of this kind.
+    #[arg(long, value_parser = Cli::one_of(EventKind::all(), EventKind::as_str))]
+    kind: Option<EventKind>,
     /// List administrators' and operators' views of accounts too, which are left
     /// out unless `--kind account_viewed` asks for them.
     #[arg(long)]

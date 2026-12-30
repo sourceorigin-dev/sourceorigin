@@ -332,7 +332,9 @@ When an administrator or operator acts:
   administrator session or operator. The owner's history leaves views out: it
   shows changes, with their reasons, not reads. The dashboard's event lists and
   `audit list` leave them out too, unless "Show views" or `--views` asks for
-  them, or the kind filter is `account_viewed`.
+  them, or the kind filter is `account_viewed`. Both filter only by the kinds
+  this release defines (`EventKind`): an event of another, which a newer release
+  recorded before a rollback, shows without a kind filter.
 - The dashboard's event lists say each event in one line: when, what happened
   in words, and who caused it, an administrator by their handle, linked and
   marked, and an operator by name and host. A row opens the event's page,

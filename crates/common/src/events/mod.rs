@@ -96,7 +96,8 @@ macro_rules! domain_events {
         }
 
         impl DomainEvent {
-            /// Every event's serde tag, which reading an unknown one names.
+            /// Every event's serde tag, which reading an unknown one names and
+            /// [`EventKind`] parses from.
             const KINDS: &'static [&'static str] = &[$($($kind,)*)*];
 
             /// The event's serde tag, e.g. `signed_in`: the `kind` it is stored under.
@@ -143,6 +144,8 @@ macro_rules! domain_events {
 mod context;
 /// Projection of events into an account's own security history.
 mod history;
+/// The kinds events are stored under, to search by.
+mod kind;
 /// The values event payloads carry beside IDs.
 mod payload;
 /// User agent classification on real browser headers, and stored job names.
@@ -152,6 +155,7 @@ mod tests;
 pub use crate::user_agent::{Browser, Platform, UserAgentFamily};
 pub use context::{Actor, EventContext, JobName, RequestOrigin};
 pub use history::{FollowUp, HistoryActor, HistoryEntry};
+pub use kind::EventKind;
 pub use payload::{
     CodeRedemptionFailure, GrantRevocation, InlineSignIn, RecordedOrigin, RecoveryRevocation,
     RevocationReason, SignInFailure, SigningKeyChange,
