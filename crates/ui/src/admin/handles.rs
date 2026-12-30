@@ -4,6 +4,7 @@
 use super::{Action, Change, confirm, moment};
 use crate::{
     clients::choice,
+    icons::Icon,
     layout::{info, page_head},
 };
 use sourceorigin_common::admin::{ReleasedHandle, ReservedHandle};
@@ -90,7 +91,7 @@ pub async fn handle_list<'a>(
                                 <strong>(handle.as_str())</strong>
                                 <small>(row.reservation.reason.as_str()) " · since " moment(at: row.reservation.reserved_at)</small>
                             </div>
-                            confirm(action: &row.unreserve, change: Change::UnreserveHandle, subject: handle.as_str())
+                            confirm(action: &row.unreserve, change: Change::UnreserveHandle, glyph: Icon::Trash, subject: handle.as_str())
                         </li>
                     }
                 </ul>
