@@ -2,8 +2,8 @@
 use crate::Database;
 
 use super::{
-    InsertRefreshFamily, InsertRefreshToken, RefreshOutcome, RefreshRedemption,
-    RefreshRedemptionError, RefreshSuccessor,
+    InsertRefreshFamily, InsertRefreshToken, RedeemedRefreshToken, RefreshOutcome,
+    RefreshRedemption, RefreshRedemptionError, RefreshSuccessor,
 };
 use crate::repositories::{SessionRepository, TokenRepository, UserRepository};
 use crate::{
@@ -14,7 +14,7 @@ use sourceorigin_common::{
     ClientId, SessionId, TokenId, UserId,
     protocol::claims::{Acr, Amr},
 };
-use sqlx::{PgConnection, PgPool};
+use sqlx::{PgConnection, PgPool, PgTransaction};
 
 /// Authorization callback registered for every fixture client.
 const REDIRECT_URI: &str = "https://client.example/callback";
@@ -69,6 +69,55 @@ async fn written(connection: &mut PgConnection) -> i64 {
     .expect("rows written")
 }
 
+/// A refresh token's identifier and secret digest, to store or redeem it with.
+#[derive(Clone)]
+struct Token {
+    /// Its identifier.
+    id: TokenId,
+    /// Digest of its secret.
+    digest: Vec<u8>,
+}
+
+impl Token {
+    /// A fresh token, not stored yet.
+    fn new() -> Self {
+        let id = TokenId::new();
+        Self {
+            id,
+            digest: id.as_uuid().as_bytes().repeat(2),
+        }
+    }
+
+    /// Its row in `family`, valid for an hour, replacing `predecessor`.
+    fn row(&self, family: TokenId, predecessor: Option<&Self>) -> InsertRefreshToken {
+        InsertRefreshToken {
+            id: self.id,
+            family_id: family,
+            secret_digest: self.digest.clone(),
+            digest_key: "test".into(),
+            expires_at: Utc::now() + Duration::hours(1),
+            predecessor_id: predecessor.map(|token| token.id),
+        }
+    }
+
+    /// Redeems it in `tx`, presented by `client`.
+    async fn redeem(
+        &self,
+        tx: &mut PgTransaction<'_>,
+        client: &ClientId,
+        redemption: RefreshRedemption,
+    ) -> Result<RedeemedRefreshToken, RefreshRedemptionError> {
+        TokenRepository::from_transaction(tx)
+            .redeem_refresh(
+                self.id,
+                std::slice::from_ref(&self.digest),
+                client.as_str(),
+                redemption,
+            )
+            .await
+    }
+}
+
 /// A committed account, browser session and unredeemed authorization code.
 struct Grant {
     /// Account the code was issued to.
@@ -119,16 +168,23 @@ impl Grant {
         grant
     }
 
-    /// Creates a refresh family redeemed from this grant's code and returns its
-    /// first token with that token's digest.
-    async fn family(
+    /// Redeems this grant's code in `tx`, presented by `client`.
+    async fn redeem_code(
         &self,
-        tokens: &mut TokenRepository<'_>,
+        tx: &mut DatabaseTransaction<'_>,
         client: &ClientId,
-    ) -> (TokenId, Vec<u8>) {
+    ) -> Result<(), CodeRedemptionError> {
+        tx.oidc()
+            .consume_code(self.code, std::slice::from_ref(&self.code_digest), client)
+            .await
+            .map(drop)
+    }
+
+    /// Stores a refresh family issued from this grant's code, without redeeming
+    /// the code, and returns its first token.
+    async fn family(&self, tokens: &mut TokenRepository<'_>, client: &ClientId) -> Token {
         let family = TokenId::new();
-        let token = TokenId::new();
-        let digest = token.as_uuid().as_bytes().repeat(2);
+        let token = Token::new();
         tokens
             .insert_family(
                 &InsertRefreshFamily {
@@ -141,18 +197,11 @@ impl Grant {
                     scopes: vec!["openid".into()],
                     authentication: authentication(),
                 },
-                &InsertRefreshToken {
-                    id: token,
-                    family_id: family,
-                    secret_digest: digest.clone(),
-                    digest_key: "test".into(),
-                    expires_at: Utc::now() + Duration::hours(1),
-                    predecessor_id: None,
-                },
+                &token.row(family, None),
             )
             .await
             .expect("family");
-        (token, digest)
+        token
     }
 }
 
@@ -164,32 +213,22 @@ async fn independent_refreshes_share_client_and_logout_does_not_deadlock() {
     let pool = Database::test_pool().await;
     let client = client(&pool).await;
     let grant = Grant::new(&pool, &client).await;
-    let (first, digest_first) = grant
+    let first = grant
         .family(&mut TokenRepository::from_pool(&pool), &client)
         .await;
-    let (second, digest_second) = Grant::new(&pool, &client)
+    let second = Grant::new(&pool, &client)
         .await
         .family(&mut TokenRepository::from_pool(&pool), &client)
         .await;
     let mut first_tx = pool.begin().await.expect("first transaction");
-    TokenRepository::from_transaction(&mut first_tx)
-        .redeem_refresh(
-            first,
-            std::slice::from_ref(&digest_first),
-            client.as_str(),
-            RefreshRedemption::Rotate,
-        )
+    first
+        .redeem(&mut first_tx, &client, RefreshRedemption::Rotate)
         .await
         .expect("first refresh");
     let mut second_tx = pool.begin().await.expect("second transaction");
     tokio::time::timeout(
         Database::TEST_WAIT,
-        TokenRepository::from_transaction(&mut second_tx).redeem_refresh(
-            second,
-            std::slice::from_ref(&digest_second),
-            client.as_str(),
-            RefreshRedemption::Rotate,
-        ),
+        second.redeem(&mut second_tx, &client, RefreshRedemption::Rotate),
     )
     .await
     .expect("independent users must not serialize on their client")
@@ -208,13 +247,8 @@ async fn independent_refreshes_share_client_and_logout_does_not_deadlock() {
     let mut rotation = pool.begin().await.expect("rotation transaction");
     let rotation_backend = Database::backend(&mut rotation).await;
     let rotation_task = tokio::spawn(async move {
-        let result = TokenRepository::from_transaction(&mut rotation)
-            .redeem_refresh(
-                first,
-                std::slice::from_ref(&digest_first),
-                client.as_str(),
-                RefreshRedemption::Rotate,
-            )
+        let result = first
+            .redeem(&mut rotation, &client, RefreshRedemption::Rotate)
             .await;
         rotation.rollback().await.expect("rollback rotation");
         result
@@ -246,13 +280,13 @@ async fn replay_revokes_family_despite_invalid_scopes() {
     let pool = Database::test_pool().await;
     let client = client(&pool).await;
     for redemption in [RefreshRedemption::Rotate, RefreshRedemption::Keep] {
-        let (token, digest) = Grant::new(&pool, &client)
+        let token = Grant::new(&pool, &client)
             .await
             .family(&mut TokenRepository::from_pool(&pool), &client)
             .await;
         sqlx::query!(
             "UPDATE refresh_tokens SET consumed_at=now() WHERE id=$1",
-            token.as_uuid(),
+            token.id.as_uuid(),
         )
         .execute(&pool)
         .await
@@ -260,20 +294,13 @@ async fn replay_revokes_family_despite_invalid_scopes() {
         sqlx::query!(
             "UPDATE refresh_token_families SET scopes='[1]'
             WHERE id=(SELECT family_id FROM refresh_tokens WHERE id=$1)",
-            token.as_uuid(),
+            token.id.as_uuid(),
         )
         .execute(&pool)
         .await
         .expect("invalid scopes");
         let mut tx = pool.begin().await.expect("transaction");
-        let result = TokenRepository::from_transaction(&mut tx)
-            .redeem_refresh(
-                token,
-                std::slice::from_ref(&digest),
-                client.as_str(),
-                redemption,
-            )
-            .await;
+        let result = token.redeem(&mut tx, &client, redemption).await;
         assert!(
             matches!(result, Err(RefreshRedemptionError::Replay { .. })),
             "{redemption:?}: {result:?}"
@@ -284,7 +311,7 @@ async fn replay_revokes_family_despite_invalid_scopes() {
             FROM refresh_token_families f
             JOIN refresh_tokens t ON t.family_id = f.id
             WHERE t.id = $1"#,
-            token.as_uuid(),
+            token.id.as_uuid(),
         )
         .fetch_one(&pool)
         .await
@@ -302,12 +329,12 @@ async fn a_kept_token_writes_nothing_and_holds_its_locks_until_commit() {
     let pool = Database::test_pool().await;
     let client = client(&pool).await;
     let grant = Grant::new(&pool, &client).await;
-    let (token, digest) = grant
+    let token = grant
         .family(&mut TokenRepository::from_pool(&pool), &client)
         .await;
     let family = sqlx::query_scalar!(
         r#"SELECT family_id AS "family_id!: TokenId" FROM refresh_tokens WHERE id = $1"#,
-        token.as_uuid(),
+        token.id.as_uuid(),
     )
     .fetch_one(&pool)
     .await
@@ -359,13 +386,8 @@ async fn a_kept_token_writes_nothing_and_holds_its_locks_until_commit() {
     for _ in 0..2 {
         let mut tx = pool.begin().await.expect("transaction");
         let before = written(&mut tx).await;
-        let redeemed = TokenRepository::from_transaction(&mut tx)
-            .redeem_refresh(
-                token,
-                std::slice::from_ref(&digest),
-                client.as_str(),
-                RefreshRedemption::Keep,
-            )
+        let redeemed = token
+            .redeem(&mut tx, &client, RefreshRedemption::Keep)
             .await
             .expect("the kept token redeems");
         assert_eq!(redeemed.family_id, family);
@@ -380,13 +402,8 @@ async fn a_kept_token_writes_nothing_and_holds_its_locks_until_commit() {
     }
     let mut tx = pool.begin().await.expect("transaction");
     let before = written(&mut tx).await;
-    TokenRepository::from_transaction(&mut tx)
-        .redeem_refresh(
-            token,
-            std::slice::from_ref(&digest),
-            client.as_str(),
-            RefreshRedemption::Rotate,
-        )
+    token
+        .redeem(&mut tx, &client, RefreshRedemption::Rotate)
         .await
         .expect("the token rotates");
     assert_eq!(written(&mut tx).await, before + 1, "the consumed mark");
@@ -402,49 +419,31 @@ async fn a_kept_token_writes_nothing_and_holds_its_locks_until_commit() {
 async fn a_concurrent_redemption_answers_with_the_same_successor() {
     let pool = Database::test_pool().await;
     let client = client(&pool).await;
-    let (first, first_digest) = Grant::new(&pool, &client)
+    let first = Grant::new(&pool, &client)
         .await
         .family(&mut TokenRepository::from_pool(&pool), &client)
         .await;
     let mut first_tx = pool.begin().await.expect("first redemption");
-    let redeemed = TokenRepository::from_transaction(&mut first_tx)
-        .redeem_refresh(
-            first,
-            std::slice::from_ref(&first_digest),
-            client.as_str(),
-            RefreshRedemption::Rotate,
-        )
+    let redeemed = first
+        .redeem(&mut first_tx, &client, RefreshRedemption::Rotate)
         .await
         .expect("first redemption");
     let mut retry = pool.begin().await.expect("retry");
     let retry_backend = Database::backend(&mut retry).await;
-    let (retry_digest, retry_client) = (first_digest.clone(), client.clone());
+    let (token, retry_client) = (first.clone(), client.clone());
     let retry_task = tokio::spawn(async move {
         let before = written(&mut retry).await;
-        let result = TokenRepository::from_transaction(&mut retry)
-            .redeem_refresh(
-                first,
-                std::slice::from_ref(&retry_digest),
-                retry_client.as_str(),
-                RefreshRedemption::Rotate,
-            )
+        let result = token
+            .redeem(&mut retry, &retry_client, RefreshRedemption::Rotate)
             .await;
         let wrote = written(&mut retry).await - before;
         retry.commit().await.expect("commit retry");
         (result, wrote)
     });
     Database::wait_for_lock(&pool, retry_backend).await;
-    let second = TokenId::new();
-    let second_digest = second.as_uuid().as_bytes().repeat(2);
+    let second = Token::new();
     TokenRepository::from_transaction(&mut first_tx)
-        .insert_token(&InsertRefreshToken {
-            id: second,
-            family_id: redeemed.family_id,
-            secret_digest: second_digest.clone(),
-            digest_key: "test".into(),
-            expires_at: Utc::now() + Duration::hours(1),
-            predecessor_id: Some(first),
-        })
+        .insert_token(&second.row(redeemed.family_id, Some(&first)))
         .await
         .expect("successor");
     first_tx.commit().await.expect("commit first redemption");
@@ -453,45 +452,26 @@ async fn a_concurrent_redemption_answers_with_the_same_successor() {
     assert_eq!(
         retried.outcome,
         RefreshOutcome::Retried(RefreshSuccessor {
-            id: second,
-            secret_digest: second_digest.clone(),
+            id: second.id,
+            secret_digest: second.digest.clone(),
         })
     );
     assert_eq!(wrote, 0, "the retry writes nothing");
 
     let mut tx = pool.begin().await.expect("transaction");
-    let mut tokens = TokenRepository::from_transaction(&mut tx);
-    let rotated = tokens
-        .redeem_refresh(
-            second,
-            std::slice::from_ref(&second_digest),
-            client.as_str(),
-            RefreshRedemption::Rotate,
-        )
+    let rotated = second
+        .redeem(&mut tx, &client, RefreshRedemption::Rotate)
         .await
         .expect("the successor rotates");
     assert_eq!(rotated.outcome, RefreshOutcome::Rotated);
-    let third = TokenId::new();
-    tokens
-        .insert_token(&InsertRefreshToken {
-            id: third,
-            family_id: redeemed.family_id,
-            secret_digest: third.as_uuid().as_bytes().repeat(2),
-            digest_key: "test".into(),
-            expires_at: Utc::now() + Duration::hours(1),
-            predecessor_id: Some(second),
-        })
+    TokenRepository::from_transaction(&mut tx)
+        .insert_token(&Token::new().row(redeemed.family_id, Some(&second)))
         .await
         .expect("its successor");
     tx.commit().await.expect("commit rotation");
     let mut tx = pool.begin().await.expect("transaction");
-    let result = TokenRepository::from_transaction(&mut tx)
-        .redeem_refresh(
-            first,
-            std::slice::from_ref(&first_digest),
-            client.as_str(),
-            RefreshRedemption::Rotate,
-        )
+    let result = first
+        .redeem(&mut tx, &client, RefreshRedemption::Rotate)
         .await;
     assert!(
         matches!(result, Err(RefreshRedemptionError::Replay { family_id, .. }) if family_id == redeemed.family_id),
@@ -511,16 +491,11 @@ async fn code_replay_waits_for_first_redemption_and_revokes_its_family() {
         let client = client(&pool).await;
         let grant = Grant::new(&pool, &client).await;
         let mut first = DatabaseTransaction::new(pool.begin().await.expect("first redemption"));
-        first
-            .oidc()
-            .consume_code(
-                grant.code,
-                std::slice::from_ref(&grant.code_digest),
-                &client,
-            )
+        grant
+            .redeem_code(&mut first, &client)
             .await
             .expect("first redemption");
-        let (token, digest) = grant.family(&mut first.tokens(), &client).await;
+        let token = grant.family(&mut first.tokens(), &client).await;
         if !redeemable {
             sqlx::query!(
                 "DELETE FROM oidc_redirect_uris WHERE client_id = $1",
@@ -532,13 +507,10 @@ async fn code_replay_waits_for_first_redemption_and_revokes_its_family() {
         }
         let mut replay = DatabaseTransaction::new(pool.begin().await.expect("replay"));
         let replay_backend = Database::backend(&mut replay.inner).await;
-        let (code, code_digest, replay_client) =
-            (grant.code, grant.code_digest.clone(), client.clone());
+        let user = grant.user;
+        let replay_client = client.clone();
         let replay_task = tokio::spawn(async move {
-            let result = replay
-                .oidc()
-                .consume_code(code, std::slice::from_ref(&code_digest), &replay_client)
-                .await;
+            let result = grant.redeem_code(&mut replay, &replay_client).await;
             replay.commit().await.expect("commit replay");
             result
         });
@@ -546,17 +518,12 @@ async fn code_replay_waits_for_first_redemption_and_revokes_its_family() {
         first.commit().await.expect("commit first redemption");
         let result = replay_task.await.expect("replay task");
         assert!(
-            matches!(result, Err(CodeRedemptionError::Replay { user_id, .. }) if user_id == grant.user),
+            matches!(result, Err(CodeRedemptionError::Replay { user_id, .. }) if user_id == user),
             "redeemable {redeemable}: {result:?}"
         );
         let mut rotation = pool.begin().await.expect("rotation transaction");
-        let result = TokenRepository::from_transaction(&mut rotation)
-            .redeem_refresh(
-                token,
-                std::slice::from_ref(&digest),
-                client.as_str(),
-                RefreshRedemption::Rotate,
-            )
+        let result = token
+            .redeem(&mut rotation, &client, RefreshRedemption::Rotate)
             .await;
         assert!(
             matches!(result, Err(RefreshRedemptionError::Invalid)),
@@ -573,21 +540,14 @@ async fn code_replay_by_another_client_revokes_nothing() {
     let client = client(&pool).await;
     let grant = Grant::new(&pool, &client).await;
     let mut redemption = DatabaseTransaction::new(pool.begin().await.expect("redemption"));
-    redemption
-        .oidc()
-        .consume_code(
-            grant.code,
-            std::slice::from_ref(&grant.code_digest),
-            &client,
-        )
+    grant
+        .redeem_code(&mut redemption, &client)
         .await
         .expect("first redemption");
-    let (token, digest) = grant.family(&mut redemption.tokens(), &client).await;
-    let result = redemption
-        .oidc()
-        .consume_code(
-            grant.code,
-            std::slice::from_ref(&grant.code_digest),
+    let token = grant.family(&mut redemption.tokens(), &client).await;
+    let result = grant
+        .redeem_code(
+            &mut redemption,
             &"another-client".parse().expect("client ID"),
         )
         .await;
@@ -597,13 +557,8 @@ async fn code_replay_by_another_client_revokes_nothing() {
     );
     redemption.commit().await.expect("commit redemption");
     let mut rotation = pool.begin().await.expect("rotation transaction");
-    TokenRepository::from_transaction(&mut rotation)
-        .redeem_refresh(
-            token,
-            std::slice::from_ref(&digest),
-            client.as_str(),
-            RefreshRedemption::Rotate,
-        )
+    token
+        .redeem(&mut rotation, &client, RefreshRedemption::Rotate)
         .await
         .expect("the family still rotates");
 }
@@ -734,14 +689,7 @@ async fn removal_expires_codes_an_earlier_exchange_still_sees_live() {
         .await
         .expect("expire");
     removal.commit().await.expect("commit");
-    let redeemed = exchange
-        .oidc()
-        .consume_code(
-            grant.code,
-            std::slice::from_ref(&grant.code_digest),
-            &client,
-        )
-        .await;
+    let redeemed = grant.redeem_code(&mut exchange, &client).await;
     assert!(
         matches!(redeemed, Err(CodeRedemptionError::Invalid)),
         "{redeemed:?}"

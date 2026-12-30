@@ -59,6 +59,24 @@ async fn account(pool: &PgPool, address: Option<&str>) -> UserId {
     user
 }
 
+/// Commits a draft to `recipients`, and returns its ID.
+async fn draft(pool: &PgPool, recipients: Recipients<'_>, essential: bool) -> AnnouncementId {
+    let id = AnnouncementId::new();
+    let mut tx = DatabaseTransaction::new(pool.begin().await.expect("transaction"));
+    tx.announcements()
+        .insert_draft(&DraftedAnnouncement {
+            id,
+            subject: "News",
+            body: "Something changed.",
+            recipients,
+            essential,
+        })
+        .await
+        .expect("draft");
+    tx.commit().await.expect("commit");
+    id
+}
+
 /// Sends the draft `id` at `revision` in one transaction, recording its event as
 /// the CLI would, and returns how many accounts it went to.
 async fn send(pool: &PgPool, id: AnnouncementId, revision: u64) -> Option<u64> {
@@ -196,21 +214,8 @@ async fn an_announcement_to_everyone_goes_to_every_account_once_sent() {
     let pool = Database::test_pool().await;
     let (first, second) = (account(&pool, None).await, account(&pool, None).await);
     let mut announcements = AnnouncementRepository::from_pool(&pool);
-    let (id, discarded) = (AnnouncementId::new(), AnnouncementId::new());
-    for id in [id, discarded] {
-        let mut tx = DatabaseTransaction::new(pool.begin().await.expect("transaction"));
-        tx.announcements()
-            .insert_draft(&DraftedAnnouncement {
-                id,
-                subject: "Privacy policy",
-                body: "It changed.",
-                recipients: Recipients::Everyone,
-                essential: false,
-            })
-            .await
-            .expect("draft");
-        tx.commit().await.expect("commit");
-    }
+    let id = draft(&pool, Recipients::Everyone, false).await;
+    let discarded = draft(&pool, Recipients::Everyone, false).await;
     assert!(announcements.discard(discarded).await.expect("discard"));
     assert_eq!(announcements.find(discarded).await.expect("find"), None);
     assert!(!inbox(&pool, first).await.contains(&id), "a draft");
@@ -266,26 +271,13 @@ async fn only_essential_announcements_email_those_who_turned_them_off() {
             .await
             .expect("set")
     );
-    let pool = &pool;
-    let draft = |essential| async move {
-        let id = AnnouncementId::new();
-        let mut tx = DatabaseTransaction::new(pool.begin().await.expect("transaction"));
-        tx.announcements()
-            .insert_draft(&DraftedAnnouncement {
-                id,
-                subject: "News",
-                body: "Something changed.",
-                recipients: Recipients::Accounts(&[on, off]),
-                essential,
-            })
-            .await
-            .expect("draft");
-        tx.commit().await.expect("commit");
-        send(pool, id, 1).await.expect("a draft");
+    let sent = async |essential| {
+        let id = draft(&pool, Recipients::Accounts(&[on, off]), essential).await;
+        send(&pool, id, 1).await.expect("a draft");
         id
     };
-    let (news, essential) = (draft(false).await, draft(true).await);
-    let mut announcements = AnnouncementRepository::from_pool(pool);
+    let (news, essential) = (sent(false).await, sent(true).await);
+    let mut announcements = AnnouncementRepository::from_pool(&pool);
     assert_eq!(announcements.mailed(news).await.expect("mailed"), 1);
     assert_eq!(announcements.mailed(essential).await.expect("mailed"), 2);
     for (user, id, emails) in [
@@ -294,10 +286,10 @@ async fn only_essential_announcements_email_those_who_turned_them_off() {
         (on, essential, 1),
         (off, essential, 1),
     ] {
-        assert!(inbox(pool, user).await.contains(&id));
-        assert_eq!(deliveries_to(pool, user, id).await, emails);
+        assert!(inbox(&pool, user).await.contains(&id));
+        assert_eq!(deliveries_to(&pool, user, id).await, emails);
     }
-    let mut emails = EmailRepository::from_pool(pool);
+    let mut emails = EmailRepository::from_pool(&pool);
     assert!(
         emails
             .announcement(on, news)
@@ -347,25 +339,8 @@ async fn deliveries_to(pool: &PgPool, user: UserId, id: AnnouncementId) -> i64 {
 #[ignore = "requires a disposable TEST_DATABASE_URL"]
 async fn sending_and_purging_wait_for_each_other() {
     let pool = Database::test_pool().await;
-    let draft = async |recipients: Recipients<'_>| {
-        let id = AnnouncementId::new();
-        let mut tx = DatabaseTransaction::new(pool.begin().await.expect("transaction"));
-        tx.announcements()
-            .insert_draft(&DraftedAnnouncement {
-                id,
-                subject: "Incident",
-                body: "What happened.",
-                recipients,
-                essential: false,
-            })
-            .await
-            .expect("draft");
-        tx.commit().await.expect("commit");
-        id
-    };
-
     let purged = account(&pool, Some("example.com")).await;
-    let everyone = draft(Recipients::Everyone).await;
+    let everyone = draft(&pool, Recipients::Everyone, false).await;
     let mut purge = DatabaseTransaction::new(pool.begin().await.expect("transaction"));
     purge_as_callers_do(&mut purge, purged).await;
     let mut sending = DatabaseTransaction::new(pool.begin().await.expect("transaction"));
@@ -382,25 +357,9 @@ async fn sending_and_purging_wait_for_each_other() {
         account(&pool, Some("example.com")).await,
         account(&pool, Some("example.com")).await,
     );
-    let chosen = draft(Recipients::Accounts(&[purged, kept])).await;
+    let chosen = draft(&pool, Recipients::Accounts(&[purged, kept]), false).await;
     let mut sending = DatabaseTransaction::new(pool.begin().await.expect("transaction"));
-    let sent = sending
-        .announcements()
-        .send(chosen, 1)
-        .await
-        .expect("send")
-        .expect("a draft");
-    let context = EventContext {
-        actor: Actor::Anonymous,
-        origin: RequestOrigin::default(),
-        reason: None,
-    };
-    let event = DomainEvent::Messaging(MessagingEvent::AnnouncementSent {
-        announcement_id: chosen,
-        recipients: sent.recipients,
-        essential: sent.essential,
-    });
-    sending.record(&context, None, event).await.expect("record");
+    assert_eq!(send_in(&mut sending, chosen, 1).await, Some(2));
     let purge = async {
         let mut purge = DatabaseTransaction::new(pool.begin().await.expect("transaction"));
         purge_as_callers_do(&mut purge, purged).await;
@@ -427,19 +386,7 @@ async fn sending_and_purging_wait_for_each_other() {
 async fn purging_the_last_recipients_at_once_deletes_the_text() {
     let pool = Database::test_pool().await;
     let (first, second) = (account(&pool, None).await, account(&pool, None).await);
-    let id = AnnouncementId::new();
-    let mut tx = DatabaseTransaction::new(pool.begin().await.expect("transaction"));
-    tx.announcements()
-        .insert_draft(&DraftedAnnouncement {
-            id,
-            subject: "About you two",
-            body: "Names them.",
-            recipients: Recipients::Accounts(&[first, second]),
-            essential: false,
-        })
-        .await
-        .expect("draft");
-    tx.commit().await.expect("commit");
+    let id = draft(&pool, Recipients::Accounts(&[first, second]), false).await;
     assert!(send(&pool, id, 1).await.is_some());
 
     let mut purge = DatabaseTransaction::new(pool.begin().await.expect("transaction"));

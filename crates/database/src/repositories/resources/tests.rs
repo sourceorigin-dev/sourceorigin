@@ -1,7 +1,7 @@
 //! Resources against a real database: what a client may be granted, and the
 //! grants that end with a resource or with a client's access to it.
 use crate::{
-    Database, DatabaseError, DatabaseTransaction, InsertUser,
+    Database, DatabaseError, DatabaseTransaction,
     repositories::{ResourceRepository, UserRepository},
 };
 use sourceorigin_common::{
@@ -45,9 +45,9 @@ async fn granted(pool: &PgPool, audience: &str) -> (ClientId, uuid::Uuid) {
 
 /// A new account.
 async fn account(pool: &PgPool) -> UserId {
-    let user = InsertUser::named("resource");
-    let user = UserRepository::from_pool(pool).insert(&user).await;
-    user.expect("user").id
+    UserRepository::from_pool(pool)
+        .insert_named("resource")
+        .await
 }
 
 /// How many consents name `audience`.
