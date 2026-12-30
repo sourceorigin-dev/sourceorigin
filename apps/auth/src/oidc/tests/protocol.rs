@@ -160,9 +160,12 @@ fn scope_sets_preserve_existing_wire_semantics() {
         scopes.wire().to_string(),
         "custom.read email openid profile"
     );
+    let narrowed = |requested| scopes.clone().narrowed(requested, "refused");
+    let openid = Scopes::parse("openid").expect("scope set");
+    assert_eq!(narrowed(None).ok().as_ref(), Some(&scopes));
+    assert_eq!(narrowed(Some("openid")).ok(), Some(openid));
+    narrowed(Some("openid admin")).expect_err("should be rejected");
     let stored = scopes.clone().into_stored();
-    assert!(scopes.allowed_by(&stored));
-    assert!(!scopes.allowed_by(&[Scope::OpenId.as_str().into()]));
     assert_eq!(Scopes::from_stored(&stored), Ok(scopes));
     Scopes::parse(" ").expect_err("should be rejected");
     let too_many = (0..=MAX_SCOPES)

@@ -294,11 +294,17 @@ impl Scopes {
         released
     }
 
-    /// Whether every scope is in `allowed`.
-    fn allowed_by(&self, allowed: &[String]) -> bool {
-        self.0
-            .iter()
-            .all(|scope| allowed.iter().any(|value| value == scope))
+    /// The scopes `requested` asks for out of these, or all of them when it is
+    /// `None`. One that isn't among these is `invalid_scope`, described by `refusal`.
+    fn narrowed(self, requested: Option<&str>, refusal: &'static str) -> Result<Self, OAuthError> {
+        let Some(requested) = requested else {
+            return Ok(self);
+        };
+        let scopes = Self::parse(requested)?;
+        if !scopes.0.is_subset(&self.0) {
+            return Err(OAuthCode::InvalidScope.reject(refusal));
+        }
+        Ok(scopes)
     }
 
     /// Whether the set contains a standard scope.

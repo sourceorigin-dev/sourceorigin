@@ -104,21 +104,6 @@ impl ClientCredentials {
                 OAuthCode::InvalidTarget.reject("this client has no access to the resource")
             })
     }
-
-    /// The scopes the token carries: those asked for, each of which `access`
-    /// must allow, or all it allows. Origin Auth's own scopes describe a user,
-    /// which this grant has none of, so no resource allows them.
-    fn scopes(&self, access: &ClientResource) -> Result<Scopes, OAuthError> {
-        let Some(requested) = self.scope.as_deref() else {
-            return Ok(Scopes::from_stored(&access.scopes)?);
-        };
-        let scopes = Scopes::parse(requested)?;
-        if !scopes.allowed_by(&access.scopes) {
-            return Err(OAuthCode::InvalidScope
-                .reject("scope includes values this client was not granted for this resource"));
-        }
-        Ok(scopes)
-    }
 }
 
 impl CodeExchange {
@@ -164,22 +149,6 @@ impl CodeExchange {
                 ),
             )),
         }
-    }
-}
-
-impl Refresh {
-    /// Permits refresh scope narrowing while rejecting additions to the original grant.
-    fn scopes(&self, granted: &[String]) -> Result<Scopes, OAuthError> {
-        let Some(requested) = self.scope.as_deref() else {
-            return Ok(Scopes::from_stored(granted)?);
-        };
-        let scopes = Scopes::parse(requested)?;
-        if !scopes.allowed_by(granted) {
-            return Err(
-                OAuthCode::InvalidScope.reject("scope cannot add values to the original grant")
-            );
-        }
-        Ok(scopes)
     }
 }
 
@@ -382,23 +351,19 @@ impl OidcApplication {
             OAuthCode::UnsupportedGrantType
                 .reject_with(format!("grant_type must be one of: {supported}"), error)
         })?;
-        let request = context;
-        let context = context.client(&client.id);
+        let event = context.client(&client.id);
         let tokens = match grant {
             GrantType::AuthorizationCode => {
-                app.exchange_code(Self::parameters(&body)?, &client.id, &context)
+                app.exchange_code(Self::parameters(&body)?, &client.id, &event)
                     .await
             }
-            GrantType::RefreshToken => {
-                app.refresh(Self::parameters(&body)?, &client, &context)
-                    .await
-            }
+            GrantType::RefreshToken => app.refresh(Self::parameters(&body)?, &client, &event).await,
             GrantType::DeviceCode => {
-                app.redeem_device(Self::parameters(&body)?, &client.id, request)
+                app.redeem_device(Self::parameters(&body)?, &client.id, context)
                     .await
             }
             GrantType::TokenExchange => {
-                app.exchange_token(Self::parameters(&body)?, &client.id, &context)
+                app.exchange_token(Self::parameters(&body)?, &client.id, &event)
                     .await
             }
             GrantType::ClientCredentials => {
@@ -443,7 +408,10 @@ impl OidcApplication {
         }
         Self::registered_for(client, GrantType::ClientCredentials)?;
         let access = request.target(client)?;
-        let scopes = request.scopes(access)?;
+        let scopes = Scopes::from_stored(&access.scopes)?.narrowed(
+            request.scope.as_deref(),
+            "scope includes values this client was not granted for this resource",
+        )?;
         let grant = AccessGrant {
             client: &client.id,
             audience: &access.resource,
@@ -553,13 +521,14 @@ impl OidcApplication {
         let scopes = Scopes::from_stored(&family.scopes)?;
         let refreshes = client.grant_types.contains(&GrantType::RefreshToken)
             && scopes.contains(Scope::OfflineAccess);
+        let family_id = refreshes.then_some(family.id);
         let reference = GrantRef::read(
             &mut tx,
             &client.id,
             user.id,
             &family.audience,
             &family.scopes,
-            refreshes.then_some(family.id),
+            family_id,
         )
         .await?;
         let tokens = TokenGrant {
@@ -572,10 +541,11 @@ impl OidcApplication {
             authentication: &family.authentication,
         }
         .issue(self, user, email.as_deref())?;
-        let (family_id, refresh_token) = self
-            .create_refresh(&mut tx, refreshes, family)
-            .await?
-            .unzip();
+        let refresh_token = if refreshes {
+            Some(self.create_refresh(&mut tx, &family).await?)
+        } else {
+            None
+        };
         tx.record(
             context,
             Some(user.id),
@@ -623,13 +593,11 @@ impl OidcApplication {
                 return Err(Self::refresh_rejection(tx, context, &client.id, error).await);
             }
         };
-        if redeemed.client_id != client.id.as_str() {
-            return Err(
-                OAuthCode::InvalidGrant.reject("refresh_token was issued to another client")
-            );
-        }
         Scopes::same_target(request.resource.as_deref(), &redeemed.audience)?;
-        let scopes = request.scopes(&redeemed.scopes)?;
+        let scopes = Scopes::from_stored(&redeemed.scopes)?.narrowed(
+            request.scope.as_deref(),
+            "scope cannot add values to the original grant",
+        )?;
         let user = tx
             .users()
             .find_by_id(redeemed.user_id)
@@ -709,28 +677,22 @@ impl OidcApplication {
         Ok(device)
     }
 
-    /// Creates the refresh `family` of a grant just issued to `client` for
-    /// `scopes`, and its first token, bounded by its session's lifetime, when the
-    /// client has the refresh token grant and the scopes include
-    /// `offline_access`. Returns the family and the encoded token, or `None`
-    /// when the grant gets no refresh token.
+    /// Creates the refresh `family` of a grant just issued, and its first token,
+    /// bounded by its session's lifetime. Returns the encoded token, or refuses the
+    /// grant with `invalid_grant` if that session has ended.
     async fn create_refresh(
         &self,
         tx: &mut DatabaseTransaction<'_>,
-        refreshes: bool,
-        family: InsertRefreshFamily,
-    ) -> Result<Option<(TokenId, String)>, OAuthError> {
-        if !refreshes {
-            return Ok(None);
-        }
+        family: &InsertRefreshFamily,
+    ) -> Result<String, OAuthError> {
         let session = tx
             .sessions()
             .find_active_by_id(family.session_id)
             .await?
             .ok_or_else(|| OAuthCode::InvalidGrant.reject(SESSION_ENDED))?;
         let (token, raw) = self.new_refresh(family.id, session.expires_at, None)?;
-        tx.tokens().insert_family(&family, &token).await?;
-        Ok(Some((family.id, raw)))
+        tx.tokens().insert_family(family, &token).await?;
+        Ok(raw)
     }
 
     /// Generates a refresh token of `family_id`, accepted until `expires_at`, the
