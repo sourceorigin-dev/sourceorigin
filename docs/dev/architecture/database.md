@@ -210,9 +210,9 @@ Important invariants:
   take `administrators().lock()` before the account lock, as grants and
   disabling do, so the last active administrator's account cannot be deleted.
   Callers then lock the connected accounts, end the account's sessions and delete
-  the clients it manages. `deletions().purge` then deletes the rows that reference
-  the account without cascading, its APIs, the announcements to chosen accounts it
-  was the last recipient of, its clients' related origins from the events about
+  the clients it manages, then its APIs. `deletions().purge` then deletes the rows
+  that reference the account without cascading, the announcements to chosen accounts
+  it was the last recipient of, its clients' related origins from the events about
   them, the account itself, then the personal data of the events it is the subject
   or actor of, in the same transaction. The APIs go before the account, since a
   token exchange locks an API's delegation before it records an event about the
