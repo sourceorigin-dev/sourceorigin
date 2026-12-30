@@ -7,7 +7,7 @@ use super::{
     AdminOperation, CliError, Console,
     output::{Cell, HumanWriter, report},
 };
-use crate::admin::{Analytics, Trace};
+use crate::admin::{AdminAnalytics, Analytics, Trace};
 use chrono::DateTime;
 use clap::Subcommand;
 use serde::Serialize;
@@ -64,11 +64,12 @@ impl AnalyticsCommand {
             ..
         } = console;
         let reader = Store::reader_from_environment()?.ok_or(CliError::AnalyticsOff)?;
+        let analytics = AdminAnalytics::new(reader);
         match self {
-            Self::Report => out.emit(&Box::pin(service.analytics(operator, &reader)).await?),
-            Self::Trace { id } => out.emit(&service.trace(operator, &reader, id).await?),
+            Self::Report => out.emit(&Box::pin(service.analytics(operator, &analytics)).await?),
+            Self::Trace { id } => out.emit(&service.trace(operator, &analytics, id).await?),
             Self::Query { sql } => out.emit(&Rows(
-                service.query_analytics(operator, &reader, &sql).await?,
+                service.query_analytics(operator, &analytics, &sql).await?,
             )),
         }
     }

@@ -2,12 +2,11 @@
 //! counts, read as the dashboard's reader, which may only read, within limits on
 //! each query. See `docs/dev/architecture/analytics.md`.
 
-use super::{AdminError, AdminService, Operator};
+use super::{AdminAnalytics, AdminError, AdminService, Operator};
 use crate::charted::{DAY, HOUR, Period, StepCount, period};
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use sourceorigin_common::admin::{AuthorizationStepKind, PasskeyTransport};
-use sourceorigin_telemetry::analytics::Store;
 
 /// Requests in one hour, of every service.
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, Serialize, clickhouse::Row)]
@@ -148,8 +147,7 @@ pub(crate) struct Analytics {
 }
 
 impl AdminService {
-    /// Reads the Analytics page through `reader`, ClickHouse's read-only user,
-    /// running its queries at once.
+    /// Reads the Analytics page from `analytics`, running its queries at once.
     ///
     /// # Errors
     /// Fails when the operator may not read, or ClickHouse refuses or doesn't
@@ -157,9 +155,9 @@ impl AdminService {
     pub(crate) async fn analytics(
         &self,
         operator: &Operator,
-        reader: &Store,
+        analytics: &AdminAnalytics,
     ) -> Result<Analytics, AdminError> {
-        self.database.read(operator).await?;
+        let reader = analytics.read(&self.database, operator).await?;
         let now = Utc::now();
         let (hour, day) = (HourOfRequests::current(now), DayOfSignIns::current(now));
         let (hours, days) = (HourOfRequests::since(hour), DayOfSignIns::since(day));
@@ -250,9 +248,8 @@ impl AdminService {
         })
     }
 
-    /// The rows of `statement`, a read-only SQL query on the analytics
-    /// database, run through `reader`, which ClickHouse allows only to read,
-    /// within limits on each query.
+    /// The rows of `statement`, an SQL query on `analytics`, which ClickHouse
+    /// allows only to read, within limits on each query.
     ///
     /// # Errors
     /// Fails when the operator may not read, or ClickHouse refuses or doesn't
@@ -260,10 +257,10 @@ impl AdminService {
     pub(crate) async fn query_analytics(
         &self,
         operator: &Operator,
-        reader: &Store,
+        analytics: &AdminAnalytics,
         statement: &str,
     ) -> Result<Vec<serde_json::Map<String, serde_json::Value>>, AdminError> {
-        self.database.read(operator).await?;
+        let reader = analytics.read(&self.database, operator).await?;
         Ok(reader.rows(statement).await?)
     }
 }

@@ -23,7 +23,7 @@ impl AdminOperation {
     ) -> Option<Vec<Result<(), AdminError>>> {
         let (user, client) = (UserId::new(), "notes");
         let (reader, trace) = (
-            Store::test(),
+            AdminAnalytics::new(Store::test()),
             "4bf92f3577b34da6a3ce929d0e0e4736"
                 .parse()
                 .expect("trace ID"),

@@ -23,8 +23,8 @@ pub(super) async fn trace(cx: &Cx) -> Result<Response> {
     let app = App::of(cx);
     let id = *path_param::<Trace>(cx)?;
     let page = app
-        .charted("trace", async |reader| {
-            app.service.trace(&admin.operator, reader, id).await
+        .charted("trace", async |analytics| {
+            app.service.trace(&admin.operator, analytics, id).await
         })
         .await?
         .map(crate::admin::Trace::report);

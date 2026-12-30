@@ -2,10 +2,10 @@
 //! did, as its spans and log lines, read from the analytics database as the
 //! dashboard's reader. See `docs/dev/operations/analytics.md`.
 
-use super::{AdminError, AdminService, Operator};
+use super::{AdminAnalytics, AdminError, AdminService, Operator};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use sourceorigin_common::TraceId;
-use sourceorigin_telemetry::{SpanKind, SpanStatus, analytics::Store};
+use sourceorigin_telemetry::{SpanKind, SpanStatus};
 use std::collections::BTreeMap;
 use tracing::Level;
 
@@ -128,8 +128,8 @@ impl Trace {
 }
 
 impl AdminService {
-    /// Reads the trace `id` through `reader`, ClickHouse's read-only user. It
-    /// has no span and no log line once both are past their retention.
+    /// Reads the trace `id` from `analytics`. It has no span and no log line once
+    /// both are past their retention.
     ///
     /// # Errors
     /// Fails when the operator may not read, or ClickHouse refuses or doesn't
@@ -137,10 +137,10 @@ impl AdminService {
     pub(crate) async fn trace(
         &self,
         operator: &Operator,
-        reader: &Store,
+        analytics: &AdminAnalytics,
         id: TraceId,
     ) -> Result<Trace, AdminError> {
-        self.database.read(operator).await?;
+        let reader = analytics.read(&self.database, operator).await?;
         let id = id.to_string();
         let (mut spans, mut logs): (Vec<Span>, Vec<LogLine>) = tokio::try_join!(
             reader
