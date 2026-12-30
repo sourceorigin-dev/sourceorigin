@@ -209,7 +209,7 @@ impl OidcApplication {
             .enabled_client(client_id, OAuthCode::InvalidRequest)
             .await?;
         let redirect = q.redirect_uri(&client)?;
-        q.state()?;
+        Self::bounded_state(q.state.as_deref())?;
         let client_redirect = self.client_redirect(&redirect, q.state.as_deref());
         let back = |error: OAuthError| error.redirected(&client_redirect);
         if client.require_pushed_authorization_requests {

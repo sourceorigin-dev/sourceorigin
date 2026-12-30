@@ -1,8 +1,7 @@
 //! The consent page's decision on a pending authorization, whether it may be
 //! skipped, and the code an approved authorization issues.
 
-use super::AuthorizationStep;
-use super::UNKNOWN_TRANSACTION;
+use super::{AuthorizationStep, UNKNOWN_TRANSACTION};
 use crate::{
     oidc::{
         AUTHORIZATION_CODE_MINUTES, OAuthCode, OAuthError, OidcApplication, OpaqueToken, Reject,
@@ -83,15 +82,11 @@ impl OidcApplication {
         let request = self.find_authorization_request(transaction).await?;
         Self::require_authorization_session(&request, &session)?;
         let client = ClientPolicy::read(&self.database, &request.client_id).await?;
-        let registered_by = match client.client().owner_id {
-            Some(owner) => Some(self.handle(owner).await?.ok_or_else(Self::unregistered)?),
-            None => None,
-        };
-        let account = self
-            .handle(session.user_id)
-            .await?
-            .ok_or(SessionError::Missing)?;
-        let resource = self.granted(&request.audience, &request.scopes).await?;
+        let registered_by = self.registrant(client.client().owner_id).await?;
+        let account = self.account(&session).await?;
+        let resource = (self.database.resources())
+            .granted(&request.audience, &request.scopes)
+            .await?;
         Ok(ConsentRequest {
             request,
             registration_policy: client.client().registration_policy,
@@ -101,26 +96,30 @@ impl OidcApplication {
         })
     }
 
-    /// The resource `audience` names, with those of `scopes` it defines, as the
-    /// consent page and the device page describe them, or `None` when the tokens
-    /// are for the client itself.
-    pub(in crate::oidc) async fn granted(
+    /// The handle of `owner`, the account that registered a client, or `None` for a
+    /// client without one. Refuses the request once that account is purged.
+    pub(in crate::oidc) async fn registrant(
         &self,
-        audience: &str,
-        scopes: &[String],
-    ) -> Result<Option<GrantedResource>, OAuthError> {
-        Ok(self.database.resources().granted(audience, scopes).await?)
+        owner: Option<UserId>,
+    ) -> Result<Option<Handle>, OAuthError> {
+        let Some(owner) = owner else {
+            return Ok(None);
+        };
+        let owner = self.database.users().find_by_id(owner).await?;
+        let owner = owner.ok_or_else(|| {
+            OAuthCode::InvalidRequest.reject("the client is no longer registered")
+        })?;
+        Ok(Some(owner.handle))
     }
 
-    /// The current handle of account `user`, or `None` once it is purged.
-    pub(in crate::oidc) async fn handle(&self, user: UserId) -> Result<Option<Handle>, OAuthError> {
-        let user = self.database.users().find_by_id(user).await?;
-        Ok(user.map(|user| user.handle))
-    }
-
-    /// Refuses a request whose client's owner is gone since it was found.
-    pub(in crate::oidc) fn unregistered() -> OAuthError {
-        OAuthCode::InvalidRequest.reject("the client is no longer registered")
+    /// The handle of the account signed in to `session`, or
+    /// [`SessionError::Missing`] once that account is purged.
+    pub(in crate::oidc) async fn account(
+        &self,
+        session: &StoredSession,
+    ) -> Result<Handle, OAuthError> {
+        let user = self.database.users().find_by_id(session.user_id).await?;
+        Ok(user.ok_or(SessionError::Missing)?.handle)
     }
 
     /// Consumes the pending authorization of `context` and returns the client
