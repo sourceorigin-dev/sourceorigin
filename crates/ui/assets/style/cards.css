@@ -65,7 +65,7 @@
   overflow-wrap: anywhere;
 }
 .card.message > header > .grow {
-  flex-basis: 9rem;
+  flex-basis: 11rem;
 }
 /* What a change acts on, by its name. */
 .target {

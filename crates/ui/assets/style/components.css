@@ -485,11 +485,11 @@ img.avatar {
   font-family: var(--mono);
   font-size: 0.76rem;
   color: var(--muted);
-  overflow-wrap: anywhere;
 }
 .events.compact .by {
   flex: none;
   max-width: 45%;
+  margin-inline-start: auto;
   font-size: 0.8rem;
   color: var(--muted);
   text-align: end;

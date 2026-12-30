@@ -169,7 +169,6 @@
   }
   /* A compact feed's row on two lines: what happened, then when and by whom. */
   .events.compact > li {
-    flex-wrap: wrap;
     row-gap: 0.1rem;
   }
   .events.compact time {
