@@ -515,6 +515,12 @@ of its request, its kind and ID, its trace ID, which opens
 Origin Auth stores it. The events on an account's page and on the overview
 open the same pages.
 
+An event about a changed app names the settings that changed. One about a
+changed API says that it was renamed, or which of its scopes was added,
+described anew or removed. On the terminal, `audit list --json` shows the same.
+The event never holds the new name or description. A change recorded before
+events said what changed reads "not recorded".
+
 The **Audit** page shows the last verification, and **Verify now** runs
 another. Auth also verifies the chain on its own once no verification, other
 than one with `--key`, has been recorded for six hours, so the page always shows

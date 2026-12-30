@@ -158,7 +158,7 @@ pub use history::{FollowUp, HistoryActor, HistoryEntry};
 pub use kind::EventKind;
 pub use payload::{
     CodeRedemptionFailure, GrantRevocation, InlineSignIn, RecordedOrigin, RecoveryRevocation,
-    RevocationReason, SignInFailure, SigningKeyChange,
+    ResourceChange, RevocationReason, SignInFailure, SigningKeyChange,
 };
 
 use crate::{
@@ -687,6 +687,9 @@ pub enum DomainEvent {
         Updated {
             /// The changed resource.
             resource_id: ResourceId,
+            /// What changed; `None` in events recorded before it was.
+            #[serde(default, skip_serializing_if = "Option::is_none")]
+            change: Option<ResourceChange>,
         },
         /// An API's authenticating client changed.
         #[serde(rename = "resource_binding")]
