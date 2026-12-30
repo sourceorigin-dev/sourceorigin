@@ -6,6 +6,13 @@ use super::*;
 /// port of its own, and the SDK's issuer discovered from it, whose requests wait
 /// [`Database::TEST_WAIT`] for the provider.
 pub(super) async fn discovered() -> (Flow, sourceorigin_auth::Issuer) {
+    discovered_at(sourceorigin_auth::SystemClock).await
+}
+
+/// Like [`discovered`], for an SDK that reads time from `clock`.
+pub(super) async fn discovered_at(
+    clock: impl sourceorigin_auth::Clock,
+) -> (Flow, sourceorigin_auth::Issuer) {
     let tcp = tokio::net::TcpListener::bind("127.0.0.1:0")
         .await
         .expect("bind provider");
@@ -17,6 +24,7 @@ pub(super) async fn discovered() -> (Flow, sourceorigin_auth::Issuer) {
     let issuer = sourceorigin_auth::Issuer::builder()
         .http_client(http)
         .request_deadline(Database::TEST_WAIT)
+        .clock(clock)
         .discover(&origin)
         .await
         .expect("discover the provider");
@@ -70,15 +78,7 @@ async fn sdk_login_client_runs_against_the_provider() {
         Err(LoginError::IssuerMismatch { .. })
     ));
 
-    let browser = flow
-        .request(
-            Method::GET,
-            &format!("{}?{}", url.path(), url.query().expect("query")),
-            &[],
-            None,
-        )
-        .await;
-    let callback = flow.consent(browser).await;
+    let callback = flow.consent(flow.follow(&url).await).await;
     let parameters: CallbackParams = serde_json::from_value(Value::Object(
         callback
             .query_pairs()
@@ -142,14 +142,8 @@ impl Flow {
         crate::tests::replace(&self.app.database, &service)
             .await
             .expect("client credentials grant");
-        let grant = [
-            ("grant_type", GrantType::ClientCredentials.as_str()),
-            ("resource", resource),
-        ];
-        let own = self
-            .request(Method::POST, "/oauth/token", &grant, self.basic.as_deref())
-            .await;
-        json(own).await
+        let fields = [("resource", resource)];
+        json(self.own_token(&fields, self.basic.as_deref()).await).await
     }
 }
 
@@ -164,7 +158,7 @@ async fn sdk_reads_a_clients_own_token_as_the_clients() {
     let own = flow.service_token(api.as_str()).await;
     let own = issuer
         .resource(Resource::new(api.as_str()).expect("resource"))
-        .validate::<Scopes>(own["access_token"].as_str().expect("access token"))
+        .validate::<Scopes>(Flow::text(&own, "access_token"))
         .await
         .expect("valid client token");
     assert_eq!(own.subject(), &Subject::Client(flow.client.id.clone()));

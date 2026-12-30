@@ -118,11 +118,11 @@ async fn post_protocol_endpoints_and_error_contracts() {
         .authorize_with(Method::POST, PROFILE_SCOPES, None, &[])
         .await;
     let code = parameter(&flow.client_redirect(&response), "code");
-    let tokens = json(flow.exchange(&code, Flow::verifier(), None).await).await;
+    let tokens = json(flow.redeem(&code).await).await;
     let bearer = format!(
         "{} {}",
         AuthScheme::Bearer.as_str(),
-        tokens["access_token"].as_str().expect("access token")
+        Flow::text(&tokens, "access_token")
     );
     let response = flow
         .request(Method::POST, "/oidc/userinfo", &[], Some(&bearer))

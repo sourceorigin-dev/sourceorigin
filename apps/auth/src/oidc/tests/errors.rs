@@ -5,24 +5,6 @@
 use super::*;
 use chrono::Timelike;
 
-/// The scenario's authorization request with `pairs` set, replacing any of the
-/// same name, and those named in `removed` left out.
-fn request_uri(flow: &Flow, pairs: &[(&str, &str)], removed: &[&str]) -> String {
-    let mut url = flow.authorization_url(Scope::OpenId.as_str(), None, &[]);
-    let kept: Vec<_> = url
-        .query_pairs()
-        .into_owned()
-        .filter(|(name, _)| {
-            !removed.contains(&name.as_str()) && !pairs.iter().any(|(set, _)| set == name)
-        })
-        .collect();
-    url.query_pairs_mut()
-        .clear()
-        .extend_pairs(kept)
-        .extend_pairs(pairs.iter().copied());
-    format!("{}?{}", url.path(), url.query().expect("query"))
-}
-
 /// A `response_type` auth doesn't support is `unsupported_response_type`, and a
 /// missing one `invalid_request`, both answered on the client's redirect URI.
 #[tokio::test]
@@ -37,8 +19,7 @@ async fn response_types_are_refused_with_their_standard_codes() {
         ),
         (&[][..], &["response_type"][..], OAuthCode::InvalidRequest),
     ] {
-        let uri = request_uri(&flow, pairs, removed);
-        let response = flow.request(Method::GET, &uri, &[], None).await;
+        let response = flow.follow(&flow.altered_url(pairs, removed)).await;
         assert_eq!(
             parameter(&flow.client_redirect(&response), "error"),
             expected.as_str()
@@ -57,8 +38,7 @@ async fn state_is_optional_and_bounded_before_it_goes_back() {
         &[][..],
         &[("prompt", "none"), ("scope", "unregistered")][..],
     ] {
-        let uri = request_uri(&flow, pairs, &["state"]);
-        let response = flow.request(Method::GET, &uri, &[], None).await;
+        let response = flow.follow(&flow.altered_url(pairs, &["state"])).await;
         let redirect = flow.client_redirect(&response);
         assert!(
             redirect.query_pairs().all(|(name, _)| name != "state"),
@@ -67,8 +47,8 @@ async fn state_is_optional_and_bounded_before_it_goes_back() {
     }
 
     let long = "s".repeat(MAX_STATE_BYTES + 1);
-    let uri = request_uri(&flow, &[("state", &long), ("response_type", "token")], &[]);
-    let response = flow.request(Method::GET, &uri, &[], None).await;
+    let url = flow.altered_url(&[("state", &long), ("response_type", "token")], &[]);
+    let response = flow.follow(&url).await;
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     assert!(!html(response).await.contains(&long));
 }
@@ -90,13 +70,7 @@ async fn pushed_requests_are_read_before_other_parameters() {
         .await;
     assert!(parameter(&flow.client_redirect(&response), "code").starts_with("pac_v1_"));
 
-    let mut url = flow.authorization_url(Scope::OpenId.as_str(), None, &[]);
-    let kept: Vec<_> = url
-        .query_pairs()
-        .into_owned()
-        .filter(|(name, _)| name != "client_id")
-        .collect();
-    url.query_pairs_mut().clear().extend_pairs(kept);
+    let mut url = flow.altered_url(&[], &["client_id"]);
     url.set_path(routes::oidc::PAR);
     let response = flow.post_query(&url, flow.basic.as_deref()).await;
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
@@ -131,9 +105,7 @@ async fn token_endpoint_errors_follow_rfc_6749() {
     assert!(!response.headers().contains_key(header::WWW_AUTHENTICATE));
 
     let code = flow.code(Scope::OpenId.as_str()).await;
-    let response = flow
-        .exchange(&code, Flow::verifier(), flow.basic.as_deref())
-        .await;
+    let response = flow.redeem(&code).await;
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(response.headers()[header::PRAGMA], "no-cache");
 
@@ -201,7 +173,7 @@ async fn userinfo_needs_the_openid_scope_and_an_unexpired_token() {
         let token = keys
             .sign(
                 TokenType::Access,
-                &sourceorigin_common::protocol::claims::AccessTokenClaims {
+                &AccessTokenClaims {
                     iss: flow.app.issuer.clone(),
                     sub: flow.user_id.to_string(),
                     aud: sourceorigin_common::protocol::claims::Audience::One("api".into()),

@@ -7,7 +7,7 @@ use crate::{
     resources::ResourceEdit,
     tests::{api, change_resources},
 };
-use sourceorigin_common::protocol::claims::{AccessTokenClaims, Audience};
+use sourceorigin_common::protocol::claims::Audience;
 
 /// The identity scopes and a refresh token, with reading the API's notes.
 const READ_SCOPES: &str = "openid offline_access notes:read";
@@ -29,17 +29,6 @@ impl Flow {
         parameter(&self.client_redirect(&response), "error")
     }
 
-    /// Asks the token endpoint for `grant`, with the client's ID and `fields`.
-    async fn grant(&self, grant: GrantType, fields: &[(&str, &str)]) -> Response {
-        let mut form = vec![
-            ("grant_type", grant.as_str()),
-            ("client_id", self.client.id.as_str()),
-        ];
-        form.extend_from_slice(fields);
-        self.request(Method::POST, "/oauth/token", &form, self.basic.as_deref())
-            .await
-    }
-
     /// The tokens of a code issued for `resource` with `scope`, approving consent
     /// when it is asked.
     pub(super) async fn tokens_for(&self, resource: &str, scope: &str) -> Value {
@@ -54,14 +43,6 @@ impl Flow {
         let response = self.grant(GrantType::AuthorizationCode, &fields).await;
         assert_eq!(response.status(), StatusCode::OK);
         json(response).await
-    }
-
-    /// The verified claims of the access token in `tokens`.
-    fn access(&self, tokens: &Value) -> AccessTokenClaims {
-        let token = tokens["access_token"].as_str().expect("access token");
-        let keys = self.app.keys.current().expect("fresh keys");
-        keys.verify(token, &self.app.issuer, Utc::now())
-            .expect("verify access token")
     }
 }
 
@@ -79,8 +60,7 @@ async fn tokens_for_a_resource_carry_its_identifier_and_scopes() {
     let response = flow.authorize_for(api.as_str(), READ_SCOPES).await;
     let consent = location(&response);
     assert_eq!(consent.path(), routes::page::CONSENT);
-    let uri = format!("{}?{}", consent.path(), consent.query().expect("query"));
-    let page = html(flow.request(Method::GET, &uri, &[], None).await).await;
+    let page = html(flow.follow(&consent).await).await;
     assert!(page.contains("will use Notes API as you"), "{page}");
     assert!(page.contains("Read your notes"), "{page}");
     assert!(page.contains(api.as_str()), "{page}");
@@ -91,14 +71,10 @@ async fn tokens_for_a_resource_carry_its_identifier_and_scopes() {
     assert_eq!(access.aud, Audience::One(api.to_string()));
     assert_eq!(access.sub, flow.user_id.to_string());
     assert_eq!(tokens["scope"], "notes:read offline_access openid");
-    let keys = flow.app.keys.current().expect("fresh keys");
-    let id_token = tokens["id_token"].as_str().expect("ID token");
-    let id_token: IdTokenClaims = keys
-        .verify(id_token, &flow.app.issuer, Utc::now())
-        .expect("verify ID token");
+    let id_token: IdTokenClaims = flow.verified(&tokens, "id_token");
     assert_eq!(id_token.aud, Audience::One(flow.client.id.to_string()));
 
-    let refresh = tokens["refresh_token"].as_str().expect("refresh token");
+    let refresh = Flow::text(&tokens, "refresh_token");
     let fields = [("refresh_token", refresh), ("resource", other.as_str())];
     let response = flow.grant(GrantType::RefreshToken, &fields).await;
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
@@ -177,11 +153,7 @@ async fn grants_end_with_the_access_they_rely_on() {
             .await
             .expect("edit");
     };
-    let refresh = async |tokens: &Value| {
-        let token = tokens["refresh_token"].as_str().expect("refresh token");
-        let fields = [("refresh_token", token)];
-        flow.grant(GrantType::RefreshToken, &fields).await
-    };
+    let refresh = async |tokens: &Value| flow.refresh(Flow::text(tokens, "refresh_token")).await;
 
     let tokens = flow.tokens_for(api.as_str(), READ_SCOPES).await;
     edit(ResourceEdit::grant(flow.client.id.as_str(), "").expect("grant")).await;

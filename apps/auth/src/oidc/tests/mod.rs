@@ -20,9 +20,13 @@ use sourceorigin_common::{
     clients::{ClientKind, ClientRegistration, RedirectUris},
     events::{Actor, CodeRedemptionFailure, DomainEvent, RevocationReason},
     notifications::Notification,
-    protocol::claims::{Acr, IdTokenClaims},
+    protocol::{
+        claims::{AccessTokenClaims, Acr, IdTokenClaims},
+        registered::RegisteredClaims,
+    },
 };
 use sourceorigin_crypto::{Rs256Key, SigningKeySet};
+use sourceorigin_telemetry::analytics::AnalyticsCapture;
 use std::sync::Arc;
 use tower::ServiceExt;
 use url::Url;
@@ -225,18 +229,24 @@ impl Flow {
         if method == Method::POST {
             self.post_query(&url, None).await
         } else {
-            self.request(
-                method,
-                &format!(
-                    "{}?{}",
-                    url.path(),
-                    url.query().expect("authorization query")
-                ),
-                &[],
-                None,
-            )
-            .await
+            self.follow(&url).await
         }
+    }
+    /// Sends the browser to `url` at auth.
+    async fn follow(&self, url: &Url) -> Response {
+        let uri = format!("{}?{}", url.path(), url.query().expect("query"));
+        self.request(Method::GET, &uri, &[], None).await
+    }
+    /// Resumes the pending authorization `transaction`, as after signing in.
+    async fn resume(&self, transaction: &str) -> Response {
+        let uri = format!("/oauth/authorize/resume?transaction={transaction}");
+        self.request(Method::GET, &uri, &[], None).await
+    }
+    /// Approves the pending authorization `transaction`, as the consent page's form does.
+    async fn approve(&self, transaction: &str) -> Response {
+        let form = [("transaction", transaction), ("decision", APPROVE_CONSENT)];
+        self.request(Method::POST, routes::page::CONSENT, &form, None)
+            .await
     }
     /// Pushes the scenario's authorization request with `basic` credentials.
     async fn push(&self, scope: &str, prompt: Option<&str>, basic: Option<&str>) -> Response {
@@ -264,8 +274,7 @@ impl Flow {
             .append_pair("client_id", client_id)
             .append_pair("request_uri", request_uri)
             .extend_pairs(extra.iter().copied());
-        let uri = format!("{}?{}", url.path(), url.query().expect("query"));
-        self.request(Method::GET, &uri, &[], None).await
+        self.follow(&url).await
     }
     /// Posts `url`'s query as a form to its path.
     async fn post_query(&self, url: &Url, basic: Option<&str>) -> Response {
@@ -299,6 +308,23 @@ impl Flow {
         url.query_pairs_mut().extend_pairs(extra.iter().copied());
         url
     }
+    /// The scenario's `openid` request with `pairs` set, replacing any of the same
+    /// name, and those named in `removed` left out.
+    fn altered_url(&self, pairs: &[(&str, &str)], removed: &[&str]) -> Url {
+        let mut url = self.authorization_url(Scope::OpenId.as_str(), None, &[]);
+        let kept: Vec<_> = url
+            .query_pairs()
+            .into_owned()
+            .filter(|(name, _)| {
+                !removed.contains(&name.as_str()) && !pairs.iter().any(|(set, _)| set == name)
+            })
+            .collect();
+        url.query_pairs_mut()
+            .clear()
+            .extend_pairs(kept)
+            .extend_pairs(pairs.iter().copied());
+        url
+    }
     /// Returns the valid PKCE verifier used by database-backed scenarios.
     fn verifier() -> &'static str {
         "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
@@ -323,15 +349,7 @@ impl Flow {
         assert_eq!(response.status(), StatusCode::SEE_OTHER);
         let mut destination = location(&response);
         if destination.path() == routes::page::CONSENT {
-            let transaction = parameter(&destination, "transaction");
-            let response = self
-                .request(
-                    Method::POST,
-                    routes::page::CONSENT,
-                    &[("transaction", &transaction), ("decision", APPROVE_CONSENT)],
-                    None,
-                )
-                .await;
+            let response = self.approve(&parameter(&destination, "transaction")).await;
             assert_eq!(response.status(), StatusCode::SEE_OTHER);
             destination = location(&response);
         }
@@ -353,23 +371,83 @@ impl Flow {
         )
         .await
     }
+    /// Exchanges `code` with the valid verifier and the scenario's credentials.
+    async fn redeem(&self, code: &str) -> Response {
+        self.exchange(code, Self::verifier(), self.basic.as_deref())
+            .await
+    }
+    /// Asks the token endpoint for `grant` with `fields`, as the scenario's client.
+    async fn grant(&self, grant: GrantType, fields: &[(&str, &str)]) -> Response {
+        let mut form = vec![
+            ("grant_type", grant.as_str()),
+            ("client_id", self.client.id.as_str()),
+        ];
+        form.extend_from_slice(fields);
+        self.request(Method::POST, "/oauth/token", &form, self.basic.as_deref())
+            .await
+    }
+    /// Signs in for `scopes`, which include `openid`, and returns the token response
+    /// with the ID token's claims.
+    async fn tokens(&self, scopes: &str) -> (Value, Value) {
+        let code = self.code(scopes).await;
+        self.id_token(self.redeem(&code).await).await
+    }
+    /// The refresh token of a sign-in for `scopes`, as [`Self::tokens`] makes one.
+    async fn refresh_token(&self, scopes: &str) -> String {
+        Self::text(&self.tokens(scopes).await.0, "refresh_token").to_owned()
+    }
+    /// The text `answer`, a JSON object, holds as `name`.
+    fn text<'a>(answer: &'a Value, name: &str) -> &'a str {
+        answer[name].as_str().expect(name)
+    }
+    /// The claims `T` of the token `tokens` holds as `name`, which auth signed.
+    fn verified<T: RegisteredClaims + serde::de::DeserializeOwned>(
+        &self,
+        tokens: &Value,
+        name: &str,
+    ) -> T {
+        let keys = self.app.keys.current().expect("fresh keys");
+        keys.verify(Self::text(tokens, name), &self.app.issuer, Utc::now())
+            .expect(name)
+    }
+    /// The verified claims of the access token in `tokens`.
+    fn access(&self, tokens: &Value) -> AccessTokenClaims {
+        self.verified(tokens, "access_token")
+    }
     /// Verifies the ID token of a successful token response and returns the response
     /// with the token's claims.
     async fn id_token(&self, response: Response) -> (Value, Value) {
         assert_eq!(response.status(), StatusCode::OK);
         let tokens = json(response).await;
-        let claims: IdTokenClaims = self
-            .app
-            .keys
-            .current()
-            .expect("fresh keys")
-            .verify(
-                tokens["id_token"].as_str().expect("ID token"),
-                &self.app.issuer,
-                Utc::now(),
-            )
-            .expect("verify ID token");
+        let claims: IdTokenClaims = self.verified(&tokens, "id_token");
         (tokens, serde_json::to_value(claims).expect("claims"))
+    }
+    /// An `id_token_hint` auth signed with `claims`.
+    fn hint(&self, claims: &Value) -> String {
+        let keys = self.app.keys.current().expect("fresh keys");
+        keys.sign(TokenType::Id, claims).expect("sign hint")
+    }
+    /// The steps `analytics` counted, in order. Panics if a row holds anything but
+    /// this client and its step.
+    fn counted_steps(&self, analytics: &AnalyticsCapture) -> Vec<String> {
+        let rows = analytics.rows("authorization_steps");
+        rows.iter()
+            .map(|row| {
+                let step = Self::text(row, "step");
+                assert_eq!(
+                    *row,
+                    json!({"client": self.client.id.as_str(), "step": step})
+                );
+                step.to_owned()
+            })
+            .collect()
+    }
+    /// Removes the scenario's app from its account, as the owner does.
+    async fn remove_app(&self) {
+        crate::account::AccountService::new(self.app.database.clone())
+            .remove_app(&self.owner().await.into(), &self.client.id)
+            .await
+            .expect("remove");
     }
     /// The scenario's account, as the owner of its browser session.
     async fn owner(&self) -> crate::account::Owner {
@@ -436,17 +514,8 @@ impl Flow {
     }
     /// Rotates a scenario refresh token using its registered client credentials.
     async fn refresh(&self, token: &str) -> Response {
-        self.request(
-            Method::POST,
-            "/oauth/token",
-            &[
-                ("grant_type", GrantType::RefreshToken.as_str()),
-                ("client_id", self.client.id.as_str()),
-                ("refresh_token", token),
-            ],
-            self.basic.as_deref(),
-        )
-        .await
+        self.grant(GrantType::RefreshToken, &[("refresh_token", token)])
+            .await
     }
 }
 

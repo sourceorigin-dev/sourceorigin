@@ -54,23 +54,17 @@ async fn an_administrator_removes_an_app_with_a_reason() {
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn removing_an_app_ends_its_access() {
     let flow = Flow::new(false, false).await;
-    let code = flow.code(REFRESH_SCOPES).await;
-    let tokens = json(flow.exchange(&code, Flow::verifier(), None).await).await;
-    let refresh = tokens["refresh_token"].as_str().expect("refresh token");
+    let refresh = flow.refresh_token(REFRESH_SCOPES).await;
     let outstanding = flow.code(REFRESH_SCOPES).await;
     let service = crate::account::AccountService::new(flow.app.database.clone());
-    let owner = flow.owner().await;
-    let viewer = crate::account::Viewer::from(&owner);
+    let viewer = crate::account::Viewer::from(&flow.owner().await);
     let apps = service.apps(&viewer).await.expect("apps");
     assert_eq!(apps.len(), 1);
     assert_eq!(apps[0].client_id, flow.client.id);
     assert_eq!(apps[0].scopes, [Scope::OpenId.as_str()]);
     assert!(apps[0].offline && !apps[0].first_party);
 
-    service
-        .remove_app(&crate::account::Subject::from(owner), &flow.client.id)
-        .await
-        .expect("remove");
+    flow.remove_app().await;
     assert!(service.apps(&viewer).await.expect("apps").is_empty());
     assert_eq!(
         flow.events().await[0],
@@ -78,8 +72,8 @@ async fn removing_an_app_ends_its_access() {
             client_id: flow.client.id.clone()
         })
     );
-    Flow::assert_invalid_grant(flow.refresh(refresh).await).await;
-    Flow::assert_invalid_grant(flow.exchange(&outstanding, Flow::verifier(), None).await).await;
+    Flow::assert_invalid_grant(flow.refresh(&refresh).await).await;
+    Flow::assert_invalid_grant(flow.redeem(&outstanding).await).await;
     let response = flow
         .authorize(REFRESH_SCOPES, Some(Prompt::None.as_str()))
         .await;
@@ -103,7 +97,7 @@ async fn withdrawn_consent_stops_an_issued_code() {
         .revoke_consents(flow.user_id, Some(&flow.client.id))
         .await
         .expect("withdraw");
-    Flow::assert_invalid_grant(flow.exchange(&code, Flow::verifier(), None).await).await;
+    Flow::assert_invalid_grant(flow.redeem(&code).await).await;
 }
 
 /// An exchange that starts while an app's removal holds the account waits for it,
@@ -124,7 +118,7 @@ async fn an_exchange_waits_for_a_removal_and_finds_its_code_expired() {
         .expect("user");
     let exchanging = flow.clone();
     let exchange = tokio::spawn(async move {
-        let response = exchanging.exchange(&code, Flow::verifier(), None).await;
+        let response = exchanging.redeem(&code).await;
         (response.status(), json(response).await)
     });
     removal.until_blocked(1).await;

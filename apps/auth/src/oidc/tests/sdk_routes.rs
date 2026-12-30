@@ -34,34 +34,13 @@ impl LoginApp {
     /// Serves the provider over TLS and builds the app.
     async fn start() -> Self {
         use sourceorigin_auth::{
-            ClientConfig, Credentials, Resource,
+            Resource,
             axum::{BearerLayer, CookieKey, LoginRoutes, RequireAuthentication, SignedIn},
             protocol::challenge::BearerChallenge,
         };
-        let tcp = tokio::net::TcpListener::bind("127.0.0.1:0")
-            .await
-            .expect("bind provider");
-        let port = tcp.local_addr().expect("provider address").port();
-        let origin = format!("https://localhost:{port}");
-        let flow = Flow::at(&origin, true, false).await;
-        let certificate = TlsListener::serve(tcp, flow.app.clone().routes());
-        let http = reqwest::Client::builder().add_root_certificate(certificate);
         let clock = ManualClock(Arc::new(parking_lot::Mutex::new(Utc::now())));
-        let issuer = sourceorigin_auth::Issuer::builder()
-            .http_client(http)
-            .request_deadline(Database::TEST_WAIT)
-            .clock(clock.clone())
-            .discover(&origin)
-            .await
-            .expect("discover the provider");
-        let client = issuer.client(ClientConfig {
-            client_id: flow.client.id.clone(),
-            credentials: Credentials::Secret(flow.secret.clone().expect("confidential").into()),
-            redirect_uri: flow.client.redirect_uris[0]
-                .as_str()
-                .parse()
-                .expect("callback"),
-        });
+        let (flow, issuer) = sdk_client::discovered_at(clock.clone()).await;
+        let client = flow.sdk_client(&issuer);
         let api = Router::new()
             .route(
                 "/settings",
@@ -204,18 +183,6 @@ impl LoginApp {
         )
     }
 
-    /// The provider's answer to the browser following `authorize`.
-    async fn authorize(&self, authorize: &Url) -> Response {
-        self.flow
-            .request(
-                Method::GET,
-                &format!("{}?{}", authorize.path(), authorize.query().expect("query")),
-                &[],
-                None,
-            )
-            .await
-    }
-
     /// Consents at the provider and returns the app callback's response.
     async fn finish_login(
         &self,
@@ -240,7 +207,7 @@ impl LoginApp {
     /// response.
     async fn sign_in(&self, login: &str, session: Option<&str>) -> Response {
         let (pending, authorize) = self.start_login(login, session).await;
-        let browser = self.authorize(&authorize).await;
+        let browser = self.flow.follow(&authorize).await;
         self.finish_login(browser, pending, session).await
     }
 }
@@ -330,7 +297,7 @@ async fn sdk_login_routes_push_for_clients_that_must() {
     let (pending, authorize) = app.start_login("/auth/login", None).await;
     let names: Vec<_> = authorize.query_pairs().map(|(name, _)| name).collect();
     assert_eq!(names, ["client_id", "request_uri"]);
-    let browser = app.authorize(&authorize).await;
+    let browser = app.flow.follow(&authorize).await;
     let callback = app.finish_login(browser, pending, None).await;
     assert_eq!(LoginApp::location(&callback), "/");
 }
@@ -416,7 +383,7 @@ async fn sdk_step_up_runs_against_the_provider() {
         "/auth/login?return_to=%2Fsettings&acr_values=phr&max_age=300&step_up=true"
     );
     let (pending, authorize) = app.start_login(&login, Some(&first)).await;
-    let prompt = app.authorize(&authorize).await;
+    let prompt = app.flow.follow(&authorize).await;
     assert_eq!(location(&prompt).path(), routes::page::LOGIN);
 
     let access = app.send(Method::GET, "/notes", Some(&first)).await;
@@ -428,11 +395,7 @@ async fn sdk_step_up_runs_against_the_provider() {
             .expect("base64url payload"),
     )
     .expect("claims");
-    let session = claims["sid"]
-        .as_str()
-        .expect("sid")
-        .parse()
-        .expect("session ID");
+    let session = Flow::text(&claims, "sid").parse().expect("session ID");
     app.flow
         .app
         .database
@@ -441,18 +404,7 @@ async fn sdk_step_up_runs_against_the_provider() {
         .await
         .expect("passkey confirmation");
     let transaction = parameter(&location(&prompt), "transaction");
-    let browser = app
-        .flow
-        .request(
-            Method::GET,
-            &format!(
-                "{}?transaction={transaction}",
-                routes::oidc::AUTHORIZE_RESUME
-            ),
-            &[],
-            None,
-        )
-        .await;
+    let browser = app.flow.resume(&transaction).await;
     let callback = app.finish_login(browser, pending, Some(&first)).await;
     assert_eq!(LoginApp::location(&callback), "/settings");
     let second = LoginApp::cookie(&callback, &app.named("session"));

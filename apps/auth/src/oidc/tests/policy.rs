@@ -22,8 +22,7 @@ async fn suspending_an_app_during_an_exchange_issues_nothing() {
         .await
         .expect("suspended");
     let exchanging = flow.clone();
-    let exchange =
-        tokio::spawn(async move { exchanging.exchange(&code, Flow::verifier(), None).await });
+    let exchange = tokio::spawn(async move { exchanging.redeem(&code).await });
     suspension.until_blocked(1).await;
     suspension.commit().await.expect("commit");
 
@@ -73,15 +72,8 @@ async fn pending_requests_follow_their_apps_registration() {
         };
         replace(&flow.app.database, &client).await.expect(name);
 
-        let resume = format!("/oauth/authorize/resume?transaction={transaction}");
-        let resumed = flow.request(Method::GET, &resume, &[], None).await;
-        let approve = [
-            ("transaction", transaction.as_str()),
-            ("decision", "approve"),
-        ];
-        let approved = flow
-            .request(Method::POST, routes::page::CONSENT, &approve, None)
-            .await;
+        let resumed = flow.resume(&transaction).await;
+        let approved = flow.approve(&transaction).await;
         for response in [resumed, approved] {
             assert_eq!(response.status(), StatusCode::BAD_REQUEST, "{name}");
             assert!(response.headers().get(header::LOCATION).is_none(), "{name}");
@@ -115,16 +107,7 @@ async fn consent_waits_for_an_owners_change_to_the_app() {
         .expect("lock")
         .expect("account");
     let approving = flow.clone();
-    let approval = tokio::spawn(async move {
-        let form = [
-            ("transaction", transaction.as_str()),
-            ("decision", "approve"),
-        ];
-        approving
-            .request(Method::POST, routes::page::CONSENT, &form, None)
-            .await
-            .status()
-    });
+    let approval = tokio::spawn(async move { approving.approve(&transaction).await.status() });
     change.until_blocked(1).await;
     change
         .oidc()

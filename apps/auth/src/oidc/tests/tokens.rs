@@ -19,89 +19,27 @@ async fn confidential_refresh_keeps_its_token_logout_and_client_binding() {
         flow.exchange(&code, Flow::verifier(), None).await.status(),
         StatusCode::BAD_REQUEST
     );
-    let response = flow
-        .exchange(&code, Flow::verifier(), flow.basic.as_deref())
-        .await;
-    assert_eq!(response.status(), StatusCode::OK);
-    let tokens = json(response).await;
-    let claims: IdTokenClaims = flow
-        .app
-        .keys
-        .current()
-        .expect("fresh keys")
-        .verify(
-            tokens["id_token"]
-                .as_str()
-                .expect("token response contains an ID token"),
-            &flow.app.issuer,
-            Utc::now(),
-        )
-        .expect("verify confidential client ID token");
-    assert_eq!(
-        claims.profile.email,
-        Some(format!("{}@example.com", flow.user_id))
-    );
-    assert_eq!(claims.profile.email_verified, Some(true));
-    let old = tokens["refresh_token"]
-        .as_str()
-        .expect("token response contains a refresh token");
+    let (tokens, claims) = flow.id_token(flow.redeem(&code).await).await;
+    assert_eq!(claims["email"], format!("{}@example.com", flow.user_id));
+    assert_eq!(claims["email_verified"], true);
+    let old = Flow::text(&tokens, "refresh_token");
     let other = Flow::new(false, true).await;
     assert_eq!(other.refresh(old).await.status(), StatusCode::BAD_REQUEST);
-    let invalid = flow
-        .request(
-            Method::POST,
-            "/oauth/token",
-            &[
-                ("grant_type", GrantType::RefreshToken.as_str()),
-                ("client_id", flow.client.id.as_str()),
-                ("refresh_token", old),
-                ("scope", UNGRANTED_SCOPES),
-            ],
-            flow.basic.as_deref(),
-        )
-        .await;
+    let fields = [("refresh_token", old), ("scope", UNGRANTED_SCOPES)];
+    let invalid = flow.grant(GrantType::RefreshToken, &fields).await;
     assert_eq!(invalid.status(), StatusCode::BAD_REQUEST);
     assert_eq!(
         json(invalid).await["error"],
         OAuthCode::InvalidScope.as_str()
     );
-    let response = flow
-        .request(
-            Method::POST,
-            "/oauth/token",
-            &[
-                ("grant_type", GrantType::RefreshToken.as_str()),
-                ("client_id", flow.client.id.as_str()),
-                ("refresh_token", old),
-                ("scope", Scope::OpenId.as_str()),
-            ],
-            flow.basic.as_deref(),
-        )
-        .await;
-    assert_eq!(response.status(), StatusCode::OK);
-    let narrowed = json(response).await;
+    let fields = [("refresh_token", old), ("scope", Scope::OpenId.as_str())];
+    let response = flow.grant(GrantType::RefreshToken, &fields).await;
+    let (narrowed, claims) = flow.id_token(response).await;
     assert_eq!(narrowed["scope"], Scope::OpenId.as_str());
-    let narrowed_claims: IdTokenClaims = flow
-        .app
-        .keys
-        .current()
-        .expect("fresh keys")
-        .verify(
-            narrowed["id_token"]
-                .as_str()
-                .expect("refresh response contains an ID token"),
-            &flow.app.issuer,
-            Utc::now(),
-        )
-        .expect("verify narrowed ID token");
-    assert!(narrowed_claims.profile.email.is_none());
+    assert!(claims.get("email").is_none(), "{claims}");
     assert!(narrowed.get("refresh_token").is_none(), "{narrowed}");
     assert_eq!(flow.refresh(old).await.status(), StatusCode::OK, "kept");
-    let code = flow.code(REFRESH_SCOPES).await;
-    let response = flow
-        .exchange(&code, Flow::verifier(), flow.basic.as_deref())
-        .await;
-    let tokens = json(response).await;
+    let token = flow.refresh_token(REFRESH_SCOPES).await;
     let response = flow
         .log_out(&[
             ("client_id", flow.client.id.as_str()),
@@ -121,16 +59,7 @@ async fn confidential_refresh_keeps_its_token_logout_and_client_binding() {
             .expect("Set-Cookie header is valid text")
             .contains("Max-Age=0")
     );
-    assert_eq!(
-        flow.refresh(
-            tokens["refresh_token"]
-                .as_str()
-                .expect("token response contains a refresh token")
-        )
-        .await
-        .status(),
-        StatusCode::BAD_REQUEST
-    );
+    assert_eq!(flow.refresh(&token).await.status(), StatusCode::BAD_REQUEST);
     assert_eq!(
         parameter(
             &flow.client_redirect(
@@ -162,9 +91,7 @@ async fn confidential_refresh_keeps_its_token_logout_and_client_binding() {
 async fn code_replay_revokes_its_refresh_family() {
     let flow = Flow::new(false, true).await;
     let code = flow.code(REFRESH_SCOPES).await;
-    let response = flow
-        .exchange(&code, Flow::verifier(), flow.basic.as_deref())
-        .await;
+    let response = flow.redeem(&code).await;
     assert_eq!(response.status(), StatusCode::OK);
     let tokens = json(response).await;
     let guessed = OpaqueToken {
@@ -175,33 +102,16 @@ async fn code_replay_revokes_its_refresh_family() {
     }
     .encoded();
     assert_eq!(
-        flow.exchange(&guessed, Flow::verifier(), flow.basic.as_deref())
-            .await
-            .status(),
+        flow.redeem(&guessed).await.status(),
         StatusCode::BAD_REQUEST
     );
-    let response = flow
-        .refresh(
-            tokens["refresh_token"]
-                .as_str()
-                .expect("token response contains a refresh token"),
-        )
-        .await;
+    let response = flow.refresh(Flow::text(&tokens, "refresh_token")).await;
     assert_eq!(response.status(), StatusCode::OK, "a guess revokes nothing");
-    let rotated = json(response).await["refresh_token"]
-        .as_str()
-        .expect("refresh response contains the rotated token")
-        .to_owned();
-    let replay = flow
-        .exchange(&code, Flow::verifier(), flow.basic.as_deref())
-        .await;
-    assert_eq!(replay.status(), StatusCode::BAD_REQUEST);
+    let rotated = json(response).await;
+    Flow::assert_invalid_grant(flow.redeem(&code).await).await;
+    let rotated = Flow::text(&rotated, "refresh_token");
     assert_eq!(
-        json(replay).await["error"],
-        OAuthCode::InvalidGrant.as_str()
-    );
-    assert_eq!(
-        flow.refresh(&rotated).await.status(),
+        flow.refresh(rotated).await.status(),
         StatusCode::BAD_REQUEST
     );
     let events = flow.events().await;
@@ -231,10 +141,10 @@ async fn code_replay_revokes_its_refresh_family() {
 async fn a_disabled_accounts_code_replay_is_recorded() {
     let flow = Flow::new(false, true).await;
     let code = flow.code(REFRESH_SCOPES).await;
-    let response = flow.exchange(&code, Flow::verifier(), None).await;
+    let response = flow.redeem(&code).await;
     assert_eq!(response.status(), StatusCode::OK);
     flow.disable().await;
-    Flow::assert_invalid_grant(flow.exchange(&code, Flow::verifier(), None).await).await;
+    Flow::assert_invalid_grant(flow.redeem(&code).await).await;
     let events = flow.events().await;
     let [
         DomainEvent::Grant(GrantEvent::Revoked {
@@ -268,7 +178,7 @@ async fn another_client_isnt_told_an_account_is_disabled() {
         flow.code(REFRESH_SCOPES).await,
     );
     let rejection = async |code: &str| {
-        let response = other.exchange(code, Flow::verifier(), None).await;
+        let response = other.redeem(code).await;
         assert_eq!(response.status(), StatusCode::BAD_REQUEST);
         json(response).await
     };
@@ -289,14 +199,9 @@ async fn concurrent_refreshes_across_replicas() {
         let flow = Flow::new(confidential, true).await;
         let (a, b) = (flow.on(&replicas.a), flow.on(&replicas.b));
         let code = a.code(REFRESH_SCOPES).await;
-        let response = b
-            .exchange(&code, Flow::verifier(), b.basic.as_deref())
-            .await;
+        let response = b.redeem(&code).await;
         assert_eq!(response.status(), StatusCode::OK);
-        let token = json(response).await["refresh_token"]
-            .as_str()
-            .expect("token response contains a refresh token")
-            .to_owned();
+        let token = Flow::text(&json(response).await, "refresh_token").to_owned();
         let (first, second) = tokio::join!(a.refresh(&token), b.refresh(&token));
         let mut successors = Vec::new();
         for response in [first, second] {
@@ -346,19 +251,7 @@ async fn concurrent_refreshes_across_replicas() {
 async fn a_refresh_that_waits_for_an_undo_or_disablement_issues_nothing() {
     for (confidential, disable) in [(false, false), (false, true), (true, false), (true, true)] {
         let flow = Flow::new(confidential, true).await;
-        let tokens = json(
-            flow.exchange(
-                &flow.code(REFRESH_SCOPES).await,
-                Flow::verifier(),
-                flow.basic.as_deref(),
-            )
-            .await,
-        )
-        .await;
-        let token = tokens["refresh_token"]
-            .as_str()
-            .expect("refresh token")
-            .to_owned();
+        let token = flow.refresh_token(REFRESH_SCOPES).await;
         let database = flow.app.database.clone();
         let mut holder = database.begin().await.expect("transaction");
         holder
@@ -401,16 +294,7 @@ async fn a_refresh_that_waits_for_an_undo_or_disablement_issues_nothing() {
 async fn changing_keys_keeps_codes_and_refresh_tokens() {
     let flow = Flow::new(false, true).await;
     let code = flow.code(REFRESH_SCOPES).await;
-    let tokens = json(
-        flow.exchange(
-            &flow.code(REFRESH_SCOPES).await,
-            Flow::verifier(),
-            flow.basic.as_deref(),
-        )
-        .await,
-    )
-    .await;
-    let token = tokens["refresh_token"].as_str().expect("refresh token");
+    let token = flow.refresh_token(REFRESH_SCOPES).await;
     let app = OidcApplication::new(
         flow.app.database.clone(),
         &OidcConfig {
@@ -432,22 +316,18 @@ async fn changing_keys_keeps_codes_and_refresh_tokens() {
         app,
         ..flow.clone()
     };
-    let exchanged = changed
-        .exchange(&code, Flow::verifier(), changed.basic.as_deref())
-        .await;
+    let exchanged = changed.redeem(&code).await;
     assert_eq!(exchanged.status(), StatusCode::OK);
-    let refreshed = changed.refresh(token).await;
+    let refreshed = changed.refresh(&token).await;
     assert_eq!(refreshed.status(), StatusCode::OK);
-    let rotated = json(refreshed).await["refresh_token"]
-        .as_str()
-        .expect("rotated refresh token")
-        .to_owned();
+    let refreshed = json(refreshed).await;
+    let rotated = Flow::text(&refreshed, "refresh_token");
     assert_eq!(
-        flow.refresh(&rotated).await.status(),
+        flow.refresh(rotated).await.status(),
         StatusCode::BAD_REQUEST,
         "only the new digest key made the rotated token"
     );
-    assert_eq!(changed.refresh(&rotated).await.status(), StatusCode::OK);
+    assert_eq!(changed.refresh(rotated).await.status(), StatusCode::OK);
 }
 
 /// Checks that policy reductions reject new requests and invalidate outstanding grants:
@@ -465,10 +345,7 @@ async fn policy_reduction_blocks_outstanding_codes_and_refresh() {
     crate::tests::replace(&database, &client)
         .await
         .expect("apply reduced client scope policy");
-    assert_eq!(
-        flow.exchange(&code, Flow::verifier(), None).await.status(),
-        StatusCode::BAD_REQUEST
-    );
+    assert_eq!(flow.redeem(&code).await.status(), StatusCode::BAD_REQUEST);
     assert_eq!(
         parameter(
             &flow.client_redirect(&flow.authorize(EMAIL_SCOPES, None).await),
@@ -476,24 +353,14 @@ async fn policy_reduction_blocks_outstanding_codes_and_refresh() {
         ),
         OAuthCode::InvalidScope.as_str()
     );
-    let code = flow.code(REFRESH_SCOPES).await;
-    let tokens = json(flow.exchange(&code, Flow::verifier(), None).await).await;
+    let token = flow.refresh_token(REFRESH_SCOPES).await;
     flow.client.grant_types =
         GrantTypes::new([GrantType::AuthorizationCode]).expect("the code grant alone");
     let client = flow.client.clone();
     crate::tests::replace(&database, &client)
         .await
         .expect("disable client refresh permission");
-    assert_eq!(
-        flow.refresh(
-            tokens["refresh_token"]
-                .as_str()
-                .expect("token response contains a refresh token")
-        )
-        .await
-        .status(),
-        StatusCode::BAD_REQUEST
-    );
+    assert_eq!(flow.refresh(&token).await.status(), StatusCode::BAD_REQUEST);
     let code = flow.code(Scope::OpenId.as_str()).await;
     flow.client.grant_types =
         GrantTypes::new([GrantType::RefreshToken]).expect("the refresh grant alone");
@@ -501,7 +368,7 @@ async fn policy_reduction_blocks_outstanding_codes_and_refresh() {
     crate::tests::replace(&database, &client)
         .await
         .expect("remove the authorization code grant");
-    Flow::assert_invalid_grant(flow.exchange(&code, Flow::verifier(), None).await).await;
+    Flow::assert_invalid_grant(flow.redeem(&code).await).await;
     assert_eq!(
         parameter(
             &flow.client_redirect(&flow.authorize(Scope::OpenId.as_str(), None).await),
@@ -527,13 +394,7 @@ async fn policy_reduction_blocks_outstanding_codes_and_refresh() {
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn profile_changes_reach_the_next_token() {
     let flow = Flow::new(true, true).await;
-    let code = flow.code(PROFILE_REFRESH_SCOPES).await;
-    let (tokens, claims) = flow
-        .id_token(
-            flow.exchange(&code, Flow::verifier(), flow.basic.as_deref())
-                .await,
-        )
-        .await;
+    let (tokens, claims) = flow.tokens(PROFILE_REFRESH_SCOPES).await;
     assert_eq!(claims.get("picture"), None, "no picture yet");
     let database = &flow.app.database;
     let picture = sourceorigin_common::PictureId::new();
@@ -551,12 +412,8 @@ async fn profile_changes_reach_the_next_token() {
             .expect("rename")
     );
     tx.commit().await.expect("commit");
-    let (_, refreshed) = flow
-        .id_token(
-            flow.refresh(tokens["refresh_token"].as_str().expect("refresh token"))
-                .await,
-        )
-        .await;
+    let refreshed = flow.refresh(Flow::text(&tokens, "refresh_token")).await;
+    let (_, refreshed) = flow.id_token(refreshed).await;
     let issuer = refreshed["iss"].as_str().expect("issuer");
     assert_eq!(refreshed["picture"], format!("{issuer}/pictures/{picture}"));
     assert_eq!(refreshed["preferred_username"], renamed.as_str());

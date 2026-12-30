@@ -70,13 +70,7 @@ async fn logout_posts_a_logout_token_to_the_clients_of_the_session() {
     })
     .await
     .expect("register the logout URIs");
-    let code = flow.code(Scope::OpenId.as_str()).await;
-    let (_, id_token) = flow
-        .id_token(
-            flow.exchange(&code, Flow::verifier(), flow.basic.as_deref())
-                .await,
-        )
-        .await;
+    let (_, id_token) = flow.tokens(Scope::OpenId.as_str()).await;
     let response = flow.log_out(&[("client_id", told.id.as_str())]).await;
     assert_eq!(response.status(), StatusCode::SEE_OTHER);
 
@@ -172,11 +166,7 @@ async fn a_deleted_client_is_left_out_of_logout() {
     crate::tests::replace(&flow.app.database, &client)
         .await
         .expect("register the logout URI");
-    let code = flow.code(Scope::OpenId.as_str()).await;
-    let response = flow
-        .exchange(&code, Flow::verifier(), flow.basic.as_deref())
-        .await;
-    assert_eq!(response.status(), StatusCode::OK);
+    flow.tokens(Scope::OpenId.as_str()).await;
     crate::tests::change(&flow.app.database, async |registry| {
         registry.delete(&client.id).await
     })
@@ -196,22 +186,9 @@ async fn a_deleted_client_is_left_out_of_logout() {
 
 /// The scenario's ID token, from a fresh code exchange, and its `sid`.
 async fn id_token(flow: &Flow) -> (String, SessionId) {
-    let code = flow.code(Scope::OpenId.as_str()).await;
-    let (tokens, claims) = flow
-        .id_token(
-            flow.exchange(&code, Flow::verifier(), flow.basic.as_deref())
-                .await,
-        )
-        .await;
-    let sid = claims["sid"]
-        .as_str()
-        .expect("sid")
-        .parse()
-        .expect("session ID");
-    (
-        tokens["id_token"].as_str().expect("ID token").to_owned(),
-        sid,
-    )
+    let (tokens, claims) = flow.tokens(Scope::OpenId.as_str()).await;
+    let sid = Flow::text(&claims, "sid").parse().expect("session ID");
+    (Flow::text(&tokens, "id_token").to_owned(), sid)
 }
 
 /// An ID token alone never ends a session with a cookie: confirming a logout
@@ -353,14 +330,6 @@ async fn authorization_and_logout_read_a_hint_alike() {
     let flow = Flow::new(true, true).await;
     let now = Utc::now().timestamp();
     let expired = json!({"iss":flow.app.issuer,"sub":flow.user_id,"aud":flow.client.id,"iat":now-600,"exp":now-300});
-    let sign = |claims: &Value| {
-        flow.app
-            .keys
-            .current()
-            .expect("fresh keys")
-            .sign(TokenType::Id, claims)
-            .expect("sign hint")
-    };
     let mut no_exp = expired.clone();
     no_exp.as_object_mut().expect("claims").remove("exp");
     let mut no_iat = expired.clone();
@@ -375,7 +344,7 @@ async fn authorization_and_logout_read_a_hint_alike() {
         (no_session, "id_token_hint claims are invalid"),
         (no_account, "id_token_hint sub claim is not an account ID"),
     ] {
-        let hint = sign(&claims);
+        let hint = flow.hint(&claims);
         let authorized = flow
             .authorize_with(
                 Method::GET,
@@ -407,7 +376,7 @@ async fn authorization_and_logout_read_a_hint_alike() {
     let destination = flow.client.post_logout_uris[0].as_str();
     let response = flow
         .log_out(&[
-            ("id_token_hint", &sign(&expired)),
+            ("id_token_hint", &flow.hint(&expired)),
             ("post_logout_redirect_uri", destination),
         ])
         .await;

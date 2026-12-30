@@ -36,7 +36,7 @@ impl Platform {
     async fn get(&self, path: &str, token: Option<&Value>) -> Response {
         let mut request = Request::get(path);
         if let Some(tokens) = token {
-            let bearer = tokens["access_token"].as_str().expect("access token");
+            let bearer = Flow::text(tokens, "access_token");
             request = request.header(header::AUTHORIZATION, format!("Bearer {bearer}"));
         }
         self.0

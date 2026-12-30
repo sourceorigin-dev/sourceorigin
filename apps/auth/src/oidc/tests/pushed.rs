@@ -39,14 +39,7 @@ async fn pushed_requests_are_one_time_client_bound_and_authoritative() {
     let transaction = request_uri
         .strip_prefix("urn:ietf:params:oauth:request_uri:")
         .expect("RFC 9126 request_uri");
-    let response = flow
-        .request(
-            Method::GET,
-            &format!("/oauth/authorize/resume?transaction={transaction}"),
-            &[],
-            None,
-        )
-        .await;
+    let response = flow.resume(transaction).await;
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     let rejected = async |client_id: &str, request_uri: &str| {
         let response = flow.claim(client_id, request_uri, &[]).await;
@@ -86,9 +79,7 @@ async fn pushed_requests_are_one_time_client_bound_and_authoritative() {
     );
     assert_eq!(parameter(&redirect, "state"), "test-state");
     let code = parameter(&redirect, "code");
-    let response = flow
-        .exchange(&code, Flow::verifier(), flow.basic.as_deref())
-        .await;
+    let response = flow.redeem(&code).await;
     let (tokens, claims) = flow.id_token(response).await;
     assert_eq!(tokens["scope"], Scope::OpenId.as_str());
     assert_eq!(claims["nonce"], "test-nonce");
@@ -125,13 +116,6 @@ async fn pushed_requests_count_sign_in_freshness_from_the_claim() {
     assert_eq!(location.path(), "/login");
     let transaction = parameter(&location, "transaction");
     flow.sign_in_again(AuthenticationMethod::Passkey).await;
-    let response = flow
-        .request(
-            Method::GET,
-            &format!("/oauth/authorize/resume?transaction={transaction}"),
-            &[],
-            None,
-        )
-        .await;
+    let response = flow.resume(&transaction).await;
     parameter(&flow.consent(response).await, "code");
 }
