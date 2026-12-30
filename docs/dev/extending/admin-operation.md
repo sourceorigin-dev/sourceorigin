@@ -73,6 +73,9 @@ pub(crate) async fn reserve_handle(
     handle: Handle,
     reason: Reason,
 ) -> Result<(), AdminError> {
+    if handle.ensure_unreserved().is_err() {
+        return Err(AdminError::HandleReserved);
+    }
     let mut tx = self.database.begin().await?;
     if !tx.handles().reserve(&handle, reason.as_str()).await? {
         return Err(AdminError::HandleReserved);

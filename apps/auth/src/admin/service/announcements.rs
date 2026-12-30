@@ -8,7 +8,7 @@ use sourceorigin_common::{
     admin::{Announcement, AnnouncementDetail},
     events::{DomainEvent, MessagingEvent},
 };
-use sourceorigin_database::{AnnouncementRepository, Database, DraftedAnnouncement, Recipients};
+use sourceorigin_database::{Database, DraftedAnnouncement, Recipients};
 
 /// Announcements listed, the latest first.
 const ANNOUNCEMENT_LIST_SIZE: u32 = 100;
@@ -86,7 +86,7 @@ impl AdminService {
             .await?
         else {
             tx.rollback().await?;
-            return Err(Self::unchangeable(database.announcements(), id).await);
+            return Err(Self::unchangeable(database, id).await);
         };
         tx.commit().await?;
         Ok(revision)
@@ -102,7 +102,7 @@ impl AdminService {
         if database.announcements().discard(id).await? {
             Ok(())
         } else {
-            Err(Self::unchangeable(database.announcements(), id).await)
+            Err(Self::unchangeable(database, id).await)
         }
     }
 
@@ -122,9 +122,9 @@ impl AdminService {
     ) -> Result<u64, AdminError> {
         let mut tx = self.database.begin().await?;
         let Some(sent) = tx.announcements().send(id, revision).await? else {
-            let refusal = Self::unchangeable(tx.announcements(), id).await;
             tx.rollback().await?;
-            return Err(refusal);
+            let database = self.database.read(operator).await?;
+            return Err(Self::unchangeable(database, id).await);
         };
         let event = DomainEvent::Messaging(MessagingEvent::AnnouncementSent {
             announcement_id: id,
@@ -171,14 +171,11 @@ impl AdminService {
         }
     }
 
-    /// Why the one of `announcements` with this `id` could not change or be sent:
-    /// it was sent, it does not exist, or, still a draft, it changed since its
-    /// sender checked it.
-    async fn unchangeable(
-        mut announcements: AnnouncementRepository<'_>,
-        id: AnnouncementId,
-    ) -> AdminError {
-        match announcements.find(id).await {
+    /// Why the announcement `id` of `database` could not change or be sent: it was
+    /// sent, it does not exist, or, still a draft, it changed since its sender
+    /// checked it.
+    async fn unchangeable(database: &Database, id: AnnouncementId) -> AdminError {
+        match database.announcements().find(id).await {
             Ok(Some(found)) if found.sent_at.is_some() => AdminError::AnnouncementSent,
             Ok(Some(_)) => AdminError::AnnouncementChanged,
             Ok(None) => AdminError::AnnouncementNotFound,

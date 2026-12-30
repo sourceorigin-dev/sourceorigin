@@ -34,8 +34,8 @@ impl AdminDatabase {
         self.0.begin().await
     }
 
-    /// The handle rules, for a change that renames an account. They check no
-    /// operator, and tell only why a handle is refused.
+    /// The handle rules and rename operation. The caller supplies the
+    /// transaction and checks its operator.
     pub(super) const fn handles(&self) -> Handles<'_> {
         Handles::new(&self.0)
     }
