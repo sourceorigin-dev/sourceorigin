@@ -17,7 +17,6 @@ use serde::{Deserialize, Serialize};
 use sourceorigin_common::{
     ClientId, MAX_NAME_CHARS, ResourceId,
     admin::{Delegation, DelegationTerms},
-    clients::MAX_SCOPE_DESCRIPTION_CHARS,
     protocol::{
         constants::MAX_IDENTIFIER_BYTES,
         resource::{ResourceIdentifier, ResourceScope},
@@ -344,14 +343,7 @@ pub(super) async fn define_scope(
             back: back.as_str(),
             refusal: refusal,
             reason: reason,
-            <label>
-                "Scope"
-                <input name="name" required="" maxlength=(MAX_IDENTIFIER_BYTES.to_string()) autocomplete="off" placeholder="notes:read" value=(name) autofocus="">
-            </label>
-            <label>
-                "Description"
-                <input name="description" required="" maxlength=(MAX_SCOPE_DESCRIPTION_CHARS.to_string()) autocomplete="off" placeholder="Read your notes" value=(description)>
-            </label>
+            sourceorigin_ui::scope_fields(name: name, description: description)
         )
     };
     App::render(cx, StatusCode::OK, Change::DefineScope.title(), page).await
@@ -620,15 +612,11 @@ pub(super) async fn delegate(
     let page = view! { cx =>
         sourceorigin_ui::dashboard_change(
             change: Change::AddDelegation, target: target, back: back.as_str(), refusal: refusal, reason: reason,
-            <label>"Source API identifier"
-                <input name="source" type="url" required="" maxlength=(ResourceIdentifier::MAX_BYTES.to_string()) value=(d.source.as_str()) autofocus="">
-            </label>
-            <label>"Required source scope"
-                <input name="from_scope" required="" maxlength=(MAX_IDENTIFIER_BYTES.to_string()) value=(d.from_scope.as_str())>
-            </label>
-            <label>"Scope to grant here"
-                <input name="to_scope" required="" maxlength=(MAX_IDENTIFIER_BYTES.to_string()) value=(d.to_scope.as_str())>
-            </label>
+            sourceorigin_ui::delegation_fields(
+                source: d.source.as_str(),
+                from_scope: d.from_scope.as_str(),
+                to_scope: d.to_scope.as_str(),
+            )
         )
     };
     App::render(cx, StatusCode::OK, Change::AddDelegation.title(), page).await
