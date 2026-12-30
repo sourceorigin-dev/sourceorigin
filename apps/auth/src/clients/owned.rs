@@ -426,19 +426,7 @@ impl AccountService {
     where
         AccountError: From<E>,
     {
-        Self::change_clients_in(self.database.begin().await?, owner, change).await
-    }
-
-    /// [`Self::change_clients`], in `tx`, which may hold locks taken before the
-    /// owner's account.
-    async fn change_clients_in<T, E>(
-        mut tx: DatabaseTransaction<'_>,
-        owner: &Owner,
-        change: impl AsyncFnOnce(&mut ClientRegistry<'_, '_>) -> Result<T, E>,
-    ) -> Result<T, AccountError>
-    where
-        AccountError: From<E>,
-    {
+        let mut tx = self.database.begin().await?;
         owner.lock_confirmed(&mut tx).await?;
         let value = change(&mut ClientRegistry::new(&mut tx, owner.context())).await?;
         tx.commit().await?;
@@ -546,13 +534,11 @@ impl AccountService {
         let OwnedClient { client, owner } = app;
         owner.confirmed(owner.session())?;
         let mut tx = self.database.begin().await?;
-        ClientRegistry::new(&mut tx, owner.context())
-            .lock_for_deletion(&client.id)
-            .await?;
-        Self::change_clients_in(tx, owner, async |clients| {
-            clients.delete_locked(&client.id).await
-        })
-        .await
+        let locked = tx.lock_client_deletion(&client.id).await;
+        let mut locked = locked.map_err(ClientRegistryError::from)?;
+        owner.lock_confirmed(&mut locked).await?;
+        ClientRegistry::delete_locked(&mut locked, &owner.context()).await?;
+        Ok(tx.commit().await?)
     }
 
     /// Reads back client `id` as the transaction changed it.

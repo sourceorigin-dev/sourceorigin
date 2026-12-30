@@ -16,7 +16,7 @@ use crate::{
 use axum::http::header;
 use serde_json::json;
 use sourceorigin_common::{
-    AnnouncementId, AuthenticationMethod, PictureId, Provider, RecoveryId, TokenId,
+    AnnouncementId, AuthenticationMethod, ClientId, PictureId, Provider, RecoveryId, TokenId,
     admin::EventSearch,
     clients::{ClientKind, ClientOwner},
     events::{

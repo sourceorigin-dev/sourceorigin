@@ -131,10 +131,14 @@ Important invariants:
   devices' sessions, refresh families, consents and implicit grants. Both first
   take `LockKey::ClientDeletion`, so they run one at a time, then lock the
   accounts connected to the clients and to the purged account's APIs, in ID
-  order, with `users().lock_connected`. An account's changes to several of these
-  rows, such as removing an app, reporting an event or undoing a recovery, hold
-  the account first, so the two never hold rows the other waits for. A change to
-  an API touches many accounts' rows without locking the accounts: it share-locks
+  order: `lock_client_deletion` for one client, `lock_owned_deletions` for a purge.
+  Both return a `ClientDeletionLocked`, the only way to delete a client. It borrows
+  the transaction that took the locks, so that one can't be committed or rolled back
+  directly while the guard is in use. The guard lends it for the changes between two
+  deletions, and code must not replace it. An account's changes to several of these rows,
+  such as removing an app, reporting an event or undoing a recovery, hold the account
+  first, so the two never hold rows the other waits for. A change to an API touches
+  many accounts' rows without locking the accounts: it share-locks
   `LockKey::ClientDeletion` instead, so it never runs during a deletion.
   Untrusting a client ends many accounts' implicit grants under the client's lock
   alone, even during a purge. So deleting an API, untrusting and an account's own

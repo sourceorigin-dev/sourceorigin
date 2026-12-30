@@ -24,7 +24,9 @@ use sourceorigin_common::{
     },
 };
 use sourceorigin_crypto::{ClientSecret, CryptoError, RegistrationAccessToken};
-use sourceorigin_database::{DatabaseError, DatabaseTransaction, StoredOidcClient};
+use sourceorigin_database::{
+    ClientDeletionLocked, DatabaseError, DatabaseTransaction, StoredOidcClient,
+};
 use std::collections::BTreeSet;
 use thiserror::Error;
 use url::Url;
@@ -505,13 +507,13 @@ impl<'a, 't> ClientRegistry<'a, 't> {
     /// Fails if the client does not exist or was already deleted, or the database
     /// fails.
     pub(crate) async fn delete(&mut self, id: &ClientId) -> Result<(), ClientRegistryError> {
-        self.lock_for_deletion(id).await?;
-        self.delete_locked(id).await
+        let mut locked = self.tx.lock_client_deletion(id).await?;
+        Self::delete_locked(&mut locked, &self.context).await
     }
 
-    /// Deletes one ownerless open registration unused since `before`. Takes the
-    /// locks in [`Self::lock_for_deletion`] and locks the client. Returns `false`
-    /// if none is due or the selected client is no longer eligible.
+    /// Deletes one ownerless open registration unused since `before`. Locks its
+    /// deletion, then the client. Returns `false` if none is due or the selected
+    /// client is no longer eligible.
     ///
     /// # Errors
     /// Fails if the database fails.
@@ -522,8 +524,9 @@ impl<'a, 't> ClientRegistry<'a, 't> {
         let Some(id) = self.tx.oidc().idle_open_client(before).await? else {
             return Ok(false);
         };
-        self.lock_for_deletion(&id).await?;
-        let client = match self.locked(&id).await {
+        let mut locked = self.tx.lock_client_deletion(&id).await?;
+        let mut clients = ClientRegistry::new(&mut locked, self.context.clone());
+        let client = match clients.locked(&id).await {
             Err(ClientRegistryError::Deleted(_)) => return Ok(false),
             client => client?,
         };
@@ -532,55 +535,45 @@ impl<'a, 't> ClientRegistry<'a, 't> {
         {
             return Ok(false);
         }
-        self.delete_locked(&id).await?;
+        Self::delete_locked(&mut locked, &self.context).await?;
         Ok(true)
     }
 
-    /// Deletes client `id` and revokes its device sessions, once the grants in progress
-    /// commit, so it ends those too. The caller took the locks of
-    /// [`Self::lock_for_deletion`] once, before anything else.
+    /// Deletes every client whose deletion `locked` holds, and revokes its device
+    /// sessions, once the grants in progress commit, so it ends those too. Each deletion
+    /// is recorded as made in `context`.
     ///
     /// # Errors
-    /// Fails if the client is missing or was already deleted, or the database fails.
-    pub(crate) async fn delete_locked(&mut self, id: &ClientId) -> Result<(), ClientRegistryError> {
-        self.locked(id).await?;
-        self.tx
-            .oidc()
-            .delete_client(id)
-            .await
-            .map_err(ClientRegistryError::lookup(id))?;
-        let context = EventContext {
-            actor: Actor::Client {
-                client_id: id.clone(),
-            },
-            origin: RequestOrigin::default(),
-            reason: None,
-        };
-        let reason = RevocationReason::RelyingPartyLogout {
-            client_id: id.clone(),
-        };
-        self.tx
-            .revoke_device_sessions(&context, id, None, &reason)
-            .await?;
-        self.record(DomainEvent::Client(ClientEvent::Deleted {
-            client_id: id.clone(),
-        }))
-        .await
-    }
-
-    /// Locks client deletions, then the accounts connected to client `id`, as
-    /// [`UserRepository::lock_connected`](sourceorigin_database::UserRepository::lock_connected)
-    /// says, for [`Self::delete_locked`].
-    ///
-    /// # Errors
-    /// Fails if the database fails.
-    pub(crate) async fn lock_for_deletion(
-        &mut self,
-        id: &ClientId,
+    /// Fails if a client is missing or was already deleted, or the database fails.
+    pub(crate) async fn delete_locked(
+        locked: &mut ClientDeletionLocked<'_, '_>,
+        context: &EventContext,
     ) -> Result<(), ClientRegistryError> {
-        self.tx.oidc().lock_client_deletions().await?;
-        let client = std::slice::from_ref(id);
-        Ok(self.tx.users().lock_connected(client, None).await?)
+        while let Some(id) = locked.next_client().cloned() {
+            ClientRegistry::new(locked, context.clone())
+                .locked(&id)
+                .await?;
+            locked
+                .delete_next()
+                .await
+                .map_err(ClientRegistryError::lookup(&id))?;
+            let signed_out = EventContext {
+                actor: Actor::Client {
+                    client_id: id.clone(),
+                },
+                origin: RequestOrigin::default(),
+                reason: None,
+            };
+            let reason = RevocationReason::RelyingPartyLogout {
+                client_id: id.clone(),
+            };
+            locked
+                .revoke_device_sessions(&signed_out, &id, None, &reason)
+                .await?;
+            let deleted = DomainEvent::Client(ClientEvent::Deleted { client_id: id });
+            locked.record(context, None, deleted).await?;
+        }
+        Ok(())
     }
 
     /// Makes `secret` the locked confidential client `id`'s secret without an end,

@@ -386,13 +386,9 @@ impl OidcApplication {
             &presented,
         )?;
         let mut tx = app.database.begin().await?;
-        ClientRegistry::new(&mut tx, context.client(&id))
-            .lock_for_deletion(&id)
-            .await?;
-        Self::verify(&mut tx, &id, &presented).await?;
-        ClientRegistry::new(&mut tx, context.client(&id))
-            .delete_locked(&id)
-            .await?;
+        let mut locked = tx.lock_client_deletion(&id).await?;
+        Self::verify(&mut locked, &id, &presented).await?;
+        ClientRegistry::delete_locked(&mut locked, &context.client(&id)).await?;
         tx.commit().await?;
         Ok(StatusCode::NO_CONTENT)
     }

@@ -209,15 +209,15 @@ impl UserRepository<'_> {
     /// Locks, in ID order, every account connected to one of `clients` by a device's session, a
     /// consent or an implicit grant, or to any client for an API `owner` manages by a refresh
     /// family, a consent or an implicit grant. Deleting the clients or purging the owner ends
-    /// these, so it calls this once, under
+    /// these, so [`DatabaseTransaction`](crate::DatabaseTransaction) calls this once, under
     /// [`OidcRepository::lock_client_deletions`](crate::OidcRepository::lock_client_deletions) and
-    /// before it locks a session or a client. An account that connects later is not locked.
+    /// before a session or a client is locked. An account that connects later is not locked.
     ///
     /// # Errors
     ///
     /// Returns [`DatabaseError::OutsideTransaction`] outside a transaction, or
     /// another [`DatabaseError`] if the query fails.
-    pub async fn lock_connected(
+    pub(crate) async fn lock_connected(
         &mut self,
         clients: &[ClientId],
         owner: Option<UserId>,

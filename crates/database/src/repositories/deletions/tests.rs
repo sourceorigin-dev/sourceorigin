@@ -427,7 +427,8 @@ async fn an_app_its_own_token_registered_does_not_stop_the_purge() {
     .await
     .expect("registered app");
     let mut tx = DatabaseTransaction::new(pool.begin().await.expect("transaction"));
-    tx.oidc().delete_client(&client).await.expect("delete app");
+    let mut apps = tx.lock_owned_deletions(user).await.expect("lock");
+    apps.delete_next().await.expect("delete app");
     assert!(tx.deletions().purge(user).await.expect("purge"));
     tx.commit().await.expect("commit");
     let tombstone = sqlx::query!(

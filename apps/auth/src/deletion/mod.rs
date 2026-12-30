@@ -26,7 +26,7 @@ use crate::{
 use axum::http::{HeaderMap, header::InvalidHeaderValue};
 use chrono::{DateTime, Duration, Utc};
 use sourceorigin_common::{
-    AccountStatus, ClientId, PasskeyId, UserId,
+    AccountStatus, PasskeyId, UserId,
     events::{AccountEvent, DomainEvent, EventContext, RevocationReason},
 };
 use sourceorigin_crypto::Secret;
@@ -176,28 +176,18 @@ impl<'a, 't> Deletions<'a, 't> {
     /// # Errors
     /// Fails when a client or an API cannot be deleted or persistence fails.
     pub(crate) async fn purge(&mut self, user: &StoredUser) -> Result<(), DeletionError> {
-        let owned: Vec<ClientId> = (self.tx.oidc().list_owned_clients(user.id).await?)
-            .into_iter()
-            .map(|client| client.id)
-            .collect();
-        self.tx
-            .users()
-            .lock_connected(&owned, Some(user.id))
-            .await?;
+        let mut owned = self.tx.lock_owned_deletions(user.id).await?;
         Session::end_all(
-            self.tx,
+            &mut owned,
             &self.context,
             user.id,
             RevocationReason::AccountDeletion,
         )
         .await?;
-        let apis = ResourceRegistry::new(self.tx, self.context.clone())
+        let apis = ResourceRegistry::new(&mut owned, self.context.clone())
             .lock_owned(user.id)
             .await?;
-        let mut clients = ClientRegistry::new(self.tx, self.context.clone());
-        for client in &owned {
-            clients.delete_locked(client).await?;
-        }
+        ClientRegistry::delete_locked(&mut owned, &self.context).await?;
         ResourceRegistry::new(self.tx, self.context.clone())
             .delete_locked(&apis)
             .await?;
