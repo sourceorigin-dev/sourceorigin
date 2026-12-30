@@ -58,6 +58,7 @@
 }
 .empty {
   color: var(--muted);
+  overflow-wrap: anywhere;
 }
 /* A notification on its own page: its subject keeps its room, and the date wraps
    under it on a narrow window. */
@@ -427,8 +428,10 @@ thead td {
   background: var(--surface-2);
   border-bottom: 1px solid var(--line);
 }
-/* A table scrolls sideways in its card rather than wrapping its cells' words. */
+/* A table scrolls sideways in its card rather than wrapping its cells' words, and
+   its cells' visually hidden text with it. */
 .table-wrap {
+  position: relative;
   overflow-x: auto;
 }
 .table-wrap td {

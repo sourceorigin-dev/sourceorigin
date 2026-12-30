@@ -110,6 +110,31 @@ test("the dashboard's top bar fits every window size", async ({ browser }) => {
 });
 
 /**
+ * Analytics, whose wide tables scroll in their cards, and Users, which repeats
+ * what was searched for, fit a phone. Analytics lists the slowest pages first,
+ * so a report of the longest load, of a page with a long route, makes its table
+ * wide. A report reaches ClickHouse a few seconds later, so Analytics is
+ * reloaded until it rates that page.
+ */
+test('Analytics and a long search on Users fit a phone', async ({ browser }) => {
+  const admin = await administrator(browser, `wide-${Date.now().toString(36)}`);
+  const report = await admin.request.post(`${authUrl}/telemetry/page`, {
+    data: { path: '/developers/clients/long/insights', lcp: 60_000, cls: 0 },
+    headers: { origin: authUrl, 'x-sourceorigin-csrf': '1' }
+  });
+  expect(report.status()).toBe(204);
+  await admin.setViewportSize({ width: 320, height: 568 });
+  await openDashboard(admin, `/users?q=${'x'.repeat(80)}`);
+  expect(await scrollsSideways(admin), 'Users').toBe(false);
+  const row = admin.getByRole('row').filter({ hasText: '/developers/clients/{id}/insights' });
+  await expect(async () => {
+    await openDashboard(admin, '/analytics');
+    await expect(row.getByRole('cell', { name: /^Poor:/ })).toBeVisible({ timeout: 500 });
+  }).toPass({ timeout: 30_000 });
+  expect(await scrollsSideways(admin), 'Analytics').toBe(false);
+});
+
+/**
  * The top bar's search finds the dashboard's pages at once, and the accounts
  * the server finds as the administrator types; granting rights lists the
  * accounts its search finds without a press of its button.
