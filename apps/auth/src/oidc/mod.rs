@@ -8,6 +8,8 @@ mod authorize;
 mod device;
 /// Protocol errors and their HTTP responses.
 mod error;
+/// Forms posted with the client's credentials.
+mod form;
 /// The `id_token_hint` authorization and logout read alike.
 mod hint;
 /// Pushed requests completed by a passkey sign-in on an application's own page.
@@ -49,7 +51,6 @@ use axum::{
 use serde::Serialize;
 use sourceorigin_common::{
     TokenId,
-    clients::ClientKind,
     config::Origin,
     protocol::{
         challenge::{AuthScheme, BearerChallenge, BearerCredentials, BearerError},
@@ -566,38 +567,32 @@ impl OidcApplication {
                 .reject("client_id does not match the HTTP Basic client credentials"));
         }
         let client = self.enabled_client(id, OAuthCode::InvalidClient).await?;
-        let method = match basic {
-            Some(_) => ClientAuthMethod::ClientSecretBasic,
-            None => ClientAuthMethod::None,
+        let secret = match (client.kind.auth_method(), basic) {
+            (ClientAuthMethod::None, None) => return Ok(client),
+            (ClientAuthMethod::None, Some(_)) => {
+                return Err(OAuthCode::InvalidClient
+                    .reject("this public client must not send HTTP Basic credentials"));
+            }
+            (ClientAuthMethod::ClientSecretBasic, None) => {
+                return Err(OAuthCode::InvalidClient
+                    .reject("this client must authenticate with HTTP Basic credentials"));
+            }
+            (ClientAuthMethod::ClientSecretBasic, Some((_, secret))) => secret,
         };
-        match method {
-            ClientAuthMethod::None if client.kind == ClientKind::Confidential => {
-                Err(OAuthCode::InvalidClient
-                    .reject("this client must authenticate with HTTP Basic credentials"))
-            }
-            ClientAuthMethod::None => Ok(client),
-            ClientAuthMethod::ClientSecretBasic => {
-                let (ClientKind::Confidential, Some((_, secret))) = (client.kind, &basic) else {
-                    return Err(OAuthCode::InvalidClient
-                        .reject("this public client must not send HTTP Basic credentials"));
-                };
-                let presented = ClientSecret::digest_presented(secret);
-                let matched = self
-                    .database
-                    .oidc()
-                    .active_secret_digests(client.id.as_str())
-                    .await?
-                    .iter()
-                    .fold(false, |matched, digest| {
-                        Digest::constant_time_eq(digest, presented.as_bytes()) | matched
-                    });
-                if matched {
-                    Ok(client)
-                } else {
-                    Err(OAuthCode::InvalidClient
-                        .reject("the client secret is incorrect or expired"))
-                }
-            }
+        let presented = ClientSecret::digest_presented(&secret);
+        let matched = self
+            .database
+            .oidc()
+            .active_secret_digests(client.id.as_str())
+            .await?
+            .iter()
+            .fold(false, |matched, digest| {
+                Digest::constant_time_eq(digest, presented.as_bytes()) | matched
+            });
+        if matched {
+            Ok(client)
+        } else {
+            Err(OAuthCode::InvalidClient.reject("the client secret is incorrect or expired"))
         }
     }
 

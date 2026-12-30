@@ -7,6 +7,7 @@ use exchange::GrantRef;
 use super::{
     ACCESS_TOKEN_SECONDS, AuthScheme, Challenge, GrantType, OAuthCode, OAuthError, OidcApplication,
     OpaqueToken, Reject, Scope, Scopes, TokenPrefix, TokenType,
+    form::{ClientForm, ClientRequest},
     policy::{ClientPolicy, PolicyRefusal},
 };
 use crate::{
@@ -328,6 +329,14 @@ pub(super) struct RevokeForm {
     token: String,
     /// Registered relying-party identifier.
     client_id: Option<String>,
+}
+
+impl ClientRequest for RevokeForm {
+    const NAME: &'static str = "revocation request";
+
+    fn client_id(&self) -> Result<Option<&str>, OAuthError> {
+        Ok(self.client_id.as_deref())
+    }
 }
 
 impl OidcApplication {
@@ -760,14 +769,8 @@ impl OidcApplication {
     pub(super) async fn revoke(
         State(app): State<Self>,
         context: RequestContext,
-        headers: HeaderMap,
-        form: Result<Form<RevokeForm>, axum::extract::rejection::FormRejection>,
+        ClientForm { form, client }: ClientForm<RevokeForm>,
     ) -> Result<StatusCode, OAuthError> {
-        let Form(form) =
-            form.map_err(|error| OAuthError::malformed("revocation request", error))?;
-        let client = app
-            .authenticate_client(&headers, form.client_id.as_deref())
-            .await?;
         if let Ok(opaque) = OpaqueToken::parse(TokenPrefix::RefreshToken, &form.token) {
             let digests = app.accepted_digests(&opaque);
             let mut tx = app.database.begin().await?;
@@ -781,7 +784,7 @@ impl OidcApplication {
             }
             if let Some(family) = tx
                 .tokens()
-                .revoke_family_for_client_token(opaque.id, &digests, client.id.as_str())
+                .revoke_family_for_client_token(opaque.id, &digests, id)
                 .await?
             {
                 let context = context.client(&client.id);
