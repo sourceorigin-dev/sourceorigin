@@ -59,6 +59,10 @@
 .empty {
   color: var(--muted);
 }
+/* What a change acts on, by its name. */
+.target {
+  overflow-wrap: anywhere;
+}
 /* A list or feed below a card's body, such as a notification's history entry. */
 .card > .body + .events {
   border-top: 1px solid var(--line);
@@ -148,6 +152,7 @@
 .list .text {
   flex: 1 1 14rem;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 /* What a row says of itself, under its name: in the text's face, so a sentence
    reads as one. The data in it, a time, a code or an address marked `mono`,

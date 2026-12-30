@@ -1259,7 +1259,7 @@ pub(crate) async fn confirm<'a>(
                 if let Some(about) = about {
                     delegation(shown: about)
                 } else if let Some(subject) = subject {
-                    <p><strong>(subject)</strong></p>
+                    <p class="target"><strong>(subject)</strong></p>
                 }
                 <p class="help">(change.description())</p>
                 <form method="post" action=(action.href.as_str()) data-submit-once="">
