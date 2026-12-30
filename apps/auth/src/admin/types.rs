@@ -3,7 +3,10 @@
 use super::AdminError;
 use chrono::Duration;
 use serde::{Deserialize, Serialize};
-use sourceorigin_common::{Handle, HandleError, UserId};
+use sourceorigin_common::{
+    Handle, HandleError, UserId,
+    admin::{MAX_BODY_CHARS, MAX_REASON_CHARS, MAX_SUBJECT_CHARS},
+};
 use std::{fmt, str::FromStr};
 use thiserror::Error;
 
@@ -29,9 +32,6 @@ impl HandleProblem {
         serializer.collect_str(error)
     }
 }
-
-/// Maximum Unicode characters in an administrator's reason.
-const MAX_REASON_CHARS: usize = 500;
 
 /// Minutes in an hour, for lifetimes.
 const MINUTES_PER_HOUR: i64 = 60;
@@ -219,10 +219,6 @@ impl FromStr for Reason {
     }
 }
 
-/// Maximum Unicode characters in a letter's subject.
-const MAX_SUBJECT_CHARS: usize = 150;
-/// Maximum Unicode characters in a letter's text.
-const MAX_BODY_CHARS: usize = 20_000;
 /// Maximum accounts an announcement is chosen for; more go to everyone.
 const MAX_CHOSEN_ACCOUNTS: usize = 1_000;
 

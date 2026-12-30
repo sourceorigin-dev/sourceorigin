@@ -12,6 +12,8 @@ use serde::{Deserialize, Serialize};
 use sourceorigin_common::{
     MAX_NAME_CHARS, ResourceId,
     admin::{Resource, ResourceDetail},
+    clients::MAX_SCOPE_DESCRIPTION_CHARS,
+    protocol::{constants::MAX_IDENTIFIER_BYTES, resource::ResourceIdentifier},
 };
 use topcoat::{
     Result,
@@ -230,7 +232,7 @@ pub async fn owned_resources<'a>(
                 confirm: !confirmed,
                 <label>
                     "Identifier"
-                    <input name="identifier" type="url" required="" maxlength="255" autocomplete="off" placeholder="https://notes.example/api" value=(identifier) aria-describedby="identifier-help" autofocus="">
+                    <input name="identifier" type="url" required="" maxlength=(ResourceIdentifier::MAX_BYTES.to_string()) autocomplete="off" placeholder="https://notes.example/api" value=(identifier) aria-describedby="identifier-help" autofocus="">
                 </label>
                 <small class="field-help" id="identifier-help">
                     "The https address your API checks its tokens' aud claim against, which apps name in the resource parameter. It can’t change later."
@@ -413,11 +415,11 @@ async fn resource_scopes<'a>(
                 confirm: !confirmed,
                 <label>
                     "Scope"
-                    <input name="name" required="" maxlength="64" autocomplete="off" placeholder="notes:read" value=(defining.map(|(name, _)| name)) autofocus="">
+                    <input name="name" required="" maxlength=(MAX_IDENTIFIER_BYTES.to_string()) autocomplete="off" placeholder="notes:read" value=(defining.map(|(name, _)| name)) autofocus="">
                 </label>
                 <label>
                     "Description"
-                    <input name="description" required="" maxlength="200" autocomplete="off" placeholder="Read your notes" value=(defining.map(|(_, description)| description))>
+                    <input name="description" required="" maxlength=(MAX_SCOPE_DESCRIPTION_CHARS.to_string()) autocomplete="off" placeholder="Read your notes" value=(defining.map(|(_, description)| description))>
                 </label>
             )
         )
@@ -494,7 +496,7 @@ async fn resource_access<'a>(
                 confirm: !confirmed,
                 <label>
                     "Client ID"
-                    <input name="client" required="" maxlength="64" autocomplete="off" value=(granting.map(|(client, _)| client)) aria-describedby="client-help" autofocus="">
+                    <input name="client" required="" maxlength=(MAX_IDENTIFIER_BYTES.to_string()) autocomplete="off" value=(granting.map(|(client, _)| client)) aria-describedby="client-help" autofocus="">
                 </label>
                 <small class="field-help" id="client-help">"The app’s client ID, yours or someone else’s. Granting again replaces the scopes it may request."</small>
                 <label>
@@ -632,7 +634,7 @@ async fn delegation_settings<'a>(
                 action: page, change: ResourceChange::Bind { client: String::new() },
                 label: "Save API client", confirm: !confirmed,
                 <label>"API client ID"
-                    <input name="client" maxlength="64" autocomplete="off" value=(binding.unwrap_or(client)) autofocus="">
+                    <input name="client" maxlength=(MAX_IDENTIFIER_BYTES.to_string()) autocomplete="off" value=(binding.unwrap_or(client)) autofocus="">
                 </label>
                 <small class="field-help">"Use one of your apps with a backend. Clear this field to remove the binding."</small>
             )
@@ -641,13 +643,13 @@ async fn delegation_settings<'a>(
             change_form(
                 action: page, change: add, label: "Allow delegation", confirm: !confirmed,
                 <label>"Source API identifier"
-                    <input name="source" type="url" required="" maxlength="255" value=(mapping.map(|m| m.0)) autofocus="">
+                    <input name="source" type="url" required="" maxlength=(ResourceIdentifier::MAX_BYTES.to_string()) value=(mapping.map(|m| m.0)) autofocus="">
                 </label>
                 <label>"Required source scope"
-                    <input name="from_scope" required="" maxlength="64" value=(mapping.map(|m| m.1))>
+                    <input name="from_scope" required="" maxlength=(MAX_IDENTIFIER_BYTES.to_string()) value=(mapping.map(|m| m.1))>
                 </label>
                 <label>"Scope to grant here"
-                    <input name="to_scope" required="" maxlength="64" value=(mapping.map(|m| m.2))>
+                    <input name="to_scope" required="" maxlength=(MAX_IDENTIFIER_BYTES.to_string()) value=(mapping.map(|m| m.2))>
                 </label>
                 <small class="field-help">"The source API's owner accepts it on their API's page. Between your own APIs, it counts at once."</small>
             )

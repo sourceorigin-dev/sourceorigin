@@ -7,7 +7,7 @@ use crate::{
     layout::{dialog, dialog_button, page_head, private_address, refused_button},
 };
 use serde::{Deserialize, Serialize};
-use sourceorigin_common::EmailId;
+use sourceorigin_common::{EmailId, email::MAX_EMAIL_BYTES};
 use topcoat::{
     Result,
     view::{View, component, view},
@@ -169,7 +169,7 @@ pub async fn addresses<'a>(
                             name="email"
                             value=(state.adding.as_deref())
                             autocomplete="email"
-                            maxlength="254"
+                            maxlength=(MAX_EMAIL_BYTES.to_string())
                             required=""
                             autofocus=""
                         >

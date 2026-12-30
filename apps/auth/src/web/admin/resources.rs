@@ -17,7 +17,11 @@ use serde::{Deserialize, Serialize};
 use sourceorigin_common::{
     ClientId, MAX_NAME_CHARS, ResourceId,
     admin::{Delegation, DelegationTerms},
-    protocol::resource::ResourceScope,
+    clients::MAX_SCOPE_DESCRIPTION_CHARS,
+    protocol::{
+        constants::MAX_IDENTIFIER_BYTES,
+        resource::{ResourceIdentifier, ResourceScope},
+    },
 };
 use sourceorigin_ui::{
     AdminResourceRow, Change, Crumb, DelegationViewer, Query, ResourcePage, ShownDelegation, Target,
@@ -175,7 +179,7 @@ pub(super) async fn create(
             reason: reason,
             <label>
                 "Identifier"
-                <input name="identifier" type="url" required="" maxlength="255" autocomplete="off" placeholder="https://notes.example/api" value=(identifier) autofocus="">
+                <input name="identifier" type="url" required="" maxlength=(ResourceIdentifier::MAX_BYTES.to_string()) autocomplete="off" placeholder="https://notes.example/api" value=(identifier) autofocus="">
             </label>
             <label>
                 "Name"
@@ -342,11 +346,11 @@ pub(super) async fn define_scope(
             reason: reason,
             <label>
                 "Scope"
-                <input name="name" required="" maxlength="64" autocomplete="off" placeholder="notes:read" value=(name) autofocus="">
+                <input name="name" required="" maxlength=(MAX_IDENTIFIER_BYTES.to_string()) autocomplete="off" placeholder="notes:read" value=(name) autofocus="">
             </label>
             <label>
                 "Description"
-                <input name="description" required="" maxlength="200" autocomplete="off" placeholder="Read your notes" value=(description)>
+                <input name="description" required="" maxlength=(MAX_SCOPE_DESCRIPTION_CHARS.to_string()) autocomplete="off" placeholder="Read your notes" value=(description)>
             </label>
         )
     };
@@ -388,7 +392,7 @@ pub(super) async fn grant(cx: &Cx, form: Option<Form<Administered<Grant>>>) -> R
             reason: reason,
             <label>
                 "Client ID"
-                <input name="client" required="" maxlength="64" autocomplete="off" value=(client) autofocus="">
+                <input name="client" required="" maxlength=(MAX_IDENTIFIER_BYTES.to_string()) autocomplete="off" value=(client) autofocus="">
             </label>
             <label>
                 "Scopes"
@@ -580,7 +584,7 @@ pub(super) async fn bind(cx: &Cx, form: Option<Form<Administered<Binding>>>) -> 
         sourceorigin_ui::dashboard_change(
             change: Change::BindResource, target: target, back: back.as_str(), refusal: refusal, reason: reason,
             <label>"API client ID"
-                <input name="client" maxlength="64" autocomplete="off" value=(client) autofocus="">
+                <input name="client" maxlength=(MAX_IDENTIFIER_BYTES.to_string()) autocomplete="off" value=(client) autofocus="">
             </label>
         )
     };
@@ -617,13 +621,13 @@ pub(super) async fn delegate(
         sourceorigin_ui::dashboard_change(
             change: Change::AddDelegation, target: target, back: back.as_str(), refusal: refusal, reason: reason,
             <label>"Source API identifier"
-                <input name="source" type="url" required="" maxlength="255" value=(d.source.as_str()) autofocus="">
+                <input name="source" type="url" required="" maxlength=(ResourceIdentifier::MAX_BYTES.to_string()) value=(d.source.as_str()) autofocus="">
             </label>
             <label>"Required source scope"
-                <input name="from_scope" required="" maxlength="64" value=(d.from_scope.as_str())>
+                <input name="from_scope" required="" maxlength=(MAX_IDENTIFIER_BYTES.to_string()) value=(d.from_scope.as_str())>
             </label>
             <label>"Scope to grant here"
-                <input name="to_scope" required="" maxlength="64" value=(d.to_scope.as_str())>
+                <input name="to_scope" required="" maxlength=(MAX_IDENTIFIER_BYTES.to_string()) value=(d.to_scope.as_str())>
             </label>
         )
     };

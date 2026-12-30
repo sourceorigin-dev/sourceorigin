@@ -84,7 +84,10 @@ use crate::{
 };
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use sourceorigin_common::{AccountStatus, TraceId, admin::EventSearch};
+use sourceorigin_common::{
+    AccountStatus, TraceId,
+    admin::{EventSearch, MAX_BODY_CHARS, MAX_REASON_CHARS, MAX_SUBJECT_CHARS},
+};
 use topcoat::{
     Result,
     view::{Child, View, class, component, view},
@@ -1155,9 +1158,10 @@ async fn reason_field<'a>(
     })
 }
 
-/// The input of why a change is made, under `label`, holding `value`: 1 to 500
-/// characters, which the service checks again. A change's own form focuses it
-/// (`autofocus`); a longer form, which it ends, starts at its first field.
+/// The input of why a change is made, under `label`, holding `value`: 1 to
+/// [`MAX_REASON_CHARS`] characters, which the service checks again. A change's own
+/// form focuses it (`autofocus`); a longer form, which it ends, starts at its first
+/// field.
 #[component]
 pub(crate) async fn reason_input<'a>(
     /// What the input is labelled.
@@ -1173,7 +1177,7 @@ pub(crate) async fn reason_input<'a>(
     Ok(view! {
         <label>
             (label)
-            <input name="reason" required="" maxlength="500" value=(value) autofocus=(autofocus)>
+            <input name="reason" required="" maxlength=(MAX_REASON_CHARS.to_string()) value=(value) autofocus=(autofocus)>
         </label>
     })
 }
@@ -1194,11 +1198,11 @@ async fn message_fields<'a>(
     Ok(view! {
         <label>
             "Subject"
-            <input name="subject" required="" maxlength="150" value=(subject) autofocus=(autofocus)>
+            <input name="subject" required="" maxlength=(MAX_SUBJECT_CHARS.to_string()) value=(subject) autofocus=(autofocus)>
         </label>
         <label>
             "Text"
-            <textarea name="body" required="" rows="14" maxlength="20000">(body)</textarea>
+            <textarea name="body" required="" rows="14" maxlength=(MAX_BODY_CHARS.to_string())>(body)</textarea>
             <small>"The email starts with “Hello,” and ends with “SourceOrigin”. Separate paragraphs with a blank line. Links are written out in full: mail apps make them clickable."</small>
         </label>
     })

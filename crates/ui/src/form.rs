@@ -21,6 +21,7 @@ use chrono::{DateTime, SecondsFormat, Utc};
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de::IgnoredAny};
 use sourceorigin_common::{
     MAX_NAME_CHARS, Provider, RecoveryId,
+    admin::MAX_REASON_CHARS,
     handle::{MAX_LENGTH, MIN_LENGTH},
 };
 use std::str::FromStr;
@@ -596,7 +597,7 @@ pub(crate) async fn change_form<'a>(
             if let Some(reason) = reason {
                 <label>
                     (OWNER_REASON)
-                    <input name="reason" required="" maxlength="500" value=(reason)>
+                    <input name="reason" required="" maxlength=(MAX_REASON_CHARS.to_string()) value=(reason)>
                 </label>
             }
             if confirm {

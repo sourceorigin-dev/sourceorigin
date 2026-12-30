@@ -24,6 +24,17 @@ use serde::{Deserialize, Deserializer, Serialize};
 use std::{net::IpAddr, num::NonZeroU32};
 use url::Url;
 
+/// Most Unicode characters in the reason an administrator or operator gives for a
+/// change. A form's `maxlength` counts UTF-16 units instead, so a character outside
+/// the Basic Multilingual Plane counts as two there.
+pub const MAX_REASON_CHARS: usize = 500;
+/// Most Unicode characters in the subject of a message mailed to accounts, which
+/// its form counts as it does a reason's.
+pub const MAX_SUBJECT_CHARS: usize = 150;
+/// Most Unicode characters in the text of a message mailed to accounts, which its
+/// form counts as it does a reason's.
+pub const MAX_BODY_CHARS: usize = 20_000;
+
 /// An account, as search results and its detail page show it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct User {

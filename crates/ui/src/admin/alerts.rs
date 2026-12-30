@@ -2,7 +2,10 @@
 
 use super::{Action, Badge, Change, badge, confirm, moment};
 use crate::layout::page_head;
-use sourceorigin_common::alerts::{Alert, AlertAuthor, AlertDetail, AlertState, AlertStatus};
+use sourceorigin_common::{
+    admin::MAX_REASON_CHARS,
+    alerts::{Alert, AlertAuthor, AlertDetail, AlertState, AlertStatus},
+};
 use topcoat::{
     Result,
     view::{View, class, component, view},
@@ -185,7 +188,7 @@ pub async fn alert_update_fields<'a>(
         </label>
         <label>
             "Note, such as who is on it"
-            <input name="note" required="" maxlength="500" value=(note)>
+            <input name="note" required="" maxlength=(MAX_REASON_CHARS.to_string()) value=(note)>
         </label>
     })
 }

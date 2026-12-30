@@ -22,6 +22,7 @@ use sourceorigin_common::{
     TokenId, UserId,
     admin::{Client, ClientResource},
     clients::{ClientKind, ClientStatus, CreatedVia},
+    protocol::constants::MAX_IDENTIFIER_BYTES,
 };
 use topcoat::{
     Result,
@@ -197,10 +198,10 @@ pub async fn client_registration<'a>(
                 if let Some(id) = id {
                     <label>
                         "Client ID"
-                        <input name="id" value=(id) maxlength="64" required="" autocomplete="off" aria-describedby="client-id-help">
+                        <input name="id" value=(id) maxlength=(MAX_IDENTIFIER_BYTES.to_string()) required="" autocomplete="off" aria-describedby="client-id-help">
                     </label>
                     <small class="field-help" id="client-id-help">
-                        "1 to 64 characters from A–Z, a–z, 0–9, “.”, “_” and “-”. It never changes."
+                        (format!("1 to {MAX_IDENTIFIER_BYTES} characters from A–Z, a–z, 0–9, “.”, “_” and “-”. It never changes."))
                     </small>
                 }
             },

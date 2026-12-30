@@ -8,6 +8,7 @@ use crate::{
 };
 use sourceorigin_common::{
     DeliveryId, PasskeyId,
+    admin::{MAX_REASON_CHARS, MAX_SUBJECT_CHARS},
     email::InvalidEmail,
     protocol::{return_to::InvalidReturnTo, step_up::StepUpRequirement},
 };
@@ -74,7 +75,7 @@ pub(crate) enum AdminError {
     #[error("the account is already active")]
     AlreadyActive,
     /// The reason is blank, longer than 500 characters or holds control characters.
-    #[error("give a reason of 1 to 500 characters, without control characters")]
+    #[error("give a reason of 1 to {MAX_REASON_CHARS} characters, without control characters")]
     InvalidReason,
     /// The invitation lifetime is not 1 hour to 365 days.
     #[error("expires_in {0}")]
@@ -171,7 +172,7 @@ pub(crate) enum AdminError {
     HandleNotReserved,
     /// An announcement's or a message's subject is blank, longer than 150
     /// characters, or not one line.
-    #[error("give a subject of 1 to 150 characters, on one line")]
+    #[error("give a subject of 1 to {MAX_SUBJECT_CHARS} characters, on one line")]
     InvalidSubject,
     /// An announcement's or a message's text is blank, longer than 20,000
     /// characters, or holds control characters other than line breaks and tabs.
