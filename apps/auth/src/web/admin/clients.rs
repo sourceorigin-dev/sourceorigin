@@ -210,11 +210,13 @@ pub(super) async fn edit(cx: &Cx, form: Option<Form<OperatorDraft>>) -> Result<R
             .map(drop)
     })
     .await?;
+    let client = ClientRow::from(&found);
     let shown = match &refusal {
         Some(refused) => refused.form.clone(),
-        None => OperatorDraft::of(&ClientRow::from(&found), found.client.trusted),
+        None => OperatorDraft::of(&client, found.client.trusted),
     };
     let registration = Registration::Edit {
+        client: &client,
         name: App::title(&found),
         open: found.client.registration_policy == RegistrationPolicy::Open,
     };
