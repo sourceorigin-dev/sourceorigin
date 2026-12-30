@@ -29,7 +29,7 @@ use sourceorigin_common::{
     events::{Actor, ClientEvent, DomainEvent},
     notifications::Notification,
 };
-use sourceorigin_database::{Database, EventFilter, NewDelivery, SigningKeyState};
+use sourceorigin_database::{Database, EventFilter, Invitation, NewDelivery, SigningKeyState};
 use sourceorigin_telemetry::analytics::Store;
 use sourceorigin_telemetry::{HttpTelemetry, Telemetry};
 use sourceorigin_ui::{HandoffQuery, Query};

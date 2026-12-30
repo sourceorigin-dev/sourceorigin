@@ -90,11 +90,6 @@ async fn invitations_offer_mailing_only_while_email_is_on() {
     assert!(!form.contains(r#"name="email""#), "{form}");
 }
 
-sourceorigin_database::test_channels! {
-    /// A delivery no worker sends, which the dashboard's tests list, cancel and retry.
-    Unsent = "test_dashboard_unsent": () => ();
-}
-
 /// The deliveries page lists deliveries, filtered by status and by channel, each
 /// with the change it may take: a pending one is cancelled from its row's dialog, and
 /// then retried, each recorded as the administrator's: the dashboard acts as the
@@ -104,9 +99,10 @@ sourceorigin_database::test_channels! {
 async fn deliveries_are_cancelled_and_retried_from_the_dashboard() {
     let harness = Harness::isolated().await;
     let admin = harness.admin().await;
-    let delivery = NewDelivery::<Unsent> {
-        destination: "https://receiver.example".into(),
-        recipient: (),
+    let invitation = TokenId::new();
+    let delivery = NewDelivery::<Invitation> {
+        destination: format!("invitation {invitation}"),
+        recipient: invitation,
         payload: (),
     };
     let id = harness
@@ -120,7 +116,7 @@ async fn deliveries_are_cancelled_and_retried_from_the_dashboard() {
         format!("/deliveries/{id}/retry"),
     );
     let dashboard = harness.confirmed(&admin, &cancel, Utc::now()).await;
-    let listed = "/deliveries?status=&channel=";
+    let listed = "/deliveries?status=&channel=invitation";
     let page = html(harness.visit(&dashboard, listed).await).await;
     assert!(page.contains(&format!(r#"action="{cancel}""#)), "{page}");
     assert!(

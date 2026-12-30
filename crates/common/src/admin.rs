@@ -1,5 +1,5 @@
 //! The views of administration: what the admin dashboard shows and the CLI's `--json` prints,
-//! and the searches the service takes, such as [`EventSearch`](crate::admin::EventSearch).
+//! and the searches the service takes, such as `EventSearch` with the `events` feature.
 //!
 //! The dashboard's forms and page queries are not here: `sourceorigin-ui` declares them.
 //! Bodies the account settings also return come from [`crate::protocol::api`] and are
