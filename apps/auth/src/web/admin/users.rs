@@ -127,15 +127,7 @@ pub(super) async fn search(cx: &Cx) -> Result<Response> {
 pub(super) async fn detail(cx: &Cx) -> Result<Response> {
     let admin = App::admin(cx).await?;
     let id = *path_param::<Account>(cx)?;
-    Box::pin(App::account_page(
-        cx,
-        admin,
-        id,
-        None,
-        AccountRows::default(),
-        None,
-    ))
-    .await
+    App::account_page(cx, admin, id, None, AccountRows::default(), None).await
 }
 
 /// The addresses an account's page links and posts to.
@@ -606,7 +598,7 @@ impl App {
         let title = section.map_or(Crumb::Name(shown.user.handle.as_str()), |section| {
             Crumb::Label(section.label())
         });
-        Box::pin(App::render(cx, StatusCode::OK, title, page)).await
+        App::render(cx, StatusCode::OK, title, page).await
     }
 
     /// `recent` recoveries as the recovery pages list them.

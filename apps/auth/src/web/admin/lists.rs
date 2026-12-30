@@ -100,7 +100,7 @@ pub(super) async fn detail(cx: &Cx) -> Result<Response> {
     let title = row.title();
     let feed = href!(events).resolve(cx);
     let page = view! { cx => sourceorigin_ui::event_page(row: row, feed: feed.as_str()) };
-    Box::pin(App::render(cx, StatusCode::OK, title.as_str(), page)).await
+    App::render(cx, StatusCode::OK, title.as_str(), page).await
 }
 
 impl App {

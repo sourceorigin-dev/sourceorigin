@@ -1303,17 +1303,25 @@ impl AdminApplication {
 
     /// Answers with the page named `title` and `page`, at `status`, or, for a page
     /// at `200`, the status of the refusal of the change the request posted, in
-    /// the shell
-    /// every page shares: the sidebar of tabs, the signed-in administrator and
-    /// signing out, the account search, the service's health, and the trace ID
-    /// of a server error.
-    async fn render<'a>(
-        cx: &Cx,
+    /// the shell every page shares: the sidebar of tabs, the signed-in
+    /// administrator and signing out, the account search, the service's health,
+    /// and the trace ID of a server error.
+    fn render<'a>(
+        cx: &'a Cx,
         status: StatusCode,
         title: impl Into<Crumb<'a>>,
-        page: impl View,
+        page: impl View + 'a,
+    ) -> impl Future<Output = Result<Response>> {
+        Box::pin(Self::framed(cx, status, title.into(), Child::new(page)))
+    }
+
+    /// The answer [`Self::render`] boxes.
+    async fn framed(
+        cx: &Cx,
+        status: StatusCode,
+        title: Crumb<'_>,
+        page: Child<'_>,
     ) -> Result<Response> {
-        let title = title.into();
         let status = Self::status(cx, status).await;
         let admin = Self::admin(cx).await.ok();
         let app = Self::of(cx);
@@ -1376,7 +1384,6 @@ impl AdminApplication {
             reference: HttpTelemetry::trace_id(status),
             confirm: unconfirmed.then_some(confirm),
         };
-        let page = Child::new(page);
         let scripts = EmbeddedAssets::DASHBOARD_SCRIPTS.map(|script| script.path());
         let scripts = scripts.each_ref().map(String::as_str);
         let html = view! { cx =>

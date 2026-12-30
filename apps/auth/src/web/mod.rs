@@ -466,15 +466,15 @@ impl WebApplication {
 
     /// [`Self::render`], for whom `reach` names: auth's pages on the way to the
     /// admin dashboard look like it, not like the account's.
-    pub(in crate::web) async fn render_as(
-        &self,
-        cx: &Cx,
+    pub(in crate::web) fn render_as<'a>(
+        &'a self,
+        cx: &'a Cx,
         status: StatusCode,
-        title: &str,
-        targets: &[Url],
+        title: &'a str,
+        targets: &'a [Url],
         reach: Reach,
-        page: impl View,
-    ) -> Result<Response> {
+        page: impl View + 'a,
+    ) -> impl Future<Output = Result<Response>> + 'a {
         let page = Child::new(page);
         let framed = view! { cx =>
             sourceorigin_ui::auth_shell(
@@ -486,7 +486,6 @@ impl WebApplication {
             )
         };
         self.render_document(cx, status, title, targets, reach, framed)
-            .await
     }
 
     /// Answers with the whole `page`, its shell included, inside the document
@@ -494,16 +493,28 @@ impl WebApplication {
     /// and indexed as `reach` says. Its forms may post to auth's own pages, and
     /// redirect on to the origins of `targets`: browsers apply `form-action` to a
     /// form's redirects too.
-    pub(in crate::web) async fn render_document(
+    pub(in crate::web) fn render_document<'a>(
+        &'a self,
+        cx: &'a Cx,
+        status: StatusCode,
+        title: &'a str,
+        targets: &'a [Url],
+        reach: Reach,
+        page: impl View + 'a,
+    ) -> impl Future<Output = Result<Response>> + 'a {
+        Box::pin(self.document(cx, status, title, targets, reach, Child::new(page)))
+    }
+
+    /// The answer [`Self::render_document`] boxes.
+    async fn document(
         &self,
         cx: &Cx,
         status: StatusCode,
         title: &str,
         targets: &[Url],
         reach: Reach,
-        page: impl View,
+        page: Child<'_>,
     ) -> Result<Response> {
-        let page = Child::new(page);
         let canonical = match reach {
             Reach::Public => Some(self.issuer.join(uri(cx).path())),
             Reach::Private | Reach::Admin => None,

@@ -30,7 +30,7 @@ pub(super) async fn trace(cx: &Cx) -> Result<Response> {
         .map(crate::admin::Trace::report);
     let id = id.to_string();
     let view = view! { cx => sourceorigin_ui::admin_trace(id: &id, page: page) };
-    Box::pin(App::render(cx, StatusCode::OK, "Trace", view)).await
+    App::render(cx, StatusCode::OK, "Trace", view).await
 }
 
 /// `us` microseconds as milliseconds: a whole number of them, up to 49

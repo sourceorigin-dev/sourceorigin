@@ -125,7 +125,7 @@ pub(super) async fn show(cx: &Cx) -> Result<Response> {
         )
     });
     let title = Crumb::Name(&detail.announcement.subject);
-    Box::pin(App::render(cx, StatusCode::OK, title, page)).await
+    App::render(cx, StatusCode::OK, title, page).await
 }
 
 /// `/announcements/new`: drafts an announcement, then shows its page, or sends
@@ -373,7 +373,7 @@ impl App {
                 refusal: refused,
             )
         };
-        Box::pin(Self::render(cx, StatusCode::OK, title, page)).await
+        Self::render(cx, StatusCode::OK, title, page).await
     }
 
     /// The form showing the draft `detail` as it is, its chosen accounts by
