@@ -281,6 +281,8 @@ impl AccountDeletionRepository<'_> {
             "DELETE FROM authorization_codes WHERE user_id = $1",
             "DELETE FROM authorization_requests WHERE hinted_user_id = $1",
             "DELETE FROM oidc_consents WHERE user_id = $1",
+            "SELECT FROM oidc_implicit_grants WHERE user_id = $1
+            ORDER BY client_id, resource_id FOR UPDATE",
             "DELETE FROM sessions WHERE user_id = $1",
             "DELETE FROM administrators WHERE user_id = $1",
             "SELECT FROM announcements a

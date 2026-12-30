@@ -99,10 +99,12 @@ of their owner, and records each change's event.
 
 A change to what a client may request of a resource (granting, revoking,
 removing a scope, deleting the resource) first locks the clients it concerns:
-their families for the resource, then their rows, in ID order. A token being
-issued holds its client's row share-locked through issuance
+granting and revoking lock only the client they name, the others every client the
+resource admits. It locks their families for the resource, then their rows, in ID
+order. A token being issued holds its client's row share-locked through issuance
 (`ClientPolicy::share`), so the change waits for it, and a request that comes
-after sees the change.
+after sees the change. A token exchange also holds the delegations it relies on,
+which removing a scope or deleting the resource locks before it deletes them.
 
 ### Pushed requests
 

@@ -4,7 +4,9 @@ use crate::{
     CodeRedemptionError, Database, DatabaseError, LockKey,
     repositories::{SessionRepository, UserRepository},
 };
-use sourceorigin_common::{AnnouncementId, ClientId, Handle, SessionId, TokenId, UserId};
+use sourceorigin_common::{
+    AnnouncementId, ClientId, Handle, ResourceId, SessionId, TokenId, UserId,
+};
 use sqlx::PgPool;
 
 /// A non-`UUIDv7` ID and JSON outside its record's type both fail decoding as
@@ -115,6 +117,10 @@ async fn row_locks_need_a_transaction() {
         database
             .passkeys()
             .find_active_by_credential_id_for_update(&[]),
+        database.resources().delete(&[]),
+        database
+            .resources()
+            .remove_scope(ResourceId::new(), "notes:read"),
         database.sessions().find_active_by_id_for_update(session),
         database.tokens().lock_family(token),
         database
