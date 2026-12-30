@@ -85,6 +85,7 @@ pre code {
 /* An email's plain-text body, wrapped as a mail app wraps it. */
 pre.email {
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
   font-family: var(--sans);
   font-size: 0.92rem;
 }
@@ -105,6 +106,7 @@ pre.email {
     sans-serif;
   font-size: 1rem;
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 .email-preview p + p {
   margin-top: 1em;

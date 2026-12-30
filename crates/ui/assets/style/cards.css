@@ -59,6 +59,14 @@
 .empty {
   color: var(--muted);
 }
+/* A notification on its own page: its subject keeps its room, and the date wraps
+   under it on a narrow window. */
+.card.message {
+  overflow-wrap: anywhere;
+}
+.card.message > header > .grow {
+  flex-basis: 9rem;
+}
 /* What a change acts on, by its name. */
 .target {
   overflow-wrap: anywhere;
@@ -142,6 +150,7 @@
   padding: 0.65rem 0.9rem;
   border-bottom: 1px solid var(--line);
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 .list > li:last-child {
   border-bottom: 0;
@@ -152,7 +161,6 @@
 .list .text {
   flex: 1 1 14rem;
   min-width: 0;
-  overflow-wrap: anywhere;
 }
 /* What a row says of itself, under its name: in the text's face, so a sentence
    reads as one. The data in it, a time, a code or an address marked `mono`,
@@ -302,6 +310,7 @@
      wrapping. */
   text-align: start;
   white-space: normal;
+  overflow-wrap: anywhere;
 }
 .dialog:popover-open {
   display: grid;

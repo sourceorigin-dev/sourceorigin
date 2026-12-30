@@ -405,6 +405,7 @@ img.avatar {
 }
 .events > li {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.6rem;
   align-items: flex-start;
   padding: 0.55rem 0.9rem;
@@ -424,8 +425,9 @@ img.avatar {
   margin-top: 0.5rem;
 }
 .events .text {
-  flex: 1;
+  flex: 1 1 6rem;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 .events .text small {
   display: block;
@@ -437,7 +439,6 @@ img.avatar {
 }
 .events .text small.wrap {
   white-space: normal;
-  overflow-wrap: anywhere;
 }
 /* A feed of one line per event, each opening the event's own page: its
    summary is a link that covers the whole row, and who caused it, at the row's

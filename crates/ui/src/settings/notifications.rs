@@ -499,7 +499,7 @@ pub async fn notification<'a>(
 ) -> Result<impl View> {
     let reportable = page.entry.filter(|entry| entry.reportable);
     Ok(view! {
-        <article class="card" aria-labelledby="notification-heading">
+        <article class="card message" aria-labelledby="notification-heading">
             <header>
                 <div class="row nowrap grow">
                     icon_link(href: page.inbox, kind: Icon::ArrowLeft, name: "Back to notifications", class: "tip-start")
