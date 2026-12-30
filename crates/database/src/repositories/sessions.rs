@@ -589,56 +589,69 @@ impl SessionRepository<'_> {
         )
     }
 
-    /// Lists `user_id`'s unrevoked, unexpired sessions of the devices that signed in to
-    /// `client` with a code, in ID order.
+    /// Revokes the active sessions of the devices that signed in to `client` with a code,
+    /// `user`'s or every account's when `None`, with the refresh token families issued from
+    /// them. Locks the sessions, then the families, each in ID order, and returns the
+    /// sessions it revoked, by account. Only
+    /// [`DatabaseTransaction::revoke_device_sessions`] calls it, so every revocation is
+    /// recorded.
     ///
     /// # Errors
     ///
-    /// Returns [`DatabaseError`] if the query fails or a row is invalid.
-    pub(crate) async fn list_active_devices(
+    /// Returns [`DatabaseError`] if a query fails.
+    async fn revoke_devices(
         &mut self,
         client: &ClientId,
-        user_id: UserId,
-    ) -> Result<Vec<StoredSession>, DatabaseError> {
-        run!(
+        user: Option<UserId>,
+    ) -> Result<Vec<(UserId, SessionId)>, DatabaseError> {
+        let revoked = run!(
             self,
             fetch_all,
-            sessions!(
-                "SELECT",
-                "FROM sessions s
-                WHERE s.client_id = $1
-                AND s.user_id = $2
-                AND s.revoked_at IS NULL
-                AND s.expires_at > now()
-                ORDER BY s.id",
+            sqlx::query!(
+                r#"WITH locked AS (
+                    SELECT id FROM sessions
+                    WHERE client_id = $1
+                    AND ($2::uuid IS NULL OR user_id = $2)
+                    AND revoked_at IS NULL
+                    AND expires_at > now()
+                    ORDER BY id
+                    FOR NO KEY UPDATE
+                ),
+                revoked AS (
+                    UPDATE sessions s
+                    SET revoked_at = now(), passkey_confirmed_at = NULL
+                    FROM locked
+                    WHERE s.id = locked.id
+                    RETURNING s.id, s.user_id
+                )
+                SELECT id AS "id: SessionId", user_id AS "user_id: UserId"
+                FROM revoked ORDER BY user_id, id"#,
                 client.as_str(),
-                user_id.as_uuid(),
+                user.map(UserId::as_uuid),
             )
-        )
-    }
-
-    /// The accounts with an unrevoked, unexpired session of a device that signed in to `client`
-    /// with a code.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`DatabaseError`] if the query fails.
-    pub async fn device_accounts(
-        &mut self,
-        client: &ClientId,
-    ) -> Result<Vec<UserId>, DatabaseError> {
+        )?;
+        let ids: Vec<_> = revoked.iter().map(|session| session.id.as_uuid()).collect();
         run!(
             self,
-            fetch_all,
-            sqlx::query_scalar!(
-                r#"SELECT DISTINCT user_id AS "id: UserId"
-                FROM sessions
-                WHERE client_id = $1
-                AND revoked_at IS NULL
-                AND expires_at > now()"#,
-                client.as_str(),
+            execute,
+            sqlx::query!(
+                "WITH locked AS (
+                    SELECT id FROM refresh_token_families
+                    WHERE session_id = ANY($1) AND revoked_at IS NULL
+                    ORDER BY id
+                    FOR UPDATE
+                )
+                UPDATE refresh_token_families f
+                SET revoked_at = now()
+                FROM locked
+                WHERE f.id = locked.id",
+                &ids,
             )
-        )
+        )?;
+        Ok(revoked
+            .into_iter()
+            .map(|session| (session.user_id, session.id))
+            .collect())
     }
 
     /// Counts every account's unrevoked, unexpired sessions.
@@ -921,19 +934,14 @@ impl DatabaseTransaction<'_> {
         reason: &RevocationReason,
     ) -> Result<Vec<SessionId>, DatabaseError> {
         let revoked = self.sessions().revoke(user_id, scope).await?;
-        for &session_id in &revoked {
-            let event = DomainEvent::Session(SessionEvent::Revoked {
-                session_id,
-                reason: reason.clone(),
-            });
-            self.record(context, Some(user_id), event).await?;
-        }
+        let sessions = revoked.iter().map(|&id| (user_id, id)).collect();
+        self.record_revoked(context, sessions, reason).await?;
         Ok(revoked)
     }
 
-    /// Ends `user_id`'s sessions of the devices that signed in to `client` with a code, with
-    /// [`Self::revoke_sessions`], caused as `context` says, for `reason`. The caller holds the
-    /// account's lock.
+    /// Ends the sessions of the devices that signed in to `client` with a code, `user`'s or
+    /// every account's when `None`, as [`Self::revoke_sessions`] does, caused as `context`
+    /// says, for `reason`. The caller holds the lock of every such account.
     ///
     /// # Errors
     ///
@@ -942,14 +950,25 @@ impl DatabaseTransaction<'_> {
         &mut self,
         context: &EventContext,
         client: &ClientId,
-        user_id: UserId,
+        user: Option<UserId>,
         reason: &RevocationReason,
     ) -> Result<(), DatabaseError> {
-        for device in self.sessions().list_active_devices(client, user_id).await? {
-            let scope = SessionScope::One(device.id);
-            self.revoke_sessions(context, user_id, scope, reason)
-                .await?;
-        }
-        Ok(())
+        let revoked = self.sessions().revoke_devices(client, user).await?;
+        self.record_revoked(context, revoked, reason).await
+    }
+
+    /// Records one [`SessionEvent::Revoked`] for each of the ended `sessions`.
+    async fn record_revoked(
+        &mut self,
+        context: &EventContext,
+        sessions: Vec<(UserId, SessionId)>,
+        reason: &RevocationReason,
+    ) -> Result<(), DatabaseError> {
+        let events = sessions.into_iter().map(|(user_id, session_id)| {
+            let reason = reason.clone();
+            let event = SessionEvent::Revoked { session_id, reason };
+            (user_id, DomainEvent::Session(event))
+        });
+        self.record_all(context, events).await
     }
 }

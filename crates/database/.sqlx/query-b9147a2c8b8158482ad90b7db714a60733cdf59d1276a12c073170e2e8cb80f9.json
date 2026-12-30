@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO domain_events (\n                    id, kind, version, payload, actor, subject_user_id, client_id, session_id,\n                    trace_id\n                )\n                SELECT id, kind, version, payload, $8, subject, client, session, $9\n                FROM unnest(\n                    $1::uuid[], $2::text[], $3::smallint[], $4::jsonb[], $5::uuid[], $6::text[],\n                    $7::uuid[]\n                ) WITH ORDINALITY\n                    AS e(id, kind, version, payload, subject, client, session, position)\n                ORDER BY position",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "TextArray",
+        "Int2Array",
+        "JsonbArray",
+        "UuidArray",
+        "TextArray",
+        "UuidArray",
+        "Jsonb",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b9147a2c8b8158482ad90b7db714a60733cdf59d1276a12c073170e2e8cb80f9"
+}

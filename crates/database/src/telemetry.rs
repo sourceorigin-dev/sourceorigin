@@ -4,7 +4,10 @@
 use crate::Database;
 use sourceorigin_common::{
     EventId, TraceId, UserId,
-    events::{AccountEvent, DomainEvent, GrantEvent, HistoryActor, SessionEvent, SignInFailure},
+    events::{
+        AccountEvent, Actor, DomainEvent, EventContext, GrantEvent, HistoryActor, SessionEvent,
+        SignInFailure,
+    },
 };
 use sourceorigin_telemetry::{
     Telemetry,
@@ -49,7 +52,7 @@ sourceorigin_telemetry::signal! {
 /// How often [`Database::sample_connections`] records a [`PoolSampled`].
 const POOL_SAMPLE_EVERY: Duration = Duration::from_secs(15);
 
-/// An event recorded in a transaction, published once the transaction commits.
+/// An event to record in a transaction, published once the transaction commits.
 pub(crate) struct Committed {
     /// The stored event's ID.
     pub(crate) id: EventId,
@@ -66,6 +69,21 @@ pub(crate) struct Committed {
 }
 
 impl Committed {
+    /// `event`, caused as `context` says and concerning the account `subject`, with a
+    /// new ID.
+    pub(crate) fn new(context: &EventContext, subject: Option<UserId>, event: DomainEvent) -> Self {
+        Self {
+            id: EventId::new(),
+            actor: HistoryActor::from(&context.actor),
+            administrator: match context.actor {
+                Actor::Admin { user_id, .. } => Some(user_id),
+                _ => None,
+            },
+            subject,
+            event,
+        }
+    }
+
     /// Logs the event in the current trace, counts it and records it as an
     /// [`EventRecorded`] row. It runs only after the
     /// commit, so a rolled-back change is never counted; a commit whose answer is

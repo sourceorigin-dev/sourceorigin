@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH locked AS (\n                    SELECT id FROM sessions\n                    WHERE client_id = $1\n                    AND ($2::uuid IS NULL OR user_id = $2)\n                    AND revoked_at IS NULL\n                    AND expires_at > now()\n                    ORDER BY id\n                    FOR NO KEY UPDATE\n                ),\n                revoked AS (\n                    UPDATE sessions s\n                    SET revoked_at = now(), passkey_confirmed_at = NULL\n                    FROM locked\n                    WHERE s.id = locked.id\n                    RETURNING s.id, s.user_id\n                )\n                SELECT id AS \"id: SessionId\", user_id AS \"user_id: UserId\"\n                FROM revoked ORDER BY user_id, id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: SessionId",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "user_id: UserId",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "73f04420a897f552d6676014c5c169e04113df398e7fa6791a8daf5cb5f05f35"
+}

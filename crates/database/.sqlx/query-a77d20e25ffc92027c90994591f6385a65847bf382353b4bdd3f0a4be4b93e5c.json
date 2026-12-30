@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH locked AS (\n                    SELECT id FROM refresh_token_families\n                    WHERE session_id = ANY($1) AND revoked_at IS NULL\n                    ORDER BY id\n                    FOR UPDATE\n                )\n                UPDATE refresh_token_families f\n                SET revoked_at = now()\n                FROM locked\n                WHERE f.id = locked.id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a77d20e25ffc92027c90994591f6385a65847bf382353b4bdd3f0a4be4b93e5c"
+}

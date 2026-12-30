@@ -4,6 +4,7 @@
 use super::*;
 use crate::oidc::device::UserCode;
 use sourceorigin_common::{
+    SessionId,
     clients::GrantTypes,
     events::{GrantEvent, SessionEvent},
 };
@@ -492,7 +493,8 @@ async fn polls_after_consent_was_withdrawn_change_nothing() {
 
 /// A device is signed out when its app revokes its refresh token, and when its
 /// user removes the app: its session is the app's alone, so it is not left
-/// listed among the user's devices with nothing to sign in with.
+/// listed among the user's devices with nothing to sign in with. Other accounts'
+/// devices stay signed in to the app.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn a_device_signs_out_with_its_app() {
@@ -509,7 +511,15 @@ async fn a_device_signs_out_with_its_app() {
 
     flow.signed_in_device().await;
     assert_eq!(flow.device_sessions().await.len(), 1);
-    let service = crate::account::AccountService::new(flow.app.database.clone());
+    let database = &flow.app.database;
+    let other = Browser::new_account(database).await;
+    let ends = Utc::now() + chrono::Duration::hours(1);
+    (database.sessions())
+        .insert_for_device(SessionId::new(), other.session_id, &flow.client.id, ends)
+        .await
+        .expect("insert")
+        .expect("another account's device");
+    let service = crate::account::AccountService::new(database.clone());
     let owner = crate::account::Subject::from(flow.owner().await);
     (service.remove_app(&owner, &flow.client.id))
         .await
@@ -518,6 +528,12 @@ async fn a_device_signs_out_with_its_app() {
         flow.device_sessions().await.is_empty(),
         "removing signs it out"
     );
+    let kept = (database
+        .sessions()
+        .list_active_for_user(other.user_id)
+        .await)
+        .expect("sessions");
+    assert_eq!(kept.len(), 2, "the other account's device is kept");
 }
 
 /// Deleting an app signs out the devices that signed in to it, as removing it

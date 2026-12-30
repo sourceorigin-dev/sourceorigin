@@ -565,9 +565,9 @@ impl<'a, 't> ClientRegistry<'a, 't> {
         let reason = RevocationReason::RelyingPartyLogout {
             client_id: id.clone(),
         };
-        for user in self.tx.sessions().device_accounts(id).await? {
-            (self.tx.revoke_device_sessions(&context, id, user, &reason)).await?;
-        }
+        self.tx
+            .revoke_device_sessions(&context, id, None, &reason)
+            .await?;
         self.record(DomainEvent::Client(ClientEvent::Deleted {
             client_id: id.clone(),
         }))

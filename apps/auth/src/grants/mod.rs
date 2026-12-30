@@ -93,7 +93,8 @@ impl AccountService {
         (tx.oidc())
             .expire_approved_device_authorizations(user, client)
             .await?;
-        (tx.revoke_device_sessions(&subject.context(), client, user, &subject.revocation()))
+        let (context, reason) = (subject.context(), subject.revocation());
+        tx.revoke_device_sessions(&context, client, Some(user), &reason)
             .await?;
         if revoked == 0 && withdrawn.is_empty() {
             return Err(GrantError::NotFound.into());
@@ -101,7 +102,7 @@ impl AccountService {
         let removed = DomainEvent::Grant(GrantEvent::ConsentRevoked {
             client_id: client.clone(),
         });
-        tx.record(&subject.context(), Some(user), removed).await?;
+        tx.record(&context, Some(user), removed).await?;
         subject.commit(tx).await
     }
 }

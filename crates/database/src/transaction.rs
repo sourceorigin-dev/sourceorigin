@@ -10,7 +10,7 @@ use crate::{
 };
 use sourceorigin_common::{
     EventId, UserId,
-    events::{Actor, DomainEvent, EventContext, HistoryActor, MessagingEvent},
+    events::{DomainEvent, EventContext, MessagingEvent},
     notifications::{Audience, Notification},
 };
 use sqlx::{Postgres, Transaction};
@@ -29,6 +29,9 @@ pub struct DatabaseTransaction<'a> {
     /// What runs once it commits, such as recording an analytics row about it.
     committed: Vec<Box<dyn FnOnce() + Send>>,
 }
+
+/// How many events [`DatabaseTransaction::record_all`] inserts in one statement.
+const EVENT_BATCH: usize = 1_000;
 
 impl<'a> DatabaseTransaction<'a> {
     /// Wraps a begun `SQLx` transaction without exposing its connection.
@@ -141,22 +144,55 @@ impl<'a> DatabaseTransaction<'a> {
         event: DomainEvent,
         notification: Option<Notification>,
     ) -> Result<EventId, DatabaseError> {
-        let id = self.events().insert(context, subject, &event).await?;
+        let recorded = Committed::new(context, subject, event);
+        self.events()
+            .insert(context, std::slice::from_ref(&recorded))
+            .await?;
+        self.follow::<C>(recorded, notification).await
+    }
+
+    /// Records `events`, each concerning its account, as [`Self::record`] does, in
+    /// their order, [`EVENT_BATCH`] at a time: for one change to many accounts.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DatabaseError`] if an event or a delivery cannot be serialized or
+    /// written.
+    pub(crate) async fn record_all(
+        &mut self,
+        context: &EventContext,
+        events: impl Iterator<Item = (UserId, DomainEvent)>,
+    ) -> Result<(), DatabaseError> {
+        let mut events =
+            events.map(|(subject, event)| Committed::new(context, Some(subject), event));
+        loop {
+            let batch: Vec<_> = events.by_ref().take(EVENT_BATCH).collect();
+            if batch.is_empty() {
+                return Ok(());
+            }
+            self.events().insert(context, &batch).await?;
+            for recorded in batch {
+                let notification = recorded.event.notification(&context.actor);
+                self.follow::<Registered>(recorded, notification).await?;
+            }
+        }
+    }
+
+    /// Gives the audience of the inserted event `recorded` its `notification`, fans
+    /// both out to the channels `C`, and keeps the event to publish it once this
+    /// transaction commits. Returns its ID.
+    async fn follow<C: Channels>(
+        &mut self,
+        recorded: Committed,
+        notification: Option<Notification>,
+    ) -> Result<EventId, DatabaseError> {
+        let (id, subject) = (recorded.id, recorded.subject);
         let notified = match notification {
             Some(notification) => self.notify(id, subject, notification).await?,
             None => Vec::new(),
         };
-        C::fan_out(self, id, subject, &event, &notified).await?;
-        self.recorded.push(Committed {
-            id,
-            actor: HistoryActor::from(&context.actor),
-            administrator: match context.actor {
-                Actor::Admin { user_id, .. } => Some(user_id),
-                _ => None,
-            },
-            subject,
-            event,
-        });
+        C::fan_out(self, id, subject, &recorded.event, &notified).await?;
+        self.recorded.push(recorded);
         Ok(id)
     }
 
