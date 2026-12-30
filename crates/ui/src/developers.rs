@@ -42,8 +42,12 @@ const RUST_SDK_VERSION: &str = env!("CARGO_PKG_VERSION");
 /// The guide to asking for a passkey before sensitive actions.
 const STEP_UP_GUIDE: &str = "https://docs.sourceorigin.dev/user/apps/step-up.html";
 
-/// What an app's page says when the account has no such app.
-pub const MISSING: &str = "This app does not exist, or it is not yours.";
+/// What the page of one app, API or notification, as `what` names it, says when
+/// the account has no such thing.
+#[must_use]
+pub fn missing(what: &str) -> String {
+    format!("This {what} does not exist, or it is not yours.")
+}
 
 /// What the new-app page posts, named by its `action` field.
 #[derive(Clone, Debug, Serialize, Deserialize)]

@@ -153,6 +153,8 @@ in its own module, such as `apps/auth/src/web/settings/codes.rs`. Model
 it on `ConnectedApps` in `web/settings/connected.rs`:
 
 - `SECTION`, `PATH` and `TITLE`, and the `Change` and `Row` types of step 2;
+- `NAMES`, if the `{id}` in its path names something other than an app, such as
+  `"API"`: the page of a missing one says so;
 - `reopened`: the row a refused change shows open again, with what was typed;
 - `apply`: makes the change as the `Owner`, through the service, and answers
   `Applied::Done(Notice::…)`, or another `Applied` to go elsewhere or reveal a
