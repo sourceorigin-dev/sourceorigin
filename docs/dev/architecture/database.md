@@ -169,7 +169,12 @@ Important invariants:
   client: a rotation locks its family, then share-locks the client. Every
   statement that waits for several families (an API change's, a logout's, an
   account-wide, an app removal's or a code-replay revocation) locks them in ID
-  order, so two never wait for each other's families.
+  order, so two never wait for each other's families. Only a family that a grant
+  commits between an API change's lock on the families and its lock on the client
+  falls outside that order: the change reaches it last. `revoke_for_user` locks the
+  account's active sessions before its families, as a sign-out does without the
+  account's lock. A report of an event calls it before it ends the other sessions,
+  so one statement locks all the account's families.
 - A change to an API locks its resource before families and clients, while
   deleting a client or an account locks them first. So every such change
   share-locks `LockKey::ClientDeletion` before anything else, the account

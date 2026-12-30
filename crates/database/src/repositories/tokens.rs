@@ -718,16 +718,30 @@ impl TokenRepository<'_> {
     }
 
     /// Revokes the account's active families of `client`, or of every client when
-    /// `None`, and returns how many were revoked.
+    /// `None`, and returns how many were revoked. Locks the account's active sessions,
+    /// then the families, each in ID order, so call it before ending any of the sessions.
     ///
     /// # Errors
     ///
-    /// Returns [`DatabaseError`] if the query fails.
+    /// Returns [`DatabaseError::OutsideTransaction`] outside a transaction, or
+    /// another [`DatabaseError`] if a query fails.
     pub async fn revoke_for_user(
         &mut self,
         user_id: UserId,
         client: Option<&ClientId>,
     ) -> Result<u64, DatabaseError> {
+        self.executor.require_transaction()?;
+        run!(
+            self,
+            execute,
+            sqlx::query!(
+                "SELECT FROM sessions
+                WHERE user_id = $1 AND revoked_at IS NULL AND expires_at > now()
+                ORDER BY id
+                FOR NO KEY UPDATE",
+                user_id.as_uuid(),
+            )
+        )?;
         Ok(run!(
             self,
             execute,

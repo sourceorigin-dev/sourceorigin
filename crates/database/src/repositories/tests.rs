@@ -123,6 +123,7 @@ async fn row_locks_need_a_transaction() {
         database.users().find_active_by_id_for_update(user),
         database.users().find_by_id_for_update(user),
         database.users().lock_connected(&[], None),
+        database.tokens().revoke_for_user(user, None),
     );
     assert!(matches!(
         database.oidc().consume_code(token, &[], &client).await,

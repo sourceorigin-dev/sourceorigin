@@ -271,6 +271,41 @@ async fn pages_stop_reading_after_a_bound() {
     assert_eq!(second["next"], Value::Null);
 }
 
+/// A report locks all the account's refresh families in ID order, as a change to
+/// an API does, so the two never deadlock. Here a transaction holds the reporting
+/// session's family, the oldest, then takes another session's while the report
+/// waits.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn a_report_holds_no_family_while_it_waits_for_an_older_one() {
+    let harness = Harness::new().await;
+    let alice = Browser::new_account(&harness.database).await;
+    let other = Browser::sign_in(&harness.database, alice.user_id).await;
+    harness.grant(&alice).await;
+    harness.grant(&other).await;
+    let renamed = DomainEvent::Passkey(PasskeyEvent::Renamed {
+        passkey_id: PasskeyId::new(),
+    });
+    harness.record(&alice, user(&other), vec![renamed]).await;
+    let (event, owner) = (
+        harness.latest(&alice).await,
+        alice.owner(&harness.database).await,
+    );
+    let families = harness.database.tokens().list_for_user(alice.user_id).await;
+    let families = families.expect("families");
+
+    let mut holder = harness.database.begin().await.expect("transaction");
+    let oldest = holder.tokens().lock_family(families[0].id).await;
+    oldest.expect("the reporting session's family");
+    let service = harness.service.clone();
+    let reporting = tokio::spawn(async move { service.report(&owner, event).await.map(drop) });
+    holder.until_blocked(1).await;
+    let newer = holder.tokens().lock_family(families[1].id).await;
+    newer.expect("the other session's family");
+    holder.commit().await.expect("commit");
+    reporting.await.expect("task").expect("report");
+}
+
 /// Reporting an entry records the report, ends the account's other sessions and
 /// revokes every refresh family, this session's included, and says how to undo
 /// the entry. Only the account's own entries, caused by its user, can be reported.

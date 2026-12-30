@@ -666,6 +666,38 @@ async fn session_revocation_ends_its_families_and_only_its_owners() {
     );
 }
 
+/// Revoking an account's families locks its sessions first, as a sign-out does
+/// without the account's lock, so it never holds a family the sign-out needs.
+#[tokio::test]
+#[ignore = "requires a disposable TEST_DATABASE_URL"]
+async fn account_wide_revocation_never_deadlocks_with_a_sign_out() {
+    let pool = Database::test_pool().await;
+    let client = client(&pool).await;
+    let grant = Grant::new(&pool, &client).await;
+    let mut tokens = TokenRepository::from_pool(&pool);
+    grant.family(&mut tokens, &client).await;
+    let Grant { user, session, .. } = grant;
+    let mut signing_out = DatabaseTransaction::new(pool.begin().await.expect("transaction"));
+    let mut sessions = signing_out.sessions();
+    let locked = sessions.find_active_by_id_for_update(session).await;
+    locked.expect("lock").expect("session");
+    let revoking = tokio::spawn({
+        let pool = pool.clone();
+        async move {
+            let mut tx = DatabaseTransaction::new(pool.begin().await?);
+            tx.tokens().revoke_for_user(user, None).await?;
+            tx.sessions().revoke(user, SessionScope::All).await?;
+            tx.commit().await
+        }
+    });
+    signing_out.until_blocked(1).await;
+    let scope = SessionScope::One(session);
+    let revoked = signing_out.sessions().revoke(user, scope).await;
+    assert_eq!(revoked.expect("sign out"), [session]);
+    signing_out.commit().await.expect("commit");
+    revoking.await.expect("task").expect("revoke");
+}
+
 /// A logout that waits for a code exchange holding the session's lock still
 /// revokes the family that exchange committed.
 #[tokio::test]
