@@ -424,8 +424,8 @@ impl ClientRegistryError {
             | Self::Immutable(_)
             | Self::Untrusted(_)
             | Self::NotRedirectOrigin { .. }
-            | Self::Policy(_)
             | Self::PublicSuffix(_) => ApiError::bad_request(message),
+            Self::Policy(breach) => ApiError::bad_request(breach.for_operators()),
             Self::Database(error) => error.into(),
             error @ Self::Crypto(_) => ApiError::internal(error),
         }
