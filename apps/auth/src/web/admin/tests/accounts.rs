@@ -297,7 +297,7 @@ async fn recoveries_are_started_and_undone_from_the_dashboard() {
             &operator(),
             EventSearch {
                 user: Some(owner.user_id),
-                kind: Some("recovery_started".into()),
+                kind: Some("recovery_started".parse().expect("kind")),
                 ..EventSearch::default()
             },
         )

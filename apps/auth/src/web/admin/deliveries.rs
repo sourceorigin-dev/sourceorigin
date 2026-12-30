@@ -4,14 +4,16 @@ use super::{
     AdminApplication as App, ReasonForm, ReasonPage,
     clients::{self, Client},
 };
-use sourceorigin_common::{DeliveryId, admin::DeliveryStatus};
+use sourceorigin_common::{
+    DeliveryId,
+    admin::{DeliveryChannel, DeliveryStatus},
+};
 use sourceorigin_ui::{Change, DeliveryRow, Target};
 use topcoat::{
     Result,
     context::Cx,
     router::{
-        StatusCode, content::Form, error::bad_request, href, path_param, query_params,
-        response::Response, route,
+        StatusCode, content::Form, href, path_param, query_params, response::Response, route,
     },
     view::view,
 };
@@ -26,9 +28,9 @@ const LIMIT: u32 = 100;
 #[query_params(error = bad_request)]
 struct DeliveriesQuery {
     /// Only deliveries with this status.
-    status: Option<String>,
+    status: Option<DeliveryStatus>,
     /// Only deliveries on this channel.
-    channel: Option<String>,
+    channel: Option<DeliveryChannel>,
 }
 
 /// `/deliveries`: the newest deliveries, with the status and on the channel the
@@ -38,19 +40,7 @@ struct DeliveriesQuery {
 pub(super) async fn list(cx: &Cx) -> Result<Response> {
     let admin = App::admin(cx).await?;
     let query = query_params::<DeliveriesQuery>(cx)?;
-    let status = match query.status.as_deref().filter(|status| !status.is_empty()) {
-        Some(status) => Some(
-            status
-                .parse::<DeliveryStatus>()
-                .map_err(|error| bad_request(error.to_string()))?,
-        ),
-        None => None,
-    };
-    let channel = query
-        .channel
-        .as_deref()
-        .map(str::trim)
-        .filter(|channel| !channel.is_empty());
+    let (status, channel) = (query.status, query.channel);
     let deliveries = App::of(cx)
         .service
         .list_deliveries(&admin.operator, status, channel, LIMIT)

@@ -1187,7 +1187,7 @@ Options:
 
 - `--id <ID>`: Only this event, by the ID the list's first column gives, whatever its kind. With `--json`, everything recorded about it.
 - `--user <USER>`: Only events concerning this account: its handle, ID or verified email.
-- `--kind <KIND>`: Only events of this kind, e.g. `session_revoked`.
+- `--kind <KIND>`: Only events of this kind. Values: `account_created`, `account_disabled`, `account_enabled`, `account_viewed`, `compromise_reported`, `account_exported`, `usage_statistics_changed`, `account_deletion_scheduled`, `account_restored`, `account_purged`, `signed_in`, `sign_in_failed`, `session_revoked`, `dashboard_signed_in`, `dashboard_signed_out`, `signed_out_everywhere`, `passkey_confirmed`, `passkey_added`, `passkey_renamed`, `passkey_removed`, `identity_linked`, `identity_unlinked`, `email_added`, `email_verified`, `primary_email_changed`, `email_removed`, `consent_granted`, `device_authorized`, `consent_revoked`, `grant_issued`, `token_exchanged`, `grant_revoked`, `code_replayed`, `code_redemption_failed`, `registration_token_created`, `registration_token_revoked`, `invitation_created`, `invitation_mailed`, `invitation_redeemed`, `invitation_revoked`, `administrator_granted`, `administrator_revoked`, `handle_changed`, `display_name_changed`, `picture_changed`, `picture_removed`, `project_name_confirmed`, `handle_released`, `handle_reserved`, `handle_unreserved`, `client_registered`, `client_updated`, `client_enabled`, `client_disabled`, `client_suspended`, `client_suspension_lifted`, `client_deleted`, `client_secret_rotated`, `client_registration_access_revoked`, `resource_registered`, `resource_updated`, `resource_binding`, `scope_sensitivity`, `resource_delegation`, `resource_delegation_answered`, `resource_deleted`, `resource_access_granted`, `resource_access_revoked`, `recovery_started`, `recovery_completed`, `recovery_undone`, `delivery_retried`, `delivery_cancelled`, `related_origin_approved`, `related_origin_removed`, `audit_history_pruned`, `audit_chain_verified`, `announcement_sent`, `message_sent`, `alert_raised`, `alert_updated`, `alert_cleared`, `notification_preference_changed`, `signing_key_changed`.
 - `--views`: List administrators' and operators' views of accounts too, which are left out unless `--kind account_viewed` asks for them.
 - `--page <PAGE>`: The page to list, counting from 1 at the newest events.
 - `--operator <NAME>`: Who runs the command, as its events record them, such as your handle. Defaults to `AUTH_OPERATOR`, then `$USER`; administrative commands need one.
@@ -1461,8 +1461,8 @@ auth-service deliveries list [OPTIONS]
 
 Options:
 
-- `--status <STATUS>`: Only deliveries with this status: pending, succeeded, failed or cancelled.
-- `--channel <CHANNEL>`: Only deliveries on this channel: `backchannel_logout`, `email`, `announcement` or `invitation`.
+- `--status <STATUS>`: Only deliveries with this status. Values: `pending`, `succeeded`, `failed`, `cancelled`.
+- `--channel <CHANNEL>`: Only deliveries on this channel. Values: `backchannel_logout`, `email`, `announcement`, `invitation`.
 - `--limit <LIMIT>`: The most deliveries to list. Default: `100`.
 - `--operator <NAME>`: Who runs the command, as its events record them, such as your handle. Defaults to `AUTH_OPERATOR`, then `$USER`; administrative commands need one.
 - `--json`: Print the result as JSON for scripts, and every message, prompt and failure as one JSON object per line on standard error, among the service's log lines: read only the lines that start with `{`. A result has the shape of the view the admin dashboard shows, where it has one.

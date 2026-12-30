@@ -5,7 +5,7 @@ use crate::AdminError;
 use sourceorigin_common::{
     EventId, UserId,
     admin::{Event, EventSearch},
-    events::Actor,
+    events::{Actor, EventKind},
 };
 use sourceorigin_ui::{Checkbox, EventRow, Pager, Query};
 use topcoat::{
@@ -23,7 +23,7 @@ struct EventsQuery {
     /// Only events concerning this account.
     user: Option<UserId>,
     /// Only events of this kind.
-    kind: Option<String>,
+    kind: Option<EventKind>,
     /// Whether administrators' views of accounts are listed too.
     views: Option<Checkbox>,
     /// The page wanted, counting from 1.
@@ -40,7 +40,7 @@ pub(super) async fn events(cx: &Cx) -> Result<Response> {
     let filter = EventSearch {
         id: None,
         user: query.user,
-        kind: query.kind.clone(),
+        kind: query.kind,
         views: query.views.is_some(),
         page: query.page,
     };
@@ -67,7 +67,7 @@ pub(super) async fn events(cx: &Cx) -> Result<Response> {
         &action,
         &toggle_views,
         filter.user.map(|user| user.to_string()),
-        filter.kind.as_deref(),
+        filter.kind,
         &pager,
     );
     let page = view! { cx =>

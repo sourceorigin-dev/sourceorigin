@@ -566,7 +566,7 @@ async fn actors_a_newer_release_wrote_are_read() {
     tx.commit().await.expect("commit");
     let search = EventSearch {
         user: Some(browser.user_id),
-        kind: Some("passkey_renamed".into()),
+        kind: Some("passkey_renamed".parse().expect("kind")),
         ..EventSearch::default()
     };
     let page = (fixture.admin.events(&operator(), search))

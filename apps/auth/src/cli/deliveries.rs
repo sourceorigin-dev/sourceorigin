@@ -1,11 +1,14 @@
 //! The break-glass view of the outbound delivery queue.
 
 use super::{
-    CliError, Console, Why,
+    Cli, CliError, Console, Why,
     output::{Cell, Style, Time, report},
 };
 use clap::Subcommand;
-use sourceorigin_common::{DeliveryId, admin::DeliverySummary};
+use sourceorigin_common::{
+    DeliveryId,
+    admin::{DeliveryChannel, DeliverySummary},
+};
 use sourceorigin_database::DeliveryStatus;
 
 /// Inspecting, retrying and cancelling outbound deliveries.
@@ -13,13 +16,12 @@ use sourceorigin_database::DeliveryStatus;
 pub(super) enum DeliveriesCommand {
     /// List deliveries, newest first.
     List {
-        /// Only deliveries with this status: pending, succeeded, failed or cancelled.
-        #[arg(long)]
+        /// Only deliveries with this status.
+        #[arg(long, value_parser = Cli::one_of(DeliveryStatus::ALL, DeliveryStatus::as_str))]
         status: Option<DeliveryStatus>,
-        /// Only deliveries on this channel: `backchannel_logout`, `email`,
-        /// `announcement` or `invitation`.
-        #[arg(long)]
-        channel: Option<String>,
+        /// Only deliveries on this channel.
+        #[arg(long, value_parser = Cli::one_of(DeliveryChannel::ALL, DeliveryChannel::as_str))]
+        channel: Option<DeliveryChannel>,
         /// The most deliveries to list.
         #[arg(long, default_value_t = 100)]
         limit: u32,
@@ -58,7 +60,7 @@ impl DeliveriesCommand {
                 limit,
             } => out.emit(
                 &service
-                    .list_deliveries(operator, status, channel.as_deref(), limit)
+                    .list_deliveries(operator, status, channel, limit)
                     .await?[..],
             )?,
             Self::Retry { id, why } => {

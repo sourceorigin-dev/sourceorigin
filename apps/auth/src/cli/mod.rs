@@ -63,7 +63,10 @@ use alerts::AlertsCommand;
 use analytics::AnalyticsCommand;
 use announcement::AnnouncementCommand;
 use audit::AuditCommand;
-use clap::{Parser, Subcommand};
+use clap::{
+    Parser, Subcommand,
+    builder::{PossibleValuesParser, TypedValueParser},
+};
 use client::{ClientCommand, OriginCommand};
 use console::{Confirm, Console, Why, WhyOwnerSees};
 use deliveries::DeliveriesCommand;
@@ -74,13 +77,13 @@ use keys::KeysCommand;
 use output::Output;
 use registration_token::RegistrationTokenCommand;
 use resource::{ResourceCommand, ScopeCommand};
-use sourceorigin_common::ErrorChain;
+use sourceorigin_common::{ErrorChain, VocabularyError};
 use sourceorigin_database::{Database, EventRecorded, PoolSampled};
 use sourceorigin_telemetry::{
     Export, RequestServed, Telemetry,
     analytics::{Product, Signal, Store, Table},
 };
-use std::{process::ExitCode, time::Duration};
+use std::{process::ExitCode, str::FromStr, time::Duration};
 use tracing::Instrument;
 use user::UserCommand;
 
@@ -403,6 +406,18 @@ pub(crate) const ANALYTICS_TABLES: &[Table] = &[
 const TELEMETRY_FLUSH: Duration = Duration::from_secs(3);
 
 impl Cli {
+    /// Reads an argument that is one of `known`, by the spelling `name` gives each.
+    /// The help lists them, and so does the refusal of any other value.
+    fn one_of<T>(
+        known: impl IntoIterator<Item = T>,
+        name: fn(T) -> &'static str,
+    ) -> impl TypedValueParser<Value = T>
+    where
+        T: FromStr<Err = VocabularyError> + Clone + Send + Sync + 'static,
+    {
+        PossibleValuesParser::new(known.into_iter().map(name)).try_map(|value| value.parse())
+    }
+
     /// Installs telemetry, runs the selected command, then flushes telemetry for up
     /// to `TELEMETRY_FLUSH`, and prints any failure with its causes, as JSON with
     /// `--json`. Telemetry export never stops a command other than `serve`: when

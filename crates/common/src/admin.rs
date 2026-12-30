@@ -788,6 +788,7 @@ pub struct RecoveryPasskey {
 }
 
 /// The event list's query. Every filter is optional.
+#[cfg(feature = "events")]
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EventSearch {
     /// Only this event, whatever its kind: an administrator's view of an account
@@ -799,7 +800,7 @@ pub struct EventSearch {
     pub user: Option<UserId>,
     /// Only events of this kind, e.g. `session_revoked`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub kind: Option<String>,
+    pub kind: Option<crate::events::EventKind>,
     /// Whether administrators' views of accounts are listed too. They are left
     /// out unless asked for, here or as the `kind`, so the list shows changes.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]

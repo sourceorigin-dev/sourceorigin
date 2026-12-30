@@ -212,9 +212,11 @@ stored recipient and payload: the kind of an email, and of the notification it
 delivers (`DeliveryKind`, `NotificationKind`); the account, with its handle
 while it has one; and the app a logout token tells, with its name. It never
 reads the address a notification's email copies, or a message's text. A kind
-only a newer release queues is listed as `other`, under its channel's name. The
-terminal also prints each delivery's ID and its stored `destination`, which the
-dashboard shows in the tip of a row's first cell.
+only a newer release queues is listed as `other`, under its channel's name.
+Lists filter only by the channels this release has, so a delivery on another
+shows without a channel filter. The terminal also prints each delivery's ID and
+its stored `destination`, which the dashboard shows in the tip of a row's first
+cell.
 
 `just auth deliveries …` runs them with the caller's configuration, and each
 change is recorded as `delivery_retried` or `delivery_cancelled`. Retrying a
