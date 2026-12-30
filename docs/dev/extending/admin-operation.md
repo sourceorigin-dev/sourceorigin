@@ -43,8 +43,7 @@ ReserveHandle,
 The next steps fill in what this breaks:
 
 - the build, until the dashboard maps the operation in `AdminApplication::page`;
-- the tests' build, until `AdminOperation::invocation` and `AdminOperation::read`
-  name it;
+- the tests' build, until `AdminOperation::invocation` names it;
 - the test `every_operation_has_its_command`, until a CLI command runs it.
 
 ## 2. Write the service method
@@ -253,14 +252,11 @@ inbox and by email. Support's changes usually tell them: see
 
 1. Test the service method in `apps/auth/src/admin/tests/`, in the file
    of its area: what it changes, the event it records, and what it refuses.
-2. Say whether the operation reads, in `AdminOperation::read`
-   (`admin/tests/reads.rs`). A read runs there as an administrator who may no
-   longer read, and must be refused before it reads; a change returns `None`.
-3. Give the operation a command line in `AdminOperation::invocation`
+2. Give the operation a command line in `AdminOperation::invocation`
    (`apps/auth/src/cli/tests.rs`).
    `every_operation_has_its_command` parses it and checks that it names the
    operation.
-4. Test the dashboard page in `apps/auth/src/web/admin/tests/`, and in
+3. Test the dashboard page in `apps/auth/src/web/admin/tests/`, and in
    a browser in `tests/browser/admin.spec.ts`, if it does more than the pages
    tested already.
 
