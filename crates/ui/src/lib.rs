@@ -130,7 +130,8 @@ pub use recovery::{
     recover, recovery_banner, recovery_prompt, undo_recovery,
 };
 pub use resources::{
-    Reopened, ResourceChange, ResourcesChange, owned_resources, resource_settings,
+    Reopened, ResourceChange, ResourcesChange, delegation_fields, owned_resources,
+    resource_settings, scope_fields,
 };
 pub use settings::{
     AccountOverview, Audience, CROP_SIZE, CROP_X, CROP_Y, ConnectedAppChange, ConnectedAppRow,

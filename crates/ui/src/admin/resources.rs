@@ -7,6 +7,7 @@ use crate::{
     form::icon_link,
     icons::Icon,
     layout::page_head,
+    resources::defined_scope,
 };
 use sourceorigin_common::admin::{Resource, ResourceAccess, ResourceDetail, ScopeDefinition};
 use topcoat::{
@@ -137,11 +138,7 @@ pub async fn resource_page<'a>(
                 <ul class="list">
                     for (scope, sensitivity, remove) in &page.scopes {
                         <li>
-                            <div class="text">
-                                <strong><code>(scope.name.as_str())</code></strong>
-                                <small>(scope.description.as_str())</small>
-                                if scope.sensitive { <small>"Sensitive · excluded from token exchange"</small> }
-                            </div>
+                            defined_scope(scope: scope)
                             let marking = if scope.sensitive { Change::ClearSensitivity } else { Change::MarkSensitive };
                             confirm(action: sensitivity, change: marking, subject: scope.name.as_str())
                             confirm(action: remove, change: Change::RemoveScope, glyph: Icon::Trash, subject: scope.name.as_str())

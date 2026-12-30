@@ -11,7 +11,7 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use sourceorigin_common::{
     MAX_NAME_CHARS, ResourceId,
-    admin::{Resource, ResourceDetail},
+    admin::{Resource, ResourceDetail, ScopeDefinition},
     clients::MAX_SCOPE_DESCRIPTION_CHARS,
     protocol::{constants::MAX_IDENTIFIER_BYTES, resource::ResourceIdentifier},
 };
@@ -140,8 +140,7 @@ impl<C> Default for Reopened<C> {
 impl<C> Query for Reopened<C> {}
 
 impl ResourceChange {
-    /// Whether it is made in a dialog, which a refusal opens again: renaming,
-    /// defining a scope and granting access.
+    /// Whether a refusal opens the change's dialog again.
     #[must_use]
     pub const fn in_dialog(&self) -> bool {
         matches!(
@@ -166,6 +165,70 @@ const RENAME_DIALOG: &str = "dialog-rename-api";
 const DEFINE_DIALOG: &str = "dialog-define-scope";
 /// The element ID of the dialog granting an app access.
 const GRANT_DIALOG: &str = "dialog-grant-access";
+
+/// The inputs defining a scope of an API, holding what was typed.
+#[component]
+pub async fn scope_fields<'a>(
+    /// The scope typed.
+    #[into]
+    name: Option<&'a str>,
+    /// The description typed.
+    #[into]
+    description: Option<&'a str>,
+) -> Result<impl View> {
+    Ok(view! {
+        <label>
+            "Scope"
+            <input name="name" required="" maxlength=(MAX_IDENTIFIER_BYTES.to_string()) autocomplete="off" placeholder="notes:read" value=(name) autofocus="">
+        </label>
+        <label>
+            "Description"
+            <input name="description" required="" maxlength=(MAX_SCOPE_DESCRIPTION_CHARS.to_string()) autocomplete="off" placeholder="Read your notes" value=(description)>
+        </label>
+    })
+}
+
+/// The inputs of a delegation an API gives another one, holding what was typed.
+#[component]
+pub async fn delegation_fields<'a>(
+    /// The other API's identifier, as typed.
+    #[into]
+    source: Option<&'a str>,
+    /// The scope typed that the other API's token must carry.
+    #[into]
+    from_scope: Option<&'a str>,
+    /// The scope typed that it may get at this API.
+    #[into]
+    to_scope: Option<&'a str>,
+) -> Result<impl View> {
+    Ok(view! {
+        <label>"Source API identifier"
+            <input name="source" type="url" required="" maxlength=(ResourceIdentifier::MAX_BYTES.to_string()) value=(source) autofocus="">
+        </label>
+        <label>"Required source scope"
+            <input name="from_scope" required="" maxlength=(MAX_IDENTIFIER_BYTES.to_string()) value=(from_scope)>
+        </label>
+        <label>"Scope to grant here"
+            <input name="to_scope" required="" maxlength=(MAX_IDENTIFIER_BYTES.to_string()) value=(to_scope)>
+        </label>
+    })
+}
+
+/// A scope an API defines, in the row of its page's list that changes it: its
+/// name, its description and whether it is sensitive.
+#[component]
+pub(crate) async fn defined_scope<'a>(
+    /// The scope.
+    scope: &'a ScopeDefinition,
+) -> Result<impl View> {
+    Ok(view! {
+        <div class="text">
+            <strong><code>(scope.name.as_str())</code></strong>
+            <small>(scope.description.as_str())</small>
+            if scope.sensitive { <small>"Sensitive · excluded from token exchange"</small> }
+        </div>
+    })
+}
 
 /// The account's resources, each with its page in `rows`, and the plus in the
 /// card's header opening the dialog registering one, which posts to `page`, and
@@ -378,11 +441,7 @@ async fn resource_scopes<'a>(
                 for scope in &detail.scopes {
                     let named = format!("Remove the scope {}", scope.name);
                     <li>
-                        <div class="text">
-                            <strong><code>(scope.name.as_str())</code></strong>
-                            <small>(scope.description.as_str())</small>
-                            if scope.sensitive { <small>"Sensitive · excluded from token exchange"</small> }
-                        </div>
+                        defined_scope(scope: scope)
                         let label = if scope.sensitive { "Clear sensitivity" } else { "Mark sensitive" };
                         change_form(
                             action: page,
@@ -413,14 +472,10 @@ async fn resource_scopes<'a>(
                 change: define,
                 label: "Define scope",
                 confirm: !confirmed,
-                <label>
-                    "Scope"
-                    <input name="name" required="" maxlength=(MAX_IDENTIFIER_BYTES.to_string()) autocomplete="off" placeholder="notes:read" value=(defining.map(|(name, _)| name)) autofocus="">
-                </label>
-                <label>
-                    "Description"
-                    <input name="description" required="" maxlength=(MAX_SCOPE_DESCRIPTION_CHARS.to_string()) autocomplete="off" placeholder="Read your notes" value=(defining.map(|(_, description)| description))>
-                </label>
+                scope_fields(
+                    name: defining.map(|(name, _)| name),
+                    description: defining.map(|(_, description)| description),
+                )
             )
         )
     })
@@ -642,15 +697,11 @@ async fn delegation_settings<'a>(
         dialog(id: "delegate-api", title: "Add a delegation", shown: mapping.is_some(), back: page, alert: alert,
             change_form(
                 action: page, change: add, label: "Allow delegation", confirm: !confirmed,
-                <label>"Source API identifier"
-                    <input name="source" type="url" required="" maxlength=(ResourceIdentifier::MAX_BYTES.to_string()) value=(mapping.map(|m| m.0)) autofocus="">
-                </label>
-                <label>"Required source scope"
-                    <input name="from_scope" required="" maxlength=(MAX_IDENTIFIER_BYTES.to_string()) value=(mapping.map(|m| m.1))>
-                </label>
-                <label>"Scope to grant here"
-                    <input name="to_scope" required="" maxlength=(MAX_IDENTIFIER_BYTES.to_string()) value=(mapping.map(|m| m.2))>
-                </label>
+                delegation_fields(
+                    source: mapping.map(|m| m.0),
+                    from_scope: mapping.map(|m| m.1),
+                    to_scope: mapping.map(|m| m.2),
+                )
                 <small class="field-help">"The source API's owner accepts it on their API's page. Between your own APIs, it counts at once."</small>
             )
         )
