@@ -3,6 +3,7 @@
 //! each admits.
 
 use crate::{
+    delegations::{DelegationViewer, ShownDelegation, delegation},
     form::{Checkbox, Precision, Query, change_form, time},
     icons::Icon,
     layout::{dialog, dialog_button, info, page_head},
@@ -526,17 +527,15 @@ async fn outgoing_delegations<'a>(
             <ul class="list">
                 for outgoing in &detail.outgoing {
                     let offer = &outgoing.offer;
+                    let shown = &ShownDelegation::offered(detail, outgoing, DelegationViewer::Owner);
                     let answer = |accept| ResourceChange::Answer {
                         target: outgoing.target_id, from_scope: offer.from_scope.to_string(),
                         to_scope: offer.to_scope.to_string(), accept: Checkbox(accept),
                     };
-                    let mapping = format!("{} {} to {}", outgoing.target_name, offer.from_scope, offer.to_scope);
+                    let mapping = shown.summary();
                     let decline = if outgoing.accepted { "Remove delegation" } else { "Decline delegation" };
                     <li>
-                        <div class="text">
-                            <strong>(outgoing.target_name.as_str())</strong>
-                            <small>(outgoing.summary())</small>
-                        </div>
+                        delegation(shown: shown)
                         if !outgoing.accepted {
                             change_form(
                                 action: page, change: answer(true), label: "Accept",
@@ -611,18 +610,16 @@ async fn delegation_settings<'a>(
             <ul class="list">
                 for incoming in &detail.delegations {
                     let item = &incoming.mapping;
+                    let shown = &ShownDelegation::granted(detail, incoming, DelegationViewer::Owner);
                     let remove = ResourceChange::Delegate {
                         source: item.source.to_string(), from_scope: item.from_scope.to_string(),
                         to_scope: item.to_scope.to_string(), revoke: Checkbox(true),
                     };
                     <li>
-                        <div class="text">
-                            <strong>(incoming.source_name.as_str())</strong>
-                            <small>(incoming.summary())</small>
-                        </div>
+                        delegation(shown: shown)
                         change_form(
                             action: page, change: remove, label: (Icon::Trash, "Revoke delegation"),
-                            aria_label: format!("Revoke delegation from {} {} to {}", incoming.source_name, item.from_scope, item.to_scope),
+                            aria_label: format!("Revoke delegation from {}", shown.summary()),
                             class: "icon-button danger tip-end", confirm: !confirmed,
                         )
                     </li>

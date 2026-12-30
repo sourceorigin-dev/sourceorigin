@@ -23,7 +23,7 @@ use axum::{
 };
 use chrono::{Duration, Utc};
 use sourceorigin_common::{
-    AuthenticationMethod, ClientId,
+    AuthenticationMethod, ClientId, ResourceId,
     admin::AuthorizationStepKind,
     clients::ClientKind,
     protocol::oauth::{GrantType, Scope},
@@ -1053,4 +1053,41 @@ async fn registration_tokens_belong_to_the_confirmed_owner() {
         StatusCode::SEE_OTHER
     );
     assert!(lookup().await.is_none());
+}
+
+/// Each owner's page names the other API's owner by their handle, and holds
+/// neither their account's ID nor a link to it, in an attribute either.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn a_delegation_shows_the_other_owner_only_by_handle() {
+    let replicas = Replicas::new().await;
+    let database = Replicas::database().await;
+    let [notes, files] = [(); 2].map(|()| format!("https://{}.example/api", ResourceId::new()));
+    let source = Browser::new_account(&database).await;
+    let register = ResourcesChange::Register {
+        identifier: notes.clone(),
+        display_name: "Notes API".into(),
+    };
+    let registered = source.post(&replicas, RESOURCES, &register).await;
+    let source_page = redirect(&registered).to_owned();
+    let define = ResourceChange::DefineScope {
+        name: "notes:read".into(),
+        description: "Read your notes".into(),
+    };
+    source.post(&replicas, &source_page, &define).await;
+    let target = Browser::new_account(&database).await;
+    let id = target.offer_files(&database, &files, &notes).await;
+    let target_page = format!("{RESOURCES}/{id}");
+    for (viewer, page, other) in [
+        (&source, source_page, &target),
+        (&target, target_page, &source),
+    ] {
+        let user = database.users().find_by_id(other.user_id).await;
+        let handle = user.expect("user").expect("the other owner").handle;
+        let shown = html(viewer.visit(&replicas.a, &page).await).await;
+        assert!(shown.contains(&format!("<dd>@{handle}</dd>")), "{shown}");
+        assert!(shown.contains(&format!("managed by @{handle}")), "{shown}");
+        assert!(!shown.contains(&other.user_id.to_string()), "{shown}");
+        assert!(!shown.contains("/users/"), "{shown}");
+    }
 }

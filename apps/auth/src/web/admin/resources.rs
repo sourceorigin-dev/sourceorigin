@@ -8,23 +8,27 @@ use super::{
     clients::{self, Client},
 };
 use crate::{
-    AdminError, Reason,
+    AdminError,
     resources::{
         InvalidResourceInput, NewResource as Registered, ResourceEdit, ResourceRegistryError,
     },
 };
 use serde::{Deserialize, Serialize};
 use sourceorigin_common::{
-    ClientId, ResourceId, admin::Delegation, protocol::resource::ResourceScope,
+    ClientId, ResourceId,
+    admin::{Delegation, DelegationTerms},
+    protocol::resource::ResourceScope,
 };
-use sourceorigin_ui::{AdminResourceRow, Change, Crumb, Query, ResourcePage, Target};
+use sourceorigin_ui::{
+    AdminResourceRow, Change, Crumb, DelegationViewer, Query, ResourcePage, ShownDelegation, Target,
+};
 use topcoat::{
     Result,
     context::Cx,
     router::{
         StatusCode, content::Form, href, path_param, query_params, response::Response, route,
     },
-    view::view,
+    view::{Child, View, view},
 };
 
 path_param!(pub resource: ResourceId, error = not_found);
@@ -233,7 +237,12 @@ pub(super) async fn detail(cx: &Cx) -> Result<Response> {
                 mapping: incoming.mapping.clone(),
             };
             let page = href!(revoke_delegation, Resource(id)).resolve(cx);
-            Ok((incoming, action(query.on(&page)?)))
+            let shown = ShownDelegation::granted(
+                &found,
+                incoming,
+                App::delegation_viewer(cx, &incoming.terms),
+            );
+            Ok((shown, action(query.on(&page)?)))
         })
         .collect::<Result<_>>()?;
     let offers = found
@@ -250,7 +259,12 @@ pub(super) async fn detail(cx: &Cx) -> Result<Response> {
                 .transpose()?
                 .map(&action);
             let decline = href!(decline_delegation, Resource(id)).resolve(cx);
-            Ok((outgoing, accept, action(query.on(&decline)?)))
+            let shown = ShownDelegation::offered(
+                &found,
+                outgoing,
+                App::delegation_viewer(cx, &outgoing.terms),
+            );
+            Ok((shown, accept, action(query.on(&decline)?)))
         })
         .collect::<Result<_>>()?;
     let shown = ResourcePage {
@@ -345,7 +359,7 @@ pub(super) async fn define_scope(
 pub(super) async fn remove_scope(cx: &Cx, form: Option<Form<ReasonForm>>) -> Result<Response> {
     let scope = query_params::<ScopeQuery>(cx)?.scope.clone();
     let edit = ResourceEdit::RemoveScope(scope.clone());
-    App::resource_reason_change(cx, form, Change::RemoveScope, Some(&scope), edit).await
+    App::resource_reason_change(cx, form, Change::RemoveScope, Some(&scope), edit, ()).await
 }
 
 /// `/resources/{resource}/access/grant`: lets a client ask for the resource's
@@ -394,13 +408,29 @@ pub(super) async fn grant(cx: &Cx, form: Option<Form<Administered<Grant>>>) -> R
 pub(super) async fn revoke(cx: &Cx, form: Option<Form<ReasonForm>>) -> Result<Response> {
     let client = query_params::<ClientQuery>(cx)?.client.clone();
     let edit = ResourceEdit::Revoke(client.clone());
-    App::resource_reason_change(cx, form, Change::RevokeAccess, Some(client.as_str()), edit).await
+    App::resource_reason_change(
+        cx,
+        form,
+        Change::RevokeAccess,
+        Some(client.as_str()),
+        edit,
+        (),
+    )
+    .await
 }
 
 /// `/resources/{resource}/delete`: deletes the resource for good.
 #[route([GET, POST] "/resources/{resource}/delete")]
 pub(super) async fn delete(cx: &Cx, form: Option<Form<ReasonForm>>) -> Result<Response> {
-    App::resource_reason_change(cx, form, Change::DeleteResource, None, ResourceEdit::Delete).await
+    App::resource_reason_change(
+        cx,
+        form,
+        Change::DeleteResource,
+        None,
+        ResourceEdit::Delete,
+        (),
+    )
+    .await
 }
 
 impl From<InvalidResourceInput> for Refusal {
@@ -438,13 +468,14 @@ impl App {
     /// The page of `change`, which asks only why, making `edit` to the resource
     /// the path names: removing the scope or revoking the client `subject` names,
     /// then back to the resource's page, or deleting the resource, then back to
-    /// the list.
+    /// the list. The page shows `child` above the reason.
     async fn resource_reason_change(
         cx: &Cx,
         form: Option<Form<ReasonForm>>,
         change: Change,
         subject: Option<&str>,
         edit: ResourceEdit,
+        child: impl View,
     ) -> Result<Response> {
         let admin = Self::confirmed(cx).await?;
         let service = &Self::of(cx).service;
@@ -470,12 +501,19 @@ impl App {
             }),
             ..ReasonPage::new(change, &back)
         };
-        Self::reason_change(cx, form, page, done, async |reason: Reason| {
+        let refused = Self::submit_reason(cx, form, done, async |(), reason| {
             service
                 .edit_resource(&admin.operator, id, edit, reason)
                 .await
         })
-        .await
+        .await?;
+        Self::reason_page(cx, page, refused, child).await
+    }
+
+    /// How an administrator sees a delegation of `terms`: with the page of the
+    /// account managing the other API, unless operators do.
+    fn delegation_viewer(cx: &Cx, terms: &DelegationTerms) -> DelegationViewer {
+        DelegationViewer::Administrator(terms.owner_id.map(|owner| Self::account(cx, owner)))
     }
 
     /// The page of `change`, which accepts the delegation the query names, or, if
@@ -491,18 +529,19 @@ impl App {
         let id = *path_param::<Resource>(cx)?;
         let service = &Self::of(cx).service;
         let found = service.resource_detail(&admin.operator, id).await?;
-        let subject = found
+        let offered = found
             .offered(query.target, (&query.from_scope, &query.to_scope))
-            .ok_or(AdminError::from(ResourceRegistryError::UnknownDelegation))?
-            .offer
-            .summary();
+            .ok_or(AdminError::from(ResourceRegistryError::UnknownDelegation))?;
+        let shown =
+            &ShownDelegation::offered(&found, offered, Self::delegation_viewer(cx, &offered.terms));
+        let about = Child::new(view! { cx => sourceorigin_ui::delegation(shown: shown) });
         let edit = ResourceEdit::Answer {
             target: query.target,
             from_scope: query.from_scope.clone(),
             to_scope: query.to_scope.clone(),
             accept,
         };
-        Self::resource_reason_change(cx, form, change, Some(&subject), edit).await
+        Self::resource_reason_change(cx, form, change, None, edit, about).await
     }
 
     /// The page of `change`, which marks the scope the query names `sensitive`, or
@@ -515,7 +554,7 @@ impl App {
     ) -> Result<Response> {
         let scope = &query_params::<SensitivityQuery>(cx)?.scope;
         let edit = ResourceEdit::Sensitivity(scope.clone(), sensitive);
-        Self::resource_reason_change(cx, form, change, Some(scope.as_str()), edit).await
+        Self::resource_reason_change(cx, form, change, Some(scope.as_str()), edit, ()).await
     }
 }
 
@@ -592,16 +631,26 @@ pub(super) async fn delegate(
 }
 
 /// `/resources/{resource}/delegations/revoke?source=…&from_scope=…&to_scope=…`:
-/// removes one incoming delegation.
+/// removes one incoming delegation. One the resource no longer gives is not
+/// found.
 #[route([GET, POST] "/resources/{resource}/delegations/revoke")]
 pub(super) async fn revoke_delegation(cx: &Cx, form: Option<Form<ReasonForm>>) -> Result<Response> {
     let mapping = query_params::<DelegationQuery>(cx)?.mapping.clone();
-    let subject = mapping.summary();
+    let admin = App::admin(cx).await?;
+    let id = *path_param::<Resource>(cx)?;
+    let service = &App::of(cx).service;
+    let found = service.resource_detail(&admin.operator, id).await?;
+    let granted = found
+        .granted(&mapping)
+        .ok_or(AdminError::from(ResourceRegistryError::UnknownDelegation))?;
+    let shown =
+        &ShownDelegation::granted(&found, granted, App::delegation_viewer(cx, &granted.terms));
+    let about = Child::new(view! { cx => sourceorigin_ui::delegation(shown: shown) });
     let edit = ResourceEdit::Delegate {
         mapping,
         revoke: true,
     };
-    App::resource_reason_change(cx, form, Change::RevokeDelegation, Some(&subject), edit).await
+    App::resource_reason_change(cx, form, Change::RevokeDelegation, None, edit, about).await
 }
 
 /// `/resources/{resource}/offers/accept?target=…&from_scope=…&to_scope=…`: accepts

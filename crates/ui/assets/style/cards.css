@@ -160,6 +160,53 @@
 .list .text strong {
   font-weight: 600;
 }
+/* A delegation between two APIs, in a row, a dialog or a form: the other API, who
+   manages it, then what an app must be allowed and what an API may then do, each
+   under the sentence it completes. */
+.delegation {
+  overflow-wrap: anywhere;
+}
+/* What people wrote, a name or a description, on a tint its text can't leave, so
+   none of it reads as Origin Auth's own words. */
+.delegation q {
+  padding: 0.05em 0.25em;
+  border-radius: 4px;
+  background: var(--surface-2);
+  color: var(--fg);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.delegation dl {
+  max-width: 64ch;
+  margin-top: 0.4rem;
+}
+.delegation .facts {
+  row-gap: 0.15rem;
+  font-size: 0.84rem;
+}
+.delegation .permissions {
+  display: grid;
+  gap: 0.2rem;
+  margin-bottom: 0;
+}
+.delegation .permissions dt {
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+.delegation .permissions dd {
+  margin: 0;
+}
+.delegation .permissions dd + dt {
+  margin-top: 0.4rem;
+}
+.delegation .permissions code {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.delegation .badge {
+  margin-top: 0.5rem;
+  white-space: normal;
+}
 /* A row's own title, where each row is a section of its page, and the icon a
    row may start with. */
 .list .text h2 {

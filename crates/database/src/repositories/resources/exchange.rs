@@ -2,10 +2,26 @@
 
 use super::{
     ClientId, DatabaseError, Delegation, RepositoryExecutor, ResourceId, ResourceIdentifier,
-    ResourceRepository, ResourceScope,
+    ResourceRepository, ResourceScope, UserId,
 };
-use sourceorigin_common::admin::{IncomingDelegation, Offer, OutgoingDelegation};
-use sourceorigin_common::protocol::oauth::Scopes;
+use sourceorigin_common::{
+    Handle,
+    admin::{DelegationTerms, IncomingDelegation, Offer, OutgoingDelegation},
+    protocol::oauth::Scopes,
+};
+
+/// The [`DelegationTerms`] of a listed mapping's row.
+macro_rules! terms {
+    ($row:ident) => {
+        DelegationTerms {
+            owner_id: $row.owner_id,
+            owner_handle: $row.owner_handle,
+            from_description: $row.from_description,
+            to_description: $row.to_description,
+            sensitive: $row.sensitive,
+        }
+    };
+}
 
 /// The target API's non-sensitive mappings for a single source API.
 pub struct DelegationPolicy(Vec<Mapping>);
@@ -158,7 +174,8 @@ impl ResourceRepository<'_> {
         )
     }
 
-    /// Lists the mappings managed by the target's owner, with their sources' names.
+    /// Lists the mappings managed by the target's owner, with their sources'
+    /// names and managers, and what the scopes mean.
     pub(super) async fn delegations(
         &mut self,
         target: ResourceId,
@@ -169,8 +186,13 @@ impl ResourceRepository<'_> {
             sqlx::query!(
                 r#"SELECT r.display_name AS source_name, r.identifier AS "source: ResourceIdentifier",
                 d.from_scope AS "from_scope: ResourceScope", d.to_scope AS "to_scope: ResourceScope",
-                d.accepted_at IS NOT NULL AS "accepted!"
+                d.accepted_at IS NOT NULL AS "accepted!",
+                r.owner_id AS "owner_id: UserId", h.handle AS "owner_handle?: Handle",
+                f.description AS from_description, t.description AS to_description, t.sensitive
             FROM resource_delegations d JOIN resources r ON r.id = d.from_resource_id
+            JOIN resource_scopes f ON (f.resource_id, f.name) = (d.from_resource_id, d.from_scope)
+            JOIN resource_scopes t ON (t.resource_id, t.name) = (d.to_resource_id, d.to_scope)
+            LEFT JOIN handles h ON h.user_id = r.owner_id AND h.released_at IS NULL
             WHERE to_resource_id = $1 ORDER BY r.display_name, r.identifier, d.from_scope, d.to_scope"#,
                 target.as_uuid()
             )
@@ -184,13 +206,14 @@ impl ResourceRepository<'_> {
                     from_scope: row.from_scope,
                     to_scope: row.to_scope,
                 },
+                terms: terms!(row),
                 accepted: row.accepted,
             })
             .collect())
     }
 
     /// Lists the mappings other APIs offer `source`, accepted or not, with the
-    /// targets' IDs and names.
+    /// targets' IDs, names and managers, and what the scopes mean.
     pub(super) async fn outgoing(
         &mut self,
         source: ResourceId,
@@ -202,8 +225,13 @@ impl ResourceRepository<'_> {
                 r#"SELECT r.id AS "target_id: ResourceId", r.display_name AS target_name,
                 r.identifier AS "target: ResourceIdentifier",
                 d.from_scope AS "from_scope: ResourceScope", d.to_scope AS "to_scope: ResourceScope",
-                d.accepted_at IS NOT NULL AS "accepted!"
+                d.accepted_at IS NOT NULL AS "accepted!",
+                r.owner_id AS "owner_id: UserId", h.handle AS "owner_handle?: Handle",
+                f.description AS from_description, t.description AS to_description, t.sensitive
             FROM resource_delegations d JOIN resources r ON r.id = d.to_resource_id
+            JOIN resource_scopes f ON (f.resource_id, f.name) = (d.from_resource_id, d.from_scope)
+            JOIN resource_scopes t ON (t.resource_id, t.name) = (d.to_resource_id, d.to_scope)
+            LEFT JOIN handles h ON h.user_id = r.owner_id AND h.released_at IS NULL
             WHERE from_resource_id = $1 ORDER BY r.display_name, r.identifier, d.from_scope, d.to_scope"#,
                 source.as_uuid()
             )
@@ -218,6 +246,7 @@ impl ResourceRepository<'_> {
                     from_scope: row.from_scope,
                     to_scope: row.to_scope,
                 },
+                terms: terms!(row),
                 accepted: row.accepted,
             })
             .collect())

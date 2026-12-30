@@ -74,6 +74,7 @@ pub use users::{
 
 use crate::{
     Query,
+    delegations::{ShownDelegation, delegation},
     form::{Precision, time},
     icons::{Icon, icon},
     layout::{
@@ -884,7 +885,7 @@ changes! {
     /// Accepting a delegation another API offers.
     AcceptDelegation {
         title: "Accept this delegation",
-        description: "This API's client can then exchange its tokens for ones at the other API, for the users who gave an app access here.",
+        description: "This API's client can then exchange its tokens for ones at the other API, for the users who gave an app access here, unless the permission is marked sensitive.",
         button: "Accept",
         reason: Some(REASON),
     },
@@ -1224,6 +1225,11 @@ pub(crate) async fn confirm<'a>(
     #[default]
     /// What the dialog names as the subject, if any.
     subject: Option<&'a str>,
+    #[into]
+    #[default]
+    /// The delegation the change acts on, if any, which the dialog shows in place
+    /// of the subject.
+    about: Option<&'a ShownDelegation<'a>>,
     /// The hidden fields posted with the change.
     #[default]
     child: Child<'_>,
@@ -1250,7 +1256,9 @@ pub(crate) async fn confirm<'a>(
             <button type="button" class=(class) popovertarget=(dialog.as_str()) aria-label=(name.as_deref()) data-tip=(tip)>(label)</button>
             <div class="dialog" id=(dialog.as_str()) popover="" role="dialog" aria-labelledby=(format!("title-{dialog}"))>
                 <h2 id=(format!("title-{dialog}"))>(change.title())</h2>
-                if let Some(subject) = subject {
+                if let Some(about) = about {
+                    delegation(shown: about)
+                } else if let Some(subject) = subject {
                     <p><strong>(subject)</strong></p>
                 }
                 <p class="help">(change.description())</p>

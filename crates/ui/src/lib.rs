@@ -49,6 +49,8 @@ mod charts;
 /// An OIDC client's status, facts, settings form and secrets, which the console
 /// and the admin dashboard show.
 mod clients;
+/// A delegation between two APIs, which the console and the admin dashboard show.
+mod delegations;
 /// The developer console.
 mod developers;
 /// The emails Origin Auth sends: what each says, as blocks, and their HTML and
@@ -98,6 +100,7 @@ pub use clients::{
     ClientDraft, ClientRow, Connection, FieldError, Grace, GrantChoice, Revealed, ScopeChoice,
     SecretRow,
 };
+pub use delegations::{DelegationViewer, ShownDelegation, delegation};
 pub use developers::{
     AppChange, AppLink, AppSettingsState, AppTab, InsightsPage, InsightsReport, MISSING,
     NewAppChange, NewAppState, Registered, SecretsChange, SecretsState, TokenChange, TokenState,

@@ -27,20 +27,37 @@ manage that client. Keep its secret on the server.
    **Scope to grant here**, such as `statements:review`. Both scopes must
    already exist on their respective APIs. Select **Allow delegation**.
 5. On the first API's page, find the offer under **Other APIs it may call**,
-   marked **Waiting for an answer**, and select **Accept**. When one account
-   manages both APIs, the delegation counts at once and needs no answer.
+   marked **Waiting for your answer**. Check who manages the other API and what
+   the offer allows, then select **Accept**. When one account manages both APIs,
+   the delegation counts at once and needs no answer.
 
-   ![Reviews API's Other APIs it may call: Statements API offers statements:review for reviews:submit, waiting for an answer, with Accept and Decline delegation](../../images/apps/delegation-offer.png)
+   ![Reviews API's Other APIs it may call: Statements API, managed by @bob, would let Reviews API review statements for people who let an app submit reviews, if you accept, with Accept and Decline delegation](../../images/apps/delegation-offer.png)
+
+**Managed by** says who manages the other API:
+
+- a handle, such as **@bob**, for another person's API
+- **You** for one of your own
+- **Operators** for one that Origin Auth's operators manage
+- **An account** for one whose owner has no handle
+
+What is in quotation marks, such as the API's name and what its scopes allow,
+is its owner's words, which Origin Auth doesn't check. So look at who manages
+the API and at its identifier before you accept.
+
+The offer also says whether your API will be allowed to use the permission. If
+the other API marked its scope sensitive, it won't be, even if you accept.
 
 Until the first API's owner accepts it, a delegation does nothing: exchange
 refuses its scope, and consent pages don't show it. So the owner of another API
 can't make your API act for users at theirs without your agreement. Once you
 accept, your app's consent page also shows any API that theirs can use in turn. To refuse an offer, select **Decline delegation**.
 
-The other API's page lists the delegation under **Token exchange**, by the first
-API's name:
+The other API's page lists the delegation under **Token exchange**, with who
+manages the first API and the same description of what it allows. Until that
+person accepts it, it is marked as waiting for them, such as **Waiting for
+@alice to accept**:
 
-![Statements API's page: statements:delete marked sensitive, and under Token exchange a delegation from Reviews API, where reviews:submit allows statements:review](../../images/apps/delegation.png)
+![Statements API's page: statements:delete marked sensitive, and under Token exchange a delegation from Reviews API, managed by @alice, which can review statements for people who let an app submit reviews](../../images/apps/delegation.png)
 
 Each mapping permits one scope. Even APIs you own together need a mapping.
 The target can also set its own API client to check tokens live or to call a
