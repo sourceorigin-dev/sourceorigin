@@ -180,7 +180,7 @@ fn one_event_per_kind() -> Vec<events::DomainEvent> {
         }),
         DomainEvent::Resource(ResourceEvent::Delegation {
             resource_id: ResourceId::new(),
-            mapping: admin::Delegation {
+            mapping: resources::Delegation {
                 source: "https://notes.example/api".parse().expect("identifier"),
                 from_scope: "notes:read".parse().expect("source"),
                 to_scope: "files:read".parse().expect("target"),
@@ -189,7 +189,7 @@ fn one_event_per_kind() -> Vec<events::DomainEvent> {
         }),
         DomainEvent::Resource(ResourceEvent::DelegationAnswered {
             resource_id: ResourceId::new(),
-            offer: admin::Offer {
+            offer: resources::Offer {
                 target: "https://files.example/api".parse().expect("identifier"),
                 from_scope: "notes:read".parse().expect("source"),
                 to_scope: "files:read".parse().expect("target"),

@@ -12,7 +12,7 @@
 use crate::clients::PolicyBreach;
 use sourceorigin_common::{
     ClientId, InvalidClientId, ResourceId, UserId,
-    admin::{Delegation, Resource},
+    admin::Resource,
     clients::{
         ClientKind, ClientOwner, DisplayName, InvalidDisplayName, InvalidScopeDescription,
         ReservedDisplayName, ScopeDescription,
@@ -21,6 +21,7 @@ use sourceorigin_common::{
     protocol::resource::{
         InvalidResourceIdentifier, InvalidResourceScope, ResourceIdentifier, ResourceScope,
     },
+    resources::Delegation,
 };
 use sourceorigin_database::{DatabaseError, DatabaseTransaction};
 use thiserror::Error;

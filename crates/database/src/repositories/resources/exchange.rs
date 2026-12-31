@@ -6,8 +6,9 @@ use super::{
 };
 use sourceorigin_common::{
     Handle,
-    admin::{DelegationTerms, IncomingDelegation, Offer, OutgoingDelegation},
+    admin::{DelegationTerms, IncomingDelegation, OutgoingDelegation},
     protocol::oauth::Scopes,
+    resources::Offer,
 };
 
 /// The [`DelegationTerms`] of a listed mapping's row.

@@ -19,12 +19,13 @@ use chrono::{DateTime, Utc};
 use serde::Serialize;
 use sourceorigin_common::{
     ClientId, ErrorChain,
-    admin::{ClientResource, SecretLifetime},
+    admin::SecretLifetime,
     clients::{
         AllowedScopes, ClientField, ClientKind, ClientOwner, ClientRegistration,
         OpenRegistrationLimit, RedirectUri, RegistrationPolicy,
     },
     protocol::oauth::{GrantType, Scope},
+    resources::ClientResource,
 };
 use sourceorigin_crypto::{ClientSecret, Secret};
 use sourceorigin_database::{DatabaseTransaction, StoredOidcClient};

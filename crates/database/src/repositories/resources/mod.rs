@@ -10,11 +10,11 @@ use crate::{
 use sourceorigin_common::{
     ClientId, ResourceId, UserId,
     admin::{
-        DelegatedScope, Delegation, GrantedResource, Resource, ResourceAccess, ResourceDetail,
-        ScopeDefinition,
+        DelegatedScope, GrantedResource, Resource, ResourceAccess, ResourceDetail, ScopeDefinition,
     },
     clients::{ClientOwner, DisplayName, ScopeDescription},
     protocol::resource::{ResourceIdentifier, ResourceScope},
+    resources::Delegation,
 };
 use sqlx::types::Json;
 

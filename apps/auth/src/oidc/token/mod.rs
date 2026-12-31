@@ -24,7 +24,6 @@ use chrono::{DateTime, Duration, Utc};
 use serde::{Deserialize, de::DeserializeOwned};
 use sourceorigin_common::{
     ClientId, SessionId, TokenId, UserId,
-    admin::ClientResource,
     events::{
         CodeRedemptionFailure, DomainEvent, EventContext, GrantEvent, GrantRevocation,
         RevocationReason,
@@ -37,6 +36,7 @@ use sourceorigin_common::{
         },
         oauth::{self, TokenResponse},
     },
+    resources::ClientResource,
 };
 use sourceorigin_database::{
     CodeRedemptionError, ConsumedAuthorizationCode, DatabaseTransaction, InsertRefreshFamily,

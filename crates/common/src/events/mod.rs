@@ -715,7 +715,7 @@ pub enum DomainEvent {
             /// The downstream API.
             resource_id: ResourceId,
             /// The source and scope pair.
-            mapping: crate::admin::Delegation,
+            mapping: crate::resources::Delegation,
             /// Whether the mapping was removed.
             revoked: bool,
         },
@@ -726,7 +726,7 @@ pub enum DomainEvent {
             /// The source API.
             resource_id: ResourceId,
             /// The target and scope pair.
-            offer: crate::admin::Offer,
+            offer: crate::resources::Offer,
             /// Whether it was accepted.
             accepted: bool,
         },

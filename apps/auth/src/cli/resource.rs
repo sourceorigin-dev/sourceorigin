@@ -11,9 +11,10 @@ use crate::{
 use clap::Subcommand;
 use sourceorigin_common::{
     ClientId,
-    admin::{Delegation, Resource, ResourceDetail},
+    admin::{Resource, ResourceDetail},
     clients::{DisplayName, ScopeDescription},
     protocol::resource::{ResourceIdentifier, ResourceScope},
+    resources::Delegation,
 };
 
 /// Registering, inspecting and changing the APIs access tokens are issued for.
