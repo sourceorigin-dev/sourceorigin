@@ -1,7 +1,10 @@
 //! Spans and log records, written to ClickHouse's `spans` and `logs` tables as
 //! the SDK's batch processors hand them over.
 
-use crate::analytics::{ColumnDeclaration, Store, Table, TableKind};
+use crate::{
+    INSTANCE_ID, SERVICE_NAME,
+    analytics::{ColumnDeclaration, Store, Table, TableKind},
+};
 use bytes::Bytes;
 use chrono::{DateTime, Utc};
 use opentelemetry::{
@@ -10,6 +13,7 @@ use opentelemetry::{
     trace::{self, SpanId, Status, TraceId},
 };
 use opentelemetry_sdk::{
+    Resource,
     error::{OTelSdkError, OTelSdkResult},
     logs::{LogBatch, LogExporter},
     trace::{SpanData, SpanExporter},
@@ -246,8 +250,27 @@ pub(crate) struct Source {
 }
 
 impl Source {
+    /// Writes as the service and instance `resource` names, on the current tokio
+    /// runtime, to the store `ANALYTICS_URL` and `ANALYTICS_PASSWORD` configure.
+    /// `None` when `ANALYTICS_URL` is unset or blank.
+    ///
+    /// # Errors
+    /// Fails when either variable is malformed, the password cannot be read, or a
+    /// store is configured outside a tokio runtime.
+    pub(crate) fn from_environment(resource: &Resource) -> Result<Option<Self>, ExportError> {
+        let Some(store) = Store::from_environment()? else {
+            return Ok(None);
+        };
+        let attribute = |key: &'static str| {
+            resource
+                .get(&key.into())
+                .map_or_else(String::new, |value| value.as_str().into_owned())
+        };
+        Self::new(store, &attribute(SERVICE_NAME), &attribute(INSTANCE_ID)).map(Some)
+    }
+
     /// Writes as `service` and `instance` to `store`, on the current runtime.
-    pub(crate) fn new(store: Store, service: &str, instance: &str) -> Result<Self, ExportError> {
+    fn new(store: Store, service: &str, instance: &str) -> Result<Self, ExportError> {
         Ok(Self {
             store,
             runtime: Handle::try_current()?,
