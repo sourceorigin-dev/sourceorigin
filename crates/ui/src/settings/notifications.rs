@@ -1,7 +1,10 @@
 //! The inbox: the account's notifications, newest first, and one notification's
 //! own page.
 
-use super::{Audience, HistoryRow, Holdings, Part, timeline::report_form};
+use super::{
+    Audience, HistoryRow, Holdings, Part,
+    timeline::{history_entry, page_links, report_form},
+};
 use crate::{
     form::{Checkbox, Precision, Query, change_form, icon_link, open, switch, time},
     icons::{Icon, icon},
@@ -219,14 +222,7 @@ pub async fn inbox<'a>(
                 <p class="empty">(empty)</p>
             }
         </section>
-        <div class="row">
-            if let Some(older) = &older {
-                <a class="button secondary" href=(older.as_str())>"Show older notifications"</a>
-            }
-            if before.is_some() {
-                <a class="button secondary" href=(page.page)>"Newest notifications"</a>
-            }
-        </div>
+        page_links(what: "notifications", older: older.as_deref(), newest: before.is_some().then_some(page.page))
         email_preferences(page: page)
     })
 }
@@ -497,7 +493,6 @@ pub async fn notification<'a>(
     /// What the page shows around it.
     page: NotificationPage<'a>,
 ) -> Result<impl View> {
-    let reportable = page.entry.filter(|entry| entry.reportable);
     Ok(view! {
         <article class="card" aria-labelledby="notification-heading">
             <header>
@@ -533,27 +528,23 @@ pub async fn notification<'a>(
             </div>
             if let Some(entry) = page.entry {
                 <ul class="events" aria-label="In your security history">
-                    <li>
-                        time(at: entry.occurred_at, precision: Precision::Minute)
-                        <span class=(if entry.worrying() { "dot warning" } else { "dot ok" })></span>
-                        <div class="text">
-                            (entry.describe(&page.holds))
-                            <small class="wrap">(entry.details().join(" · "))</small>
-                            if let Some(by) = entry.by() {
-                                <small class="wrap">(by)</small>
-                            }
-                            if let Some(entry) = reportable.filter(|_| page.shown.reporting) {
+                    history_entry(
+                        row: entry,
+                        holds: &page.holds,
+                        precision: Precision::Minute,
+                        report: view! {
+                            if entry.reportable && page.shown.reporting {
                                 report_form(row: entry, action: page.history, before: None, notification: Some(row.id), cancel: page.here)
                             }
-                        </div>
-                        if reportable.is_some() && !page.shown.reporting {
+                        },
+                        if entry.reportable && !page.shown.reporting {
                             open(
                                 page: page.here,
                                 opens: NotificationState { reporting: true },
                                 label: "This wasn’t me",
                             )
                         }
-                    </li>
+                    )
                 </ul>
             }
         </article>
