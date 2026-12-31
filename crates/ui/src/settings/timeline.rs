@@ -279,8 +279,8 @@ impl HistoryRow<'_> {
     }
 
     /// Whether it is something to look at: a failure, a sign-in on a new device,
-    /// a disabled account, a report, a recovery, a scheduled deletion, or an
-    /// administrator's or operator's change.
+    /// a disabled account, a report, a recovery started, used or undone, a scheduled
+    /// deletion, or an administrator's or operator's change.
     pub(crate) const fn worrying(&self) -> bool {
         matches!(
             self.entry,
@@ -293,6 +293,7 @@ impl HistoryRow<'_> {
                 | HistoryEntry::CompromiseReported { .. }
                 | HistoryEntry::RecoveryStarted
                 | HistoryEntry::Recovered { .. }
+                | HistoryEntry::RecoveryUndone
                 | HistoryEntry::DeletionScheduled { .. }
         ) || matches!(
             self.actor,
