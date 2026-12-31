@@ -127,7 +127,6 @@ pub async fn auth_shell<'a>(
     /// The page.
     child: Child<'_>,
 ) -> Result<impl View> {
-    let reference = reference.map(|reference| reference.to_string());
     Ok(view! {
         <div class="auth">
             <header>
@@ -141,15 +140,28 @@ pub async fn auth_shell<'a>(
             </header>
             <main>
                 (child)
-                if let Some(reference) = &reference {
-                    <footer class="reference stack">
-                        <p class="help">"If you report this error, include this reference."</p>
-                        copyable(id: "reference", label: "reference", value: reference.as_str())
-                    </footer>
-                }
+                error_reference(trace: reference)
             </main>
             status_bar(policies: policies)
         </div>
+    })
+}
+
+/// The ID of a server error's `trace`, below its page, with a button copying it
+/// and a line asking the user to quote it in a report. Nothing without a trace.
+#[component]
+pub(super) async fn error_reference(
+    /// The trace of the request, if it has one.
+    trace: Option<TraceId>,
+) -> Result<impl View> {
+    let reference = trace.map(|trace| trace.to_string());
+    Ok(view! {
+        if let Some(reference) = &reference {
+            <footer class="reference stack">
+                <p class="help">"If you report this error, include this reference."</p>
+                copyable(id: "reference", label: "reference", value: reference.as_str())
+            </footer>
+        }
     })
 }
 

@@ -4,13 +4,10 @@
 
 use super::{
     Health, Policies, Preferences, Sidebar,
-    frames::status_bar,
+    frames::{error_reference, status_bar},
     search::{Search, search_box},
 };
-use crate::{
-    clients::copyable,
-    icons::{Icon, icon},
-};
+use crate::icons::{Icon, icon};
 use sourceorigin_common::{TraceId, UserId};
 use topcoat::{
     Result,
@@ -249,7 +246,6 @@ pub async fn shell<'a>(
     /// The page.
     child: Child<'_>,
 ) -> Result<impl View> {
-    let reference = frame.reference.map(|reference| reference.to_string());
     Ok(view! {
         <div class="shell">
             <a class="skip" href="#content">"Skip to content"</a>
@@ -260,12 +256,7 @@ pub async fn shell<'a>(
                 topbar(frame: frame)
                 <main id="content" class="content" tabindex="-1">
                     (child)
-                    if let Some(reference) = &reference {
-                        <footer class="reference stack">
-                            <p class="help">"If you report this error, include this reference."</p>
-                            copyable(id: "reference", label: "reference", value: reference.as_str())
-                        </footer>
-                    }
+                    error_reference(trace: frame.reference)
                 </main>
                 status_bar(health: frame.health, environment: frame.environment, policies: frame.policies)
             </div>
