@@ -86,7 +86,7 @@ impl PasskeyApplication {
                 Ceremony::Register(RegistrationCeremony {
                     user_id,
                     handle,
-                    display_name,
+                    display_name: display_name.into(),
                     invitation,
                     pending,
                     state,
@@ -125,7 +125,7 @@ impl PasskeyApplication {
             .insert(&InsertUser {
                 id: user_id,
                 handle: handle.clone(),
-                display_name: display_name.into(),
+                display_name,
             })
             .await;
         if let Err(DatabaseError::Conflict(_)) = inserted {
