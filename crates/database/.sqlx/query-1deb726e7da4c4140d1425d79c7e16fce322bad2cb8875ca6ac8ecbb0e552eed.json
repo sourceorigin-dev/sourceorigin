@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT d.session_id AS \"session_id: SessionId\", d.created_at AS signed_in_at,\n                    d.last_used_at, d.expires_at\n                FROM dashboard_sessions d\n                JOIN sessions s ON s.id = d.session_id\n                WHERE s.user_id = $1\n                ORDER BY d.created_at DESC",
+  "query": "SELECT d.session_id AS \"session_id: SessionId\", d.created_at AS signed_in_at,\n            d.last_used_at, d.expires_at FROM dashboard_sessions d\n                JOIN sessions s ON s.id = d.session_id\n                WHERE s.user_id = $1\n                AND s.revoked_at IS NULL AND s.expires_at > now()\n                AND d.expires_at > now() AND d.last_used_at > $2\n                ORDER BY d.created_at DESC",
   "describe": {
     "columns": [
       {
@@ -26,7 +26,8 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid"
+        "Uuid",
+        "Timestamptz"
       ]
     },
     "nullable": [
@@ -36,5 +37,5 @@
       false
     ]
   },
-  "hash": "f6cb41852bc547e3c57bb6286521f722041575f22aafb9d99876ea714fea871a"
+  "hash": "1deb726e7da4c4140d1425d79c7e16fce322bad2cb8875ca6ac8ecbb0e552eed"
 }
