@@ -119,5 +119,6 @@
   - [auth-service commands](dev/operations/cli-commands.md)
 - [Sign-in providers](dev/operations/sign-in-providers.md)
 - [Email](dev/operations/email.md)
+  - [Moving sourceorigin.dev mail](dev/operations/mail-migration.md)
 - [Analytics database](dev/operations/analytics.md)
 - [Incidents](dev/operations/incidents.md)

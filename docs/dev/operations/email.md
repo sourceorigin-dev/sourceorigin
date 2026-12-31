@@ -2,7 +2,8 @@
 
 This page helps you keep auth's mail going out: set up a sending domain, rotate
 the Resend keys, and follow a message end to end. When mail stops, see
-[mail not going out](incidents.md#mail-not-going-out).
+[mail not going out](incidents.md#mail-not-going-out). To move the domain's
+mailboxes off Fastmail, see [moving sourceorigin.dev mail](mail-migration.md).
 
 Auth sends through [Resend](https://resend.com)'s SMTP relay in every
 environment, over implicit TLS (`smtps://resend@smtp.resend.com:465`), so a
