@@ -388,23 +388,19 @@ impl<M: Mailer> EmailSender<M> {
     /// Builds the message. Every attempt of a delivery builds the same one, with
     /// its ID as `Message-ID`.
     async fn compose(&self, id: DeliveryId, content: &Content) -> Result<Message, DeliveryError> {
-        let built = |error: &dyn std::error::Error| {
+        let built = |error: &dyn std::error::Error, failure| {
             tracing::error!(error = %ErrorChain(error), %id, "could not build email");
-            DeliveryError::Permanent(Failure::Message)
+            DeliveryError::Permanent(failure)
         };
         let mail = content.said.mail();
-        let html = mail.html().await.map_err(|error| built(&*error))?;
-        #[cfg_attr(
-            dylint_lib = "standard_lints",
-            expect(
-                map_err_ignore,
-                reason = "A delivery's failure is stored as its `Failure` kind alone, never what a parser said of the address"
-            )
-        )]
-        let to: Address = content
+        let html = mail
+            .html()
+            .await
+            .map_err(|error| built(&*error, Failure::Message))?;
+        let to = content
             .address
-            .parse()
-            .map_err(|_| DeliveryError::Permanent(Failure::InvalidAddress))?;
+            .parse::<Address>()
+            .map_err(|error| built(&error, Failure::InvalidAddress))?;
         let domain = self.from.email.domain();
         let mut message = Message::builder();
         for (name, value) in content.stream().headers(domain) {
@@ -419,7 +415,7 @@ impl<M: Mailer> EmailSender<M> {
             .subject(&mail.subject)
             .message_id(Some(format!("<{id}@{domain}>")))
             .multipart(MultiPart::alternative_plain_html(mail.text(), html))
-            .map_err(|error| built(&error))
+            .map_err(|error| built(&error, Failure::Message))
     }
 }
 

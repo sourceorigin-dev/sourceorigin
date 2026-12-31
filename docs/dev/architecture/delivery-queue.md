@@ -38,7 +38,8 @@ page.
   back another. Receivers must not rely on the order deliveries arrive in.
 - **Never secret.** Payloads are stored as they are, so they never hold a
   plaintext secret. `last_error` holds a status code or an error kind, never a
-  response body.
+  response body. Why a request failed, or a destination or an address does not
+  parse, is only in the log, without the URL or the address.
 
 ## Life of a delivery
 
