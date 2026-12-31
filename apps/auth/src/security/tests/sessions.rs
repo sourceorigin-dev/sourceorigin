@@ -1,7 +1,7 @@
 //! Session lookup, passkey confirmation age and session locking against logout.
 
 use super::*;
-use crate::tests::{Browser, Replicas};
+use crate::tests::{Browser, Replicas, sign_out};
 use sourceorigin_crypto::Secret;
 use sourceorigin_database::InsertSession;
 
@@ -92,19 +92,8 @@ async fn confirmed_changes_serialize_with_logout() {
     let logout = tokio::spawn({
         let database = database.clone();
         async move {
-            let context = RequestContext::TEST.actor(Actor::User {
-                user_id,
-                session_id: Some(id),
-            });
             let mut logout = database.begin().await?;
-            let revoked = logout
-                .revoke_sessions(
-                    &context,
-                    user_id,
-                    SessionScope::One(id),
-                    &RevocationReason::Logout,
-                )
-                .await?;
+            let revoked = sign_out(&mut logout, user_id, id).await?;
             logout.commit().await.map(|()| revoked)
         }
     });
