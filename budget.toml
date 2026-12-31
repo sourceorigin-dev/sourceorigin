@@ -4,7 +4,7 @@
 auth-service = 12
 sourceorigin-auth = 2
 sourceorigin-common = 4
-sourceorigin-database = 6
+sourceorigin-database = 5
 sourceorigin-ui = 1
 
 [wall-clock]

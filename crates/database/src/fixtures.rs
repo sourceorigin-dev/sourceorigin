@@ -28,10 +28,6 @@ impl Database {
     /// # Panics
     ///
     /// Panics if `TEST_DATABASE_URL` is unset.
-    #[expect(
-        clippy::expect_used,
-        reason = "test-only fixture; documented under `# Panics`"
-    )]
     #[must_use]
     pub fn test_url() -> String {
         Variable::new("TEST_DATABASE_URL")
@@ -51,10 +47,6 @@ impl Database {
     ///
     /// Panics if `TEST_DATABASE_URL` is unset or invalid.
     #[must_use]
-    #[expect(
-        clippy::expect_used,
-        reason = "test-only fixture; documented under `# Panics`"
-    )]
     pub fn test_config(connections: u32) -> DatabaseConfig {
         let mut config = DatabaseConfig::new(&Self::test_url(), connections, Self::TEST_WAIT)
             .expect("database configuration");
@@ -72,10 +64,6 @@ impl Database {
     ///
     /// Panics if `TEST_DATABASE_URL` is unset or invalid, or connecting or
     /// migrating fails.
-    #[expect(
-        clippy::expect_used,
-        reason = "test-only fixture; documented under `# Panics`"
-    )]
     pub async fn test() -> Self {
         let database = Self::connect(Self::test_config(5)).await.expect("connect");
         database.run_migrations().await.expect("migrate");
@@ -96,10 +84,6 @@ impl InsertUser {
     ///
     /// Panics if `prefix` cannot start a handle.
     #[must_use]
-    #[expect(
-        clippy::expect_used,
-        reason = "test-only constructor; documented under `# Panics`"
-    )]
     pub fn named(prefix: &str) -> Self {
         let id = UserId::new();
         Self {
@@ -118,10 +102,6 @@ impl UserRepository<'_> {
     /// # Panics
     ///
     /// Panics if `prefix` cannot start a handle, or the insert fails.
-    #[expect(
-        clippy::expect_used,
-        reason = "test-only fixture; documented under `# Panics`"
-    )]
     pub async fn insert_named(&mut self, prefix: &str) -> UserId {
         self.insert(&InsertUser::named(prefix))
             .await
@@ -160,10 +140,6 @@ impl EventRepository<'_> {
     /// # Panics
     ///
     /// Panics if the query fails, or one of the events is unknown to this release.
-    #[expect(
-        clippy::expect_used,
-        reason = "test-only fixture; documented under `# Panics`"
-    )]
     pub async fn known_history(&mut self, user_id: UserId, limit: u32) -> Vec<DomainEvent> {
         self.history_for_user(user_id, limit)
             .await
@@ -183,10 +159,6 @@ impl DatabaseTransaction<'_> {
     ///
     /// Panics if a query fails, or fewer transactions wait within
     /// [`Database::TEST_WAIT`].
-    #[expect(
-        clippy::expect_used,
-        reason = "test-only fixture; documented under `# Panics`"
-    )]
     pub async fn until_blocked(&mut self, waiters: i64) {
         tokio::time::timeout(Database::TEST_WAIT, async {
             while self.blocked_transactions().await.expect("lock waits") < waiters {
