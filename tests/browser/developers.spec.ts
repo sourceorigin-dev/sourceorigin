@@ -5,7 +5,15 @@
  * no grace, disabling the app, which then signs nobody in, and deleting it.
  */
 import { expect, type Page, type Request, test } from '@playwright/test';
-import { addPasskeys, authorization, authUrl, consent, serveClient, signUp } from './helpers';
+import {
+  addPasskeys,
+  authorization,
+  authUrl,
+  consent,
+  fillApp,
+  serveClient,
+  signUp
+} from './helpers';
 
 /** The app the tests register. No server runs it: the tests serve its pages themselves. */
 const client = 'https://console-e2e.test';
@@ -122,9 +130,7 @@ test('a rotation retires the old secret, and a disabled or deleted app signs nob
   const { cdp } = await addPasskeys(context, page);
   await serveClient(context, cdp, client);
   await signUp(page, `lifecycle-${Date.now().toString(36)}`);
-  await page.goto('/developers/new');
-  await page.getByLabel('App name', { exact: true }).fill('Lifecycle E2E');
-  await page.getByRole('textbox', { name: 'Redirect URIs', exact: true }).fill(redirectUri);
+  await fillApp(page, 'backend', 'Lifecycle E2E', redirectUri);
   await page.getByRole('button', { name: 'Register app', exact: true }).click();
   const first = (await page.locator('#client-secret').textContent()) ?? '';
   await page.getByRole('link', { name: 'I saved it', exact: true }).click();

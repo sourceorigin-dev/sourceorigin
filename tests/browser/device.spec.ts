@@ -7,7 +7,7 @@
  * fills the field in.
  */
 import { expect, test } from '@playwright/test';
-import { addPasskeys, authUrl, signUp } from './helpers';
+import { addPasskeys, authUrl, fillApp, signUp } from './helpers';
 
 /** The device grant's name at the token endpoint. */
 const deviceGrant = 'urn:ietf:params:oauth:grant-type:device_code';
@@ -18,12 +18,7 @@ test('a device signs in once its user approves its code', async ({ page, context
   await signUp(page, `device-${Date.now().toString(36)}`);
 
   // A command-line tool keeps no secret, and signs in with the device grant.
-  await page.goto('/developers/new');
-  await page.getByLabel('App name', { exact: true }).fill('Device E2E');
-  await page.getByLabel('No, it runs in the browser or on a device').check();
-  await page
-    .getByRole('textbox', { name: 'Redirect URIs', exact: true })
-    .fill('http://127.0.0.1/callback');
+  await fillApp(page, 'public', 'Device E2E', 'http://127.0.0.1/callback');
   await page.getByRole('switch', { name: 'Device code', exact: true }).check();
   await page.getByRole('switch', { name: 'Refresh tokens', exact: true }).check();
   await page.getByRole('switch', { name: 'offline_access' }).check();
