@@ -153,6 +153,12 @@ test("the dashboard's pages", async ({ browser }) => {
   needsDashboard();
   const handle = `axe-admin-${Date.now().toString(36)}`;
   const admin = await administrator(browser, handle);
+  // A reserved handle, whose row has a button.
+  await openDashboard(admin, '/handles/reserve');
+  await admin.getByLabel('Handle', { exact: true }).fill(`axe-kept-${Date.now().toString(36)}`);
+  await admin.getByLabel('Who or what it is kept for').fill('Check a reserved handle');
+  await admin.getByRole('button', { name: 'Reserve', exact: true }).click();
+  await expect(admin).toHaveURL(/\/handles$/);
   for (const path of [
     '/',
     '/analytics',
