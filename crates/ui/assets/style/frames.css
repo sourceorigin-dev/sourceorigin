@@ -38,6 +38,8 @@ body.admin .auth::before {
   display: flex;
   flex-direction: column;
   gap: 1rem;
+  /* Its sentences name apps and APIs, whatever their owners called them. */
+  overflow-wrap: anywhere;
 }
 .auth > main h1 {
   font-size: 1.5rem;
@@ -82,7 +84,6 @@ body.admin .auth::before {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
-  overflow-wrap: anywhere;
 }
 .auth .confirming span {
   color: var(--muted);
