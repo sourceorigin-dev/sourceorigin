@@ -41,7 +41,7 @@ pub use sign_in::{ProviderRow, SignInChange, SignInState, sign_in_methods};
 pub use timeline::{HistoryChange, HistoryPage, HistoryRow, HistoryState, Holdings, history};
 
 use crate::{
-    form::Query,
+    form::{Query, QueryError},
     icons::Icon,
     layout::{Destination, Label, Searchable, Spot},
 };
@@ -137,9 +137,7 @@ impl Tab {
             Self::Data => "Your data",
         }
     }
-}
 
-impl Tab {
     /// Its icon in the sidebar.
     pub(crate) const fn icon(self) -> Icon {
         match self {
@@ -200,6 +198,8 @@ impl Tab {
             page(tab)
                 .map(|href| Destination::spot(tab.label(), tab.icon(), format!("{href}{at}"), spot))
         };
+        let opens =
+            |tab: Self, at: Result<String, QueryError>, found: Spot| spot(tab, at.ok()?, found);
         let parts = Part::ALL
             .into_iter()
             .filter_map(|part| spot(part.tab(), part.on(""), part.spot()));
@@ -208,44 +208,38 @@ impl Tab {
                 open: Some(dialog),
                 ..ProfileState::default()
             };
-            spot(Self::Profile, state.on("").ok()?, dialog.spot()?)
+            opens(Self::Profile, state.on(""), dialog.spot()?)
         });
         let email = InboxState {
             email: true,
             ..InboxState::default()
         };
-        let preferences = email.on("").ok().and_then(|at| {
-            spot(
+        let others = [
+            opens(
                 Self::Notifications,
-                at,
+                email.on(""),
                 Spot::setting(
                     "Email preferences",
                     "announcement emails unsubscribe newsletter mail notifications",
                 ),
-            )
-        });
-        let passkey = SignInState::adds().on("").ok().and_then(|at| {
-            spot(
+            ),
+            opens(
                 Self::SignIn,
-                at,
+                SignInState::adds().on(""),
                 Spot::setting(
                     "Add a passkey",
                     "new passkey webauthn security key register device",
                 ),
-            )
-        });
-        let address = EmailsState::adds_one().on("").ok().and_then(|at| {
-            spot(
+            ),
+            opens(
                 Self::Emails,
-                at,
+                EmailsState::adds_one().on(""),
                 Spot::setting("Add an email address", "new email address mail verify"),
-            )
-        });
+            ),
+        ];
         parts
             .chain(dialogs)
-            .chain(preferences)
-            .chain(passkey)
-            .chain(address)
+            .chain(others.into_iter().flatten())
             .collect()
     }
 }

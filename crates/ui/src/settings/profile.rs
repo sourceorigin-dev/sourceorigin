@@ -3,7 +3,7 @@
 
 use super::Audience;
 use crate::{
-    form::{Precision, Query, change_form, handle_input, hidden},
+    form::{Precision, Query, change_form, handle_input, hidden, icon_link},
     icons::{Icon, icon},
     layout::{AvatarSize, Spot, Who, alert_notice, avatar, dialog, dialog_button, page_head},
 };
@@ -269,9 +269,7 @@ async fn edit_button<'a>(
 ) -> Result<impl View> {
     Ok(view! {
         if let Some(change) = change {
-            <a class="button icon-button tip-end" href=(change) aria-label=(name) data-tip=(name)>
-                icon(kind: Icon::Pencil)
-            </a>
+            icon_link(href: change, kind: Icon::Pencil, name: name, class: "tip-end")
         } else {
             dialog_button(id: which.id(), kind: Icon::Pencil, name: name, class: "tip-end", refused: blocked)
         }
