@@ -14,7 +14,7 @@ mod tests;
 
 use super::CliError;
 use chrono::{DateTime, Utc};
-use parking_lot::{Mutex, MutexGuard};
+use parking_lot::Mutex;
 use serde::{Serialize, Serializer, ser::SerializeMap};
 use sourceorigin_common::{
     AccountStatus, UserId,
@@ -31,24 +31,16 @@ use std::{
 };
 
 /// A command's result: its JSON for scripts, and how people read it.
-pub(super) trait Report {
-    /// What `--json` prints.
-    type Json: Serialize + ?Sized;
-    /// The value `--json` prints.
-    fn json(&self) -> &Self::Json;
+pub(super) trait Report: Serialize {
     /// Writes the result for people.
     fn human(&self, out: &mut HumanWriter<'_>) -> io::Result<()>;
 }
 
-/// Implements `Report` for a type, with its JSON the value itself and the block
-/// as `human`: `report!(Type, self, out, { ... })`.
+/// Implements `Report` for a type, with the block as `human`:
+/// `report!(Type, self, out, { ... })`.
 macro_rules! report {
     ($ty:ty, $this:ident, $out:ident, $body:block) => {
         impl $crate::cli::output::Report for $ty {
-            type Json = Self;
-            fn json(&$this) -> &Self {
-                $this
-            }
             fn human(
                 &$this,
                 $out: &mut $crate::cli::output::HumanWriter<'_>,
@@ -77,12 +69,6 @@ impl<T: Serialize> Serialize for Single<T> {
 }
 
 impl<T: Serialize + fmt::Display> Report for Single<T> {
-    type Json = Self;
-
-    fn json(&self) -> &Self {
-        self
-    }
-
     fn human(&self, out: &mut HumanWriter<'_>) -> io::Result<()> {
         out.line(&self.value)
     }
@@ -232,9 +218,9 @@ impl Output {
 
     /// Prints a command's result on standard output.
     pub(super) fn emit<R: Report + ?Sized>(&self, report: &R) -> Result<(), CliError> {
-        let mut stdout = lock(&self.0.stdout);
+        let mut stdout = self.0.stdout.lock();
         if self.0.json {
-            stdout.json(report.json(), true)
+            stdout.json(report, true)
         } else {
             stdout.human(|out| report.human(out))
         }
@@ -256,10 +242,12 @@ impl Output {
     /// its result. Commands pass only what has something to show.
     pub(super) fn context<R: Report + ?Sized>(&self, report: &R) -> Result<(), CliError> {
         if self.0.json {
-            let event = Event::Context(serde_json::to_value(report.json())?);
+            let event = Event::Context(serde_json::to_value(report)?);
             return self.event(&event);
         }
-        lock(&self.0.stderr)
+        self.0
+            .stderr
+            .lock()
             .human(|out| report.human(out))
             .map_err(CliError::Output)
     }
@@ -284,7 +272,9 @@ impl Output {
                 causes: causes.map(ToString::to_string).collect(),
             })
         } else {
-            lock(&self.0.stderr)
+            self.0
+                .stderr
+                .lock()
                 .human(|out| {
                     out.label("Error", Style::Bad, error)?;
                     for cause in causes {
@@ -304,7 +294,9 @@ impl Output {
         if self.0.json {
             self.event(&Event::Prompt { message: &question })?;
         } else {
-            lock(&self.0.stderr)
+            self.0
+                .stderr
+                .lock()
                 .human(|out| {
                     out.text(&question)?;
                     out.raw(" ")
@@ -328,23 +320,21 @@ impl Output {
                 Role::Warning => Event::Warning { message },
             });
         }
-        lock(&self.0.stderr)
+        self.0
+            .stderr
+            .lock()
             .human(|out| out.label(role.label(), role.style(), message))
             .map_err(CliError::Output)
     }
 
     /// Writes `event` as one line on standard error.
     fn event(&self, event: &Event<'_>) -> Result<(), CliError> {
-        lock(&self.0.stderr)
+        self.0
+            .stderr
+            .lock()
             .json(event, false)
             .map_err(CliError::Output)
     }
-}
-
-/// Locks `stream`. A panic while it was held left at worst a partial line, so
-/// printing goes on.
-fn lock(stream: &Mutex<Stream>) -> MutexGuard<'_, Stream> {
-    stream.lock()
 }
 
 /// How a piece of text is styled, by what it means.

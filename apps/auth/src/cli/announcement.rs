@@ -11,7 +11,7 @@ use sourceorigin_common::{
     AnnouncementId,
     admin::{Announcement, AnnouncementDetail},
 };
-use std::{io::Read, path::PathBuf};
+use std::path::PathBuf;
 
 /// Drafting, sending and reading announcements. A draft goes to nobody until
 /// `announcement send`, so its text can be checked with `announcement show` first.
@@ -94,14 +94,11 @@ impl LetterArgs {
     /// The letter, with its text read from `--body-file`.
     pub(super) fn letter(self) -> Result<Letter, CliError> {
         let body = if self.body_file.as_os_str() == "-" {
-            let mut body = String::new();
-            std::io::stdin()
-                .read_to_string(&mut body)
-                .map_err(CliError::BodyFile)?;
-            body
+            std::io::read_to_string(std::io::stdin())
         } else {
-            std::fs::read_to_string(&self.body_file).map_err(CliError::BodyFile)?
-        };
+            std::fs::read_to_string(&self.body_file)
+        }
+        .map_err(CliError::BodyFile)?;
         Ok(Letter::new(&self.subject, &body)?)
     }
 }
