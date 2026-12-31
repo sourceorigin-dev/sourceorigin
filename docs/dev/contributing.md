@@ -54,7 +54,7 @@ in the same commit as their source:
 | `packages/sourceorigin/openapi.json` and `packages/sourceorigin/src/protocol.ts` | the platform API routes and response types | `just docs reference` |
 | `docs/dev/operations/variables/`, `docs/dev/operations/cli-commands.md` | the variables' doc comments, and the CLI's clap definitions | `just docs reference` |
 | `snapshots/` beside a [snapshot test](testing.md#snapshot-tests) | the test and the code it renders | `INSTA_UPDATE=always just test …` |
-| `.agents/skills/cleanup/`, `.agents/skills/docs/`, `.agents/skills/standard/` | the skills the sourceorigin-standard crate ships | `cargo xtask standard skills` |
+| `.agents/skills/cleanup/`, `.agents/skills/docs/`, `.agents/skills/review-pass/`, `.agents/skills/standard/` | the skills the sourceorigin-standard crate ships | `cargo xtask standard skills` |
 | `docs/images/` | auth's pages, through `tests/browser/screenshots/` | `just docs screenshots` ([screenshots](documentation.md#screenshots)) |
 
 CI doesn't retake the screenshots, so it can't tell when one is stale: retake

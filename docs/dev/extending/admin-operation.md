@@ -187,11 +187,10 @@ pub(super) async fn reserve(
   refuses a blank one. `C`'s fields are flattened, so each must decode from
   text: strings, IDs, `Checkbox` and text enums do, but numbers, and `Option`s
   that read an empty value as `None`, don't. A form with one declares its own
-  `#[serde(default)] reason` instead, as the administrator grant's
-  `GrantForm` does. So do `CreateInvitation`
+  `#[serde(default)] reason` instead, as `CreateInvitation`
   (`apps/auth/src/web/admin/invitations.rs`), `ApproveOrigin`
   (`apps/auth/src/web/admin/origins.rs`) and `OperatorDraft`
-  (`crates/ui/src/admin/clients.rs`), and the alert update's `UpdateForm`
+  (`crates/ui/src/admin/clients.rs`) do. The alert update's `UpdateForm`
   posts its reason as `note`.
 - `App::submit` makes the change, goes back to `back` once it is made, and
   otherwise returns the refusal, which the form shows with what was typed.

@@ -29,6 +29,7 @@ The `server` feature adds what auth and sourceorigin.dev share beyond them:
   `MAX_NAME_CHARS`);
 - the vocabulary macros, `str_enum!` and `open_str_enum!`;
 - the client registration types (`clients`);
+- the project names the SourceOrigin catalog reserves (`project_names`);
 - the public IP ranges, the only ones auth delivers to (`net`);
 - under `protocol`, auth's views of an account (`api`), and the security,
   isolation and `Cache-Control` headers every response of auth and
@@ -122,6 +123,11 @@ Its modules:
 | `form` | What every form shares, including the `Checkbox` and `Lines` types for values a form sends as text |
 | `clients` | The client views the developer console shares with the dashboard, and the names of the steps of signing in to one |
 | `settings`, `developers`, `admin` | Each area's pages, an overview first, with the forms they render, such as the dashboard's `DraftAnnouncement` |
+| `login` | The sign-in pages: signing in, creating an account, and linking a provider to an existing one |
+| `oidc` | The pages of OAuth and OpenID Connect flows: consent, a device's sign-in, logout, the link a flow goes on by, and why one can't go on |
+| `recovery` | The pages a recovery's links open, and what the account's pages ask while a recovery can be undone |
+| `resources` | The developer console's pages of the APIs an account registered |
+| `email` | What each email says, as blocks, and the HTML and plain-text bodies made from them |
 | `charts` | The charts it draws as SVG, each with a table of its numbers, and `Charted`, what a page of them shows: the dashboard's Analytics and trace pages, and each app's Insights |
 | `icons` | The inline glyphs |
 | `asset` | The files pages link, embedded in the executable: the stylesheet, `STYLESHEET`, under a path naming its content, and the `FONTS` it links, under paths naming their version, which the admin dashboard serves with its own |
@@ -150,7 +156,8 @@ Outside `src/web`, only what answers a browser or renders an email names ui:
   the OIDC flows write `LoginQuery`;
 - the security layer renders its error page, and keeps the preference and
   notice cookies;
-- `assets` serves ui's files;
+- `assets` serves ui's files, and declares auth's scripts as its `Asset`s, whose
+  names `vitals` reads;
 - the email deliverer renders each email's bodies;
 - the configuration finds sourceorigin.dev's policies at the `Policies::PATHS`
   that site serves them at.
