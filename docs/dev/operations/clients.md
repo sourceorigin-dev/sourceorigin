@@ -228,7 +228,7 @@ sign-in**. See [passkey sign-in on your own pages](../../user/apps/passkey-sign-
 - **Trusted** (`--trusted`) skips the consent screen. It is for first-party
   clients only, so a client an account owns can't have it, and one that
   registered itself needs its
-  [registration access token revoked first](#trust-a-client-that-registered-itself).
+  [registration access token revoked first](#trust-a-client-that-registered-itself-or-give-it-a-reserved-name).
   Trusting a public
   client with a private-use scheme or an HTTP loopback redirect URI, even one
   with a port, which it matches on any port, lets any app on the device that
@@ -492,28 +492,41 @@ grant. It counts from registration until the first grant. Lifting the limits
 stops expiry. Setting an operator-created client’s policy to `open` does not
 enrol it in cleanup.
 
-### Trust a client that registered itself
+### Trust a client that registered itself, or give it a reserved name
 
 A client that holds a registration access token can't be trusted, because its
-own next update would end the trust. `client update`, `client apply` and the
-dashboard refuse it and say so. The dashboard keeps what you typed. Only a client
-without an owner can be trusted.
+own next update would end the trust. Nor can it have a
+[reserved name](#clients-accounts-register), such as "Google Notes", because its
+own next update would replace the name or be refused. `client update`,
+`client apply` and the dashboard refuse both and say so. The dashboard keeps what
+you typed. Only a client without an owner can have either.
 
 1. [Revoke its registration access token](#revoke-a-registration-access-token).
    Until then, the client can still change its settings.
 2. Check the client's redirect URIs and other settings, which it chose itself.
-3. Trust the client. For an openly registered one, lift its limits in the same
-   change:
+3. Make the change you came for:
 
-   ```sh
-   auth-service client update c_k3v9q2m7x8r4t1w6y5z0 --trusted --registration-policy standard --reason "Notes CLI is ours"
-   ```
+   - **Trust the client.** For an openly registered one, lift its limits in the
+     same change:
 
-   On the dashboard, open the client's **Settings**, turn on **Trusted** and, for an
-   openly registered client, **Lift open registration limits**. Give a reason and
-   select **Save changes**.
+     ```sh
+     auth-service client update c_k3v9q2m7x8r4t1w6y5z0 --trusted --registration-policy standard --reason "Notes CLI is ours"
+     ```
 
-If a client is already trusted and still holds its token, any other change to its
-settings is refused until you revoke the token or end the trust with
-`--untrusted`. You can still disable, suspend or delete it. The client's own
-updates work, and end the trust.
+     On the dashboard, open the client's **Settings**, turn on **Trusted** and, for
+     an openly registered client, **Lift open registration limits**. Give a reason
+     and select **Save changes**.
+   - **Give it a reserved name.** It needs neither trust nor its limits lifted:
+
+     ```sh
+     auth-service client update c_k3v9q2m7x8r4t1w6y5z0 --name "SourceOrigin Notes" --reason "Notes CLI is ours"
+     ```
+
+     On the dashboard, open the client's **Settings**, change its **App name**,
+     give a reason and select **Save changes**.
+
+If a client already is trusted or has a reserved name, and still holds its token,
+any other change to its settings is refused until you revoke the token, or end
+the trust with `--untrusted` or give it another name. You can still disable,
+suspend or delete it. The client's own updates end the trust. They work only with
+a name that isn't reserved, which replaces the reserved one.

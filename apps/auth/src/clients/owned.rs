@@ -639,6 +639,7 @@ impl From<ClientRegistryError> for ApiError {
             | ClientRegistryError::PublicSuffix(_)
             | ClientRegistryError::AccountOwned(_)) => Self::bad_request(error.to_string()),
             error @ (ClientRegistryError::ManagesItself(_)
+            | ClientRegistryError::ReservedName { .. }
             | ClientRegistryError::TooManyDomains(_)
             | ClientRegistryError::OriginApproved { .. }) => Self::conflict(error.to_string()),
             error @ ClientRegistryError::OriginNotApproved { .. } => {

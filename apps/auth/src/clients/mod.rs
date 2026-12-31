@@ -114,6 +114,17 @@ pub(crate) enum ClientRegistryError {
         "client {0} cannot be trusted while it holds a registration access token, since its own next update would end the trust; revoke its registration access first"
     )]
     ManagesItself(ClientId),
+    /// The client would have a reserved name while it can change its own
+    /// registration, which replaces the name or is refused.
+    #[error(
+        "client {client} cannot have a name containing \"{brand}\", or a look-alike, while it holds a registration access token, since its own next update could not keep it; revoke its registration access first"
+    )]
+    ReservedName {
+        /// The client.
+        client: ClientId,
+        /// The brand its name contains.
+        brand: &'static str,
+    },
     /// The account already manages [`MAX_OWNED_CLIENTS`] clients.
     #[error("an account may manage at most {MAX_OWNED_CLIENTS} clients")]
     QuotaExceeded,
@@ -288,8 +299,8 @@ impl<'a, 't> ClientRegistry<'a, 't> {
     /// # Errors
     /// Fails if the client does not exist or was deleted, `edit` fails, changes
     /// the ID or kind, breaks the registration's policy or the limits of
-    /// accounts' clients or trusts a client that holds a registration access
-    /// token, or the database fails.
+    /// accounts' clients, or trusts a client that holds a registration access
+    /// token or gives it a reserved name, or the database fails.
     pub(crate) async fn update<E: From<ClientRegistryError>>(
         &mut self,
         id: &ClientId,
@@ -317,8 +328,8 @@ impl<'a, 't> ClientRegistry<'a, 't> {
     /// # Errors
     /// Fails if `secret` is missing for a confidential client or given for a public
     /// one, the client's kind differs, it was deleted, the registration breaks its
-    /// policy or the limits of accounts' clients or trusts a client that holds a
-    /// registration access token, or the database fails.
+    /// policy or the limits of accounts' clients, or trusts a client that holds a
+    /// registration access token or gives it a reserved name, or the database fails.
     pub(crate) async fn apply(
         &mut self,
         mut registration: ClientRegistration,
@@ -361,23 +372,31 @@ impl<'a, 't> ClientRegistry<'a, 't> {
     }
 
     /// Refuses a `registration` of the locked client `current` that breaks
-    /// [`Self::within_limits`], or that trusts it while it holds a registration
-    /// access token.
+    /// [`Self::within_limits`], or that trusts it or gives it a reserved name while
+    /// it holds a registration access token.
     async fn check_change(
         &mut self,
         current: &StoredOidcClient,
         registration: &ClientRegistration,
     ) -> Result<(), ClientRegistryError> {
         Self::within_limits(registration, current.owner_id, &current.resources)?;
-        if registration.trusted
-            && (self.tx.oidc())
-                .registration_token(current.id.as_str())
-                .await?
-                .is_some()
+        let Err(limit) = registration.check_account_limits() else {
+            return Ok(());
+        };
+        let mut oidc = self.tx.oidc();
+        if oidc
+            .registration_token(current.id.as_str())
+            .await?
+            .is_none()
         {
-            return Err(ClientRegistryError::ManagesItself(current.id.clone()));
+            return Ok(());
         }
-        Ok(())
+        Err(match limit {
+            AccountClientLimit::Trusted(client) => ClientRegistryError::ManagesItself(client),
+            AccountClientLimit::ReservedName { client, brand } => {
+                ClientRegistryError::ReservedName { client, brand }
+            }
+        })
     }
 
     /// Refuses a registration that breaks the policy it is registered under, for
