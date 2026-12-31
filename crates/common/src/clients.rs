@@ -428,7 +428,7 @@ pub struct ScopeDescription(String);
 /// Text that is not a [`ScopeDescription`].
 #[derive(Clone, Debug, PartialEq, Eq, Error)]
 #[error(
-    "scope description {0:?} must be 1 to {MAX_SCOPE_DESCRIPTION_CHARS} characters, without control characters or invisible characters that reorder text"
+    "scope description {0:?} must be nonblank, at most {MAX_SCOPE_DESCRIPTION_CHARS} characters, without control characters or invisible characters that reorder text"
 )]
 pub struct InvalidScopeDescription(String);
 
