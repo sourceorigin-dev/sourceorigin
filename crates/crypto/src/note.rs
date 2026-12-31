@@ -43,12 +43,11 @@ impl NoteKey {
     pub fn from_hex_seed(name: &str, hex: &str) -> Result<Self, CryptoError> {
         let decoded =
             Zeroizing::new(sourceorigin_common::hex::decode(hex).ok_or(CryptoError::NoteKeySeed)?);
-        if decoded.len() != SEED_BYTES {
-            return Err(CryptoError::NoteKeySeed);
-        }
-        let mut seed = Zeroizing::new([0; SEED_BYTES]);
-        seed.copy_from_slice(&decoded);
-        Self::from_seed(name, &seed)
+        let seed = decoded
+            .as_slice()
+            .try_into()
+            .map_err(|_| CryptoError::NoteKeySeed)?;
+        Self::from_seed(name, seed)
     }
 
     /// Generates a key using operating system randomness, for tests and previews.
@@ -127,12 +126,10 @@ impl NoteVerifier {
         let mut input = format!("{name}\n").into_bytes();
         input.push(ED25519_ID);
         input.extend(public);
-        let digest = Digest::sha256(&input);
-        let mut id = [0; KEY_ID_BYTES];
-        id.copy_from_slice(&digest.as_bytes()[..KEY_ID_BYTES]);
+        let [a, b, c, d, ..] = *Digest::sha256(&input).as_bytes();
         Ok(Self {
             name: name.to_owned(),
-            id: u32::from_be_bytes(id),
+            id: u32::from_be_bytes([a, b, c, d]),
             public,
         })
     }
