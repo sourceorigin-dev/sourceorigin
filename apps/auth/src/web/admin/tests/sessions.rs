@@ -266,13 +266,8 @@ async fn a_change_needs_a_confirmation_done_for_the_dashboard() {
     let confirmed = harness.redeem(&browser, &code_url, &disable).await;
     let form = harness.visit(&confirmed, &disable).await;
     assert_eq!(form.status(), StatusCode::OK);
-    let done = confirmed
-        .submit(
-            &harness.dashboard,
-            &format!("{DASHBOARD}{disable}"),
-            &[("reason", "Browser test")],
-            OWN_PAGE,
-        )
+    let done = harness
+        .post(&confirmed, &disable, &[("reason", "Browser test")])
         .await;
     assert_eq!(redirect(&done), format!("/users/{}", user.user_id));
     let stored = harness
@@ -335,11 +330,8 @@ async fn a_form_posted_unconfirmed_is_kept_to_post_again() {
     let user = Browser::new_account(&harness.database).await;
     let disable = format!("/users/{}/disable", user.user_id);
     let post = async |browser: &Browser| {
-        let url = format!("{DASHBOARD}{disable}");
         let typed = [("reason", "Asked by the owner")];
-        browser
-            .submit(&harness.dashboard, &url, &typed, OWN_PAGE)
-            .await
+        harness.post(browser, &disable, &typed).await
     };
     let status = async || {
         let stored = harness.database.users().find_by_id(user.user_id).await;
@@ -490,13 +482,8 @@ async fn a_form_shown_in_time_may_be_posted_until_the_confirmation_ends() {
         routes::page::ADMIN,
         "too late to show"
     );
-    let done = confirmed
-        .submit(
-            &harness.dashboard,
-            &format!("{DASHBOARD}{disable}"),
-            &[("reason", "Posted in time")],
-            OWN_PAGE,
-        )
+    let done = harness
+        .post(&confirmed, &disable, &[("reason", "Posted in time")])
         .await;
     assert_eq!(redirect(&done), format!("/users/{}", user.user_id));
 }
@@ -524,9 +511,7 @@ async fn the_admin_listener_keeps_to_its_host_forms_and_session() {
         .submit(&harness.dashboard, &sign_out, &[], &foreign)
         .await;
     assert_eq!(refused.status(), StatusCode::FORBIDDEN);
-    let signed_out = dashboard
-        .submit(&harness.dashboard, &sign_out, &[], OWN_PAGE)
-        .await;
+    let signed_out = harness.post(&dashboard, "/sign-out", &[]).await;
     assert_eq!(redirect(&signed_out), "/sign-out");
     assert_eq!(cookie(&signed_out, BrowserCookie::Dashboard).0, "");
     let ended = DomainEvent::Session(SessionEvent::DashboardSignedOut {

@@ -35,15 +35,12 @@ async fn administrators_remove_an_accounts_app() {
         "a removal asks why: {page}"
     );
 
-    let url = format!("{DASHBOARD}{apps}");
     let remove = [
         ("action", "remove"),
         ("client_id", client.id.as_str()),
         ("reason", "Reported as an impersonating app"),
     ];
-    let done = dashboard
-        .submit(&harness.dashboard, &url, &remove, OWN_PAGE)
-        .await;
+    let done = harness.post(&dashboard, &apps, &remove).await;
     let account = format!("/users/{}", owner.user_id);
     assert_eq!(redirect(&done), account);
     let page = html(harness.visit(&dashboard, &account).await).await;
@@ -96,11 +93,8 @@ async fn administrators_remove_a_disabled_accounts_picture() {
         "{page}"
     );
 
-    let url = format!("{DASHBOARD}{profile}");
     let remove = [("action", "remove"), ("reason", "Impersonates someone")];
-    let done = dashboard
-        .submit(&harness.dashboard, &url, &remove, OWN_PAGE)
-        .await;
+    let done = harness.post(&dashboard, &profile, &remove).await;
     assert_eq!(redirect(&done), account);
     let stored = harness.database.pictures().find(owner.user_id).await;
     assert!(stored.expect("read").is_none(), "removed");
@@ -127,12 +121,8 @@ async fn a_refused_change_keeps_what_was_typed() {
         .to_string();
     let sign_in = format!("/users/{user}/sign-in");
     let dashboard = harness.confirmed(&admin, &sign_in, Utc::now()).await;
-    let post = async |path: &str, fields: &[(&str, &str)]| {
-        let url = format!("{DASHBOARD}{path}");
-        dashboard
-            .submit(&harness.dashboard, &url, fields, OWN_PAGE)
-            .await
-    };
+    let post =
+        async |path: &str, fields: &[(&str, &str)]| harness.post(&dashboard, path, fields).await;
 
     let too_long = "x".repeat(81);
     let rename = [
@@ -233,10 +223,7 @@ async fn an_accounts_page_lists_its_passkeys_without_a_confirmation() {
         ("friendly_name", "Renamed"),
         REASON,
     ];
-    let url = format!("{DASHBOARD}{sign_in}");
-    let posted = dashboard
-        .submit(&harness.dashboard, &url, &rename, OWN_PAGE)
-        .await;
+    let posted = harness.post(&dashboard, &sign_in, &rename).await;
     assert_eq!(
         posted.status(),
         StatusCode::FORBIDDEN,
@@ -270,12 +257,7 @@ async fn recoveries_are_started_and_undone_from_the_dashboard() {
     let page = html(harness.visit(&dashboard, &recover).await).await;
     assert!(page.contains("No recovery in the last 15 days."));
     let reason = [("reason", "Lost every passkey")];
-    let post = async |path: &str| {
-        let url = format!("{DASHBOARD}{path}");
-        dashboard
-            .submit(&harness.dashboard, &url, &reason, OWN_PAGE)
-            .await
-    };
+    let post = async |path: &str| harness.post(&dashboard, path, &reason).await;
     let account = format!("/users/{}", owner.user_id);
     let undo = format!("/users/{}/undo-recovery", owner.user_id);
     let undoing = format!(r#"href="{undo}""#);
@@ -374,12 +356,8 @@ async fn administrators_change_an_accounts_settings_with_a_reason() {
     let other = crate::tests::verified_address(&harness.database, user, &second, false).await;
     let sign_in = format!("/users/{user}/sign-in");
     let dashboard = harness.confirmed(&admin, &sign_in, Utc::now()).await;
-    let post = async |path: &str, fields: &[(&str, &str)]| {
-        let url = format!("{DASHBOARD}{path}");
-        dashboard
-            .submit(&harness.dashboard, &url, fields, OWN_PAGE)
-            .await
-    };
+    let post =
+        async |path: &str, fields: &[(&str, &str)]| harness.post(&dashboard, path, fields).await;
 
     let account = format!("/users/{user}");
     let page = html(harness.visit(&dashboard, &account).await).await;
@@ -478,12 +456,7 @@ async fn rights_are_granted_and_revoked_from_the_accounts_page() {
             .await
             .contains(what)
     };
-    let post = async |path: &str| {
-        let url = format!("{DASHBOARD}{path}");
-        dashboard
-            .submit(&harness.dashboard, &url, &[REASON], OWN_PAGE)
-            .await
-    };
+    let post = async |path: &str| harness.post(&dashboard, path, &[REASON]).await;
     let (granting, revoking, listed) = (
         format!(r#"action="{grant}""#),
         format!(r#"action="{revoke}""#),
@@ -525,12 +498,7 @@ async fn deletions_are_scheduled_and_restored_from_the_dashboard() {
         "the terminal purges: {page}"
     );
     let reason = [("reason", "Asked by email")];
-    let post = async |path: &str| {
-        let url = format!("{DASHBOARD}{path}");
-        dashboard
-            .submit(&harness.dashboard, &url, &reason, OWN_PAGE)
-            .await
-    };
+    let post = async |path: &str| harness.post(&dashboard, path, &reason).await;
     assert_eq!(redirect(&post(&delete).await), account);
     let status = async || {
         harness
@@ -656,14 +624,7 @@ async fn a_session_is_revoked_only_from_its_own_account() {
         named.user_id, other.session_id
     );
     let dashboard = harness.confirmed(&admin, &revoke, Utc::now()).await;
-    let refused = dashboard
-        .submit(
-            &harness.dashboard,
-            &format!("{DASHBOARD}{revoke}"),
-            &[REASON],
-            OWN_PAGE,
-        )
-        .await;
+    let refused = harness.post(&dashboard, &revoke, &[REASON]).await;
     assert_eq!(refused.status(), StatusCode::NOT_FOUND);
     let session = harness
         .database
@@ -687,12 +648,7 @@ async fn sessions_are_revoked_from_the_dashboard() {
     let one = format!("{account}/sessions/{}/revoke", owner.session_id);
     let all = format!("{account}/sessions/revoke");
     let dashboard = harness.confirmed(&admin, &one, Utc::now()).await;
-    let post = async |path: &str| {
-        let url = format!("{DASHBOARD}{path}");
-        dashboard
-            .submit(&harness.dashboard, &url, &[REASON], OWN_PAGE)
-            .await
-    };
+    let post = async |path: &str| harness.post(&dashboard, path, &[REASON]).await;
     let active = async || {
         harness
             .database
@@ -736,12 +692,8 @@ async fn messages_are_previewed_then_sent_from_the_dashboard() {
             ("intent", intent),
         ]
     };
-    let post = async |browser: &Browser, intent| {
-        let url = format!("{DASHBOARD}{message}");
-        browser
-            .submit(&harness.dashboard, &url, &typed(intent), OWN_PAGE)
-            .await
-    };
+    let post =
+        async |browser: &Browser, intent| harness.post(browser, &message, &typed(intent)).await;
     let preview = html(post(&unconfirmed, "preview").await).await;
     assert!(
         preview.contains("Hello,\n\nSupport needs a word.\n\nWrite to support@example.com."),
@@ -794,14 +746,9 @@ async fn messages_are_previewed_then_sent_from_the_dashboard() {
         .visit(&confirmed, &format!("{administrator}/message"))
         .await;
     assert_eq!(form.status(), StatusCode::OK);
-    let to_administrator = format!("{DASHBOARD}{administrator}/message");
-    let sent = confirmed
-        .submit(
-            &harness.dashboard,
-            &to_administrator,
-            &typed("send"),
-            OWN_PAGE,
-        )
+    let to_administrator = format!("{administrator}/message");
+    let sent = harness
+        .post(&confirmed, &to_administrator, &typed("send"))
         .await;
     assert_eq!(redirect(&sent), administrator);
     let mut notifications = harness.database.notifications();
