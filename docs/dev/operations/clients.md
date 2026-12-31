@@ -113,8 +113,9 @@ auth-service client revoke-registration-access c_k3v9q2m7x8r4t1w6y5z0 --reason "
 
 `client show` says whether the client has a **Registration access token**.
 Revoking it asks for confirmation. On the dashboard, the client's page shows the
-same under **Registration**: select **Revoke registration access token**, give a
-**Reason**, and select **Revoke the token**.
+same under **Registration**. To revoke the token, select **Revoke registration
+access token** in the bar at the top of the page, give a **Reason**, and select
+**Revoke the token**.
 
 The client keeps working, with the same settings, secrets and tokens. It can't
 get another registration access token, so from then on you or its owner change
@@ -185,8 +186,8 @@ auth-service client origin remove blog https://blog.sourceorigin.dev --reason "B
 
 The client must be trusted, with a redirect URI on the origin. Approved origins
 may span 5 domains at most, across every client, as browsers honour no more. On the
-dashboard, open the client and select **Add approved origin** under **Passkey
-sign-in**. See [passkey sign-in on your own pages](../../user/apps/passkey-sign-in.md).
+dashboard, open the client and select the plus, **Add approved origin**, beside
+**Passkey sign-in**. See [passkey sign-in on your own pages](../../user/apps/passkey-sign-in.md).
 
 ## Settings
 

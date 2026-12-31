@@ -7,6 +7,7 @@ use crate::{Checkbox, Query};
 use crate::{
     clients::choice,
     email::{Mail, email_preview},
+    form::icon_link,
     layout::{alert_notice, page_head},
 };
 use serde::{Deserialize, Serialize};
@@ -217,6 +218,7 @@ pub async fn announcement_page<'a>(
     let unmailed = announcement.recipients.saturating_sub(detail.mailed);
     let emails = detail.emails;
     let revision = announcement.revision.to_string();
+    let edit = drafts.as_ref().map(|actions| actions.edit);
     Ok(view! {
         page_head(
             title: announcement.subject.as_str(),
@@ -224,6 +226,9 @@ pub async fn announcement_page<'a>(
                 match announcement.sent_at {
                     Some(_) => <span class="badge ok">"Sent"</span>,
                     None => <span class="badge warning">"Draft"</span>,
+                }
+                if let Some(edit) = edit {
+                    icon_link(href: edit, kind: Icon::Pencil, name: "Edit", class: "tip-end")
                 }
             },
         )
@@ -279,7 +284,6 @@ pub async fn announcement_page<'a>(
                             change: Change::SendAnnouncement,
                             <input type="hidden" name="revision" value=(revision.as_str())>
                         )
-                        <a class="button secondary small" href=(actions.edit)>"Edit"</a>
                         confirm(action: &actions.discard, change: Change::DiscardAnnouncement)
                     </div>
                 }

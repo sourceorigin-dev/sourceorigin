@@ -18,10 +18,11 @@ origins (WebAuthn Level 3 §5.11), once SourceOrigin approves the page's origin.
 On the admin dashboard:
 
 1. Open the app on the **Clients** page.
-2. Under **Passkey sign-in**, select **Add approved origin**, enter the origin,
-   and select **Add**.
+2. Beside **Passkey sign-in**, select the plus, **Add approved origin**, enter
+   the origin, and select **Add**.
 
-**Remove** next to an origin stops its sign-ins at once. With the CLI:
+The bin, **Remove**, at the end of an origin's row stops its sign-ins at once.
+With the CLI:
 
 ```sh
 auth-service client origin add blog https://blog.example --reason "Blog sign-in"

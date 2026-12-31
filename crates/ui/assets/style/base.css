@@ -366,6 +366,7 @@ td .icon-button,
   letter-spacing: 0;
   text-align: start;
   text-wrap: wrap;
+  overflow-wrap: anywhere;
   white-space: normal;
   pointer-events: none;
 }
