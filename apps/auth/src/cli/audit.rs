@@ -11,7 +11,7 @@ use crate::{
 };
 use clap::{Args, Subcommand};
 use sourceorigin_common::{
-    EventId,
+    AccountRef, EventId, UserId,
     admin::{Event, EventPage, EventSearch},
     events::{Actor, EventKind},
 };
@@ -192,24 +192,35 @@ impl ListEvents {
             Cell::new(event.id),
             event.occurred_at.into(),
             Cell::new(Self::actor(event)),
-            event.subject.map(Cell::new).into(),
+            (event.subject.as_ref())
+                .map(|subject| Cell::new(subject.name_or_id()))
+                .into(),
             event.kind().into(),
             reason,
         ]
     }
 
-    /// Names who caused `event` in a few words, an administrator by their handle
-    /// while their account exists, or as the stored JSON when this release does
-    /// not know the kind of actor.
+    /// Names who caused `event` in a few words, an account by its handle while it
+    /// exists and a client by its name with its ID, or its ID alone once deleted, or
+    /// as the stored JSON when this release does not know the kind of actor.
     fn actor(event: &Event) -> String {
+        let named = |account: &Option<AccountRef>, id: UserId| {
+            (account.as_ref()).map_or_else(|| id.to_string(), AccountRef::name_or_id)
+        };
         match event.actor() {
-            Ok(Actor::User { user_id, .. }) => format!("user {user_id}"),
-            Ok(Actor::Admin { user_id, .. }) => match &event.administrator {
-                Some(handle) => format!("admin @{handle}"),
-                None => format!("admin {user_id}"),
-            },
+            Ok(Actor::User { user_id, .. }) => {
+                format!("user {}", named(&event.user, user_id))
+            }
+            Ok(Actor::Admin { user_id, .. }) => {
+                format!("admin {}", named(&event.administrator, user_id))
+            }
             Ok(Actor::Cli { os_user, host }) => format!("cli {os_user}@{host}"),
-            Ok(Actor::Client { client_id }) => format!("client {client_id}"),
+            Ok(Actor::Client { client_id }) => match &event.client {
+                Some(client) if client.id == client_id && client.name.is_some() => {
+                    format!("client {}", client.name_and_id())
+                }
+                _ => format!("client {client_id}"),
+            },
             Ok(Actor::System { job }) => format!("job {job:?}"),
             Ok(Actor::Catalog) => "SourceOrigin project catalog".to_owned(),
             Ok(Actor::Anonymous) => "anonymous".to_owned(),

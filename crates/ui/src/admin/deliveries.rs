@@ -5,7 +5,7 @@ use crate::{
     form::{Precision, time},
     icons::{Icon, icon},
     layout::page_head,
-    named::{Pages, name_link},
+    named::{Pages, name_link, name_or_id_link},
 };
 use sourceorigin_common::admin::{DeliveryChannel, DeliveryKind, DeliveryStatus, DeliverySummary};
 use topcoat::{
@@ -195,11 +195,7 @@ async fn recipient<'a>(
     Ok(view! {
         "to "
         if let Some(app) = &delivery.client {
-            let page = pages.client(&app.id);
-            match app.name {
-                Some(_) => name_link(to: app, href: page),
-                None => <a class="mono" href=(page)>(app.id.as_str())</a>,
-            }
+            name_or_id_link(to: app, href: pages.client(&app.id))
             " for "
         }
         match (&delivery.account, delivery.kind) {

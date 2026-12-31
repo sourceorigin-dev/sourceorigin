@@ -14,6 +14,7 @@ use sourceorigin_common::{
     AccountRef, Handle, UserId,
     admin::{ReleasedHandle, ReservedHandle},
 };
+use std::collections::HashMap;
 
 /// A handle row.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -100,6 +101,31 @@ impl HandleRepository<'_> {
                 user_id.as_uuid(),
             )
         )
+    }
+
+    /// The current handles of those of `accounts` that exist, by account.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DatabaseError`] if the query fails or a row is invalid.
+    pub async fn current_of(
+        &mut self,
+        accounts: &[UserId],
+    ) -> Result<HashMap<UserId, Handle>, DatabaseError> {
+        let ids: Vec<_> = accounts.iter().map(|id| id.as_uuid()).collect();
+        let rows = run!(
+            self,
+            fetch_all,
+            sqlx::query!(
+                r#"SELECT user_id AS "user_id!: UserId", handle AS "handle: Handle"
+                FROM handles WHERE user_id = ANY($1) AND released_at IS NULL"#,
+                &ids,
+            )
+        )?;
+        Ok(rows
+            .into_iter()
+            .map(|row| (row.user_id, row.handle))
+            .collect())
     }
 
     /// Lists every account's current handle, by handle.

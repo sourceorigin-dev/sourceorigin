@@ -1,6 +1,7 @@
 //! An account, app or API wherever a page names one: by its current name.
 
 use sourceorigin_common::{AccountRef, ClientId, Nameable, Named, ResourceId, UserId};
+use std::fmt::Display;
 use topcoat::{
     Result,
     view::{View, component, view},
@@ -32,6 +33,26 @@ pub(crate) async fn name_link<'a, I: Nameable>(
         match &href {
             Some(href) => <a href=(href.as_str())><bdi>(name.as_str())</bdi></a>,
             None => <bdi>(name.as_str())</bdi>,
+        }
+    })
+}
+
+/// `to` by its current name, or its ID once deleted, linking its page, `href`,
+/// when it has one.
+#[component]
+pub(crate) async fn name_or_id_link<'a, I: Nameable + Display>(
+    /// The account, app or API.
+    to: &'a Named<I>,
+    #[into]
+    #[default]
+    /// Its page.
+    href: Option<String>,
+) -> Result<impl View> {
+    Ok(view! {
+        match (&to.name, href) {
+            (Some(_), href) => name_link(to: to, href: href),
+            (None, Some(href)) => <a class="mono" href=(href)>(to.id.to_string())</a>,
+            (None, None) => <span class="mono">(to.id.to_string())</span>,
         }
     })
 }

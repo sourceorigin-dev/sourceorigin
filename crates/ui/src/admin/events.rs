@@ -6,11 +6,12 @@ use crate::{
     form::{Precision, icon_link, time},
     icons::Icon,
     layout::{Pager, info, page_head, pager},
+    named::name_or_id_link,
     settings::device_name,
 };
 use chrono::{DateTime, Utc};
 use sourceorigin_common::{
-    AlertId, AuthenticationMethod, Personal, Provider,
+    AccountRef, AlertId, AuthenticationMethod, ClientRef, Personal, Provider,
     admin::Event,
     alerts::Alert,
     events::{
@@ -28,8 +29,8 @@ use topcoat::{
     view::{View, class, component, view},
 };
 
-/// An event, its own page, and the pages of the account it concerns, if any, and
-/// of the account that caused it, when a user or administrator did.
+/// An event, its own page, and the pages of what it concerns and of who caused
+/// it.
 #[derive(Clone, Debug)]
 pub struct EventRow<'a> {
     /// The event.
@@ -38,7 +39,11 @@ pub struct EventRow<'a> {
     pub page: String,
     /// The page of the account it concerns.
     pub account: Option<String>,
-    /// The page of the account that caused it.
+    /// The page of the app it concerns, or that caused it.
+    pub client: Option<String>,
+    /// The page of the API it concerns, until the API is deleted.
+    pub api: Option<String>,
+    /// The page of the account or app that caused it.
     pub actor: Option<String>,
     /// The page of the trace it was recorded in.
     pub trace: Option<String>,
@@ -172,23 +177,40 @@ impl EventRow<'_> {
     /// Who caused it.
     fn doer(&self) -> Doer {
         match self.event.actor() {
-            Ok(Actor::User { .. }) => Doer::plain("the account"),
+            Ok(Actor::User { .. }) => {
+                Doer::plain(Self::named(self.event.user.as_ref(), "the account"))
+            }
             Ok(Actor::Admin { .. }) => Doer {
-                name: self.event.administrator.as_ref().map_or_else(
-                    || "an administrator".to_owned(),
-                    |handle| format!("@{handle}"),
-                ),
+                name: Self::named(self.event.administrator.as_ref(), "an administrator"),
                 badge: Some(Badge::new("admin", "Admin")),
             },
             Ok(Actor::Cli { os_user, host }) => Doer {
                 name: format!("{os_user}@{host}"),
                 badge: Some(Badge::new("admin", "Operator")),
             },
-            Ok(Actor::Client { client_id }) => Doer::plain(format!("the app {client_id}")),
+            Ok(Actor::Client { .. }) => Doer::plain(format!("the app {}", self.app())),
             Ok(Actor::System { job }) => Doer::plain(format!("the {} job", Self::job(job))),
             Ok(Actor::Catalog) => Doer::plain("the SourceOrigin project catalog"),
             Ok(Actor::Anonymous) => Doer::plain("someone not signed in"),
             Err(_) => Doer::plain("nobody recorded"),
+        }
+    }
+
+    /// `account` by its handle, or `otherwise` once it is deleted.
+    fn named(account: Option<&AccountRef>, otherwise: &str) -> String {
+        (account.filter(|account| account.name.is_some()))
+            .map_or_else(|| otherwise.to_owned(), ToString::to_string)
+    }
+
+    /// The app the event concerns, or that caused it, by its name in quotes, or its
+    /// ID once deleted.
+    fn app(&self) -> String {
+        match &self.event.client {
+            Some(ClientRef {
+                name: Some(name), ..
+            }) => format!("“{name}”"),
+            Some(deleted) => deleted.id.to_string(),
+            None => "an app".to_owned(),
         }
     }
 
@@ -215,6 +237,7 @@ impl EventRow<'_> {
         let Some(event) = self.known() else {
             return Description::worrying(self.kind().replace('_', " "));
         };
+        let app = self.app();
         let method = |method: AuthenticationMethod| match method {
             AuthenticationMethod::Passkey => "a passkey",
             AuthenticationMethod::Federation => "a social provider",
@@ -235,7 +258,7 @@ impl EventRow<'_> {
                     Some(inline) => format!(
                         "Signed in with a passkey on {}, for {}",
                         Self::origin(&inline.origin),
-                        inline.client_id
+                        app
                     ),
                     None if new_device => format!("Signed in with {} on a new device", method(how)),
                     None => format!("Signed in with {}", method(how)),
@@ -259,8 +282,11 @@ impl EventRow<'_> {
                 Description::worrying(format!("Sign-in with {} failed: {why}", method(how)))
             }
             DomainEvent::Session(SessionEvent::Revoked { session_id, reason }) => {
-                Description::routine(format!("Session ended: {}", Self::revocation(&reason)))
-                    .with("Session", session_id)
+                Description::routine(format!(
+                    "Session ended: {}",
+                    Self::revocation(&reason, &app)
+                ))
+                .with("Session", session_id)
             }
             DomainEvent::Passkey(PasskeyEvent::Confirmed { session_id }) => {
                 Description::routine("Passkey confirmed, for a protected change")
@@ -303,27 +329,26 @@ impl EventRow<'_> {
             DomainEvent::Email(EmailEvent::Removed { email_id }) => {
                 Description::routine("Email address removed").with("Email", email_id)
             }
-            DomainEvent::Grant(GrantEvent::ConsentGranted { client_id, scopes }) => {
-                Description::routine(format!("Access approved for {client_id}"))
+            DomainEvent::Grant(GrantEvent::ConsentGranted { scopes, .. }) => {
+                Description::routine(format!("Access approved for {app}"))
                     .with("Scopes", scopes.join(" "))
                     .at_a_glance()
             }
-            DomainEvent::Grant(GrantEvent::DeviceAuthorized {
-                client_id,
-                session_id,
-            }) => Description::routine(format!("Device signed in to {client_id} with a code"))
-                .with("Session", session_id),
-            DomainEvent::Grant(GrantEvent::ConsentRevoked { client_id }) => {
-                Description::routine(format!("Access withdrawn from {client_id}"))
+            DomainEvent::Grant(GrantEvent::DeviceAuthorized { session_id, .. }) => {
+                Description::routine(format!("Device signed in to {app} with a code"))
+                    .with("Session", session_id)
+            }
+            DomainEvent::Grant(GrantEvent::ConsentRevoked { .. }) => {
+                Description::routine(format!("Access withdrawn from {app}"))
             }
             DomainEvent::Grant(GrantEvent::Exchanged {
-                client_id,
                 source,
                 source_name,
                 target,
                 target_name,
                 actor,
                 scopes,
+                ..
             }) => {
                 let chain = std::iter::successors(Some(&actor), |a| a.act.as_deref())
                     .map(|a| a.sub.as_str())
@@ -334,24 +359,19 @@ impl EventRow<'_> {
                     target_name.as_ref().unwrap_or(&target),
                 );
                 Description::routine(format!("{from} used {to} for a user"))
-                    .with("Client", client_id)
                     .with("From", source)
                     .with("To", target)
                     .with("Actors", chain)
                     .with("Scopes", scopes.join(" "))
             }
             DomainEvent::Grant(GrantEvent::Issued {
-                client_id,
-                family_id,
-                scopes,
-            }) => Description::routine(format!("Tokens issued to {client_id}"))
+                family_id, scopes, ..
+            }) => Description::routine(format!("Tokens issued to {app}"))
                 .with("Scopes", scopes.join(" "))
                 .at_a_glance()
                 .maybe("Refresh family", family_id),
             DomainEvent::Grant(GrantEvent::Revoked {
-                client_id,
-                family_id,
-                reason,
+                family_id, reason, ..
             }) => {
                 let (worrying, why) = match reason {
                     GrantRevocation::ClientRevoked => (false, "the app revoked it"),
@@ -361,23 +381,20 @@ impl EventRow<'_> {
                     }
                     GrantRevocation::CodeReplay => (true, "its authorization code was used twice"),
                 };
-                Description::new(
-                    worrying,
-                    format!("Refresh grant of {client_id} revoked: {why}"),
-                )
-                .with("Refresh family", family_id)
+                Description::new(worrying, format!("Refresh grant of {app} revoked: {why}"))
+                    .with("Refresh family", family_id)
             }
-            DomainEvent::Grant(GrantEvent::CodeReplayed { client_id }) => {
-                Description::worrying(format!("{client_id} redeemed an authorization code twice"))
+            DomainEvent::Grant(GrantEvent::CodeReplayed { .. }) => {
+                Description::worrying(format!("{app} redeemed an authorization code twice"))
             }
-            DomainEvent::Grant(GrantEvent::CodeRedemptionFailed { client_id, reason }) => {
+            DomainEvent::Grant(GrantEvent::CodeRedemptionFailed { reason, .. }) => {
                 let why = match reason {
                     CodeRedemptionFailure::WrongClient => "it was issued to another app",
                     CodeRedemptionFailure::RedirectMismatch => "the redirect URI differed",
                     CodeRedemptionFailure::InvalidVerifier => "the PKCE verifier was wrong",
                 };
                 Description::worrying(format!(
-                    "{client_id} failed to redeem an authorization code: {why}"
+                    "{app} failed to redeem an authorization code: {why}"
                 ))
             }
             DomainEvent::RegistrationToken(RegistrationTokenEvent::Created { token_id }) => {
@@ -471,14 +488,14 @@ impl EventRow<'_> {
             DomainEvent::Handle(HandleEvent::Unreserved { handle }) => {
                 Description::routine(format!("Handle @{handle} no longer reserved"))
             }
-            DomainEvent::Client(ClientEvent::Registered { client_id, kind }) => {
-                Description::routine(format!("Client {client_id} registered"))
+            DomainEvent::Client(ClientEvent::Registered { kind, .. }) => {
+                Description::routine(format!("Client {app} registered"))
                     .with("Client kind", kind)
                     .at_a_glance()
             }
-            DomainEvent::Client(ClientEvent::Updated { client_id, changed }) => {
+            DomainEvent::Client(ClientEvent::Updated { changed, .. }) => {
                 let changed: Vec<_> = changed.iter().map(ToString::to_string).collect();
-                Description::routine(format!("Client {client_id} updated"))
+                Description::routine(format!("Client {app} updated"))
                     .with(
                         "Changed",
                         if changed.is_empty() {
@@ -489,80 +506,60 @@ impl EventRow<'_> {
                     )
                     .at_a_glance()
             }
-            DomainEvent::Client(ClientEvent::Enabled { client_id }) => {
-                Description::routine(format!("Client {client_id} enabled"))
+            DomainEvent::Client(ClientEvent::Enabled { .. }) => {
+                Description::routine(format!("Client {app} enabled"))
             }
-            DomainEvent::Client(ClientEvent::Disabled { client_id }) => {
-                Description::routine(format!("Client {client_id} disabled"))
+            DomainEvent::Client(ClientEvent::Disabled { .. }) => {
+                Description::routine(format!("Client {app} disabled"))
             }
-            DomainEvent::Client(ClientEvent::Suspended { client_id }) => {
-                Description::worrying(format!("Client {client_id} suspended by an operator"))
+            DomainEvent::Client(ClientEvent::Suspended { .. }) => {
+                Description::worrying(format!("Client {app} suspended by an operator"))
             }
-            DomainEvent::Client(ClientEvent::SuspensionLifted { client_id }) => {
-                Description::routine(format!("Client {client_id}'s suspension lifted"))
+            DomainEvent::Client(ClientEvent::SuspensionLifted { .. }) => {
+                Description::routine(format!("Client {app}'s suspension lifted"))
             }
-            DomainEvent::Client(ClientEvent::Deleted { client_id }) => {
-                Description::routine(format!("Client {client_id} deleted"))
+            DomainEvent::Client(ClientEvent::Deleted { .. }) => {
+                Description::routine(format!("Client {app} deleted"))
             }
             DomainEvent::Client(ClientEvent::SecretRotated {
-                client_id,
-                previous_expire_at,
-            }) => Description::routine(format!("Client {client_id} got a new secret"))
+                previous_expire_at, ..
+            }) => Description::routine(format!("Client {app} got a new secret"))
                 .at("Earlier secrets work until", previous_expire_at),
-            DomainEvent::Client(ClientEvent::RegistrationAccessRevoked { client_id }) => {
-                Description::routine(format!(
-                    "Client {client_id}'s registration access token revoked"
-                ))
+            DomainEvent::Client(ClientEvent::RegistrationAccessRevoked { .. }) => {
+                Description::routine(format!("Client {app}'s registration access token revoked"))
             }
-            DomainEvent::Resource(ResourceEvent::Registered { resource_id }) => {
+            DomainEvent::Resource(ResourceEvent::Registered { .. }) => {
                 Description::routine("Resource registered")
-                    .with("Resource", resource_id)
-                    .at_a_glance()
             }
-            DomainEvent::Resource(ResourceEvent::Binding {
-                resource_id,
-                client_id,
-            }) => Description::routine("API client changed")
-                .with("Resource", resource_id)
-                .maybe("Client", client_id),
+            DomainEvent::Resource(ResourceEvent::Binding { .. }) => {
+                Description::routine("API client changed")
+            }
             DomainEvent::Resource(ResourceEvent::Sensitivity {
-                resource_id,
-                scope,
-                sensitive,
+                scope, sensitive, ..
             }) => Description::routine("Scope sensitivity changed")
-                .with("Resource", resource_id)
                 .with("Scope", scope)
                 .with("Sensitive", sensitive),
             DomainEvent::Resource(ResourceEvent::Delegation {
-                resource_id,
-                mapping,
-                revoked,
+                mapping, revoked, ..
             }) => Description::routine(if revoked {
                 "Delegation revoked"
             } else {
                 "Delegation added"
             })
-            .with("Resource", resource_id)
             .with("Source", &mapping.source)
             .with("From", &mapping.from_scope)
             .with("To", &mapping.to_scope),
             DomainEvent::Resource(ResourceEvent::DelegationAnswered {
-                resource_id,
-                offer,
-                accepted,
+                offer, accepted, ..
             }) => Description::routine(if accepted {
                 "Delegation accepted"
             } else {
                 "Delegation declined"
             })
-            .with("Resource", resource_id)
             .with("Target", &offer.target)
             .with("From", &offer.from_scope)
             .with("To", &offer.to_scope),
-            DomainEvent::Resource(ResourceEvent::Updated {
-                resource_id,
-                change,
-            }) => {
+            DomainEvent::Resource(ResourceEvent::Updated { change, .. }) => {
                 let unrecorded = change.is_none().then_some("not recorded");
                 let summary = match change {
                     None => "Resource changed".to_owned(),
@@ -577,30 +574,18 @@ impl EventRow<'_> {
                         format!("Scope {scope} removed from a resource")
                     }
                 };
-                Description::routine(summary)
-                    .with("Resource", resource_id)
-                    .at_a_glance()
-                    .maybe("Changed", unrecorded)
+                Description::routine(summary).maybe("Changed", unrecorded)
             }
-            DomainEvent::Resource(ResourceEvent::Deleted { resource_id }) => {
+            DomainEvent::Resource(ResourceEvent::Deleted { .. }) => {
                 Description::routine("Resource deleted")
-                    .with("Resource", resource_id)
-                    .at_a_glance()
             }
-            DomainEvent::Resource(ResourceEvent::AccessGranted {
-                resource_id,
-                client_id,
-                scopes,
-            }) => Description::routine(format!("Client {client_id} given access to a resource"))
-                .with("Resource", resource_id)
-                .at_a_glance()
-                .with("Scopes", scopes.join(" ")),
-            DomainEvent::Resource(ResourceEvent::AccessRevoked {
-                resource_id,
-                client_id,
-            }) => Description::routine(format!("Client {client_id} lost access to a resource"))
-                .with("Resource", resource_id)
-                .at_a_glance(),
+            DomainEvent::Resource(ResourceEvent::AccessGranted { scopes, .. }) => {
+                Description::routine(format!("Client {app} given access to a resource"))
+                    .with("Scopes", scopes.join(" "))
+            }
+            DomainEvent::Resource(ResourceEvent::AccessRevoked { .. }) => {
+                Description::routine(format!("Client {app} lost access to a resource"))
+            }
             DomainEvent::Recovery(RecoveryEvent::Started {
                 recovery_id,
                 expires_at,
@@ -634,15 +619,15 @@ impl EventRow<'_> {
             DomainEvent::Delivery(DeliveryEvent::Cancelled { delivery_id }) => {
                 Description::routine("Delivery cancelled").with("Delivery", delivery_id)
             }
-            DomainEvent::RelatedOrigin(RelatedOriginEvent::Approved { client_id, origin }) => {
+            DomainEvent::RelatedOrigin(RelatedOriginEvent::Approved { origin, .. }) => {
                 Description::routine(format!(
-                    "Origin {} approved for {client_id}'s passkey sign-in",
+                    "Origin {} approved for {app}'s passkey sign-in",
                     Self::origin(&origin)
                 ))
             }
-            DomainEvent::RelatedOrigin(RelatedOriginEvent::Removed { client_id, origin }) => {
+            DomainEvent::RelatedOrigin(RelatedOriginEvent::Removed { origin, .. }) => {
                 Description::routine(format!(
-                    "Origin {} removed from {client_id}",
+                    "Origin {} removed from {app}",
                     Self::origin(&origin)
                 ))
             }
@@ -744,14 +729,14 @@ impl EventRow<'_> {
     }
 
     /// Why a session was ended, in words.
-    fn revocation(reason: &RevocationReason) -> String {
+    fn revocation(reason: &RevocationReason, app: &str) -> String {
         match reason {
             RevocationReason::Logout => "the user signed out".to_owned(),
             RevocationReason::AccountSwitched => {
                 "the browser signed in to another account".to_owned()
             }
-            RevocationReason::RelyingPartyLogout { client_id } => {
-                format!("{client_id} ended the session")
+            RevocationReason::RelyingPartyLogout { .. } => {
+                format!("{app} ended the session")
             }
             RevocationReason::CredentialRemoved => "a passkey was removed".to_owned(),
             RevocationReason::IdentityUnlinked => "a social sign-in was unlinked".to_owned(),
@@ -897,8 +882,14 @@ pub async fn event_rows<'a>(
                         state(row: row, worrying: described.worrying)
                         <div class="text">
                             <a href=(row.page.as_str())>(described.summary.as_str())</a>
-                            if let Some(value) = described.glance() {
-                                " " <span class="fact">fact(value: value)</span>
+                            match (described.glance(), &row.event.api) {
+                                (Some(value), _) => {
+                                    " " <span class="fact">fact(value: value)</span>
+                                },
+                                (None, Some(api)) => {
+                                    " " <span class="fact"><bdi>(api.name_or_id())</bdi></span>
+                                },
+                                (None, None) => {},
                             }
                         </div>
                         <span class="by">doer(row: row)</span>
@@ -962,9 +953,9 @@ async fn fact<'a>(
 
 /// One event's page: an arrow back to the `feed`, what happened, coloured as
 /// its row is, and when; then everything recorded about it, each fact named: who
-/// caused it and the account it concerns, each linked, the reason as its
-/// administrator or operator wrote it, the facts of its kind, the device and IP
-/// address of its request, or that retention or a purge erased them with the
+/// caused it and the account, app and API it concerns, each linked, the reason as
+/// its administrator or operator wrote it, the facts of its kind, the device and
+/// IP address of its request, or that retention or a purge erased them with the
 /// reason, its kind and ID, and its trace, linking its page; and its payload as
 /// Origin Auth stores it.
 #[component]
@@ -990,13 +981,20 @@ pub async fn event_page<'a>(
                 <dl class="facts baseline">
                     <dt>"By"</dt>
                     <dd>doer(row: row)</dd>
-                    if let Some(account) = &row.account {
+                    if let Some(account) = &row.event.subject {
                         <dt>"Account"</dt>
+                        <dd>name_or_id_link(to: account, href: row.account.clone())</dd>
+                    }
+                    if let Some(client) = &row.event.client {
+                        <dt>"Client"</dt>
                         <dd>
-                            <a class="mono" href=(account.as_str())>
-                                (row.event.subject.map(|subject| subject.to_string()))
-                            </a>
+                            name_or_id_link(to: client, href: row.client.clone())
+                            if client.name.is_some() { " " <code>(client.id.as_str())</code> }
                         </dd>
+                    }
+                    if let Some(api) = &row.event.api {
+                        <dt>"Resource"</dt>
+                        <dd>name_or_id_link(to: api, href: row.api.clone())</dd>
                     }
                     if let Some(reason) = &row.event.reason {
                         <dt>"Reason"</dt>

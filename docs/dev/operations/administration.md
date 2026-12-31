@@ -506,12 +506,14 @@ auth-service audit verify                      # recompute the tamper-evident ch
 ```
 
 On the dashboard, the **Events** page lists events, one line each: when, what
-happened and who caused it, with an administrator or operator marked. It counts
+happened and who caused it, with an administrator or operator marked. Accounts
+read by their handle and apps by their name, or by their ID once deleted. It counts
 the matches beside its title, filters by a full account ID or a kind, which it
 suggests, as you type, and its **Show views** switch adds the views. Select an event to open its
 page, which says the rest: the reason as the administrator or operator wrote
-it, the account it concerns, the facts of its kind, the device and IP address
-of its request, its kind and ID, its trace ID, which opens
+it, the account, client and resource it concerns, each linking its page, the
+facts of its kind, the device and IP address of its request, its kind and ID, its
+trace ID, which opens
 [the trace](analytics.md#look-up-a-failed-request), and the event as
 Origin Auth stores it. The events on an account's page and on the overview
 open the same pages.

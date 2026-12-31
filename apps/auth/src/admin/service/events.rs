@@ -8,7 +8,7 @@ use crate::{
     audit::{AuditChain, AuditPage, AuditVerification},
 };
 use sourceorigin_common::{
-    DeliveryId, Handle, Personal, UserId,
+    AccountRef, ApiRef, ClientId, ClientRef, DeliveryId, Handle, Personal, ResourceId, UserId,
     admin::{DeliveryChannel, Event, EventPage, EventSearch, Paging},
     events::{AccountEvent, Actor, AuditEvent, DeliveryEvent, DomainEvent, RequestOrigin},
 };
@@ -42,54 +42,12 @@ impl AdminService {
         let paging = Paging::new(search.page, total, u32::from(EVENT_PAGE_SIZE));
         filter.offset = u32::try_from(paging.offset()).unwrap_or(u32::MAX);
         let stored = events.list(&filter, u32::from(EVENT_PAGE_SIZE)).await?;
-        let administrators = Self::administrators_of(database, &stored).await?;
+        let names = Names::of(database, &stored).await?;
         let events = stored
             .into_iter()
-            .map(|stored| {
-                let (origin, erased) = match stored.origin {
-                    Personal::Value(origin) => (origin, false),
-                    Personal::Erased => (RequestOrigin::default(), true),
-                };
-                let administrator = match stored.actor.known() {
-                    Some(Actor::Admin { user_id, .. }) => {
-                        administrators.get(user_id).cloned().flatten()
-                    }
-                    _ => None,
-                };
-                Ok(Event {
-                    id: stored.id,
-                    occurred_at: stored.occurred_at,
-                    actor: serde_json::to_value(stored.actor)?,
-                    administrator,
-                    subject: stored.subject,
-                    trace_id: stored.trace_id,
-                    event: serde_json::to_value(stored.event)?,
-                    reason: stored.reason,
-                    ip: origin.client_ip,
-                    device: origin.user_agent_family,
-                    erased,
-                })
-            })
-            .collect::<Result<_, serde_json::Error>>()?;
+            .map(|stored| names.event(stored))
+            .collect::<Result<_, _>>()?;
         Ok(EventPage { events, paging })
-    }
-
-    /// The current handles of the administrators who caused `events`, by account,
-    /// each looked up once. An account purged since has none.
-    async fn administrators_of(
-        database: &Database,
-        events: &[StoredEvent],
-    ) -> Result<HashMap<UserId, Option<Handle>>, AdminError> {
-        let mut handles = HashMap::new();
-        for event in events {
-            if let Some(&Actor::Admin { user_id, .. }) = event.actor.known()
-                && !handles.contains_key(&user_id)
-            {
-                let user = database.users().find_by_id(user_id).await?;
-                handles.insert(user_id, user.map(|user| user.handle));
-            }
-        }
-        Ok(handles)
     }
 
     /// Recomputes the audit chain and checks every checkpoint against `keys`, and
@@ -191,5 +149,74 @@ impl AdminService {
             .map_err(AdminError::delivery(id, "pending or failed"))?;
         let cancelled = DomainEvent::Delivery(DeliveryEvent::Cancelled { delivery_id: id });
         Self::finish(tx, operator, &reason, None, vec![cancelled]).await
+    }
+}
+
+/// The current names of the accounts, apps and APIs a page of events mentions.
+struct Names {
+    /// The handles, by account. An account purged since has none.
+    accounts: HashMap<UserId, Handle>,
+    /// The apps' names, by client. A deleted client has none.
+    clients: HashMap<ClientId, String>,
+    /// The APIs' names, by resource. A deleted resource has none.
+    apis: HashMap<ResourceId, String>,
+}
+
+impl Names {
+    /// Those `events` mention, each kind read at once.
+    async fn of(database: &Database, events: &[StoredEvent]) -> Result<Self, AdminError> {
+        let (mut accounts, mut clients, mut apis) = (Vec::new(), Vec::new(), Vec::new());
+        for event in events {
+            accounts.extend(event.subject);
+            accounts.extend(event.actor.known().and_then(Actor::user_id));
+            clients.extend(event.client_id().cloned());
+            apis.extend(event.event.known().and_then(DomainEvent::resource_id));
+        }
+        Ok(Self {
+            accounts: database.handles().current_of(&accounts).await?,
+            clients: database.oidc().client_names(&clients).await?,
+            apis: database.resources().names(&apis).await?,
+        })
+    }
+
+    /// `stored` as administrators see it, with the names of what it mentions.
+    fn event(&self, stored: StoredEvent) -> Result<Event, serde_json::Error> {
+        let account = |id: UserId| AccountRef {
+            id,
+            name: self.accounts.get(&id).cloned(),
+        };
+        let (administrator, user) = match stored.actor.known() {
+            Some(Actor::Admin { user_id, .. }) => (Some(account(*user_id)), None),
+            Some(Actor::User { user_id, .. }) => (None, Some(account(*user_id))),
+            _ => (None, None),
+        };
+        let client = stored.client_id().map(|id| ClientRef {
+            id: id.clone(),
+            name: self.clients.get(id).cloned(),
+        });
+        let api = stored.event.known().and_then(DomainEvent::resource_id);
+        let (origin, erased) = match stored.origin {
+            Personal::Value(origin) => (origin, false),
+            Personal::Erased => (RequestOrigin::default(), true),
+        };
+        Ok(Event {
+            id: stored.id,
+            occurred_at: stored.occurred_at,
+            actor: serde_json::to_value(stored.actor)?,
+            administrator,
+            user,
+            subject: stored.subject.map(account),
+            client,
+            api: api.map(|id| ApiRef {
+                id,
+                name: self.apis.get(&id).cloned(),
+            }),
+            trace_id: stored.trace_id,
+            event: serde_json::to_value(stored.event)?,
+            reason: stored.reason,
+            ip: origin.client_ip,
+            device: origin.user_agent_family,
+            erased,
+        })
     }
 }

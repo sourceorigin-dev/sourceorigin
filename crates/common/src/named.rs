@@ -53,6 +53,15 @@ pub struct Named<I: Nameable> {
 }
 
 impl<I: Nameable> Named<I> {
+    /// Whether it is deleted, or there is none to name: a field's
+    /// `skip_serializing_if`.
+    pub fn is_unnamed<'a, T>(named: &'a T) -> bool
+    where
+        Option<&'a Self>: From<&'a T>,
+    {
+        Option::<&Self>::from(named).is_none_or(|named| named.name.is_none())
+    }
+
     /// Writes its name alone, or `null` once deleted or without one to name: a
     /// field's `serialize_with`.
     ///
@@ -87,6 +96,15 @@ impl<I: Nameable + fmt::Display> Named<I> {
         match self.id_beside_name() {
             Some(id) => format!("{self} ({id})"),
             None => self.to_string(),
+        }
+    }
+
+    /// Its current name as people read it, or its ID once deleted.
+    #[must_use]
+    pub fn name_or_id(&self) -> String {
+        match self.name {
+            Some(_) => self.to_string(),
+            None => self.id.to_string(),
         }
     }
 }

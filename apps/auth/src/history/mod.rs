@@ -85,13 +85,10 @@ impl<E> HistoryItem<E> {
         clients: &BTreeMap<ClientId, String>,
         entry: E,
     ) -> Self {
-        let client = (stored.event.known())
-            .and_then(DomainEvent::client_id)
-            .or(stored.actor.known().and_then(Actor::client_id))
-            .map(|id| ClientView {
-                name: clients.get(id).cloned(),
-                id: id.clone(),
-            });
+        let client = stored.client_id().map(|id| ClientView {
+            name: clients.get(id).cloned(),
+            id: id.clone(),
+        });
         let actor = stored.actor.known().map(HistoryActor::from);
         let (origin, erased) = match (actor, &stored.origin) {
             (Some(HistoryActor::Admin | HistoryActor::Operator) | None, _) => {

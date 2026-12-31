@@ -976,6 +976,15 @@ impl DomainEvent {
     pub const fn session_id(&self) -> Option<SessionId> {
         self.columns().session_id
     }
+
+    /// The API the event concerns.
+    #[must_use]
+    pub const fn resource_id(&self) -> Option<ResourceId> {
+        match self {
+            Self::Resource(event) => Some(event.resource_id()),
+            _ => None,
+        }
+    }
 }
 
 impl SessionEvent {
@@ -1258,6 +1267,21 @@ impl ClientEvent {
 }
 
 impl ResourceEvent {
+    /// The API it concerns.
+    const fn resource_id(&self) -> ResourceId {
+        match self {
+            Self::Registered { resource_id }
+            | Self::Updated { resource_id, .. }
+            | Self::Binding { resource_id, .. }
+            | Self::Sensitivity { resource_id, .. }
+            | Self::Delegation { resource_id, .. }
+            | Self::DelegationAnswered { resource_id, .. }
+            | Self::Deleted { resource_id }
+            | Self::AccessGranted { resource_id, .. }
+            | Self::AccessRevoked { resource_id, .. } => *resource_id,
+        }
+    }
+
     /// The IDs the event is filtered by; see [`DomainEvent::client_id`] and
     /// [`DomainEvent::session_id`].
     const fn columns(&self) -> Columns<'_> {
