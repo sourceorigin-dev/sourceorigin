@@ -248,7 +248,8 @@ async fn signup_refuses_a_control_character_name_with_the_whole_rule() {
     assert_eq!(refused.status(), StatusCode::BAD_REQUEST);
     assert_eq!(
         json(refused).await["error"],
-        "Choose a display name of 1 to 80 characters, without control characters."
+        "Choose a display name of 1 to 80 characters, without control characters or \
+         invisible characters that reorder text."
     );
 
     let body = json!({"handle": handle, "display_name": "Alice"});
@@ -264,7 +265,8 @@ async fn signup_refuses_a_control_character_name_with_the_whole_rule() {
     assert_eq!(refused.status(), StatusCode::BAD_REQUEST);
     assert_eq!(
         json(refused).await["error"],
-        "Choose a passkey name of 1 to 80 characters, without control characters."
+        "Choose a passkey name of 1 to 80 characters, without control characters or \
+         invisible characters that reorder text."
     );
 }
 

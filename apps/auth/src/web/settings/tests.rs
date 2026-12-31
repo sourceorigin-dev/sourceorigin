@@ -319,7 +319,10 @@ async fn the_display_name_changes_without_a_confirmation() {
     assert_eq!(refused.status(), StatusCode::BAD_REQUEST);
     let page = html(refused).await;
     assert!(
-        page.contains("Choose a display name of 1 to 80 characters, without control characters."),
+        page.contains(
+            "Choose a display name of 1 to 80 characters, without control characters or \
+             invisible characters that reorder text."
+        ),
         "{page}"
     );
     assert!(page.contains(&format!(r#"value="{long}""#)), "{page}");

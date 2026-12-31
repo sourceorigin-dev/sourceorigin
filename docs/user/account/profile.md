@@ -54,8 +54,8 @@ the date with the pencil.
 ## Change your display name
 
 Your display name is the name apps show for you. It can be 1 to 80
-characters, without control characters such as tabs or line breaks, and doesn't
-need to be unique.
+characters, and doesn't need to be unique. It can't hold control characters such
+as tabs or line breaks, or invisible characters that reorder text.
 
 1. Select the pencil at the end of the **Display name** row, **Change display
    name**.

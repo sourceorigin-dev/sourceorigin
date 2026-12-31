@@ -245,8 +245,10 @@ fn related_origins_are_bare_https_domain_origins() {
         .expect_err("should be rejected");
 }
 
-/// Display names are nonblank and count characters, not bytes; an API's scopes are
-/// tokens, and none of auth's own.
+/// Display names are nonblank and count characters, not bytes; neither they nor scope
+/// descriptions hold a character that reorders the text beside them, and both keep the
+/// direction marks Arabic and Hebrew keyboards type. An API's scopes are tokens, and none
+/// of auth's own.
 #[test]
 fn names_and_scopes_are_bounded() {
     "é".repeat(80)
@@ -259,6 +261,16 @@ fn names_and_scopes_are_bounded() {
     "Web\x1b[2J"
         .parse::<DisplayName>()
         .expect_err("should be rejected");
+    let reordering = ('\u{202a}'..='\u{202e}').chain('\u{2066}'..='\u{2069}');
+    let marks = ['\u{200e}', '\u{200f}', '\u{61c}'];
+    for (character, valid) in reordering
+        .map(|character| (character, false))
+        .chain(marks.map(|mark| (mark, true)))
+    {
+        let text = format!("הערות{character} Notes");
+        assert_eq!(text.parse::<DisplayName>().is_ok(), valid, "{text:?}");
+        assert_eq!(text.parse::<ScopeDescription>().is_ok(), valid, "{text:?}");
+    }
     for (value, valid) in [
         ("notes:read", true),
         ("", false),

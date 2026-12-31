@@ -39,8 +39,10 @@ detail.
   grants nothing, so it needs only ordinary login and no cooldown. Either bumps the profile
   version, so relying parties refresh `preferred_username` or `name`.
   Display names and passkey names are trimmed on every surface, then must be 1–80
-  characters with no control characters. A blank display name at signup becomes
-  the handle.
+  characters with no control characters and none of Unicode's explicit direction
+  formatting characters (U+202A to U+202E and U+2066 to U+2069), which reorder
+  the text beside a name. The direction marks that Arabic and Hebrew keyboards
+  type are allowed. A blank display name at signup becomes the handle.
 - An account's profile picture, set on the Profile settings tab, is released as
   `picture` with the `profile` scope: a 512-pixel square JPEG auth encodes from the
   upload, keeping none of its metadata, at a URL whose image never changes. A

@@ -1805,7 +1805,7 @@ auth-service account <USER> name set [OPTIONS] --reason <REASON> <NAME>
 
 Arguments:
 
-- `<NAME>`: The new name: 1 to 80 characters, without control characters.
+- `<NAME>`: The new name: 1 to 80 characters, without control characters or invisible characters that reorder text.
 
 Options:
 

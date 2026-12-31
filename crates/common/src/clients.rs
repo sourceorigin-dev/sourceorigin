@@ -421,14 +421,14 @@ impl FromStr for DisplayName {
 }
 
 /// What a scope of a resource lets a client do, as the consent page says it to
-/// the user: nonblank, at most 200 characters.
+/// the user: [`is_shown_text`] of at most 200 characters.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ScopeDescription(String);
 
-/// A scope description that is blank or longer than 200 characters.
+/// Text that is not a [`ScopeDescription`].
 #[derive(Clone, Debug, PartialEq, Eq, Error)]
 #[error(
-    "scope description {0:?} must be nonblank, at most {MAX_SCOPE_DESCRIPTION_CHARS} characters and have no control characters"
+    "scope description {0:?} must be 1 to {MAX_SCOPE_DESCRIPTION_CHARS} characters, without control characters or invisible characters that reorder text"
 )]
 pub struct InvalidScopeDescription(String);
 
@@ -442,8 +442,7 @@ impl ScopeDescription {
 
 impl FromStr for ScopeDescription {
     type Err = InvalidScopeDescription;
-    /// Accepts nonblank descriptions of at most 200 characters, without control
-    /// characters.
+    /// Accepts [`is_shown_text`] of at most 200 characters.
     fn from_str(value: &str) -> Result<Self, Self::Err> {
         if !is_shown_text(value, MAX_SCOPE_DESCRIPTION_CHARS) {
             return Err(InvalidScopeDescription(value.to_owned()));

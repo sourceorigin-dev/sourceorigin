@@ -10,7 +10,7 @@ use axum::{
 use chrono::{Duration, Utc};
 use serde::{Deserialize, Serialize};
 use sourceorigin_common::{
-    ClientId, Handle, Name, RecoveryId, SessionId, TokenId, UserId, clients::RelatedOrigin,
+    ClientId, Handle, RecoveryId, SessionId, TokenId, UserId, clients::RelatedOrigin,
 };
 use sourceorigin_crypto::{Digest, Secret};
 use sourceorigin_database::{CeremonyKind, DatabaseTransaction, InsertCeremony};
@@ -30,8 +30,8 @@ pub(super) struct RegistrationCeremony {
     /// release before handles stored it as `username`.
     #[serde(alias = "username")]
     pub(super) handle: Handle,
-    /// Validated account display name.
-    pub(super) display_name: Name,
+    /// Account display name, validated when the ceremony started.
+    pub(super) display_name: String,
     /// Digest redeemed atomically with account creation when admission is gated.
     pub(super) invitation: Option<Vec<u8>>,
     /// Explicit social signup to attach inside account creation, if any.
