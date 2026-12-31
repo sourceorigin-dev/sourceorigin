@@ -347,24 +347,25 @@ pub(crate) struct KeyServer {
 }
 
 impl KeyServer {
-    /// Serves `documents` in turn as `phase` advances, with `max_age` as their
-    /// `Cache-Control` when set.
-    pub(crate) async fn start(documents: Vec<Value>, max_age: Option<i64>) -> Self {
+    /// Serves `documents` in turn as `phase` advances, with `cache_control` as their
+    /// `Cache-Control`.
+    pub(crate) async fn start(documents: Vec<Value>, cache_control: &str) -> Self {
         let requests = Arc::new(AtomicUsize::new(0));
         let phase = Arc::new(AtomicUsize::new(0));
         let (served, current) = (requests.clone(), phase.clone());
         let documents = Arc::new(documents);
+        let cache_control = cache_control.to_owned();
         let router = Router::new().route(
             "/jwks",
             get(move || {
                 served.fetch_add(1, Ordering::SeqCst);
                 let document = documents.get(current.load(Ordering::SeqCst)).cloned();
-                let cache_control = max_age.map(|seconds| format!("max-age={seconds}"));
+                let cache_control = cache_control.clone();
                 async move {
                     document
                         .map(|document| {
                             (
-                                [(header::CACHE_CONTROL, cache_control.unwrap_or_default())],
+                                [(header::CACHE_CONTROL, cache_control)],
                                 ::axum::Json(document),
                             )
                         })
@@ -435,8 +436,7 @@ async fn verify(keys: &KeyCache, token: &str) -> Result<(), TokenError> {
 #[tokio::test]
 async fn key_rotation_refetches_once_and_survives_outages() {
     let jwks = |name: &str| Case::named("jwks", name).input("jwks").clone();
-    let server =
-        KeyServer::start(vec![jwks("rotation-before"), jwks("rotation-during")], None).await;
+    let server = KeyServer::start(vec![jwks("rotation-before"), jwks("rotation-during")], "").await;
     let clock = ManualClock::at(1_767_225_600);
     let keys = server.keys(&clock);
     let old = vector_token("access-valid");
@@ -498,11 +498,11 @@ async fn key_rotation_refetches_once_and_survives_outages() {
 #[tokio::test]
 async fn key_cache_vectors() {
     for case in Case::all("key-cache") {
-        let server = KeyServer::start(
-            vec![case.input("jwks").clone()],
-            case.input("max_age").as_i64(),
-        )
-        .await;
+        let cache_control = case
+            .input("max_age")
+            .as_i64()
+            .map_or_else(String::new, |seconds| format!("max-age={seconds}"));
+        let server = KeyServer::start(vec![case.input("jwks").clone()], &cache_control).await;
         let fetched = case.input("fetched").as_i64().expect("fetch time");
         let clock = ManualClock::at(fetched);
         let keys = server.keys(&clock);
@@ -526,32 +526,14 @@ async fn key_cache_vectors() {
 #[tokio::test]
 async fn uncacheable_keys_are_refetched_after_the_minimum() {
     let jwks = Case::named("tokens", "access-valid").input("jwks").clone();
-    let requests = Arc::new(AtomicUsize::new(0));
-    let served = requests.clone();
-    let router = Router::new().route(
-        "/jwks",
-        get(move || {
-            served.fetch_add(1, Ordering::SeqCst);
-            let jwks = jwks.clone();
-            async move { ([(header::CACHE_CONTROL, "no-store")], ::axum::Json(jwks)) }
-        }),
-    );
-    let url = format!("http://{}/jwks", serve(router).await);
+    let server = KeyServer::start(vec![jwks], "no-store").await;
     let clock = ManualClock::at(1_767_225_600);
-    let keys = KeyCache::fetched(
-        url.parse().expect("URL"),
-        Http::plain(reqwest::Client::builder()),
-        Arc::new(clock.clone()),
-    );
+    let keys = server.keys(&clock);
     let token = vector_token("access-valid");
     verify(&keys, &token).await.expect("fetched keys");
     clock.advance(31);
     verify(&keys, &token).await.expect("refetched keys");
-    assert_eq!(
-        requests.load(Ordering::SeqCst),
-        2,
-        "no-store keys are not kept"
-    );
+    assert_eq!(server.requests(), 2, "no-store keys are not kept");
 }
 
 /// `Cache-Control` sets how long a response is kept: not at all with `no-store` or

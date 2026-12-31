@@ -15,13 +15,11 @@ use chrono::TimeDelta;
 async fn session_cookie_vectors() {
     let endpoint = TokenEndpoint::start().await;
     for case in Case::all("sessions") {
-        let client = endpoint.issuer(&case.clock()).client(ClientConfig {
-            client_id: case.text("client_id").parse().expect("client ID"),
-            credentials: Credentials::Secret("secret".to_owned().into()),
-            redirect_uri: "https://notes.example.com/auth/callback"
-                .parse()
-                .expect("callback"),
-        });
+        let client = client_with(
+            &endpoint.issuer(&case.clock()),
+            case.text("client_id"),
+            Credentials::Secret("secret".to_owned().into()),
+        );
         let key = CookieKey::parse(case.text("cookie_key")).expect("cookie key");
         let routes = LoginRoutes::new(client, key).expect("a confidential client");
         let mut headers = HeaderMap::new();
@@ -191,6 +189,17 @@ async fn ended_sessions_are_cleared() {
     }
 }
 
+/// Sends `POST /auth/logout` from the app's own pages with the `session` cookie,
+/// returning the response.
+async fn logout(app: &Router, session: &str) -> Response {
+    let request = Request::post("/auth/logout")
+        .header(header::COOKIE, session)
+        .header(header::ORIGIN, "https://notes.example.com")
+        .body(Body::empty())
+        .expect("request");
+    app.clone().oneshot(request).await.expect("response")
+}
+
 /// Logout revokes the session's refresh token at auth, so no copy of the cookie
 /// refreshes again, clears the cookie, and sends the browser to auth's logout with
 /// the client, there being no ID token to hint with. If auth cannot revoke it, the
@@ -200,21 +209,13 @@ async fn logout_revokes_the_refresh_token() {
     let endpoint = TokenEndpoint::start().await;
     let app = login_app(&endpoint.issuer(&clock()));
     let session = sign_in(&app, USER).await;
-    let logout = || async {
-        let request = Request::post("/auth/logout")
-            .header(header::COOKIE, &session)
-            .header(header::ORIGIN, "https://notes.example.com")
-            .body(Body::empty())
-            .expect("request");
-        app.clone().oneshot(request).await.expect("response")
-    };
     endpoint.revocations_fail.store(true, Ordering::SeqCst);
-    let response = logout().await;
+    let response = logout(&app, &session).await;
     assert_eq!(response.status(), StatusCode::BAD_GATEWAY);
     assert_eq!(set_cookies(&response), Vec::<String>::new());
 
     endpoint.revocations_fail.store(false, Ordering::SeqCst);
-    let response = logout().await;
+    let response = logout(&app, &session).await;
     assert_eq!(response.status(), StatusCode::SEE_OTHER);
     assert_eq!(*endpoint.revoked.lock(), ["refresh-0"]);
     assert_eq!(
@@ -369,17 +370,11 @@ fn sessions_without_a_refresh_token_end_with_their_access_token() {
 #[tokio::test]
 async fn revocations_give_up_after_their_deadline() {
     let endpoint = TokenEndpoint::start().await;
-    let http = Http::plain(reqwest::Client::builder());
-    let app = login_app(&endpoint.issuer_with(&clock(), http));
+    let app = login_app(&endpoint.issuer(&clock()));
     let session = sign_in(&app, USER).await;
     endpoint.revocations_hang.store(true, Ordering::SeqCst);
     tokio::time::pause();
-    let logout = Request::post("/auth/logout")
-        .header(header::COOKIE, &session)
-        .header(header::ORIGIN, "https://notes.example.com")
-        .body(Body::empty())
-        .expect("request");
-    let response = app.clone().oneshot(logout).await.expect("response");
+    let response = logout(&app, &session).await;
     assert_eq!(response.status(), StatusCode::BAD_GATEWAY);
     assert_eq!(set_cookies(&response), Vec::<String>::new());
 
@@ -425,7 +420,7 @@ async fn refreshes_keep_the_original_sign_in() {
     let changes: [(&str, ClaimChange); 5] = [
         ("unchanged", |_| {}),
         ("another user", |claims| {
-            claims["sub"] = json!("01936f3e-8c00-7000-8000-000000000009");
+            claims["sub"] = json!(OTHER);
         }),
         ("a later auth_time", |claims| {
             claims["auth_time"] = json!(claims["auth_time"].as_i64().expect("auth_time") + 60);

@@ -58,6 +58,8 @@ const CLIENT: &str = "notes-web";
 const SESSION_COOKIE: &str = "__Host-sourceorigin-notes-web-session";
 /// The fixture user's account ID.
 const USER: &str = "01936f3e-8c00-7000-8000-000000000001";
+/// Another account than the fixture user's.
+const OTHER: &str = "01936f3e-8c00-7000-8000-000000000009";
 
 /// Sends a `GET` with optional `Authorization` and `Cookie` values, as a browser
 /// navigating to a page (`Sec-Fetch-Mode: navigate`).
@@ -223,11 +225,6 @@ impl TokenEndpoint {
 
     /// The vectors' issuer, using these endpoints, at `clock`.
     fn issuer(&self, clock: &ManualClock) -> Issuer {
-        self.issuer_with(clock, Http::plain(reqwest::Client::builder()))
-    }
-
-    /// The vectors' issuer, using these endpoints through `http`, at `clock`.
-    fn issuer_with(&self, clock: &ManualClock, http: Http) -> Issuer {
         let mut metadata = metadata();
         metadata.token_endpoint = self.url.clone();
         metadata.revocation_endpoint = self.revocation.clone();
@@ -237,7 +234,7 @@ impl TokenEndpoint {
         Issuer::with_keys(
             metadata,
             KeyCache::fixed(KeySet::parse(&jwks).expect("keys")),
-            http,
+            Http::plain(reqwest::Client::builder()),
             Arc::new(clock.clone()),
         )
     }
@@ -285,15 +282,25 @@ fn id_claims(sub: &str) -> serde_json::Value {
     claims
 }
 
-/// The test client, confidential.
-fn client(issuer: &Issuer) -> crate::Client {
+/// The client `id` of `issuer`, with `credentials`, redirecting to the test app's
+/// callback.
+fn client_with(issuer: &Issuer, id: &str, credentials: Credentials) -> crate::Client {
     issuer.client(ClientConfig {
-        client_id: CLIENT.parse::<ClientId>().expect("client ID"),
-        credentials: Credentials::Secret("secret".to_owned().into()),
+        client_id: id.parse::<ClientId>().expect("client ID"),
+        credentials,
         redirect_uri: "https://notes.example.com/auth/callback"
             .parse()
             .expect("callback"),
     })
+}
+
+/// The test client, confidential.
+fn client(issuer: &Issuer) -> crate::Client {
+    client_with(
+        issuer,
+        CLIENT,
+        Credentials::Secret("secret".to_owned().into()),
+    )
 }
 
 /// An app whose home page shows the session's access token, with `routes` changing
