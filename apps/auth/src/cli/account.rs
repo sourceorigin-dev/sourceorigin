@@ -264,10 +264,25 @@ struct Change {
     reason: Reason,
 }
 
-impl Change {
-    /// The operator at this terminal changing `user`, for this reason.
-    fn on(self, user: UserId, console: &Console) -> Subject {
-        Subject::operator(user, console.operator.clone(), self.reason)
+/// The account a command reads or changes, as the operator at this terminal.
+struct Target<'a> {
+    /// The account, as the operator named it.
+    user: &'a UserRef,
+    /// Its ID.
+    id: UserId,
+    /// The terminal's operator and services.
+    console: &'a Console,
+}
+
+impl Target<'_> {
+    /// The operator reading the account.
+    fn viewer(&self) -> Viewer {
+        Viewer::operator(self.id, self.console.operator.clone())
+    }
+
+    /// The operator changing the account, for `change`'s reason.
+    fn subject(&self, change: Change) -> Subject {
+        Subject::operator(self.id, self.console.operator.clone(), change.reason)
     }
 }
 
@@ -322,107 +337,24 @@ impl AccountCommand {
     pub(super) async fn run(self, console: &Console) -> Result<(), CliError> {
         let Self { user, setting } = self;
         let id = console.user(&user).await?;
+        let target = Target {
+            user: &user,
+            id,
+            console,
+        };
         let Console { account, out, .. } = console;
-        let read = || Viewer::operator(id, console.operator.clone());
         match setting {
-            Setting::Name(Name::Set { name, change }) => {
-                account
-                    .change_display_name(&change.on(id, console), name)
-                    .await?;
-                out.info(format_args!("Changed the display name of {user}."))?;
-            }
-            Setting::Passkeys(Passkeys::List) => out.emit(&account.passkeys(&read()).await?[..])?,
-            Setting::Passkeys(Passkeys::Rename {
-                passkey,
-                name,
-                change,
-            }) => {
-                account
-                    .rename_passkey(&change.on(id, console), passkey, name)
-                    .await?;
-                out.info(format_args!("Renamed passkey {passkey} of {user}."))?;
-            }
-            Setting::Passkeys(Passkeys::Revoke {
-                passkey,
-                change,
-                confirm,
-            }) => {
-                confirm.ask(
-                    out,
-                    &format!(
-                        "Remove passkey {passkey} of {user} ({id}) and sign it out everywhere"
-                    ),
-                )?;
-                let subject = change.on(id, console);
-                account.revoke_passkey(&subject, passkey).await?;
-                out.info(format_args!(
-                    "Removed passkey {passkey} of {user} and signed it out everywhere."
-                ))?;
-            }
-            Setting::Identities(Identities::List) => {
-                out.emit(&account.identities(&read()).await?[..])?;
-            }
-            Setting::Identities(Identities::Unlink {
-                provider,
-                change,
-                confirm,
-            }) => {
-                confirm.ask(
-                    out,
-                    &format!("Unlink {provider} from {user} ({id}) and sign it out everywhere"),
-                )?;
-                let subject = change.on(id, console);
-                account.unlink_identity(&subject, provider).await?;
-                out.info(format_args!(
-                    "Unlinked {provider} from {user} and signed it out everywhere."
-                ))?;
-            }
-            Setting::Emails(Emails::List) => out.emit(&account.emails(&read()).await?[..])?,
-            Setting::Emails(Emails::Primary { email, change }) => {
-                let subject = change.on(id, console);
-                account.make_primary_email(&subject, email).await?;
-                out.info(format_args!(
-                    "Made address {email} the primary one of {user}."
-                ))?;
-            }
-            Setting::Emails(Emails::Remove { email, change }) => {
-                let subject = change.on(id, console);
-                account.remove_email(&subject, email).await?;
-                out.info(format_args!("Removed address {email} from {user}."))?;
-            }
-            Setting::Sessions(Sessions::List) => out.emit(&account.sessions(&read()).await?[..])?,
-            Setting::Sessions(Sessions::Revoke { session, change }) => {
-                account
-                    .revoke_session(&change.on(id, console), session)
-                    .await?;
-                out.info(format_args!("Signed session {session} of {user} out."))?;
-            }
-            Setting::Sessions(Sessions::RevokeAll { change, confirm }) => {
-                confirm.ask(out, &format!("Sign {user} ({id}) out everywhere"))?;
-                let Revoked { revoked } = account
-                    .revoke_other_sessions(&change.on(id, console))
-                    .await?;
-                out.info(format_args!("Signed {user} out of {revoked} sessions."))?;
-            }
-            Setting::Sessions(Sessions::Known) => {
-                out.emit(&account.known_devices(&read()).await?[..])?;
-            }
-            Setting::Apps(Apps::List) => out.emit(&account.apps(&read()).await?[..])?,
-            Setting::Apps(Apps::Remove { client, change }) => {
-                account.remove_app(&change.on(id, console), &client).await?;
-                out.info(format_args!("Removed the access of {client} to {user}."))?;
-            }
-            Setting::Picture(Picture::Show) => out.emit(&account.picture(&read()).await?)?,
-            Setting::Picture(Picture::Remove { change }) => {
-                account.remove_picture(&change.on(id, console)).await?;
-                out.info(format_args!("Removed the profile picture of {user}."))?;
-            }
+            Setting::Name(command) => command.run(target).await,
+            Setting::Passkeys(command) => command.run(target).await,
+            Setting::Identities(command) => command.run(target).await,
+            Setting::Emails(command) => command.run(target).await,
+            Setting::Sessions(command) => command.run(target).await,
+            Setting::Apps(command) => command.run(target).await,
+            Setting::Picture(command) => command.run(target).await,
             Setting::History { before } => {
-                out.emit(&account.history(&read(), before).await?)?;
+                out.emit(&account.history(&target.viewer(), before).await?)
             }
-            Setting::Notifications(notifications) => {
-                notifications.run(console, &read()).await?;
-            }
+            Setting::Notifications(command) => command.run(target).await,
             Setting::Message { letter, confirm } => {
                 let letter = letter.letter()?;
                 confirm.ask(
@@ -436,18 +368,174 @@ impl AccountCommand {
                     .service
                     .message_user(&console.operator, id, letter)
                     .await?;
-                out.info(format_args!("Sent the message to {user}."))?;
+                out.info(format_args!("Sent the message to {user}."))
             }
         }
-        Ok(())
+    }
+}
+
+impl Name {
+    /// Changes `target`'s display name.
+    async fn run(self, target: Target<'_>) -> Result<(), CliError> {
+        let Console { account, out, .. } = target.console;
+        let Self::Set { name, change } = self;
+        account
+            .change_display_name(&target.subject(change), name)
+            .await?;
+        out.info(format_args!("Changed the display name of {}.", target.user))
+    }
+}
+
+impl Passkeys {
+    /// Prints or changes `target`'s passkeys.
+    async fn run(self, target: Target<'_>) -> Result<(), CliError> {
+        let Target { user, id, console } = target;
+        let Console { account, out, .. } = console;
+        match self {
+            Self::List => out.emit(&account.passkeys(&target.viewer()).await?[..]),
+            Self::Rename {
+                passkey,
+                name,
+                change,
+            } => {
+                account
+                    .rename_passkey(&target.subject(change), passkey, name)
+                    .await?;
+                out.info(format_args!("Renamed passkey {passkey} of {user}."))
+            }
+            Self::Revoke {
+                passkey,
+                change,
+                confirm,
+            } => {
+                confirm.ask(
+                    out,
+                    &format!(
+                        "Remove passkey {passkey} of {user} ({id}) and sign it out everywhere"
+                    ),
+                )?;
+                account
+                    .revoke_passkey(&target.subject(change), passkey)
+                    .await?;
+                out.info(format_args!(
+                    "Removed passkey {passkey} of {user} and signed it out everywhere."
+                ))
+            }
+        }
+    }
+}
+
+impl Identities {
+    /// Prints `target`'s linked social sign-ins, or unlinks one.
+    async fn run(self, target: Target<'_>) -> Result<(), CliError> {
+        let Target { user, id, console } = target;
+        let Console { account, out, .. } = console;
+        match self {
+            Self::List => out.emit(&account.identities(&target.viewer()).await?[..]),
+            Self::Unlink {
+                provider,
+                change,
+                confirm,
+            } => {
+                confirm.ask(
+                    out,
+                    &format!("Unlink {provider} from {user} ({id}) and sign it out everywhere"),
+                )?;
+                account
+                    .unlink_identity(&target.subject(change), provider)
+                    .await?;
+                out.info(format_args!(
+                    "Unlinked {provider} from {user} and signed it out everywhere."
+                ))
+            }
+        }
+    }
+}
+
+impl Emails {
+    /// Prints or changes `target`'s email addresses.
+    async fn run(self, target: Target<'_>) -> Result<(), CliError> {
+        let Target { user, console, .. } = target;
+        let Console { account, out, .. } = console;
+        match self {
+            Self::List => out.emit(&account.emails(&target.viewer()).await?[..]),
+            Self::Primary { email, change } => {
+                account
+                    .make_primary_email(&target.subject(change), email)
+                    .await?;
+                out.info(format_args!(
+                    "Made address {email} the primary one of {user}."
+                ))
+            }
+            Self::Remove { email, change } => {
+                account.remove_email(&target.subject(change), email).await?;
+                out.info(format_args!("Removed address {email} from {user}."))
+            }
+        }
+    }
+}
+
+impl Sessions {
+    /// Prints `target`'s sessions or known browsers, or signs sessions out.
+    async fn run(self, target: Target<'_>) -> Result<(), CliError> {
+        let Target { user, id, console } = target;
+        let Console { account, out, .. } = console;
+        match self {
+            Self::List => out.emit(&account.sessions(&target.viewer()).await?[..]),
+            Self::Revoke { session, change } => {
+                account
+                    .revoke_session(&target.subject(change), session)
+                    .await?;
+                out.info(format_args!("Signed session {session} of {user} out."))
+            }
+            Self::RevokeAll { change, confirm } => {
+                confirm.ask(out, &format!("Sign {user} ({id}) out everywhere"))?;
+                let Revoked { revoked } = account
+                    .revoke_other_sessions(&target.subject(change))
+                    .await?;
+                out.info(format_args!("Signed {user} out of {revoked} sessions."))
+            }
+            Self::Known => out.emit(&account.known_devices(&target.viewer()).await?[..]),
+        }
+    }
+}
+
+impl Apps {
+    /// Prints the apps that keep access to `target`, or removes one's access.
+    async fn run(self, target: Target<'_>) -> Result<(), CliError> {
+        let Target { user, console, .. } = target;
+        let Console { account, out, .. } = console;
+        match self {
+            Self::List => out.emit(&account.apps(&target.viewer()).await?[..]),
+            Self::Remove { client, change } => {
+                account.remove_app(&target.subject(change), &client).await?;
+                out.info(format_args!("Removed the access of {client} to {user}."))
+            }
+        }
+    }
+}
+
+impl Picture {
+    /// Prints or removes `target`'s profile picture.
+    async fn run(self, target: Target<'_>) -> Result<(), CliError> {
+        let Target { user, console, .. } = target;
+        let Console { account, out, .. } = console;
+        match self {
+            Self::Show => out.emit(&account.picture(&target.viewer()).await?),
+            Self::Remove { change } => {
+                account.remove_picture(&target.subject(change)).await?;
+                out.info(format_args!("Removed the profile picture of {user}."))
+            }
+        }
     }
 }
 
 impl Notifications {
-    /// Prints the inbox, one notification, or the email preferences, as `viewer`
-    /// reads them, marking nothing read.
-    async fn run(self, console: &Console, viewer: &Viewer) -> Result<(), CliError> {
-        let Console { account, out, .. } = console;
+    /// Prints `target`'s inbox, one notification, or the email preferences,
+    /// marking nothing read.
+    async fn run(self, target: Target<'_>) -> Result<(), CliError> {
+        let Console { account, out, .. } = target.console;
+        let viewer = &target.viewer();
         match self {
             Self::List { before } => out.emit(&account.notifications(viewer, before).await?),
             Self::Show { notification } => {
