@@ -12,7 +12,7 @@ pub trait Nameable: Serialize + Sync + 'static {
     const PREFIX: &'static str;
     /// What it reads as once deleted.
     const DELETED: &'static str;
-    /// The keys of its ID and its name in the JSON of [`Named::with_name`].
+    /// The keys of its ID and its name in JSON that holds both.
     const KEYS: [&'static str; 2];
 }
 
@@ -46,9 +46,9 @@ pub type ApiRef = Named<ResourceId>;
 
 /// Something of ID `I` with its current name: an [`AccountRef`], a [`ClientRef`]
 /// or an [`ApiRef`]. It displays as people read it, e.g. `@alice` or `Notes`,
-/// and serializes as its ID; [`Self::name_only`] and [`Self::with_name`] are for
-/// JSON that holds its name. A query selects it as
-/// `ROW(id, name) AS "client: ClientRef"`.
+/// and serializes as its ID. A query selects it as
+/// `ROW(id, name) AS "client: ClientRef"`: selecting anything else, such as the
+/// ID alone, compiles, and is an error when the query runs.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Named<I: Nameable> {
     /// Its ID.
@@ -64,7 +64,10 @@ impl<I: Nameable> Named<I> {
     /// # Errors
     ///
     /// Returns the serializer's error.
-    pub fn name_only<'a, T, S: Serializer>(named: &'a T, serializer: S) -> Result<S::Ok, S::Error>
+    pub(crate) fn name_only<'a, T, S: Serializer>(
+        named: &'a T,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error>
     where
         Option<&'a Self>: From<&'a T>,
     {
@@ -80,7 +83,10 @@ impl<I: Nameable> Named<I> {
     /// # Errors
     ///
     /// Returns the serializer's error.
-    pub fn with_name<'a, T, S: Serializer>(named: &'a T, serializer: S) -> Result<S::Ok, S::Error>
+    pub(crate) fn with_name<'a, T, S: Serializer>(
+        named: &'a T,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error>
     where
         Option<&'a Self>: From<&'a T>,
     {
@@ -118,7 +124,7 @@ impl<I: Nameable> Serialize for Named<I> {
 mod sqlx_impls {
     use super::{Nameable, Named};
     use sqlx::{
-        Decode, Postgres, Type,
+        Decode, Postgres, Type, ValueRef,
         error::BoxDynError,
         postgres::{PgHasArrayType, PgTypeInfo, PgValueRef},
     };
@@ -142,11 +148,17 @@ mod sqlx_impls {
 
     impl<'r, I> Decode<'r, Postgres> for Named<I>
     where
-        I: Nameable + Type<Postgres> + for<'a> Decode<'a, Postgres> + 'r,
+        I: Nameable + Type<Postgres> + for<'a> Decode<'a, Postgres>,
         I::Name: Type<Postgres> + for<'a> Decode<'a, Postgres> + 'r,
     {
-        /// Decodes the ID, then the name.
+        /// Decodes the ID, then the name. Anything but a record of two fields is an
+        /// error.
         fn decode(value: PgValueRef<'r>) -> Result<Self, BoxDynError> {
+            let selected = value.type_info().into_owned();
+            let two_fields = value.as_bytes()?.starts_with(&2_u32.to_be_bytes());
+            if selected != Self::type_info() || !two_fields {
+                return Err(format!("{selected} isn't a record of an ID and a name").into());
+            }
             let (id, name) = Columns::<I>::decode(value)?;
             Ok(Self { id, name })
         }

@@ -27,11 +27,9 @@ pub(crate) async fn name_link<'a, I: Nameable>(
 ) -> Result<impl View> {
     let name = to.to_string();
     Ok(view! {
-        <bdi>
-            match &href {
-                Some(href) => <a href=(href.as_str())>(name.as_str())</a>,
-                None => (name.as_str()),
-            }
-        </bdi>
+        match &href {
+            Some(href) => <a href=(href.as_str())><bdi>(name.as_str())</bdi></a>,
+            None => <bdi>(name.as_str())</bdi>,
+        }
     })
 }

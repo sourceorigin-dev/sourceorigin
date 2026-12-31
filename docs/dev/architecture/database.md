@@ -80,7 +80,7 @@ with `From`, leaving out what administrators never see, so no record repeats a v
 A view names an account, app or API with an `AccountRef`, `ClientRef` or `ApiRef`:
 its ID and current name in one value. Select one as `ROW(id, name)`, as in
 `ROW(c.id, NULLIF(c.display_name, '')) AS "client!: ClientRef"`. A query that
-selects only the ID fails to decode.
+selects only the ID compiles, and fails when it runs.
 
 The cache in `.sqlx/` is committed, and `.cargo/config.toml` sets
 `SQLX_OFFLINE=true`, so builds, including image builds, never connect to a

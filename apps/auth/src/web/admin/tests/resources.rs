@@ -183,9 +183,9 @@ async fn confirming_a_delegation_shows_who_manages_the_other_api() {
     let target = owner.offer_files(database, &files, source.as_str()).await;
     let detail = database.resources().detail(notes).await.expect("detail");
     let terms = detail.expect("API").outgoing.remove(0).terms;
-    let manager = terms.owner.expect("owner");
+    let handle = terms.owner.and_then(|owner| owner.name).expect("handle");
     let account = format!(
-        r#"<bdi><a href="/users/{}">{manager}</a></bdi>"#,
+        r#"<a href="/users/{}"><bdi>@{handle}</bdi></a>"#,
         owner.user_id
     );
 

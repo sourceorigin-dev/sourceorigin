@@ -208,7 +208,7 @@ pub(super) async fn reserve(
 
 A page that lists or shows an account, app or API holds its `AccountRef`,
 `ClientRef` or `ApiRef`, and renders it with ui's `name_link`: people read a name,
-linked to its page, never a bare ID. The service's view brings it from the
+linked to its page. The service's view brings it from the
 [query](../architecture/database.md).
 
 Declare the form beside the page, as `Reservation` is, when the page's own
