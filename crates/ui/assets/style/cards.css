@@ -75,15 +75,18 @@
 }
 /* The rows at the card's ends round their highlight to its corners; the card
    clips nothing, so a row's tip shows above it. */
-.inbox > li:first-child {
+.inbox > li:first-child,
+.events.compact > li:first-child {
   border-top-left-radius: var(--radius);
   border-top-right-radius: var(--radius);
 }
-.inbox > li:last-child {
+.inbox > li:last-child,
+.events.compact > li:last-child {
   border-bottom-left-radius: var(--radius);
   border-bottom-right-radius: var(--radius);
 }
-.card > header + .inbox > li:first-child {
+.card > header + .inbox > li:first-child,
+.card > header + .events.compact > li:first-child {
   border-top-left-radius: 0;
   border-top-right-radius: 0;
 }
