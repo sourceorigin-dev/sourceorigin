@@ -79,41 +79,6 @@ impl StoredRecovery {
     }
 }
 
-/// A [`Recovery`] as one row: the recovery, and its passkey's columns.
-struct RecentRow {
-    /// The recovery.
-    recovery: StoredRecovery,
-    /// See [`RecoveryPasskey::friendly_name`].
-    passkey_name: Option<String>,
-    /// See [`RecoveryPasskey::active`].
-    passkey_active: bool,
-}
-
-impl From<RecentRow> for Recovery {
-    /// Computes its state, and gathers the enrolled passkey's columns.
-    fn from(row: RecentRow) -> Self {
-        let RecentRow {
-            recovery,
-            passkey_name,
-            passkey_active,
-        } = row;
-        Self {
-            state: recovery.state(),
-            id: recovery.id,
-            started_at: recovery.started_at,
-            expires_at: recovery.expires_at,
-            completed_at: recovery.completed_at,
-            cancelled_at: recovery.cancelled_at,
-            undone_at: recovery.undone_at,
-            passkey: recovery.passkey_id.map(|id| RecoveryPasskey {
-                id,
-                friendly_name: passkey_name,
-                active: passkey_active,
-            }),
-        }
-    }
-}
-
 impl RecoveryRepository<'_> {
     /// Stores a new recovery.
     ///
@@ -311,23 +276,32 @@ impl RecoveryRepository<'_> {
         Ok(rows
             .into_iter()
             .map(|row| {
-                RecentRow {
-                    recovery: StoredRecovery {
-                        id: row.id,
-                        user_id: row.user_id,
-                        started_at: row.started_at,
-                        expires_at: row.expires_at,
-                        completed_at: row.completed_at,
-                        passkey_id: row.passkey_id,
-                        settles_at: row.settles_at,
-                        cancelled_at: row.cancelled_at,
-                        undone_at: row.undone_at,
-                        read_at: row.read_at,
-                    },
-                    passkey_name: row.passkey_name,
-                    passkey_active: row.passkey_active,
+                let recovery = StoredRecovery {
+                    id: row.id,
+                    user_id: row.user_id,
+                    started_at: row.started_at,
+                    expires_at: row.expires_at,
+                    completed_at: row.completed_at,
+                    passkey_id: row.passkey_id,
+                    settles_at: row.settles_at,
+                    cancelled_at: row.cancelled_at,
+                    undone_at: row.undone_at,
+                    read_at: row.read_at,
+                };
+                Recovery {
+                    state: recovery.state(),
+                    id: recovery.id,
+                    started_at: recovery.started_at,
+                    expires_at: recovery.expires_at,
+                    completed_at: recovery.completed_at,
+                    cancelled_at: recovery.cancelled_at,
+                    undone_at: recovery.undone_at,
+                    passkey: recovery.passkey_id.map(|id| RecoveryPasskey {
+                        id,
+                        friendly_name: row.passkey_name,
+                        active: row.passkey_active,
+                    }),
                 }
-                .into()
             })
             .collect())
     }
