@@ -5,7 +5,7 @@ use sourceorigin_common::{AnnouncementId, EmailId, events::MessagingEvent};
 use sourceorigin_database::{EventFilter, InsertVerifiedEmail};
 
 /// An announcement's draft to `recipients`.
-pub(super) fn announcement(recipients: AnnouncementRecipients) -> AnnouncementDraft {
+fn announcement(recipients: AnnouncementRecipients) -> AnnouncementDraft {
     let letter = Letter::new("Incident", "What happened.").expect("letter");
     AnnouncementDraft::new(letter, recipients, false).expect("draft")
 }
