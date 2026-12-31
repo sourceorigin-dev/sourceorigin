@@ -6,7 +6,7 @@ use super::*;
 use crate::{
     AdminError, AdminService,
     admin::tests::{Harness, cli, operator},
-    passkey::tests::{Fixture, SoftKey},
+    passkey::tests::{Fixture, SoftKey, finish},
     security::{BrowserCookie, Credential},
     tests::{
         Browser, json, reason, recovery_links, recovery_reason, recovery_token, refresh_grant,
@@ -106,14 +106,15 @@ impl Scenario {
             .await;
         let (credential, key) = self.keys.new_key(&started);
         self.other = Some(key);
-        let body = json!({
-            "ceremony_id": started["ceremony_id"],
-            "credential": credential,
-            "friendly_name": "Recovered",
-        });
         let cookies = format!("{cookies}; {browser}");
         self.keys
-            .request(routes::recovery::FINISH, Method::POST, &cookies, body)
+            .finish_named(
+                routes::recovery::FINISH,
+                &cookies,
+                &started,
+                credential,
+                "Recovered",
+            )
             .await
     }
 
@@ -135,23 +136,10 @@ impl Scenario {
     /// Signs in with the signing authenticator from the browser holding
     /// `session`. Returns the finish response.
     async fn login(&mut self, session: &str) -> Response {
-        let body = json!({ "handle": self.keys.username });
-        let (started, browser) = self
-            .keys
-            .start("/webauthn/authenticate/start", "", body)
-            .await;
-        let body = json!({
-            "ceremony_id": started["ceremony_id"],
-            "credential": self.keys.assertion(&started),
-        });
+        let (started, browser) = self.keys.start_sign_in().await;
         let cookies = format!("{session}; {browser}");
         self.keys
-            .request(
-                "/webauthn/authenticate/finish",
-                Method::POST,
-                &cookies,
-                body,
-            )
+            .sign(finish::AUTHENTICATE, &cookies, &started)
             .await
     }
 
@@ -162,19 +150,8 @@ impl Scenario {
             .keys
             .start("/account/passkeys/confirm/start", cookie, json!({}))
             .await;
-        let body = json!({
-            "ceremony_id": started["ceremony_id"],
-            "credential": self.keys.assertion(&started),
-        });
         let cookies = format!("{cookie}; {browser}");
-        self.keys
-            .request(
-                "/account/passkeys/confirm/finish",
-                Method::POST,
-                &cookies,
-                body,
-            )
-            .await
+        self.keys.sign(finish::CONFIRM, &cookies, &started).await
     }
 
     /// The account's recovery that can still be undone, as the pages of the
@@ -214,13 +191,9 @@ impl Scenario {
             Ok(started) => started,
             Err(status) => return (status, Value::Null, None),
         };
-        let body = json!({
-            "ceremony_id": started["ceremony_id"],
-            "credential": self.keys.assertion(&started),
-        });
         let response = self
             .keys
-            .request(routes::recovery::UNDO_FINISH, Method::POST, &browser, body)
+            .sign(routes::recovery::UNDO_FINISH, &browser, &started)
             .await;
         let status = response.status();
         let cookie = response

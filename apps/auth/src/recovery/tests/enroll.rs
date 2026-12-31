@@ -126,14 +126,16 @@ async fn a_link_enrolls_once_however_many_ceremonies_started() {
         started.push(start);
     }
     let finish = async |(started, browser): &(Value, String)| {
-        let body = json!({
-            "ceremony_id": started["ceremony_id"],
-            "credential": scenario.keys.credential(started),
-            "friendly_name": "Recovered",
-        });
+        let credential = scenario.keys.credential(started);
         scenario
             .keys
-            .request(routes::recovery::FINISH, Method::POST, browser, body)
+            .finish_named(
+                routes::recovery::FINISH,
+                browser,
+                started,
+                credential,
+                "Recovered",
+            )
             .await
     };
     let first = finish(&started[0]).await;

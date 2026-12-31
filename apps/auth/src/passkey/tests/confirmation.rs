@@ -11,15 +11,8 @@ use sourceorigin_common::events::{PasskeyEvent, RevocationReason, SessionEvent};
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn ceremonies_require_browser_binding_and_confirmation_belongs_to_one_session() {
     let mut fixture = Fixture::new().await;
-    let (started, _) = fixture
-        .start(
-            "/webauthn/authenticate/start",
-            "",
-            json!({"handle":fixture.username}),
-        )
-        .await;
+    let (started, _) = fixture.start_sign_in().await;
     let assertion = fixture.assertion(&started);
-    let body = json!({"ceremony_id":started["ceremony_id"],"credential":assertion});
     for cookies in [
         String::new(),
         format!(
@@ -29,12 +22,7 @@ async fn ceremonies_require_browser_binding_and_confirmation_belongs_to_one_sess
         ),
     ] {
         let response = fixture
-            .request(
-                "/webauthn/authenticate/finish",
-                Method::POST,
-                &cookies,
-                body.clone(),
-            )
+            .finish(finish::AUTHENTICATE, &cookies, &started, &assertion)
             .await;
         assert_eq!(response.status(), StatusCode::BAD_REQUEST);
         assert!(response.headers().get(header::SET_COOKIE).is_none());
@@ -75,15 +63,8 @@ async fn ceremonies_require_browser_binding_and_confirmation_belongs_to_one_sess
     let (started, browser) = fixture
         .start("/account/passkeys/confirm/start", &social, json!({}))
         .await;
-    let assertion = fixture.assertion(&started);
-    let response = fixture
-        .request(
-            "/account/passkeys/confirm/finish",
-            Method::POST,
-            &format!("{signed_in}; {browser}"),
-            json!({"ceremony_id":started["ceremony_id"],"credential":assertion}),
-        )
-        .await;
+    let cookies = format!("{signed_in}; {browser}");
+    let response = fixture.sign(finish::CONFIRM, &cookies, &started).await;
     assert_eq!(
         response.status(),
         StatusCode::BAD_REQUEST,
@@ -92,15 +73,8 @@ async fn ceremonies_require_browser_binding_and_confirmation_belongs_to_one_sess
     let (started, browser) = fixture
         .start("/account/passkeys/confirm/start", &social, json!({}))
         .await;
-    let assertion = fixture.assertion(&started);
-    let response = fixture
-        .request(
-            "/account/passkeys/confirm/finish",
-            Method::POST,
-            &format!("{social}; {browser}"),
-            json!({"ceremony_id":started["ceremony_id"],"credential":assertion}),
-        )
-        .await;
+    let cookies = format!("{social}; {browser}");
+    let response = fixture.sign(finish::CONFIRM, &cookies, &started).await;
     assert_eq!(response.status(), StatusCode::NO_CONTENT);
     let stale = social;
     let social = Fixture::cookie(&response);
@@ -145,13 +119,9 @@ async fn ceremonies_require_browser_binding_and_confirmation_belongs_to_one_sess
         .await
         .expect("stale confirmation");
     let credential = fixture.credential(&started);
+    let cookies = format!("{social}; {browser}");
     let response = fixture
-        .request(
-            "/account/passkeys/enroll/finish",
-            Method::POST,
-            &format!("{social}; {browser}"),
-            json!({"ceremony_id":started["ceremony_id"],"friendly_name":"Second","credential":credential}),
-        )
+        .finish_named(finish::ENROLL, &cookies, &started, credential, "Second")
         .await;
     assert_eq!(response.status(), StatusCode::NO_CONTENT);
     fixture
@@ -338,8 +308,7 @@ async fn a_handoff_proof_signed_on_another_origin_is_refused() {
         .start(routes::passkey::ADMIN_PROOF_START, &cookie, json!({}))
         .await;
     let dashboard = Url::parse("https://admin.auth.sourceorigin.dev").expect("origin");
-    let credential = fixture.assertion_for(dashboard, &started);
-    let assertion = json!({"ceremony_id": started["ceremony_id"], "credential": credential});
+    let assertion = Fixture::finishing(&started, fixture.assertion_for(dashboard, &started));
     let refused = fixture
         .app
         .verify_admin_proof(

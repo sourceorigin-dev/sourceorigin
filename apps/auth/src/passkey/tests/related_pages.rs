@@ -90,13 +90,19 @@ impl Fixture {
         )
         .await
     }
+    /// Pushes `page`'s authorization request, with `extra` parameters, starts its
+    /// sign-in, and returns the challenge JSON.
+    async fn push_and_start(&self, page: &RelatedPage, extra: &[(&str, &str)]) -> Value {
+        let request_uri = self.push(page, extra).await;
+        json(self.start_related(page, &request_uri).await).await
+    }
     /// Signs `page`'s started sign-in for its own origin and finishes it from there.
     async fn finish_related(&mut self, page: &RelatedPage, started: &Value) -> Response {
         let assertion = self.assertion_for(page.origin.url().clone(), started);
         self.post_from(
             page.origin.as_str(),
             routes::passkey::RELATED_FINISH,
-            json!({"ceremony_id":started["ceremony_id"],"credential":assertion}),
+            Self::finishing(started, assertion),
         )
         .await
     }
@@ -191,14 +197,7 @@ async fn related_pages_sign_in_for_pkce_bound_codes() {
         assert_eq!(answer["state"], "page-state");
         assert_eq!(answer["iss"], AUTH_ORIGIN);
         codes.push(answer["code"].as_str().expect("code").to_owned());
-        let assertion = fixture.assertion_for(page.origin.url().clone(), &started);
-        let replay = fixture
-            .post_from(
-                page.origin.as_str(),
-                routes::passkey::RELATED_FINISH,
-                json!({"ceremony_id":started["ceremony_id"],"credential":assertion}),
-            )
-            .await;
+        let replay = fixture.finish_related(&page, &started).await;
         assert_eq!(replay.status(), StatusCode::BAD_REQUEST);
         let reused = fixture.start_related(&page, &request_uri).await;
         assert_eq!(reused.status(), StatusCode::BAD_REQUEST);
@@ -285,38 +284,21 @@ async fn related_sign_in_refuses_other_origins_requests_and_unverified_users() {
     let started = fixture.start_related(&page, &request_uri).await;
     assert_eq!(started.status(), StatusCode::OK);
     let started = json(started).await;
-    let assertion = fixture.assertion_for(other.origin.url().clone(), &started);
-    let moved = fixture
-        .post_from(
-            other.origin.as_str(),
-            routes::passkey::RELATED_FINISH,
-            json!({"ceremony_id":started["ceremony_id"],"credential":assertion}),
-        )
-        .await;
+    let moved = fixture.finish_related(&other, &started).await;
     assert_eq!(moved.status(), StatusCode::FORBIDDEN);
 
-    let started = json(
-        fixture
-            .start_related(&page, &fixture.push(&page, &[]).await)
-            .await,
-    )
-    .await;
+    let started = fixture.push_and_start(&page, &[]).await;
     let assertion = fixture.assertion(&started);
     let elsewhere = fixture
         .post_from(
             page.origin.as_str(),
             routes::passkey::RELATED_FINISH,
-            json!({"ceremony_id":started["ceremony_id"],"credential":assertion}),
+            Fixture::finishing(&started, assertion),
         )
         .await;
     assert_eq!(elsewhere.status(), StatusCode::BAD_REQUEST);
 
-    let mut started = json(
-        fixture
-            .start_related(&page, &fixture.push(&page, &[]).await)
-            .await,
-    )
-    .await;
+    let mut started = fixture.push_and_start(&page, &[]).await;
     started["public_key"]["publicKey"]["userVerification"] = json!("discouraged");
     let unverified = fixture.finish_related(&page, &started).await;
     assert_eq!(unverified.status(), StatusCode::BAD_REQUEST);
@@ -374,22 +356,9 @@ async fn an_account_being_deleted_signs_in_on_auths_pages_only() {
     let replicas = Replicas::new().await;
     fixture.on(&replicas.a);
     let page = RelatedPage::approved(fixture.database()).await;
-    let mut tx = fixture.app.database.begin().await.expect("transaction");
-    tx.users()
-        .set_status(fixture.user_id, AccountStatus::Deleting)
-        .await
-        .expect("status");
-    tx.deletions()
-        .schedule(
-            fixture.user_id,
-            chrono::Utc::now() + chrono::Duration::days(30),
-        )
-        .await
-        .expect("schedule");
-    tx.commit().await.expect("commit");
+    fixture.schedule_deletion().await;
 
-    let request_uri = fixture.push(&page, &[]).await;
-    let started = json(fixture.start_related(&page, &request_uri).await).await;
+    let started = fixture.push_and_start(&page, &[]).await;
     let refused = fixture.finish_related(&page, &started).await;
     assert_eq!(refused.status(), StatusCode::BAD_REQUEST);
     assert!(refused.headers().get(header::SET_COOKIE).is_none());
@@ -421,8 +390,7 @@ async fn a_probation_passkey_signs_in_on_auths_pages_only() {
         .await
         .expect("recovery");
     let refused = async |fixture: &mut Fixture, target: &[(&str, &str)], why: &str| {
-        let request_uri = fixture.push(&page, target).await;
-        let started = json(fixture.start_related(&page, &request_uri).await).await;
+        let started = fixture.push_and_start(&page, target).await;
         let refused = fixture.finish_related(&page, &started).await;
         assert_eq!(refused.status(), StatusCode::BAD_REQUEST);
         let body = json(refused).await;
@@ -458,9 +426,7 @@ async fn removing_an_origin_during_a_sign_in_refuses_it() {
     let replicas = Replicas::new().await;
     fixture.on(&replicas.a);
     let page = RelatedPage::approved(&fixture.app.database).await;
-    let request_uri = fixture.push(&page, &[]).await;
-    let started = json(fixture.start_related(&page, &request_uri).await).await;
-    let assertion = fixture.assertion_for(page.origin.url().clone(), &started);
+    let started = fixture.push_and_start(&page, &[]).await;
     let database = fixture.app.database.clone();
     let mut removal = database.begin().await.expect("transaction");
     ClientRegistry::new(&mut removal, operator().context(&reason()))
@@ -468,12 +434,7 @@ async fn removing_an_origin_during_a_sign_in_refuses_it() {
         .await
         .expect("removed");
 
-    let finish = fixture.post_from(
-        page.origin.as_str(),
-        routes::passkey::RELATED_FINISH,
-        json!({"ceremony_id":started["ceremony_id"],"credential":assertion}),
-    );
-    let (finished, ()) = tokio::join!(finish, async {
+    let (finished, ()) = tokio::join!(fixture.finish_related(&page, &started), async {
         removal.until_blocked(1).await;
         removal.commit().await.expect("commit");
     });
@@ -497,8 +458,7 @@ async fn related_pages_count_their_sign_ins_steps() {
     let replicas = Replicas::new().await;
     fixture.on(&replicas.a);
     let page = RelatedPage::approved(&fixture.app.database).await;
-    let request_uri = fixture.push(&page, &[]).await;
-    let started = json(fixture.start_related(&page, &request_uri).await).await;
+    let started = fixture.push_and_start(&page, &[]).await;
     let finished = fixture.finish_related(&page, &started).await;
     assert_eq!(finished.status(), StatusCode::OK);
     let rows = analytics.rows("authorization_steps");
