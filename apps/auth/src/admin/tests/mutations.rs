@@ -7,6 +7,26 @@
 use super::*;
 use crate::security::CONFIRMATION_MAX_AGE;
 
+impl Harness {
+    /// Two operators every change refuses, each with its refusal: one whose rights
+    /// were revoked, and one whose last confirmation is too old. Then the second
+    /// one, confirmed just now, whose changes go through.
+    pub(super) async fn refused_changers(&self) -> ([(Operator, AdminError); 2], Operator) {
+        let (admin, revoked) = (self.admin().await, self.admin().await);
+        self.service()
+            .revoke_administrator(&cli(), revoked.user_id, reason("Asked by email"))
+            .await
+            .expect("revoke");
+        let stale = Utc::now() - Duration::minutes(10);
+        let step_up = StepUpRequirement::passkey_within(CONFIRMATION_MAX_AGE);
+        let refused = [
+            (operator(revoked, Utc::now()), AdminError::NotAdministrator),
+            (operator(admin, stale), AdminError::StepUpRequired(step_up)),
+        ];
+        (refused, operator(admin, Utc::now()))
+    }
+}
+
 /// How long the caller of [`mutations_recheck_the_confirmation_after_waiting`]
 /// stays confirmed after setup: longer than a loaded machine takes to start the
 /// mutation and reach the logout's lock, and well short of

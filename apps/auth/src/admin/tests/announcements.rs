@@ -1,8 +1,9 @@
 //! Drafting, editing and sending announcements.
 
 use super::*;
-use sourceorigin_common::{AnnouncementId, EmailId, events::MessagingEvent};
-use sourceorigin_database::{EventFilter, InsertVerifiedEmail};
+use crate::tests::verified_address;
+use sourceorigin_common::{AnnouncementId, events::MessagingEvent};
+use sourceorigin_database::EventFilter;
 
 /// An announcement's draft to `recipients`.
 pub(super) fn announcement(recipients: AnnouncementRecipients) -> AnnouncementDraft {
@@ -24,18 +25,8 @@ async fn announcements_change_until_a_confirmed_administrator_sends_them() {
         harness.account().await.user_id,
         harness.account().await.user_id,
     );
-    harness
-        .database
-        .emails()
-        .insert_verified(&InsertVerifiedEmail {
-            id: EmailId::new(),
-            user_id: mailed,
-            normalized_email: format!("{mailed}@example.com"),
-            is_primary: true,
-            verified_at: Utc::now(),
-        })
-        .await
-        .expect("address");
+    let address = format!("{mailed}@example.com");
+    verified_address(&harness.database, mailed, &address, true).await;
     let stale = operator(admin, Utc::now() - Duration::hours(1));
     let chosen = |users: &[UserId]| {
         announcement(AnnouncementRecipients::Accounts(
