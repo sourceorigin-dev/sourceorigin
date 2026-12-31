@@ -71,14 +71,14 @@ impl MaintenanceRepository<'_> {
         )
     }
 
-    /// Purges a bounded batch of expired ephemeral authentication state, of known devices unused
-    /// for 400 days, of event personal data older than 90 days, of deliveries finished over 7 or 30
-    /// days ago, of registration tokens, but not their clients, revoked or expired over 90 days
-    /// ago, whichever came first, unless a client deletion is running, and of what an account no
-    /// longer uses (revoked passkeys, unlinked identities and ended recoveries over 90 days old,
-    /// announcements and notifications over a year old, and the handles of accounts purged over a
-    /// year ago). Returns how many rows were deleted; `batch_size` is clamped to 1..=1000 rows per
-    /// table. Outside a transaction each table's batch commits on its own.
+    /// Purges a batch of expired ephemeral authentication state, of known devices unused for 400
+    /// days, of event personal data older than 90 days, of deliveries finished over 7 or 30 days
+    /// ago, of registration tokens, but not their clients, revoked or expired over 90 days ago,
+    /// whichever came first, unless a transaction holds [`LockKey::ClientDeletion`], and of what
+    /// an account no longer uses (revoked passkeys, unlinked identities and ended recoveries over
+    /// 90 days old, announcements and notifications over a year old, and the handles of accounts
+    /// purged over a year ago). Returns how many rows it deleted; `batch_size` is clamped to
+    /// 1..=1000 rows per table. Outside a transaction each table's batch commits on its own.
     ///
     /// # Errors
     /// Returns [`DatabaseError`] if a delete fails.
@@ -132,28 +132,6 @@ impl MaintenanceRepository<'_> {
             OR consumed_at < now() - interval '1 day'");
         purge!("device_authorizations" where "expires_at < now() - interval '1 hour'");
         purge!(
-            "DELETE FROM authorization_codes c
-            WHERE c.ctid IN (
-                SELECT code.ctid
-                FROM authorization_codes code
-                WHERE (code.consumed_at IS NULL AND code.expires_at < now())
-                OR (
-                    code.consumed_at < now() - interval '1 day'
-                    AND NOT EXISTS (
-                        SELECT 1
-                        FROM refresh_token_families family
-                        JOIN sessions session ON session.id = family.session_id
-                        WHERE family.authorization_code_id = code.id
-                        AND family.revoked_at IS NULL
-                        AND session.revoked_at IS NULL
-                        AND session.expires_at > now()
-                    )
-                )
-                LIMIT $1
-                FOR UPDATE OF code SKIP LOCKED
-            )"
-        );
-        purge!(
             "DELETE FROM refresh_tokens t
             WHERE t.ctid IN (
                 SELECT token.ctid
@@ -162,7 +140,7 @@ impl MaintenanceRepository<'_> {
                 WHERE token.expires_at < now()
                 OR family.revoked_at < now() - interval '1 day'
                 LIMIT $1
-                FOR UPDATE OF token SKIP LOCKED
+                FOR UPDATE OF token, family SKIP LOCKED
             )"
         );
         purge!(
@@ -184,6 +162,24 @@ impl MaintenanceRepository<'_> {
             )"
         );
         purge!(
+            "DELETE FROM authorization_codes c
+            WHERE c.ctid IN (
+                SELECT code.ctid
+                FROM authorization_codes code
+                WHERE (
+                    (code.consumed_at IS NULL AND code.expires_at < now())
+                    OR code.consumed_at < now() - interval '1 day'
+                )
+                AND NOT EXISTS (
+                    SELECT 1
+                    FROM refresh_token_families family
+                    WHERE family.authorization_code_id = code.id
+                )
+                LIMIT $1
+                FOR UPDATE OF code SKIP LOCKED
+            )"
+        );
+        purge!(
             "DELETE FROM browser_session_secrets b
             WHERE b.ctid IN (
                 SELECT secret.ctid
@@ -201,7 +197,7 @@ impl MaintenanceRepository<'_> {
         purge!("external_login_identities" where "revoked_at < now() - interval '90 days'");
         purge!("account_recoveries" where "CASE WHEN completed_at IS NULL THEN least(expires_at, cancelled_at)
             ELSE least(undone_at, settles_at) END < now() - interval '90 days'");
-        purge!("registration_tokens" where "(SELECT pg_try_advisory_xact_lock_shared($2))
+        purge!("registration_tokens" where "(SELECT pg_try_advisory_xact_lock($2))
             AND least(revoked_at, expires_at) < now() - interval '90 days'",
             LockKey::ClientDeletion.id());
         purge!("notifications" where "created_at < now() - interval '1 year'");
@@ -258,7 +254,7 @@ impl MaintenanceRepository<'_> {
                 SELECT session.ctid
                 FROM sessions session
                 WHERE (
-                    session.expires_at < now()
+                    session.expires_at < now() - interval '1 minute'
                     OR session.revoked_at < now() - interval '1 day'
                 )
                 AND NOT EXISTS (
@@ -270,6 +266,21 @@ impl MaintenanceRepository<'_> {
                     SELECT 1
                     FROM authorization_codes code
                     WHERE code.session_id = session.id
+                )
+                AND NOT EXISTS (
+                    SELECT 1
+                    FROM device_authorizations device
+                    WHERE device.session_id = session.id
+                )
+                AND NOT EXISTS (
+                    SELECT 1
+                    FROM dashboard_handoffs handoff
+                    WHERE handoff.session_id = session.id
+                )
+                AND NOT EXISTS (
+                    SELECT 1
+                    FROM dashboard_sessions dashboard
+                    WHERE dashboard.session_id = session.id
                 )
                 LIMIT $1
                 FOR UPDATE SKIP LOCKED

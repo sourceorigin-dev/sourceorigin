@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM authorization_codes c\n            WHERE c.ctid IN (\n                SELECT code.ctid\n                FROM authorization_codes code\n                WHERE (\n                    (code.consumed_at IS NULL AND code.expires_at < now())\n                    OR code.consumed_at < now() - interval '1 day'\n                )\n                AND NOT EXISTS (\n                    SELECT 1\n                    FROM refresh_token_families family\n                    WHERE family.authorization_code_id = code.id\n                )\n                LIMIT $1\n                FOR UPDATE OF code SKIP LOCKED\n            )",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "239c5db94548e39e94f32f1f1af5b030eeb857e8a435924ddc7992e47599ba15"
+}

@@ -193,11 +193,21 @@ Important invariants:
   deleting a client or an account locks them first. So every such change
   share-locks `LockKey::ClientDeletion` before anything else, the account
   included, and never runs during a deletion.
+- Cleanup deletes rows in no particular order, so its batches skip a locked row
+  instead of waiting for it. That includes a row a delete would reach through a
+  foreign key: cleanup keeps a code while a family references it, locks a refresh
+  token's family with the token, and keeps a session while a family, a code, a
+  device authorization, a dashboard handoff or a dashboard session references it.
+  It also leaves a session for a minute after it expires, since a request that
+  found it live may be about to commit a code. A later batch deletes what one
+  skipped.
 - Deleting a registration token unlinks its clients, so cleanup locks tokens
-  before clients, while purging an account locks its clients before its tokens.
-  Cleanup's statement therefore share-locks `LockKey::ClientDeletion` before it
-  picks tokens, without waiting: during a deletion it picks none, and a later
-  batch deletes them.
+  before clients, and clients in no particular order. Purging an account locks
+  its clients before its tokens, and a change to an API locks several clients in
+  ID order. Cleanup's statement therefore takes `LockKey::ClientDeletion`
+  exclusively before it picks tokens, without waiting: during a deletion, a
+  device's approval or a change to an API it picks none, and a later batch
+  deletes them.
 - Removing an app from an account's settings, under the account lock, revokes
   the app's refresh families of the account, deletes its consents, then expires
   its outstanding codes. Code exchange locks the account before the code, as
@@ -277,8 +287,8 @@ Important invariants:
   again with its secret, as the same client, revokes the family and records the
   replay; a wrong secret or client revokes nothing. The browser session stays
   signed in. Cleanup keeps a redeemed code for at least a day, and for as long as
-  a family it produced is unrevoked and its session live, so a replay is detected
-  while it could still revoke tokens.
+  a family it produced is stored, so a replay is detected while it could still
+  revoke tokens.
 
 ## Migrations
 
@@ -600,9 +610,9 @@ in from in `created_ip` and `last_seen_ip`. `Session::resolve`, which the sessio
 extractors and authorization requests use, refreshes
 `last_seen_at` and `last_seen_ip` with `touch`, at most once every
 `LAST_SEEN_INTERVAL` (five minutes), so session reads rarely write. The IPs live
-as long as the row: the cleanup pass deletes an expired session, and a revoked one
-a day after revocation, once no refresh family or authorization code references
-it.
+as long as the row: the cleanup pass deletes a session a minute after it expires, or
+a day after revocation, once no refresh family, authorization code, device
+authorization, dashboard handoff or dashboard session references it.
 
 The **Devices** settings tab lists the caller's active sessions
 (`AccountService::sessions`), signs one other out (`revoke_session`; refused for

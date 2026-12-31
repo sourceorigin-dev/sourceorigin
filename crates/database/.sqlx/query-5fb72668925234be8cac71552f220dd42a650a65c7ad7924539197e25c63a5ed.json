@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH ended AS (UPDATE sessions SET revoked_at = now() - interval '2 days' WHERE id = $1)\n        UPDATE refresh_token_families SET revoked_at = now() - interval '2 days' WHERE id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5fb72668925234be8cac71552f220dd42a650a65c7ad7924539197e25c63a5ed"
+}

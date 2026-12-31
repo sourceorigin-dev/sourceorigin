@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT 'code' AS \"stored!\" FROM authorization_codes WHERE id = $1\n            UNION ALL SELECT 'family' FROM refresh_token_families WHERE id = $2\n            UNION ALL SELECT 'session' FROM sessions WHERE id = $3",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "stored!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "86d3b1aeeed014a86276ce1b277a7278ee591911a943b55b6a0a21b7aa944e3b"
+}

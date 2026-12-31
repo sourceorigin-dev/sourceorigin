@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM registration_tokens WHERE ctid IN (SELECT ctid FROM registration_tokens WHERE (SELECT pg_try_advisory_xact_lock($2))\n            AND least(revoked_at, expires_at) < now() - interval '90 days' LIMIT $1 FOR UPDATE SKIP LOCKED)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "45276a5244ff720e1caf82fa6e26c467c6ff37e63bc0ad63da1f15da46d761c7"
+}
