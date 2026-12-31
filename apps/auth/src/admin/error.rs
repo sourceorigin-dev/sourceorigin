@@ -415,6 +415,7 @@ impl ClientRegistryError {
             | Self::Deleted(_)
             | Self::Suspended(_)
             | Self::NoRegistrationAccess(_)
+            | Self::ManagesItself(_)
             | Self::QuotaExceeded
             | Self::DailyLimitExceeded
             | Self::TooManyDomains(_)

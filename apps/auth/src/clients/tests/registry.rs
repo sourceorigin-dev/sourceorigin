@@ -394,6 +394,55 @@ async fn operators_keep_to_the_limits_of_accounts_clients() {
     replace(database, &client).await.expect("other settings");
 }
 
+/// A client that holds a registration access token cannot be trusted, by updating
+/// or applying it, since its own next update would end the trust. Its other
+/// settings still change, and it can be trusted once the token is revoked.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn a_client_that_manages_itself_cannot_be_trusted() {
+    let database = Replicas::database().await;
+    let client = registration(ClientKind::Public, "https://notes.example");
+    let id = &client.id;
+    register(&database, &client).await.expect("client");
+    change(&database, async |registry| {
+        registry.issue_registration_token(id).await
+    })
+    .await
+    .expect("token");
+    let trusted = ClientRegistration {
+        trusted: true,
+        ..client.clone()
+    };
+    let apply = async || {
+        change(&database, async |registry| {
+            (registry.apply(trusted.clone(), None, GracePeriod::default())).await
+        })
+        .await
+    };
+    for refused in [
+        replace(&database, &trusted).await.map(drop),
+        apply().await.map(drop),
+    ] {
+        assert!(
+            matches!(&refused, Err(ClientRegistryError::ManagesItself(refused)) if refused == id),
+            "{refused:?}"
+        );
+    }
+    let renamed = ClientRegistration {
+        display_name: "Notes".parse().expect("name"),
+        ..client.clone()
+    };
+    replace(&database, &renamed).await.expect("other settings");
+
+    change(&database, async |registry| {
+        registry.revoke_registration_access(id).await
+    })
+    .await
+    .expect("revoke");
+    replace(&database, &trusted).await.expect("trust");
+    assert_eq!(apply().await.expect("trusted"), Applied::Unchanged);
+}
+
 /// Concurrent registrations by one account count one another: exactly
 /// [`MAX_OWNED_CLIENTS`] succeed. Deleting one frees a place, until the account
 /// registered [`MAX_DAILY_REGISTRATIONS`] clients that day.

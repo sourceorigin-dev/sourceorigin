@@ -615,7 +615,8 @@ pub(super) struct UpdateClient {
     #[arg(long)]
     no_backchannel_logout_uri: bool,
     /// `standard` lifts the limits of a client that registered itself without a
-    /// token, so any setting may change; `open` sets them.
+    /// token, so any setting may change, but trusting it also needs its
+    /// registration access revoked; `open` sets them.
     #[arg(long)]
     registration_policy: Option<RegistrationPolicy>,
     /// Why.
