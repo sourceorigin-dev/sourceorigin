@@ -15,11 +15,12 @@ use crate::{
     form::{Checkbox, icon_link},
     icons::Icon,
     layout::{Destination, Group, alert_notice, info, page_head, refused_button},
+    named::{Pages, managed_by},
 };
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use sourceorigin_common::{
-    TokenId, UserId,
+    AccountRef, TokenId,
     admin::Client,
     clients::{ClientKind, ClientStatus, CreatedVia},
     protocol::constants::MAX_IDENTIFIER_BYTES,
@@ -260,8 +261,8 @@ pub struct ClientPage<'a> {
     pub registration_access: bool,
     /// The resources it may request tokens for, beside itself.
     pub resources: &'a [ClientResource],
-    /// The account that manages it, and its page; none when no account does.
-    pub owner: Option<(UserId, String)>,
+    /// The account that manages it; none when no account does.
+    pub owner: Option<&'a AccountRef>,
     /// How it was registered.
     pub created_via: CreatedVia,
     /// The registration token it registered itself with, and where the dashboard
@@ -287,6 +288,8 @@ pub struct ClientPage<'a> {
 pub async fn client_list<'a>(
     /// The clients.
     rows: &'a [AdminClientRow<'a>],
+    /// The dashboard's pages, which the accounts managing them link.
+    pages: &'a dyn Pages,
     /// Where a client is registered.
     new: &'a str,
 ) -> Result<impl View> {
@@ -312,7 +315,7 @@ pub async fn client_list<'a>(
                             </a>
                         </td>
                         <td><code>(client.id.as_str())</code></td>
-                        <td>(if client.owner_id.is_some() { "An account" } else { without_owner(client.created_via) })</td>
+                        <td>managed_by(owner: client.owner.as_ref(), otherwise: without_owner(client.created_via), pages: pages)</td>
                         <td>listed_status(client: client)</td>
                         <td class="right">
                             if client.created_via == CreatedVia::Registration { <span class="badge neutral">"Registered itself"</span> }
@@ -357,6 +360,8 @@ async fn listed_status<'a>(
 pub async fn client_page<'a>(
     /// The client.
     page: &'a ClientPage<'a>,
+    /// The dashboard's pages, which the account managing it links.
+    pages: &'a dyn Pages,
     /// The time the page is as of.
     now: DateTime<Utc>,
 ) -> Result<impl View> {
@@ -399,7 +404,7 @@ pub async fn client_page<'a>(
         <section class="card" aria-labelledby="registration-heading">
             <header><h2 id="registration-heading">"Registration"</h2></header>
             <div class="body">
-                client_facts(page: page)
+                client_facts(page: page, pages: pages)
             </div>
         </section>
         if client.kind == ClientKind::Confidential {
@@ -488,6 +493,8 @@ pub async fn client_created<'a>(
 async fn client_facts<'a>(
     /// The client.
     page: &'a ClientPage<'a>,
+    /// The dashboard's pages.
+    pages: &'a dyn Pages,
 ) -> Result<impl View> {
     let client = page.client;
     Ok(view! {
@@ -496,11 +503,7 @@ async fn client_facts<'a>(
             <dt>"Authentication"</dt><dd><code>(client.kind.auth_method().as_str())</code></dd>
             <dt>"Managed by"</dt>
             <dd>
-                if let Some((owner, href)) = &page.owner {
-                    <a href=(href.as_str())>"Account " <code>(owner.to_string())</code></a>
-                } else {
-                    (without_owner(page.created_via))
-                }
+                managed_by(owner: page.owner, otherwise: without_owner(page.created_via), pages: pages)
             </dd>
             <dt>"Redirect URIs"</dt>
             <dd>

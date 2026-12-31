@@ -409,7 +409,8 @@ deletes the token. **Managed by** names the account that owns the token, or says
 **No account**.
 
 `auth-service client list` and `client show` print the same: `Itself` under
-**Registered by**, and a dash under **Owner** when no account owns the client.
+**Registered by**, and under **Owner** the account's handle, or a dash when no
+account owns the client.
 `client show` adds the token's ID under **Registration token**. With `--json`,
 the fields are `created_via`, which is `registration` for these clients, and
 `registration_token_id`.

@@ -82,7 +82,7 @@ impl OidcApplication {
         let request = self.find_authorization_request(transaction).await?;
         Self::require_authorization_session(&request, &session)?;
         let client = ClientPolicy::read(&self.database, &request.client_id).await?;
-        let registered_by = self.registrant(client.client().owner_id).await?;
+        let registered_by = self.registrant(client.client().owner_id()).await?;
         let account = self.account(&session).await?;
         let resource = (self.database.resources())
             .granted(&request.audience, &request.scopes)

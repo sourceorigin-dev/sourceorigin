@@ -439,7 +439,7 @@ impl AccountExport {
         let names = HistoryItem::names(&every);
         let origins = tx.oidc().related_origins().await?;
         let clients = (every.into_iter())
-            .filter(|client| client.owner_id == Some(user_id))
+            .filter(|client| client.owner_id() == Some(user_id))
             .map(|client| Client::new(client, &origins))
             .collect();
         let mut resources = Vec::new();

@@ -379,7 +379,7 @@ impl<'a, 't> ClientRegistry<'a, 't> {
         current: &StoredOidcClient,
         registration: &ClientRegistration,
     ) -> Result<(), ClientRegistryError> {
-        Self::within_limits(registration, current.owner_id, &current.resources)?;
+        Self::within_limits(registration, current.owner_id(), &current.resources)?;
         let Err(limit) = registration.check_account_limits() else {
             return Ok(());
         };

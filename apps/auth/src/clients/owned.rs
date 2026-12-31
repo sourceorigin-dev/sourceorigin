@@ -387,7 +387,7 @@ impl AccountService {
             .oidc()
             .find_client(id)
             .await?
-            .filter(|client| client.owner_id == Some(owner.user()) && client.deleted_at.is_none())
+            .filter(|client| client.owner_id() == Some(owner.user()) && client.deleted_at.is_none())
             .ok_or(OwnedClientError::NotFound)?;
         Ok(OwnedClient {
             owner,

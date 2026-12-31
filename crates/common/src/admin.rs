@@ -544,7 +544,7 @@ impl ResourceDetail {
 }
 
 /// An OIDC client: everything but its secret.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Client {
     /// Client ID.
     pub id: ClientId,
@@ -557,7 +557,6 @@ pub struct Client {
     /// Scopes it may request.
     pub allowed_scopes: Vec<String>,
     /// The resources it may request tokens for, beside itself, by identifier.
-    #[serde(default)]
     pub resources: Vec<ClientResource>,
     /// The grants it may use at the token endpoint, under their RFC 7591 name.
     pub grant_types: Vec<GrantType>,
@@ -567,35 +566,34 @@ pub struct Client {
     pub trusted: bool,
     /// Whether it must push its authorization requests (RFC 9126). Absent from
     /// auth releases that predate them.
-    #[serde(default)]
     pub require_pushed_authorization_requests: bool,
     /// How it authenticates at the token endpoint.
     pub token_endpoint_auth_method: ClientAuthMethod,
     /// Where logout tokens are posted when a session it holds tokens from ends.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub backchannel_logout_uri: Option<String>,
     /// The limits it is registered under. Absent from auth releases that predate
     /// dynamic registration, whose clients are all standard.
-    #[serde(default)]
     pub registration_policy: RegistrationPolicy,
-    /// The account that manages it; absent when none does.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub owner_id: Option<UserId>,
+    /// The account that manages it; absent when none does. Its JSON holds the
+    /// account's ID.
+    #[serde(rename = "owner_id", skip_serializing_if = "Option::is_none")]
+    pub owner: Option<AccountRef>,
     /// How it was registered.
     pub created_via: CreatedVia,
     /// The registration token it registered itself with, until cleanup deletes the
     /// token; absent for any other client.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub registration_token_id: Option<TokenId>,
     /// When a token was last issued to it, to within an hour.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub last_used_at: Option<DateTime<Utc>>,
     /// When an administrator or operator suspended it: it stays disabled, and
     /// its owner cannot enable it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub suspended_at: Option<DateTime<Utc>>,
     /// When it was deleted. It stays listed, disabled, so its ID is never reused.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub deleted_at: Option<DateTime<Utc>>,
 }
 
@@ -610,7 +608,7 @@ impl Client {
 /// One OIDC client as its page and `client show` show it: the client as listed,
 /// with its kind, when it was registered and changed, whether it manages its own
 /// registration, and its secrets.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct ClientDetail {
     /// The client, as the list shows it.
     #[serde(flatten)]

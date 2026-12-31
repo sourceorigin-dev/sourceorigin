@@ -9,7 +9,7 @@
 //! overview, so none shares a path with the registration page at `/clients/new`.
 
 use super::{
-    AdminApplication as App, Administered, ReasonForm, ReasonPage, Refusal,
+    AdminApplication as App, Administered, Links, ReasonForm, ReasonPage, Refusal,
     origins::{self, OriginQuery},
     registration,
 };
@@ -48,8 +48,10 @@ pub(super) async fn list(cx: &Cx) -> Result<Response> {
     let admin = App::admin(cx).await?;
     let clients = App::of(cx).service.list_clients(&admin.operator).await?;
     let rows = App::client_rows(cx, &clients);
-    let (rows, new) = (&rows, &href!(create).resolve(cx));
-    let page = view! { cx => sourceorigin_ui::client_list(rows: rows, new: new) };
+    let (rows, new, pages) = (&rows, &href!(create).resolve(cx), Links(cx));
+    let page = view! { cx =>
+        sourceorigin_ui::client_list(rows: rows, pages: &pages, new: new)
+    };
     App::render(cx, StatusCode::OK, "Clients", page).await
 }
 
@@ -117,9 +119,7 @@ pub(super) async fn detail(cx: &Cx) -> Result<Response> {
         open: client.registration_policy == RegistrationPolicy::Open,
         registration_access: found.registration_access,
         resources: &client.resources,
-        owner: client
-            .owner_id
-            .map(|owner| (owner, App::account(cx, owner))),
+        owner: client.owner.as_ref(),
         created_via: client.created_via,
         registration_token: client.registration_token_id.map(|token| {
             let tokens = href!(registration::list).resolve(cx);
@@ -132,9 +132,9 @@ pub(super) async fn detail(cx: &Cx) -> Result<Response> {
         approve,
         changes,
     };
-    let shown = &shown;
+    let (shown, pages) = (&shown, Links(cx));
     let page = view! { cx =>
-        sourceorigin_ui::client_page(page: shown, now: Utc::now())
+        sourceorigin_ui::client_page(page: shown, pages: &pages, now: Utc::now())
     };
     App::render(cx, StatusCode::OK, Crumb::Name(App::title(&found)), page).await
 }

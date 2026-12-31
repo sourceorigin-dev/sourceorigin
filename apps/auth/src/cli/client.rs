@@ -308,11 +308,11 @@ impl ClientCommand {
         Self::secret(console, &secret)
     }
 
-    /// Who manages `client`: its owner's account ID, a muted `operator` for
+    /// Who manages `client`: its owner's handle, a muted `operator` for
     /// operators' own, or a muted dash for any other client no account owns.
     fn owner(client: &Client) -> Cell {
-        if client.owner_id.is_some() || client.created_via.by_operators() {
-            client.owner_id.map_or_else(|| Cell::owner(None), Cell::new)
+        if client.owner.is_some() || client.created_via.by_operators() {
+            Cell::owner(client.owner.as_ref())
         } else {
             Cell::none()
         }
