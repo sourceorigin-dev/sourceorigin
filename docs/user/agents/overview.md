@@ -19,12 +19,16 @@ stays with you, and how to give it the four skills that teach it the steps.
 
 ## What only you can do
 
-Registering an app, changing its settings and rotating its secret all need a
-[passkey confirmation](../introduction.md#words-this-guide-uses) in the
-developer console. Only you can give one, so an agent can't do any of these.
-The skills stop at those steps and ask you to do them, at
-`auth.sourceorigin.dev/developers`, as [registering an app](../apps/register-an-app.md)
-describes.
+In the developer console, registering an app, changing its settings and rotating
+its secret all need a
+[passkey confirmation](../introduction.md#words-this-guide-uses). Only you can
+give one, so the skills leave these steps to you. They stop there and ask you to
+do them, at `auth.sourceorigin.dev/developers`, as
+[registering an app](../apps/register-an-app.md) describes.
+
+An app can also [register itself](../apps/dynamic-registration.md) under your
+account, with a registration token. Creating that token in the console needs your
+passkey too.
 
 Signing in to try the app is yours too, since it takes your passkey.
 

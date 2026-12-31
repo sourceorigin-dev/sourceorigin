@@ -90,6 +90,9 @@ five minutes, even though you are signed in:
 - linking or unlinking GitHub or Google,
 - adding an email address, choosing your primary address, or removing one,
 - registering an app or an API in the developer console, or changing one,
+- creating or revoking a
+  [registration token](../apps/dynamic-registration.md#create-an-initial-access-token)
+  there,
 - downloading your data or deleting your account.
 
 Signing in with a passkey counts. Signing in with GitHub or Google never does.
