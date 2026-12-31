@@ -38,7 +38,7 @@ use topcoat::{
     view::{Child, view},
 };
 
-path_param!(id);
+path_param!(id: NotificationId, error = not_found);
 
 /// The inbox, a page at a time.
 pub(in crate::web) struct Inbox;
@@ -161,18 +161,6 @@ impl NotificationPage {
                 Some(FetchSite::SameOrigin | FetchSite::None)
             )
     }
-
-    /// The notification the path names, which is missing if it is not an ID.
-    #[cfg_attr(
-        dylint_lib = "standard_lints",
-        expect(
-            map_err_ignore,
-            reason = "A path that is no notification ID is answered as a missing notification, as an unknown ID is"
-        )
-    )]
-    fn id(cx: &Cx) -> Result<NotificationId, Failure> {
-        path_param::<Id>(cx).parse().map_err(|_| Failure::Missing)
-    }
 }
 
 impl AccountPage for NotificationPage {
@@ -194,7 +182,9 @@ impl AccountPage for NotificationPage {
         shown: NotificationState,
         outcome: (StatusCode, Messages<'_>),
     ) -> Result<Response, Failure> {
-        let id = Self::id(cx)?;
+        let Ok(&id) = path_param::<Id>(cx) else {
+            return Err(Failure::Missing);
+        };
         if Self::opened_here(cx) && !shown.reporting {
             web.account
                 .mark_notification(reader.owner(), id, true)
