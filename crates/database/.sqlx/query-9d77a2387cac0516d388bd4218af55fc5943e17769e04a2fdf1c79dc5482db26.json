@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT FROM sessions\n                WHERE user_id = $1 AND revoked_at IS NULL AND expires_at > now()\n                ORDER BY id\n                FOR NO KEY UPDATE",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9d77a2387cac0516d388bd4218af55fc5943e17769e04a2fdf1c79dc5482db26"
+}

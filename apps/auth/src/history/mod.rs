@@ -267,6 +267,7 @@ impl AccountService {
             DomainEvent::Account(AccountEvent::CompromiseReported { event_id }),
         )
         .await?;
+        tx.tokens().revoke_for_user(owner.user(), None).await?;
         tx.revoke_sessions(
             &context,
             owner.user(),
@@ -274,7 +275,6 @@ impl AccountService {
             &RevocationReason::CompromiseReported,
         )
         .await?;
-        tx.tokens().revoke_for_user(owner.user(), None).await?;
         if let Some(DomainEvent::Grant(
             GrantEvent::ConsentGranted { client_id, .. }
             | GrantEvent::DeviceAuthorized { client_id, .. },

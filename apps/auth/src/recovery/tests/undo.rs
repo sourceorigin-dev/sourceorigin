@@ -55,8 +55,12 @@ async fn undo_takes_back_the_passkey_sessions_grants_and_consents() {
     assert!(scenario.consents().await.is_empty(), "every consent");
     assert!(scenario.session(&cookie).await.is_none(), "signed out");
     let mut tokens = scenario.database().tokens();
-    let grants = tokens.revoke_for_user(scenario.user(), None).await;
-    assert_eq!(grants.expect("grants"), 0, "already revoked");
+    let grants = tokens.list_for_user(scenario.user()).await;
+    let mut grants = grants.expect("grants").into_iter();
+    assert!(
+        grants.all(|grant| grant.revoked_at.is_some()),
+        "already revoked"
+    );
     let events = scenario.events().await;
     assert!(
         events.contains(&DomainEvent::Passkey(PasskeyEvent::Removed {

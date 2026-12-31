@@ -33,8 +33,12 @@ async fn a_link_enrolls_one_passkey_that_signs_in_without_confirming() {
     let token = scenario.recover().await;
     assert!(scenario.session(&before).await.is_none(), "signed out");
     let mut tokens = scenario.database().tokens();
-    let grants = tokens.revoke_for_user(scenario.user(), None).await;
-    assert_eq!(grants.expect("grants"), 0, "already ended");
+    let grants = tokens.list_for_user(scenario.user()).await;
+    let mut grants = grants.expect("grants").into_iter();
+    assert!(
+        grants.all(|grant| grant.revoked_at.is_some()),
+        "already ended"
+    );
     let emails = scenario.database().emails().list(scenario.user()).await;
     let emails: Vec<_> = emails
         .expect("emails")
