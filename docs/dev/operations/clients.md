@@ -185,8 +185,8 @@ auth-service client origin remove blog https://blog.sourceorigin.dev --reason "B
 
 The client must be trusted, with a redirect URI on the origin. Approved origins
 may span 5 domains at most, across every client, as browsers honour no more. On the
-dashboard, open the client and select **Add approved origin** under **Passkey
-sign-in**. See [passkey sign-in on your own pages](../../user/apps/passkey-sign-in.md).
+dashboard, open the client and select the plus, **Add approved origin**, beside
+**Passkey sign-in**. See [passkey sign-in on your own pages](../../user/apps/passkey-sign-in.md).
 
 ## Settings
 

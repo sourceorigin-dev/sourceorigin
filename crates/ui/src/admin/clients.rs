@@ -12,9 +12,9 @@ use crate::{
         secret_panel, secrets_list, undefined_scopes_notice,
     },
     developers::{SecretsState, app_secrets},
-    form::Checkbox,
+    form::{Checkbox, icon_link},
     icons::Icon,
-    layout::{Destination, Group, alert_notice, page_head},
+    layout::{Destination, Group, alert_notice, info, page_head, refused_button},
 };
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
@@ -393,13 +393,13 @@ pub async fn client_page<'a>(
             },
             ClientStatus::Enabled => {},
         }
+        if let Some(changes) = &page.changes {
+            client_actions(client: client, changes: changes)
+        }
         <section class="card" aria-labelledby="registration-heading">
             <header><h2 id="registration-heading">"Registration"</h2></header>
             <div class="body">
                 client_facts(page: page)
-                if let Some(changes) = &page.changes {
-                    client_actions(client: client, changes: changes)
-                }
             </div>
         </section>
         if client.kind == ClientKind::Confidential {
@@ -416,24 +416,21 @@ pub async fn client_page<'a>(
         <section class="card" aria-labelledby="origins-heading">
             <header>
                 <h2 id="origins-heading">"Passkey sign-in"</h2>
-                if let Ok(href) = &page.approve {
-                    <a class="button secondary small" href=(href.as_str())>(Change::ApproveOrigin.title())</a>
+                info(text: "The origins whose pages sign users in with their Origin Account passkeys, without sending them to Origin Auth's pages.")
+                match &page.approve {
+                    Ok(href) => icon_link(href: href.as_str(), kind: Icon::Plus, name: Change::ApproveOrigin.title(), class: "tip-end"),
+                    Err(reason) => refused_button(name: Change::ApproveOrigin.title(), reason: *reason, class: "icon-button tip-end", glyph: Icon::Plus),
                 }
             </header>
-            <div class="body">
-                <p class="help">
-                    "The origins whose pages sign users in with their Origin Account passkeys, without sending them to Origin Auth's pages."
-                    if let Err(reason) = &page.approve { " " (*reason) }
-                </p>
-            </div>
             if page.origins.is_empty() {
                 <p class="empty">"No origin is approved."</p>
             } else {
                 <ul class="list">
                     for (origin, remove) in &page.origins {
+                        let name = format!("Remove {origin}");
                         <li>
                             <div class="text"><code>(*origin)</code></div>
-                            <a class="button secondary small" href=(remove.as_str()) aria-label=(format!("Remove {origin}"))>"Remove"</a>
+                            icon_link(href: remove.as_str(), kind: Icon::Trash, name: name.as_str(), class: "danger tip-end")
                         </li>
                     }
                 </ul>
@@ -562,9 +559,9 @@ async fn client_facts<'a>(
     })
 }
 
-/// The `changes` the dashboard makes to `client`: its settings, then disabling
-/// or enabling it, suspending it or lifting its suspension, revoking its
-/// registration access token, if it has one, and deleting it.
+/// The `changes` the dashboard makes to `client`, in one row: its settings, then,
+/// at the end, disabling or enabling it, suspending it or lifting its suspension,
+/// revoking its registration access token, if it has one, and deleting it.
 #[component]
 async fn client_actions<'a>(
     /// The client.
@@ -573,22 +570,24 @@ async fn client_actions<'a>(
     changes: &'a ClientChanges,
 ) -> Result<impl View> {
     Ok(view! {
-        <div class="row actions">
+        <section class="card toolbar" aria-label="Actions">
             <a class="button secondary small" href=(changes.settings.as_str())>"Edit settings"</a>
-            match &changes.status {
-                Some(action) if client.status == ClientStatus::Enabled => confirm(action: action, change: Change::DisableClient),
-                Some(action) => confirm(action: action, change: Change::EnableClient),
-                None => refused_action(label: "Enable", reason: "Lift the suspension first."),
-            }
-            if let ClientStatus::Suspended { .. } = client.status {
-                confirm(action: &changes.suspension, change: Change::UnsuspendClient)
-            } else {
-                confirm(action: &changes.suspension, change: Change::SuspendClient)
-            }
-            if let Some(action) = &changes.registration_access {
-                confirm(action: action, change: Change::RevokeRegistrationAccess)
-            }
-            confirm(action: &changes.delete, change: Change::DeleteClient)
-        </div>
+            <span class="end">
+                match &changes.status {
+                    Some(action) if client.status == ClientStatus::Enabled => confirm(action: action, change: Change::DisableClient),
+                    Some(action) => confirm(action: action, change: Change::EnableClient),
+                    None => refused_action(label: "Enable", reason: "Lift the suspension first."),
+                }
+                if let ClientStatus::Suspended { .. } = client.status {
+                    confirm(action: &changes.suspension, change: Change::UnsuspendClient)
+                } else {
+                    confirm(action: &changes.suspension, change: Change::SuspendClient)
+                }
+                if let Some(action) = &changes.registration_access {
+                    confirm(action: action, change: Change::RevokeRegistrationAccess)
+                }
+                confirm(action: &changes.delete, change: Change::DeleteClient)
+            </span>
+        </section>
     })
 }

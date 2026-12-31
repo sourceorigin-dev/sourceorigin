@@ -201,6 +201,40 @@ test("the dashboard's pages", async ({ browser }) => {
     await openDashboard(admin, resource + suffix);
     await expectAccessible(admin, resource + suffix);
   }
+  // A trusted app's page, before and after it has an approved origin, which its
+  // row removes.
+  const client = `axe-admin-${Date.now().toString(36)}`;
+  await openDashboard(admin, '/clients/new');
+  await admin.getByLabel('Client ID', { exact: true }).fill(client);
+  await admin.getByLabel('App name', { exact: true }).fill('Accessibility app');
+  await admin
+    .getByRole('textbox', { name: 'Redirect URIs', exact: true })
+    .fill(`https://${client}.test/callback`);
+  await admin.getByRole('switch', { name: 'Trusted', exact: true }).check();
+  await admin.getByLabel('Reason').fill('Check an app');
+  await admin.getByRole('button', { name: 'Register', exact: true }).click();
+  await expect(
+    admin.getByRole('heading', { name: 'Your client secret', exact: true })
+  ).toBeVisible();
+  await openDashboard(admin, `/clients/${client}/overview`);
+  await expectAccessible(admin, "an app's page");
+  await admin.getByRole('link', { name: 'Add approved origin', exact: true }).click();
+  await admin.getByLabel('Origin', { exact: true }).fill(`https://${client}.test`);
+  await admin.getByLabel('Reason').fill('Check an approved origin');
+  await admin.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(
+    admin.getByRole('link', { name: `Remove https://${client}.test`, exact: true })
+  ).toBeVisible();
+  await expectAccessible(admin, "an app's page with an approved origin");
+  // An announcement's draft.
+  await openDashboard(admin, '/announcements/new');
+  await admin.getByRole('textbox', { name: /^Subject/ }).fill('Accessibility draft');
+  await admin.getByRole('textbox', { name: /^Text/ }).fill('Nothing is sent.');
+  await admin.getByRole('button', { name: 'Save draft', exact: true }).click();
+  await expect(
+    admin.getByRole('heading', { name: 'Accessibility draft', exact: true })
+  ).toBeVisible();
+  await expectAccessible(admin, 'an announcement draft');
   // An event's page, which its row in the feed opens, then its trace, its
   // spans and log lines: the administrator's own sign-in has one. Its spans
   // reach ClickHouse a few seconds after the request, so the page is reloaded
