@@ -35,6 +35,7 @@ import {
 import { Scopes } from './scope.ts';
 import type { CookieKey } from './seal.ts';
 import { type PendingAuthorization, StoredLogin, pendingAuthorization } from './session.ts';
+import { sha256 } from './text.ts';
 import { AuthenticatedToken, type LogoutToken } from './token.ts';
 
 /** Methods that must not change anything, so any origin may send them with the session cookie. */
@@ -417,14 +418,9 @@ export class Login {
     return Login.#setCookie(name, '', 0);
   }
 
-  /** The SHA-256 of `text`. */
-  static async #sha256(text: string): Promise<Uint8Array> {
-    return new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
-  }
-
   /** The step-up marker naming the page at `path`: the base64url of its SHA-256. */
   static async #stepUpMarker(path: string): Promise<string> {
-    return base64.encode(await Login.#sha256(path));
+    return base64.encode(await sha256(path));
   }
 
   /** A `303 See Other` to `location`, setting `cookies`. */
@@ -500,8 +496,9 @@ export class Login {
     if (opened === 'absent') return null;
     if (opened === 'ended') return end();
     let login = opened;
-    if (login.refreshToken !== undefined && login.expiresAt <= this.now() + REFRESH_MARGIN) {
-      const refreshed = await this.#refresh(login);
+    const { refreshToken } = login;
+    if (refreshToken !== undefined && login.expiresAt <= this.now() + REFRESH_MARGIN) {
+      const refreshed = await this.#refresh(login, refreshToken);
       if (refreshed === 'ended') return end();
       if (refreshed === 'kept') {
         if (login.expiresAt <= this.now()) return 'unavailable';
@@ -523,13 +520,11 @@ export class Login {
   }
 
   /**
-   * Refreshes the session's access token within {@link REFRESH_DEADLINE}. Auth's
+   * Redeems the session's `refreshToken` within {@link REFRESH_DEADLINE}. Auth's
    * `invalid_grant` ends the session, as does an ID token naming another user or
    * sign-in (OIDC Core §12.2); any other failure, or the deadline, keeps it.
    */
-  async #refresh(login: StoredLogin): Promise<Refresh> {
-    const { refreshToken } = login;
-    if (refreshToken === undefined) return 'kept';
+  async #refresh(login: StoredLogin, refreshToken: string): Promise<Refresh> {
     let tokens;
     try {
       tokens = await Http.within(REFRESH_DEADLINE, this.client.refresh(refreshToken, login.claims));
@@ -587,7 +582,7 @@ export class Login {
    * first byte of the `state`'s SHA-256.
    */
   async #pendingName(state: string): Promise<string> {
-    const [first = 0] = await Login.#sha256(state);
+    const [first = 0] = await sha256(state);
     return `${this.#pendingCookie}${String(first % PENDING_LOGIN_SLOTS)}`;
   }
 

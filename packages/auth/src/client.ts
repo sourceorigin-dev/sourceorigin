@@ -3,13 +3,7 @@
  * then refresh, revocation, `UserInfo` and logout.
  */
 import * as base64 from './base64.ts';
-import {
-  asciiLowercase,
-  DESCRIPTION,
-  lossyDescription,
-  stepUpParameters,
-  stepUpRequirement
-} from './challenge.ts';
+import { DESCRIPTION, lossyDescription, stepUpParameters, stepUpRequirement } from './challenge.ts';
 import { CLIENT_ID, scope, userInfo } from './claims.ts';
 import { AuthError } from './error.ts';
 import type { Reply } from './http.ts';
@@ -28,6 +22,7 @@ import {
   type UserInfo
 } from './protocol.ts';
 import { Scopes } from './scope.ts';
+import { asciiLowercase, sha256 } from './text.ts';
 import type { IdToken, LogoutToken } from './token.ts';
 
 /** Random bytes in `state`, `nonce` and the PKCE verifier: 256 bits, a 43-character verifier. */
@@ -271,10 +266,6 @@ export class Client {
       stepUp: stepUpRequirement(request.stepUp ?? {}),
       ...(request.idTokenHint === undefined ? {} : { subject: request.idTokenHint.claims.sub })
     };
-    const digest = await crypto.subtle.digest(
-      'SHA-256',
-      new TextEncoder().encode(pending.verifier)
-    );
     const parameters: Record<string, string> = {
       response_type: 'code',
       client_id: pending.clientId,
@@ -282,7 +273,7 @@ export class Client {
       scope: scopes.toString(),
       state: pending.state,
       nonce: pending.nonce,
-      code_challenge: base64.encode(new Uint8Array(digest)),
+      code_challenge: base64.encode(await sha256(pending.verifier)),
       code_challenge_method: 'S256'
     };
     if (request.resource !== undefined) parameters.resource = request.resource;
@@ -316,13 +307,13 @@ export class Client {
    */
   async complete(pending: PendingLogin, callback: URLSearchParams): Promise<Tokens> {
     const code = this.#check(pending, callback);
-    const reply = await this.#post(this.issuer.metadata.token_endpoint, {
+    const response = await this.#token({
       grant_type: 'authorization_code',
       code,
       redirect_uri: pending.redirectUri,
       code_verifier: pending.verifier
     });
-    const tokens = await this.#tokens(reply, pending.nonce, pending.stepUp.max_age);
+    const tokens = await this.#issued(response, pending.nonce, pending.stepUp.max_age);
     // `openid` was requested, so a response without an ID token names no user.
     if (tokens.idToken === undefined) {
       throw new AuthError({ code: 'network' }, 'the token endpoint returned no ID token');
@@ -356,11 +347,11 @@ export class Client {
    * `acr`, and no `nonce` but the sign-in's (`authentication_changed`).
    */
   async refresh(refreshToken: string, signedIn: IdTokenClaims): Promise<Tokens> {
-    const reply = await this.#post(this.issuer.metadata.token_endpoint, {
+    const response = await this.#token({
       grant_type: 'refresh_token',
       refresh_token: refreshToken
     });
-    const tokens = await this.#tokens(reply, undefined, undefined);
+    const tokens = await this.#issued(response);
     tokens.idToken?.requireRefreshOf(signedIn);
     return tokens;
   }
@@ -372,14 +363,13 @@ export class Client {
     scopes?: readonly string[]
   ): Promise<Tokens> {
     const requested = scopes === undefined ? undefined : Scopes.checked(scopes).toString();
-    const reply = await this.#post(this.issuer.metadata.token_endpoint, {
+    const response = await this.#token({
       grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange',
       subject_token: subjectToken,
       subject_token_type: ACCESS_TOKEN_TYPE,
       resource,
       ...(requested === undefined ? {} : { scope: requested })
     });
-    const response = Client.#read('token', reply, tokenResponse);
     if (
       response.issued_token_type !== ACCESS_TOKEN_TYPE ||
       response.id_token !== undefined ||
@@ -392,7 +382,7 @@ export class Client {
         'the exchange did not return the requested access token'
       );
     }
-    return this.#issued(response, undefined, undefined);
+    return this.#issued(response);
   }
 
   /** Checks live authorization after local token validation (RFC 7662). */
@@ -523,21 +513,17 @@ export class Client {
     return this.issuer.http.post(url, named, { authorization: `Basic ${credentials}` });
   }
 
-  /** Checks a token response and validates its ID token. */
-  async #tokens(
-    reply: Reply,
-    nonce: string | undefined,
-    maxAge: number | undefined
-  ): Promise<Tokens> {
-    return this.#issued(Client.#read('token', reply, tokenResponse), nonce, maxAge);
+  /** Posts a grant to the token endpoint and reads its answer. */
+  async #token(grant: Record<string, string>): Promise<TokenResponse> {
+    const reply = await this.#post(this.issuer.metadata.token_endpoint, grant);
+    return Client.#read('token', reply, tokenResponse);
   }
 
-  /** Validates the returned tokens and calculates the expiry. */
-  async #issued(
-    response: TokenResponse,
-    nonce: string | undefined,
-    maxAge: number | undefined
-  ): Promise<Tokens> {
+  /**
+   * The tokens of `response`, its ID token validated against the login's `nonce` and
+   * `max_age` when it sent them.
+   */
+  async #issued(response: TokenResponse, nonce?: string, maxAge?: number): Promise<Tokens> {
     if (asciiLowercase(response.token_type) !== 'bearer') {
       throw new AuthError(
         { code: 'network' },

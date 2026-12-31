@@ -1,7 +1,7 @@
 /** Resource servers: reading bearer tokens from requests and validating them. */
-import { asciiLowercase } from './challenge.ts';
 import { AuthError } from './error.ts';
 import { Scopes } from './scope.ts';
+import { asciiLowercase } from './text.ts';
 import type { AccessToken, ClaimsReader, Single, TokenValidator } from './token.ts';
 
 /** What a resource server is. */
