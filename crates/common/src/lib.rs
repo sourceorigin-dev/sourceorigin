@@ -372,10 +372,10 @@ macro_rules! uuid_id {
             fn from_str(value: &str) -> Result<Self, Self::Err> {
                 let parsed = Uuid::parse_str(value)
                     .map_err(|source| InvalidValue::parse(stringify!($name), source))?;
-                if parsed.get_version_num() != 7 || parsed.hyphenated().to_string() != value {
+                if parsed.hyphenated().to_string() != value {
                     return Err(InvalidValue::new(stringify!($name)));
                 }
-                Ok(Self(parsed))
+                Self::from_uuid(parsed)
             }
         }
         text_conversions!($name);
