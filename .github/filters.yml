@@ -18,7 +18,7 @@ web:
   - '**'
   - '!**/*.{rs,sql,toml,md}'
   - '!Cargo.lock'
-  - '!infra/*.{Dockerfile,conf,sh}'
+  - '!infra/**/*.{Dockerfile,conf,sh,dockerignore,xml}'
   - '!.dockerignore'
 deps:
   - '{Cargo.toml,**/Cargo.toml,Cargo.lock,deny.toml,package.json,**/package.json,pnpm-lock.yaml,pnpm-workspace.yaml,.github/workflows/ci.yml,.github/filters.yml}'
