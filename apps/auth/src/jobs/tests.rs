@@ -230,7 +230,7 @@ async fn failing_purges_raise_their_alert_until_none_fail() {
         .expect("lock")
         .expect("no other test purges");
     let shutdown = Shutdown(watch::Sender::new(false).subscribe());
-    let current = async || current_alert(database, AlertKind::PurgesFailing).await;
+    let current = async || Alerts::current(database, AlertKind::PurgesFailing).await;
     AccountPurge.run(&mut lock, &shutdown).await.expect("run");
     assert_eq!(current().await, Some(Alert::PurgesFailing {}));
     assert!(database.deletions().cancel(user_id).await.expect("cancel"));
@@ -253,16 +253,7 @@ async fn cleanup_that_keeps_falling_behind_raises_its_alert() {
         overruns: Streak::new(Cleanup::BEHIND_AFTER),
         failures: Streak::new(Cleanup::FAILING_AFTER),
     };
-    let current = async || {
-        let mut tx = database.begin().await.expect("transaction");
-        let current = tx
-            .alerts()
-            .current(AlertKind::CleanupBehind)
-            .await
-            .expect("current");
-        tx.commit().await.expect("commit");
-        current
-    };
+    let current = async || Alerts::stored(&database, AlertKind::CleanupBehind).await;
     let mut raised = None;
     for pass in 1..=Cleanup::BEHIND_AFTER + 1 {
         let digest = UserId::new().as_uuid().as_u128().to_be_bytes().repeat(2);
@@ -340,7 +331,7 @@ async fn cleanup_that_keeps_failing_raises_its_alert() {
     let mut lock = database.exclusive(LockKey::Cleanup).await.expect("lock");
     let shutdown = Shutdown(watch::Sender::new(false).subscribe());
     let cleanup = Cleanup::new();
-    let current = async || current_alert(&database, AlertKind::CleanupFailing).await;
+    let current = async || Alerts::current(&database, AlertKind::CleanupFailing).await;
     for pass in 1..=Cleanup::FAILING_AFTER {
         let failed = Err(DatabaseError::NotFound.into());
         assert!(cleanup.ended(&mut lock, failed).await.is_err());
@@ -350,12 +341,4 @@ async fn cleanup_that_keeps_failing_raises_its_alert() {
     cleanup.run(&mut lock, &shutdown).await.expect("run");
     assert_eq!(current().await, None);
     lock.release().await.expect("release");
-}
-
-/// What the current alert of `kind` on `database` says, if one is current.
-async fn current_alert(database: &Database, kind: AlertKind) -> Option<Alert> {
-    let mut tx = database.begin().await.expect("transaction");
-    let current = tx.alerts().current(kind).await.expect("current");
-    tx.commit().await.expect("commit");
-    current.and_then(|current| current.alert)
 }

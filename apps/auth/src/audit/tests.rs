@@ -6,13 +6,19 @@ use crate::{
     AdminError, AdminService, AuthConfig,
     alerts::Alerts,
     config::AuditConfig,
-    tests::{operator, reason},
+    tests::{html, operator, reason},
+};
+use axum::{
+    Router,
+    body::Body,
+    http::{Request, StatusCode, header},
+    response::Response,
 };
 use chrono::{SubsecRound, TimeDelta};
-use sourceorigin_common::alerts::{Alert, AlertKind};
 use sourceorigin_common::{
     Personal, Provider,
     admin::Paging,
+    alerts::{Alert, AlertKind},
     config::Origin,
     events::{Actor, DomainEvent, EventContext, IdentityEvent, JobName, RequestOrigin},
 };
@@ -22,6 +28,7 @@ use sourceorigin_database::{
     Verifications,
 };
 use std::{sync::Arc, time::Duration};
+use tower::ServiceExt;
 
 /// Longest a test waits for its events to be sealed. Sealing waits for every
 /// older transaction on the cluster to end, even in another database, such as a
@@ -71,7 +78,7 @@ impl Fixture {
     /// The whole service over the fixture's database and audit key, whose security
     /// layer sets every response's caching. The database is the fixture's own, so no
     /// other test shares its rate budgets.
-    async fn router(&self) -> axum::Router {
+    async fn router(&self) -> Router {
         let mut config = AuthConfig::test(&Self::origin());
         config.audit = self.audit.clone();
         config
@@ -237,6 +244,38 @@ impl Fixture {
             .expect("a checkpoint the database cannot check");
     }
 
+    /// The newest checkpoint stored, whoever signed it.
+    async fn newest_checkpoint(&self) -> Checkpoint {
+        self.database
+            .audit()
+            .newest_checkpoints(None, 1)
+            .await
+            .expect("checkpoints")
+            .pop()
+            .expect("a checkpoint")
+    }
+
+    /// What the current alert of `kind` says, if any.
+    async fn alert(&self, kind: AlertKind) -> Option<Alert> {
+        Alerts::current(&self.database, kind).await
+    }
+
+    /// What `router` answers a `GET` of `path` that carries no header.
+    async fn get(router: &Router, path: &str) -> Response {
+        let request = Request::get(path).body(Body::empty()).expect("request");
+        router.clone().oneshot(request).await.expect("response")
+    }
+
+    /// The note `router` serves as the latest checkpoint.
+    async fn latest_note(router: &Router) -> String {
+        html(Self::get(router, "/audit/checkpoints/latest").await).await
+    }
+
+    /// The text `note` signs. Panics unless one of the fixture's keys signed it.
+    fn opened<'a>(&self, note: &'a str) -> &'a str {
+        self.keys.verifiers.open(note).expect("a signed note")
+    }
+
     /// Applies `tamper`.
     async fn tamper(&self, tamper: Tamper) {
         self.database.audit().tamper(tamper).await.expect("tamper");
@@ -287,18 +326,8 @@ async fn events_are_sealed_in_safe_order_and_checkpointed() {
     assert_eq!(verification.events_checked, 2);
     assert_eq!(verification.checkpoints_checked, 1);
     assert_eq!(verification.latest_checkpoint, verification.newest);
-    let latest = database
-        .audit()
-        .newest_checkpoints(None, 1)
-        .await
-        .expect("checkpoint")
-        .pop()
-        .expect("a checkpoint");
-    let text = fixture
-        .keys
-        .verifiers
-        .open(&latest.note)
-        .expect("signed note");
+    let latest = fixture.newest_checkpoint().await;
+    let text = fixture.opened(&latest.note);
     assert!(text.starts_with("auth.example/audit\nposition 2\nhead "));
 }
 
@@ -421,15 +450,10 @@ async fn checkpoints_never_sign_a_chain_that_does_not_match() {
         Err(AuditError::Broken(broken)) if broken == at
     ));
     lock.release().await.expect("release");
-    let mut tx = fixture.database.begin().await.expect("transaction");
-    let alert = tx
-        .alerts()
-        .current(AlertKind::CheckpointRefused)
-        .await
-        .expect("current")
-        .and_then(|current| current.alert);
-    tx.commit().await.expect("commit");
-    assert_eq!(alert, Some(Alert::CheckpointRefused(at.clone())));
+    assert_eq!(
+        fixture.alert(AlertKind::CheckpointRefused).await,
+        Some(Alert::CheckpointRefused(at.clone()))
+    );
 
     let intact = Fixture::sealed_six().await;
     let mut tx = intact.database.begin().await.expect("transaction");
@@ -440,21 +464,8 @@ async fn checkpoints_never_sign_a_chain_that_does_not_match() {
         .expect("raise");
     tx.commit().await.expect("commit");
     intact.seal().await;
-    let mut tx = intact.database.begin().await.expect("transaction");
-    let current = tx
-        .alerts()
-        .current(AlertKind::CheckpointRefused)
-        .await
-        .expect("current");
-    tx.commit().await.expect("commit");
-    assert_eq!(current, None);
-    let latest = fixture
-        .database
-        .audit()
-        .newest_checkpoints(None, 1)
-        .await
-        .expect("latest");
-    assert_eq!(latest.first().map(|latest| latest.position), Some(6));
+    assert_eq!(intact.alert(AlertKind::CheckpointRefused).await, None);
+    assert_eq!(fixture.newest_checkpoint().await.position, 6);
 }
 
 /// Pruning needs a checkpoint, refuses a chain broken at or before it, records
@@ -542,13 +553,7 @@ async fn signing_resumes_from_the_anchor_when_no_checkpoint_verifies() {
     fixture.sealer = Sealer::eager(&audit);
     fixture.record(1).await;
     fixture.seal().await;
-    let latest = fixture
-        .database
-        .audit()
-        .newest_checkpoints(None, 1)
-        .await
-        .expect("latest");
-    assert_eq!(latest.first().map(|latest| latest.position), Some(8));
+    assert_eq!(fixture.newest_checkpoint().await.position, 8);
 }
 
 /// The dashboard's audit page verifies nothing: it shows the newest verification
@@ -705,16 +710,7 @@ async fn a_verification_that_keeps_failing_raises_its_alert() {
         .await
         .expect("lock")
         .expect("no other test verifies");
-    let current = async || {
-        let mut tx = fixture.database.begin().await.expect("transaction");
-        let current = tx
-            .alerts()
-            .current(AlertKind::VerificationFailing)
-            .await
-            .expect("current");
-        tx.commit().await.expect("commit");
-        current.and_then(|current| current.alert)
-    };
+    let current = async || fixture.alert(AlertKind::VerificationFailing).await;
     let failed = || Err::<(), _>(AuditError::NoKeys);
     for _ in 0..2 {
         assert!(verifier.ended(&mut lock, failed()).await.is_err());
@@ -745,16 +741,7 @@ async fn a_broken_verification_raises_the_chains_alert() {
         .tamper(Tamper::EditPayload(5, serde_json::json!({})))
         .await;
     let service = AdminService::new(fixture.database.clone(), false);
-    let current = async || {
-        let mut tx = fixture.database.begin().await.expect("transaction");
-        let current = tx
-            .alerts()
-            .current(AlertKind::AuditChainBroken)
-            .await
-            .expect("current");
-        tx.commit().await.expect("commit");
-        current.and_then(|current| current.alert)
-    };
+    let current = async || fixture.alert(AlertKind::AuditChainBroken).await;
     let verify = async |keys: &AuditKeys| {
         service
             .verify_audit_chain(&operator(), keys)
@@ -782,46 +769,27 @@ async fn a_broken_verification_raises_the_chains_alert() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn checkpoints_are_published() {
-    use axum::{
-        body::{Body, to_bytes},
-        http::{Request, StatusCode, header},
-    };
-    use tower::ServiceExt;
-
     let fixture = Fixture::sealed_six().await;
     let router = fixture.router().await;
     let get = async |path: &str| {
-        let response = router
-            .clone()
-            .oneshot(Request::get(path).body(Body::empty()).expect("request"))
-            .await
-            .expect("response");
+        let response = Fixture::get(&router, path).await;
         assert_eq!(response.status(), StatusCode::OK, "{path}");
         assert_eq!(
             response.headers()[header::CACHE_CONTROL],
             "public, max-age=60, no-transform"
         );
-        let body = to_bytes(response.into_body(), usize::MAX)
-            .await
-            .expect("body");
-        String::from_utf8(body.to_vec()).expect("UTF-8")
+        html(response).await
     };
     let latest = get("/audit/checkpoints/latest").await;
-    let text = fixture.keys.verifiers.open(&latest).expect("signed note");
+    let text = fixture.opened(&latest);
     assert!(text.contains("\nposition 6\n"), "{text}");
     let page: serde_json::Value =
         serde_json::from_str(&get("/audit/checkpoints?after=3").await).expect("JSON");
     assert_eq!(page.as_array().map(Vec::len), Some(1));
     assert_eq!(page[0]["position"], 6);
     assert_eq!(page[0]["note"], latest);
-    let response = router
-        .oneshot(
-            Request::get(format!("/audit/checkpoints?after={}", u64::MAX))
-                .body(Body::empty())
-                .expect("request"),
-        )
-        .await
-        .expect("response");
+    let beyond = format!("/audit/checkpoints?after={}", u64::MAX);
+    let response = Fixture::get(&router, &beyond).await;
     assert_eq!(
         response.status(),
         StatusCode::BAD_REQUEST,
@@ -896,32 +864,13 @@ fn committed_keys_are_per_environment() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn forged_checkpoints_are_passed_over_and_not_served() {
-    use axum::{
-        body::{Body, to_bytes},
-        http::Request,
-    };
-    use tower::ServiceExt;
-
     let mut fixture = Fixture::sealed_six().await;
     fixture.record(1).await;
     let mut lock = fixture.lock().await;
     fixture.seal_with(&mut lock).await;
     fixture.forge_checkpoint(7, TimeDelta::seconds(30)).await;
-    let response = fixture
-        .router()
-        .await
-        .oneshot(
-            Request::get("/audit/checkpoints/latest")
-                .body(Body::empty())
-                .expect("request"),
-        )
-        .await
-        .expect("response");
-    let body = to_bytes(response.into_body(), usize::MAX)
-        .await
-        .expect("body");
-    let latest = String::from_utf8(body.to_vec()).expect("UTF-8");
-    let text = fixture.keys.verifiers.open(&latest).expect("a signed note");
+    let latest = Fixture::latest_note(&fixture.router().await).await;
+    let text = fixture.opened(&latest);
     assert!(text.contains("\nposition 6\n"), "{text}");
 
     fixture
@@ -929,19 +878,17 @@ async fn forged_checkpoints_are_passed_over_and_not_served() {
         .checkpoint(&mut lock)
         .await
         .expect("checkpoint");
-    let newest = fixture.database.audit().newest_checkpoints(None, 1).await;
     assert_eq!(
-        newest.expect("checkpoints")[0].position,
+        fixture.newest_checkpoint().await.position,
         7,
         "the forged checkpoint holds the head until a new event"
     );
     lock.release().await.expect("release");
     fixture.record(1).await;
     fixture.seal().await;
-    let newest = fixture.database.audit().newest_checkpoints(None, 1).await;
-    let newest = newest.expect("checkpoints").remove(0);
+    let newest = fixture.newest_checkpoint().await;
     assert_eq!(newest.position, 10);
-    fixture.keys.verifiers.open(&newest.note).expect("signed");
+    fixture.opened(&newest.note);
     assert_eq!(
         fixture.broken().await,
         Some((7, ChainProblem::CheckpointSignature))
@@ -954,52 +901,28 @@ async fn forged_checkpoints_are_passed_over_and_not_served() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn the_latest_checkpoint_is_verified_once_per_checkpoint() {
-    use axum::{
-        body::{Body, to_bytes},
-        http::Request,
-    };
-    use tower::ServiceExt;
-
     let mut fixture = Fixture::sealed_six().await;
     let router = fixture.router().await;
-    let keys = Arc::clone(&fixture.keys);
-    let latest = async |router: &axum::Router| {
-        let response = router
-            .clone()
-            .oneshot(
-                Request::get("/audit/checkpoints/latest")
-                    .body(Body::empty())
-                    .expect("request"),
-            )
-            .await
-            .expect("response");
-        let body = to_bytes(response.into_body(), usize::MAX)
-            .await
-            .expect("body");
-        let note = String::from_utf8(body.to_vec()).expect("UTF-8");
-        let text = keys
-            .verifiers
-            .open(&note)
-            .expect("a signed note")
-            .to_owned();
-        (note, text)
-    };
-    assert!(latest(&router).await.1.contains("\nposition 6\n"));
+    let note = Fixture::latest_note(&router).await;
+    assert!(fixture.opened(&note).contains("\nposition 6\n"));
     fixture.record(2).await;
     let mut lock = fixture.lock().await;
     fixture.seal_with(&mut lock).await;
     lock.release().await.expect("release");
     fixture.forge_checkpoint(8, TimeDelta::zero()).await;
-    assert!(latest(&router).await.1.contains("\nposition 6\n"));
+    let note = Fixture::latest_note(&router).await;
+    assert!(fixture.opened(&note).contains("\nposition 6\n"));
     let key = fixture.audit.key.clone();
     fixture.store_checkpoint(&key, 7, TimeDelta::zero()).await;
-    let (verified, text) = latest(&router).await;
+    let verified = Fixture::latest_note(&router).await;
+    let text = fixture.opened(&verified);
     assert!(text.contains("\nposition 7\n"), "{text}");
     fixture
         .tamper(Tamper::EditCheckpointNote(7, "forged".into()))
         .await;
-    assert_eq!(latest(&router).await.0, verified);
-    let text = latest(&fixture.router().await).await.1;
+    assert_eq!(Fixture::latest_note(&router).await, verified);
+    let restarted = Fixture::latest_note(&fixture.router().await).await;
+    let text = fixture.opened(&restarted);
     assert!(text.contains("\nposition 6\n"), "{text}");
 }
 
@@ -1107,10 +1030,9 @@ async fn signing_resumes_above_too_many_untrusted_checkpoints() {
         .await
         .expect("checkpoint");
     lock.release().await.expect("release");
-    let newest = fixture.database.audit().newest_checkpoints(None, 1).await;
-    let newest = newest.expect("checkpoints").remove(0);
+    let newest = fixture.newest_checkpoint().await;
     assert_eq!(newest.position, 1_002);
-    fixture.keys.verifiers.open(&newest.note).expect("signed");
+    fixture.opened(&newest.note);
 }
 
 /// After a checkpoint fails, the sealer tries again only once the interval has
