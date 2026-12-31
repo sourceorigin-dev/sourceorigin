@@ -10,6 +10,7 @@
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
+  addAddress,
   addPasskeys,
   addSecondPasskey,
   adminUrl,
@@ -47,15 +48,8 @@ function reason(admin: Page): Locator {
 }
 
 /** Adds `address` to the account signed in on `page`, confirmed with its emailed link. */
-async function addAddress(page: Page, address: string): Promise<void> {
-  await page.goto('/settings/emails');
-  await page.getByRole('button', { name: 'Add an address', exact: true }).click();
-  await page.getByLabel('Email address', { exact: true }).fill(address);
-  await page.getByRole('button', { name: 'Send a confirmation link', exact: true }).click();
-  await expect(
-    page.getByText('We sent a confirmation link. Open it to confirm the address.')
-  ).toBeVisible();
-  await page.goto(await mailed(address, /https?:\/\/\S+\/settings\/emails\/verify#token=\S+/));
+async function addConfirmedAddress(page: Page, address: string): Promise<void> {
+  await page.goto(await addAddress(page, address));
   await page.getByRole('button', { name: 'Confirm this address', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Address confirmed' })).toBeVisible();
 }
@@ -390,8 +384,8 @@ test("an administrator changes an account's passkeys and addresses, and its owne
   const owner = await context.newPage();
   const { cdp, authenticatorId } = await addPasskeys(context, owner);
   await signUp(owner, handle, 'First passkey');
-  await addAddress(owner, first);
-  await addAddress(owner, second);
+  await addConfirmedAddress(owner, first);
+  await addConfirmedAddress(owner, second);
   const lost = await addSecondPasskey(owner, cdp, authenticatorId, 'Second passkey');
 
   // Every change is made from its row of the account's page, and asks why.
@@ -503,7 +497,7 @@ test('an announcement is drafted, sent to a group found on its form, and read', 
   const admin = await administrator(browser, `announcer-${suffix}`);
   const reader = await signedUp(browser, handle);
   // Its email goes to a verified primary address.
-  if (mailUrl) await addAddress(reader, address);
+  if (mailUrl) await addConfirmedAddress(reader, address);
   const subject = `Maintenance ${suffix}`;
 
   // Saving a draft needs no confirmation; to everyone, it has no accounts to find.

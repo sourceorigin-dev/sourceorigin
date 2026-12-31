@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { addPasskeys, addSecondPasskey, signUp } from '../helpers';
+import { addPasskeys, addSecondPasskey, signInElsewhere, signUp } from '../helpers';
 import { handle, shoot } from './docs';
 
 /** The browsers the devices page names: this one on a Mac, the other on Windows. */
@@ -27,16 +27,7 @@ test('account settings', async ({ page, context, browser }) => {
   );
 
   // The other device signs in with a copy of the YubiKey's passkey.
-  const { credentials } = await cdp.send('WebAuthn.getCredentials', { authenticatorId: yubikey });
-  const laptop = await (await browser.newContext({ userAgent: windows })).newPage();
-  const other = await addPasskeys(laptop.context(), laptop);
-  await other.cdp.send('WebAuthn.addCredential', {
-    authenticatorId: other.authenticatorId,
-    credential: credentials[0]
-  });
-  await laptop.goto('/login');
-  await laptop.getByRole('button', { name: 'Sign in with a passkey', exact: true }).click();
-  await expect(laptop).toHaveURL('/settings');
+  await signInElsewhere(browser, cdp, yubikey, { userAgent: windows });
   // The new device's sign-in alerts: the top bar's bell counts it.
   await page.goto('/settings/sessions');
   const bell = page.getByRole('link', { name: /^Notifications, \d+ unread$/ });

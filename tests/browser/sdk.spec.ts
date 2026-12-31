@@ -6,7 +6,7 @@
  */
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import { Issuer, type Fetch } from '../../packages/auth/src/index.ts';
-import { addPasskeys, authUrl, serveClient, signUp } from './helpers';
+import { addPasskeys, atCallback, authUrl, serveClient, signUp } from './helpers';
 
 /**
  * The `browser-e2e-sdk` client's origin: a trusted public client registered with
@@ -47,7 +47,6 @@ test('the TypeScript SDK signs in through a pushed request, then steps up', asyn
   const { cdp } = await addPasskeys(context, page);
   await serveClient(context, cdp, client);
   await signUp(page, username);
-  const atCallback = (url: URL) => url.origin === client && url.pathname === '/callback';
 
   const issuer = await Issuer.discover(authUrl, { fetch: fetchThrough(request) });
   const login = issuer.client({ clientId: 'browser-e2e-sdk', redirectUri: `${client}/callback` });
@@ -55,7 +54,7 @@ test('the TypeScript SDK signs in through a pushed request, then steps up', asyn
   // Only the pushed request's handle crosses the browser.
   expect([...new URL(url).searchParams.keys()]).toEqual(['client_id', 'request_uri']);
   await page.goto(url);
-  await page.waitForURL(atCallback);
+  await page.waitForURL(atCallback(client));
   const tokens = await login.complete(pending, new URL(page.url()).searchParams);
   const claims = tokens.idToken?.claims;
   if (claims === undefined) throw new Error('the sign-in returned no ID token');
@@ -72,7 +71,7 @@ test('the TypeScript SDK signs in through a pushed request, then steps up', asyn
   await page.goto(stepUp.url);
   await expect(page.getByRole('heading', { name: 'Confirm with your passkey' })).toBeVisible();
   await page.getByRole('button', { name: 'Confirm with your passkey', exact: true }).click();
-  await page.waitForURL(atCallback);
+  await page.waitForURL(atCallback(client));
   const stepped = await login.complete(stepUp.pending, new URL(page.url()).searchParams);
   expect(stepped.idToken?.claims).toMatchObject({ sub: claims.sub, sid: claims.sid, acr: 'phr' });
   expect(stepped.idToken?.claims.auth_time).toBeGreaterThan(Number(claims.auth_time));

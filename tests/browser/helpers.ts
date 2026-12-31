@@ -192,6 +192,31 @@ export async function secondAuthenticator(
 }
 
 /**
+ * Signs in on another device, a browser of its own made with `options`, with a
+ * copy of the passkey the authenticator `authenticatorId` holds, as a synced one
+ * would be. Answers the device's page.
+ */
+export async function signInElsewhere(
+  browser: Browser,
+  cdp: CDPSession,
+  authenticatorId: string,
+  options: BrowserContextOptions = {}
+): Promise<Page> {
+  const { credentials } = await cdp.send('WebAuthn.getCredentials', { authenticatorId });
+  const context = await browser.newContext(options);
+  const page = await context.newPage();
+  const synced = await addPasskeys(context, page);
+  await synced.cdp.send('WebAuthn.addCredential', {
+    authenticatorId: synced.authenticatorId,
+    credential: credentials[0]
+  });
+  await page.goto('/login');
+  await page.getByRole('button', { name: 'Sign in with a passkey', exact: true }).click();
+  await expect(page).toHaveURL('/settings');
+  return page;
+}
+
+/**
  * Adds a passkey named `name` from `page`'s sign-in methods, made by a
  * {@link secondAuthenticator}. Answers that authenticator's ID.
  */
@@ -360,6 +385,21 @@ export async function mailed(address: string, pattern: RegExp): Promise<string> 
   return newest;
 }
 
+/**
+ * Adds `address` to the account signed in on `page`, and answers the link its
+ * confirmation email holds.
+ */
+export async function addAddress(page: Page, address: string): Promise<string> {
+  await page.goto('/settings/emails');
+  await page.getByRole('button', { name: 'Add an address', exact: true }).click();
+  await page.getByLabel('Email address', { exact: true }).fill(address);
+  await page.getByRole('button', { name: 'Send a confirmation link', exact: true }).click();
+  await expect(
+    page.getByText('We sent a confirmation link. Open it to confirm the address.')
+  ).toBeVisible();
+  return mailed(address, /https?:\/\/\S+\/settings\/emails\/verify#token=\S+/);
+}
+
 /** The developer console's choices for whether a new app has a backend, and so a secret. */
 const backends = {
   backend: 'Yes, a web app with a backend',
@@ -441,6 +481,11 @@ export function authorization(
     ...(resource === undefined ? {} : { resource })
   }).toString();
   return { url: url.href, verifier, nonce };
+}
+
+/** Whether a URL is the callback of the client whose origin is `client`. */
+export function atCallback(client: string): (url: URL) => boolean {
+  return (url) => url.origin === client && url.pathname === '/callback';
 }
 
 /**
