@@ -1,13 +1,10 @@
 //! Initial access tokens, including those issued by accounts.
 
-use super::{
-    AdminApplication as App, Administered, ReasonForm, ReasonPage, Refused,
-    clients::{self, Client},
-};
+use super::{AdminApplication as App, Administered, Links, ReasonForm, ReasonPage, Refused};
 use crate::{AdminError, Reason, registration_tokens::NewRegistrationToken};
 use chrono::Utc;
 use serde::Deserialize;
-use sourceorigin_common::{ClientId, TokenId};
+use sourceorigin_common::TokenId;
 use sourceorigin_ui::{Change, RegistrationTokenRow, Revealed, Target};
 use topcoat::{
     Result,
@@ -42,16 +39,14 @@ pub(super) async fn list(cx: &Cx) -> Result<Response> {
         .iter()
         .map(|token| RegistrationTokenRow {
             token,
-            owner: token.owner_id.map(|id| App::account(cx, id)),
             revoke: token
                 .active(now)
                 .then(|| action(href!(revoke, Token(token.id)).resolve(cx))),
         })
         .collect();
-    let creating = href!(create).resolve(cx);
-    let client_page = |id: &ClientId| href!(clients::detail, Client(id.clone())).resolve(cx);
+    let (creating, pages) = (href!(create).resolve(cx), Links(cx));
     let page = view! {cx =>
-        sourceorigin_ui::registration_token_list(rows: &rows, create: creating.as_str(), client_page: &client_page, now: now)
+        sourceorigin_ui::registration_token_list(rows: &rows, create: creating.as_str(), pages: &pages, now: now)
     };
     App::render(cx, StatusCode::OK, "Registration tokens", page).await
 }

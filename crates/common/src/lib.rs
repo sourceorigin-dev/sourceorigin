@@ -91,6 +91,9 @@ pub mod hex;
 /// The rule names people choose follow.
 #[cfg(feature = "server")]
 mod name;
+/// Accounts, apps and APIs by their current name.
+#[cfg(feature = "admin")]
+mod named;
 /// Which IP addresses are public, so auth may deliver to them.
 #[cfg(feature = "server")]
 pub mod net;
@@ -122,6 +125,8 @@ pub use client_span::SendTraced;
 pub use handle::{Handle, HandleError};
 #[cfg(feature = "server")]
 pub use name::{InvalidName, MAX_NAME_CHARS, Name, is_shown_text, is_valid_name};
+#[cfg(feature = "admin")]
+pub use named::{AccountRef, ApiRef, ClientRef, Nameable, Named};
 
 /// Formats an error followed by each of its causes, e.g.
 /// `AUTH_PUBLIC_BASE_URL is invalid: must use https://`.

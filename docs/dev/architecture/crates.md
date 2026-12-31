@@ -39,7 +39,7 @@ on `server`.
 
 | Feature | Adds |
 | --- | --- |
-| `admin` | The views of administration, which the admin dashboard shows, the CLI prints as JSON and the database crate decodes into |
+| `admin` | The views of administration, which the admin dashboard shows, the CLI prints as JSON and the database crate decodes into, and `AccountRef`, `ClientRef` and `ApiRef`, which name an account, app or API in them |
 | `client-spans` | `SendTraced`, client spans around `reqwest` requests, for auth and the SDK. It also makes every rustls client on the default provider offer the hybrid post-quantum key exchange first, over TLS 1.3 |
 | `config` | Environment variables, validated origins and secret references; see [adding a configuration variable](../extending/configuration-variable.md) |
 | `email` | Email address normalization |
@@ -121,6 +121,7 @@ Its modules:
 | `layout` | The document and its frames: the shell of a signed-in page, a sidebar of `NavItem`s beside the page and a status bar below it, which the account's pages (`account`) and the admin dashboard (`dashboard_frame`) both fill; `auth_shell`, the narrow column of the pages a signed-out browser sees; and `site_shell`, the frame of sourceorigin.dev's own pages |
 | `form` | What every form shares, including the `Checkbox` and `Lines` types for values a form sends as text |
 | `clients` | The client views the developer console shares with the dashboard, and the names of the steps of signing in to one |
+| `named` | `name_link`, an account, app or API by its current name wherever a page names one, and `Pages`, the dashboard's page of each |
 | `settings`, `developers`, `admin` | Each area's pages, an overview first, with the forms they render, such as the dashboard's `DraftAnnouncement` |
 | `charts` | The charts it draws as SVG, each with a table of its numbers, and `Charted`, what a page of them shows: the dashboard's Analytics and trace pages, and each app's Insights |
 | `icons` | The inline glyphs |

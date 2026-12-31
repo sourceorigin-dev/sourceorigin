@@ -1,0 +1,96 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT\n                    d.id AS \"id: DeliveryId\", d.channel,\n                    CASE d.channel\n                        WHEN 'email' THEN COALESCE(d.payload ->> 'type', '')\n                        ELSE d.channel\n                    END AS \"kind!: DeliveryKind\",\n                    CASE d.channel\n                        WHEN 'email' THEN d.payload -> 'notification' ->> 'kind'\n                    END AS \"notification: NotificationKind\",\n                    CASE\n                        WHEN account.user_id IS NOT NULL THEN ROW(account.user_id, h.handle)\n                    END AS \"account: AccountRef\",\n                    CASE\n                        WHEN c.id IS NOT NULL THEN ROW(c.id, NULLIF(c.display_name, ''))\n                    END AS \"client: ClientRef\",\n                    d.destination, d.status AS \"status: DeliveryStatus\",\n                    d.attempts::bigint AS \"attempts!: Unsigned\",\n                    d.next_attempt_at, d.last_error, d.created_at, d.finished_at\n                FROM deliveries d\n                CROSS JOIN LATERAL (\n                    SELECT CASE\n                        WHEN d.channel IN ('email', 'announcement') THEN d.recipient #>> '{}'\n                        WHEN d.channel = 'backchannel_logout' THEN d.recipient ->> 'sub'\n                    END AS id\n                ) stored\n                CROSS JOIN LATERAL (\n                    SELECT CASE\n                        WHEN pg_input_is_valid(stored.id, 'uuid') THEN stored.id::uuid\n                    END AS user_id\n                ) account\n                LEFT JOIN handles h ON h.user_id = account.user_id AND h.released_at IS NULL\n                LEFT JOIN oidc_clients c\n                    ON d.channel = 'backchannel_logout' AND c.id = d.recipient ->> 'client_id'\n                WHERE ($1::text IS NULL OR d.status = $1)\n                AND ($2::text IS NULL OR d.channel = $2)\n                ORDER BY d.created_at DESC, d.id DESC\n                LIMIT $3",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: DeliveryId",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "channel",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "kind!: DeliveryKind",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "notification: NotificationKind",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "account: AccountRef",
+        "type_info": "Record"
+      },
+      {
+        "ordinal": 5,
+        "name": "client: ClientRef",
+        "type_info": "Record"
+      },
+      {
+        "ordinal": 6,
+        "name": "destination",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "status: DeliveryStatus",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "attempts!: Unsigned",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 9,
+        "name": "next_attempt_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 10,
+        "name": "last_error",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 11,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 12,
+        "name": "finished_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      null,
+      null,
+      null,
+      false,
+      false,
+      null,
+      false,
+      true,
+      false,
+      true
+    ]
+  },
+  "hash": "c932da37bbf591673f122c10137c3e26f0dc2fa03da16cb62b051f870edece40"
+}

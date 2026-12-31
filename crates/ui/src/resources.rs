@@ -7,6 +7,7 @@ use crate::{
     form::{Checkbox, Precision, Query, change_form, time},
     icons::Icon,
     layout::{dialog, dialog_button, info, page_head},
+    named::name_link,
 };
 use serde::{Deserialize, Serialize};
 use sourceorigin_common::{
@@ -514,12 +515,12 @@ async fn resource_access<'a>(
             </header>
             <ul class="list">
                 for access in &detail.access {
-                    let named = format!("Revoke the access of {}", access.client_id);
+                    let named = format!("Revoke the access of {}", access.client.id);
                     <li>
                         <div class="text">
-                            <strong>(if access.client_name.is_empty() { access.client_id.as_str() } else { access.client_name.as_str() })</strong>
+                            <strong>name_link(to: &access.client)</strong>
                             <small>
-                                <code>(access.client_id.as_str())</code>
+                                <code>(access.client.id.as_str())</code>
                                 " · "
                                 if access.scopes.is_empty() {
                                     "no scope of this API"
@@ -530,7 +531,7 @@ async fn resource_access<'a>(
                         </div>
                         change_form(
                             action: page,
-                            change: ResourceChange::Revoke { client: access.client_id.to_string() },
+                            change: ResourceChange::Revoke { client: access.client.id.to_string() },
                             label: (Icon::Trash, "Revoke access"),
                             aria_label: named,
                             class: "icon-button danger tip-end",
@@ -586,7 +587,7 @@ async fn outgoing_delegations<'a>(
                     let offer = &outgoing.offer;
                     let shown = &ShownDelegation::offered(detail, outgoing, DelegationViewer::Owner);
                     let answer = |accept| ResourceChange::Answer {
-                        target: outgoing.target_id, from_scope: offer.from_scope.to_string(),
+                        target: outgoing.target.id, from_scope: offer.from_scope.to_string(),
                         to_scope: offer.to_scope.to_string(), accept: Checkbox(accept),
                     };
                     let mapping = shown.summary();

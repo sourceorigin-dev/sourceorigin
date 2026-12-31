@@ -656,51 +656,46 @@ async fn the_list_says_what_each_channel_sends_and_to_whom() {
         let delivery = delivery.expect("the delivery is listed");
         (
             (delivery.kind, delivery.notification),
-            (delivery.user_id, delivery.handle.clone()),
-            (delivery.client_id.clone(), delivery.client_name.as_deref()),
+            delivery.account.clone(),
+            delivery.client.clone(),
         )
     };
-    let owner = (Some(user), Some(account.handle.clone()));
-    let nobody = (None, None);
+    let owner = Some(AccountRef {
+        id: user,
+        name: Some(account.handle.clone()),
+    });
     let told = Some(NotificationKind::NewDeviceSignIn);
     for (id, what, whom, app) in [
         (
             verification,
             (DeliveryKind::VerifyAddress, None),
             &owner,
-            (None, None),
+            None,
         ),
-        (
-            recovery,
-            (DeliveryKind::RecoveryLink, None),
-            &owner,
-            (None, None),
-        ),
+        (recovery, (DeliveryKind::RecoveryLink, None), &owner, None),
         (
             notification,
             (DeliveryKind::Notification, told),
             &owner,
-            (None, None),
+            None,
         ),
         (
             announcement,
             (DeliveryKind::Announcement, None),
             &owner,
-            (None, None),
+            None,
         ),
-        (
-            invitation,
-            (DeliveryKind::Invitation, None),
-            &nobody,
-            (None, None),
-        ),
+        (invitation, (DeliveryKind::Invitation, None), &None, None),
         (
             logout,
             (DeliveryKind::BackchannelLogout, None),
             &owner,
-            (Some(client.clone()), Some("Listed app")),
+            Some(ClientRef {
+                id: client,
+                name: Some("Listed app".into()),
+            }),
         ),
-        (newer, (DeliveryKind::Other, None), &nobody, (None, None)),
+        (newer, (DeliveryKind::Other, None), &None, None),
     ] {
         assert_eq!(said(id), (what, whom.clone(), app));
     }

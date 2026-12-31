@@ -5,12 +5,10 @@ use crate::{
     clients::{copyable, registration_token_status},
     icons::Icon,
     layout::page_head,
+    named::{Pages, name_link},
 };
 use chrono::{DateTime, Utc};
-use sourceorigin_common::{
-    ClientId,
-    admin::{Invitation, InvitationSent, InvitationState},
-};
+use sourceorigin_common::admin::{Invitation, InvitationSent, InvitationState};
 use topcoat::{
     Result,
     view::{View, component, view},
@@ -136,8 +134,6 @@ pub async fn invitation_created<'a>(
 pub struct RegistrationTokenRow<'a> {
     /// The public record and the clients registered with this token.
     pub token: &'a sourceorigin_common::admin::RegistrationToken,
-    /// The owner's account page, or none for an operator token.
-    pub owner: Option<String>,
     /// Where to revoke it.
     pub revoke: Option<Action>,
 }
@@ -149,8 +145,8 @@ pub async fn registration_token_list<'a>(
     rows: &'a [RegistrationTokenRow<'a>],
     /// Where to issue an operator token.
     create: &'a str,
-    /// The dashboard overview for each registered client.
-    client_page: &'a (dyn Fn(&'a ClientId) -> String + Sync),
+    /// The dashboard's pages, which the owners and clients link.
+    pages: &'a dyn Pages,
     /// The time used to show expiry.
     now: DateTime<Utc>,
 ) -> Result<impl View> {
@@ -169,16 +165,9 @@ pub async fn registration_token_list<'a>(
                     <tr id=(row.token.id.to_string())>
                         <td><strong>(row.token.label.as_str())</strong><br><code>(row.token.id.to_string())</code></td>
                         <td>
-                            if let Some(href) = &row.owner {
-                                <a class="mono" href=(href.as_str())>
-                                    if let Some(handle) = &row.token.owner_handle {
-                                        (format!("@{handle}"))
-                                    } else {
-                                        "Account"
-                                    }
-                                </a>
-                            } else {
-                                "Operator"
+                            match &row.token.owner {
+                                Some(owner) => <span class="mono">name_link(to: owner, href: pages.account(owner.id))</span>,
+                                None => "Operator",
                             }
                         </td>
                         <td>registration_token_status(token: row.token, now: now)</td>
@@ -186,9 +175,7 @@ pub async fn registration_token_list<'a>(
                         <td>
                             <div class="stack tight">
                                 for client in &row.token.clients {
-                                    <a href=(client_page(&client.id))>
-                                        <bdi>(if client.name.is_empty() { "Deleted client" } else { client.name.as_str() })</bdi>
-                                    </a>
+                                    name_link(to: client, href: pages.client(&client.id))
                                 }
                             </div>
                         </td>

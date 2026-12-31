@@ -1,13 +1,8 @@
 //! Initial access tokens for dynamic client registration.
 
-use super::{
-    ClientId, DatabaseError, JsonArray, OidcRepository, RepositoryExecutor, TokenId, UserId,
-};
+use super::{ClientId, DatabaseError, OidcRepository, RepositoryExecutor, TokenId, UserId};
 use crate::repositories::Unsigned;
-use sourceorigin_common::{
-    Handle,
-    admin::{RegistrationToken, TokenClient},
-};
+use sourceorigin_common::{AccountRef, ClientRef, admin::RegistrationToken};
 
 impl OidcRepository<'_> {
     /// Stores an initial access token by its digest, valid for `seconds`.
@@ -46,12 +41,12 @@ impl OidcRepository<'_> {
             fetch_all,
             sqlx::query_as!(
                 RegistrationToken,
-                r#"SELECT t.id AS "id: TokenId", t.owner_id AS "owner_id: UserId",
-                h.handle AS "owner_handle?: Handle", t.label,
+                r#"SELECT t.id AS "id: TokenId", t.label,
+                CASE WHEN t.owner_id IS NOT NULL THEN ROW(t.owner_id, h.handle) END AS "owner: AccountRef",
                 t.created_at, t.expires_at, t.revoked_at, t.remaining_uses,
-                (SELECT COALESCE(jsonb_agg(jsonb_build_object('id', c.id, 'name', c.display_name)
-                         ORDER BY c.created_at, c.id), '[]')
-                 FROM oidc_clients c WHERE c.initial_token_id = t.id) AS "clients!: JsonArray<TokenClient>"
+                ARRAY(SELECT ROW(c.id, NULLIF(c.display_name, ''))
+                      FROM oidc_clients c WHERE c.initial_token_id = t.id
+                      ORDER BY c.created_at, c.id) AS "clients!: Vec<ClientRef>"
             FROM registration_tokens t
             LEFT JOIN handles h ON h.user_id = t.owner_id AND h.released_at IS NULL
             WHERE $1::uuid IS NULL OR t.owner_id = $1

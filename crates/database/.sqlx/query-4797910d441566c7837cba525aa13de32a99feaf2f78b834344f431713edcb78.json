@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT t.id AS \"id: TokenId\", t.label,\n                CASE WHEN t.owner_id IS NOT NULL THEN ROW(t.owner_id, h.handle) END AS \"owner: AccountRef\",\n                t.created_at, t.expires_at, t.revoked_at, t.remaining_uses,\n                ARRAY(SELECT ROW(c.id, NULLIF(c.display_name, ''))\n                      FROM oidc_clients c WHERE c.initial_token_id = t.id\n                      ORDER BY c.created_at, c.id) AS \"clients!: Vec<ClientRef>\"\n            FROM registration_tokens t\n            LEFT JOIN handles h ON h.user_id = t.owner_id AND h.released_at IS NULL\n            WHERE $1::uuid IS NULL OR t.owner_id = $1\n            ORDER BY t.created_at DESC, t.id DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: TokenId",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "label",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "owner: AccountRef",
+        "type_info": "Record"
+      },
+      {
+        "ordinal": 3,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 4,
+        "name": "expires_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 5,
+        "name": "revoked_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 6,
+        "name": "remaining_uses",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 7,
+        "name": "clients!: Vec<ClientRef>",
+        "type_info": "RecordArray"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      false,
+      false,
+      true,
+      true,
+      null
+    ]
+  },
+  "hash": "4797910d441566c7837cba525aa13de32a99feaf2f78b834344f431713edcb78"
+}

@@ -3,8 +3,8 @@ use super::*;
 use chrono::TimeZone;
 use serde_json::json;
 use sourceorigin_common::{
-    AnnouncementId, AuthenticationMethod, EmailId, EventId, NotificationId, Provider, ResourceId,
-    TokenId,
+    AccountRef, AnnouncementId, AuthenticationMethod, ClientRef, EmailId, EventId, NotificationId,
+    Provider, ResourceId, TokenId,
     admin::{DashboardSession, RecoveryPasskey, Resource, ResourceAccess, ScopeDefinition},
     clients::ClientKind,
     events::{Browser, Platform, UserAgentFamily},
@@ -33,6 +33,10 @@ fn serializes_every_section_in_its_documented_shape() {
     let announcement = AnnouncementId::new();
     let resource = ResourceId::new();
     let client: ClientId = "notes".parse().expect("client");
+    let named = ClientRef {
+        id: client.clone(),
+        name: Some("Notes".into()),
+    };
     let device = UserAgentFamily {
         browser: Browser::Firefox,
         platform: Platform::Linux,
@@ -139,17 +143,16 @@ fn serializes_every_section_in_its_documented_shape() {
         }],
         registration_tokens: vec![admin::RegistrationToken {
             id: registration,
-            owner_id: Some(user),
-            owner_handle: Some("ada".parse().expect("handle")),
+            owner: Some(AccountRef {
+                id: user,
+                name: Some("ada".parse().expect("handle")),
+            }),
             label: "Notes installer".into(),
             remaining_uses: Some(0),
             created_at: at,
             expires_at: at + chrono::Duration::days(1),
             revoked_at: None,
-            clients: vec![admin::TokenClient {
-                id: client.clone(),
-                name: "Notes".into(),
-            }],
+            clients: vec![named.clone()],
         }],
         clients: vec![Client {
             view: OwnedClientView {
@@ -197,8 +200,7 @@ fn serializes_every_section_in_its_documented_shape() {
             delegations: vec![],
             outgoing: vec![],
             access: vec![ResourceAccess {
-                client_id: client.clone(),
-                client_name: "Notes".into(),
+                client: named,
                 scopes: vec!["notes:read".into()],
                 granted_at: at,
             }],

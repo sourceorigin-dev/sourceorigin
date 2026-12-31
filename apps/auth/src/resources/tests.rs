@@ -7,7 +7,9 @@ use crate::{
     security::SessionError,
     tests::{Browser, Replicas, api, change_resources},
 };
-use sourceorigin_common::{AuthenticationMethod, admin::DelegationTerms, clients::ClientKind};
+use sourceorigin_common::{
+    AccountRef, AuthenticationMethod, admin::DelegationTerms, clients::ClientKind,
+};
 use sourceorigin_database::EventFilter;
 
 /// A resource an owner registers, with an identifier of its own.
@@ -71,7 +73,7 @@ async fn owners_register_and_find_only_their_own() {
     let detail = detail.expect("resource");
     assert_eq!(detail.resource.display_name, "Notes");
     assert_eq!(detail.scopes[0].description, "Read your notes");
-    assert_eq!(detail.access[0].client_id, client);
+    assert_eq!(detail.access[0].client.id, client);
 
     let stranger = Browser::new_account(&database).await;
     let stranger = stranger.owner(&database).await;
@@ -403,9 +405,8 @@ async fn a_delegation_reads_who_manages_the_other_api() {
         .await
         .expect("rename");
 
-    let terms = |owner_id, owner_handle| DelegationTerms {
-        owner_id,
-        owner_handle,
+    let terms = |owner| DelegationTerms {
+        owner,
         from_description: "Read your notes".to_owned(),
         to_description: "Read your files".to_owned(),
         sensitive: false,
@@ -415,7 +416,13 @@ async fn a_delegation_reads_who_manages_the_other_api() {
         detail.expect("API")
     };
     let offered = detail(source).await.outgoing.remove(0).terms;
-    assert_eq!(offered, terms(Some(browser.user_id), Some(handle)));
+    assert_eq!(
+        offered,
+        terms(Some(AccountRef {
+            id: browser.user_id,
+            name: Some(handle),
+        }))
+    );
     let granted = detail(target).await.delegations.remove(0).terms;
-    assert_eq!(granted, terms(None, None));
+    assert_eq!(granted, terms(None));
 }

@@ -609,7 +609,7 @@ async fn initial_access_registration_is_atomic() {
         .expect("tokens");
     assert_eq!(tokens[0].remaining_uses, Some(0));
     assert_eq!(json!(tokens[0])["clients"], json!([body["client_id"]]));
-    assert_eq!(tokens[0].clients[0].name, "Notes CLI");
+    assert_eq!(tokens[0].clients[0].to_string(), "Notes CLI");
     let clients = database
         .oidc()
         .list_owned_clients(owner)

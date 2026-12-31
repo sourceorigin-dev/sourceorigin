@@ -7,6 +7,7 @@ use crate::{
     form::icon_link,
     icons::Icon,
     layout::page_head,
+    named::name_link,
     resources::defined_scope,
 };
 use sourceorigin_common::admin::{Resource, ResourceAccess, ResourceDetail, ScopeDefinition};
@@ -160,9 +161,9 @@ pub async fn resource_page<'a>(
                     for (access, client, revoke) in &page.access {
                         <li>
                             <div class="text">
-                                <a href=(client.as_str())><strong>(if access.client_name.is_empty() { access.client_id.as_str() } else { access.client_name.as_str() })</strong></a>
+                                <strong>name_link(to: &access.client, href: client.clone())</strong>
                                 <small>
-                                    <code>(access.client_id.as_str())</code>
+                                    <code>(access.client.id.as_str())</code>
                                     " · "
                                     if access.scopes.is_empty() {
                                         "no scope of its own"
@@ -172,7 +173,7 @@ pub async fn resource_page<'a>(
                                     " · since " moment(at: access.granted_at)
                                 </small>
                             </div>
-                            confirm(action: revoke, change: Change::RevokeAccess, glyph: Icon::Trash, subject: access.client_id.as_str())
+                            confirm(action: revoke, change: Change::RevokeAccess, glyph: Icon::Trash, subject: access.client.id.as_str())
                         </li>
                     }
                 </ul>

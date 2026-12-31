@@ -1,9 +1,6 @@
 //! The outbound delivery queue: listing deliveries, retrying and cancelling one.
 
-use super::{
-    AdminApplication as App, ReasonForm, ReasonPage,
-    clients::{self, Client},
-};
+use super::{AdminApplication as App, Links, ReasonForm, ReasonPage};
 use sourceorigin_common::{
     DeliveryId,
     admin::{DeliveryChannel, DeliveryStatus},
@@ -50,14 +47,6 @@ pub(super) async fn list(cx: &Cx) -> Result<Response> {
         .iter()
         .map(|delivery| DeliveryRow {
             delivery,
-            account: delivery
-                .user_id
-                .filter(|_| delivery.handle.is_some())
-                .map(|id| App::account(cx, id)),
-            client: delivery
-                .client_id
-                .clone()
-                .map(|id| href!(clients::detail, Client(id)).resolve(cx)),
             retry: delivery
                 .retryable()
                 .then(|| action(href!(retry, Delivery(delivery.id)).resolve(cx))),
@@ -66,13 +55,14 @@ pub(super) async fn list(cx: &Cx) -> Result<Response> {
                 .then(|| action(href!(cancel, Delivery(delivery.id)).resolve(cx))),
         })
         .collect();
-    let (page, rows) = (&href!(list).resolve(cx), &rows);
+    let (page, rows, pages) = (&href!(list).resolve(cx), &rows, Links(cx));
     let view = view! { cx =>
         sourceorigin_ui::delivery_list(
             action: page.as_str(),
             status: status,
             channel: channel,
             rows: rows,
+            pages: &pages,
             limit: LIMIT,
         )
     };

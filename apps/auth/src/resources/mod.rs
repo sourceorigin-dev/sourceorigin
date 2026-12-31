@@ -737,7 +737,7 @@ impl<'a, 't> ResourceRegistry<'a, 't> {
         for id in ids {
             let detail = self.tx.resources().detail(*id).await?;
             let access = detail.into_iter().flat_map(|detail| detail.access);
-            admitted.extend(access.map(|access| access.client_id));
+            admitted.extend(access.map(|access| access.client.id));
         }
         self.lock_clients(&admitted, ids).await
     }
