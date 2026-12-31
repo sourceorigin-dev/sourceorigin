@@ -31,7 +31,7 @@ use std::str::FromStr;
 pub use serde_urlencoded::ser::Error as QueryError;
 use topcoat::{
     Result,
-    view::{Child, View, class, component, view},
+    view::{Child, View, ViewExt as _, class, component, view},
 };
 
 sourceorigin_common::str_enum! {
@@ -547,9 +547,9 @@ impl From<Provider> for ButtonLabel {
 /// so its page stays: it may post again at once, which only downloads again, and
 /// the script lets its passkey button work again as soon as it posted.
 #[component]
-pub(crate) async fn change_form<'a>(
+pub(crate) async fn change_form(
     /// Where the form posts.
-    action: &'a str,
+    action: &str,
     /// The change the form makes, sent as hidden inputs.
     #[into]
     change: Fields,
@@ -558,7 +558,7 @@ pub(crate) async fn change_form<'a>(
     label: ButtonLabel,
     /// The button's CSS class.
     #[default]
-    class: &'a str,
+    class: &str,
     /// Whether the setting the change toggles is on; this makes the button a switch.
     #[default]
     on: Option<bool>,
@@ -575,7 +575,7 @@ pub(crate) async fn change_form<'a>(
     #[into]
     #[default]
     /// What the reason field holds, if the form asks for one.
-    reason: Option<&'a str>,
+    reason: Option<&str>,
     #[into]
     #[default]
     /// Where cancelling goes, if it can.
@@ -627,7 +627,8 @@ pub(crate) async fn change_form<'a>(
                 }
             </div>
         </form>
-    })
+    }
+    .boxed())
 }
 
 /// A switch named `label`, showing whether its setting is `on`: a button the

@@ -4,8 +4,8 @@ use clap::Parser;
 use std::process::ExitCode;
 
 /// The stack of each of the runtime's threads, in bytes: Rust's default, set here
-/// so `RUST_MIN_STACK`, which `.cargo/config.toml` raises for tests, never
-/// changes what a page's view may use under `cargo run`.
+/// so a `RUST_MIN_STACK` in the environment never changes what a page's view may
+/// use. Tests' threads have the same by default.
 const THREAD_STACK: usize = 2 * 1024 * 1024;
 
 /// Runs the selected command; see [`Cli`]. Once it ends, the process exits
