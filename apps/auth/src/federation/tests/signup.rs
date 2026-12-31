@@ -2,19 +2,22 @@
 
 use super::*;
 use sourceorigin_common::events::{Actor, DomainEvent, EmailEvent};
+use std::net::{IpAddr, Ipv6Addr};
 
 impl TestApp {
     /// Attaches the pending signup `pending` names, found by the browser's `headers`,
-    /// to `user`'s new account, as a signup from `ip` does.
+    /// to `user`'s new account. The email verification limits count it under an IP
+    /// address unique to `user`, which keeps those of the tests apart.
+    /// Returns the profile picture the provider reported, if any.
     async fn attach(
         &self,
         tx: &mut DatabaseTransaction<'_>,
-        ip: std::net::IpAddr,
         pending: TokenId,
         headers: &HeaderMap,
         user: UserId,
     ) -> Result<Option<ProviderPicture>, FederationError> {
         let actor = RequestContext::TEST.actor(Actor::Anonymous);
+        let ip = IpAddr::V6(Ipv6Addr::from(user.as_uuid().as_u128()));
         FederationApplication::attach_signup(tx, &actor, &self.email, ip, pending, headers, user)
             .await
     }
@@ -37,36 +40,18 @@ async fn onboarding_commits_only_with_first_key_and_browser_and_never_claims_exi
         .expect("pending signup");
     let user = test.user(None, false).await;
     let mut tx = test.app.database.begin().await.expect("tx");
-    test.attach(
-        &mut tx,
-        RequestContext::TEST.client_ip,
-        pending.id,
-        &headers,
-        user,
-    )
-    .await
-    .expect_err("should be rejected");
+    test.attach(&mut tx, pending.id, &headers, user)
+        .await
+        .expect_err("should be rejected");
     tx.rollback().await.expect("rollback");
     let mut tx = test.app.database.begin().await.expect("tx");
     test.key(&mut tx, user).await;
-    test.attach(
-        &mut tx,
-        RequestContext::TEST.client_ip,
-        pending.id,
-        &HeaderMap::new(),
-        user,
-    )
-    .await
-    .expect_err("should be rejected");
-    test.attach(
-        &mut tx,
-        RequestContext::TEST.client_ip,
-        pending.id,
-        &headers,
-        user,
-    )
-    .await
-    .expect("first key authorizes signup");
+    test.attach(&mut tx, pending.id, &HeaderMap::new(), user)
+        .await
+        .expect_err("should be rejected");
+    test.attach(&mut tx, pending.id, &headers, user)
+        .await
+        .expect("first key authorizes signup");
     tx.commit().await.expect("commit");
     assert_eq!(
         test.app
@@ -83,15 +68,9 @@ async fn onboarding_commits_only_with_first_key_and_browser_and_never_claims_exi
     test.user(Some(&email), true).await;
     let (pending, headers) = test.pending(None, Some(&email)).await;
     let mut tx = test.app.database.begin().await.expect("tx");
-    test.attach(
-        &mut tx,
-        RequestContext::TEST.client_ip,
-        pending.id,
-        &headers,
-        user,
-    )
-    .await
-    .expect_err("should be rejected");
+    test.attach(&mut tx, pending.id, &headers, user)
+        .await
+        .expect_err("should be rejected");
     tx.rollback().await.expect("rollback");
 }
 
@@ -111,15 +90,7 @@ async fn signup_refuses_link_evidence_as_requiring_a_link() {
     );
     let user = test.user(None, true).await;
     let mut tx = test.app.database.begin().await.expect("tx");
-    let attached = test
-        .attach(
-            &mut tx,
-            RequestContext::TEST.client_ip,
-            pending.id,
-            &headers,
-            user,
-        )
-        .await;
+    let attached = test.attach(&mut tx, pending.id, &headers, user).await;
     assert!(
         matches!(attached, Err(FederationError::SignupRequiresLink)),
         "{attached:?}"
@@ -146,9 +117,8 @@ async fn signup_imports_the_provider_address_verified_only_where_the_provider_is
             })
             .await;
         let user = test.user(None, true).await;
-        let ip = std::net::IpAddr::V6(std::net::Ipv6Addr::from(user.as_uuid().as_u128()));
         let mut tx = test.app.database.begin().await.expect("tx");
-        test.attach(&mut tx, ip, pending.id, &headers, user)
+        test.attach(&mut tx, pending.id, &headers, user)
             .await
             .expect("signup");
         tx.commit().await.expect("commit");
@@ -225,15 +195,9 @@ async fn signup_skips_an_address_an_account_being_deleted_holds() {
         .await;
     let user = test.user(None, true).await;
     let mut tx = test.app.database.begin().await.expect("tx");
-    test.attach(
-        &mut tx,
-        RequestContext::TEST.client_ip,
-        pending.id,
-        &headers,
-        user,
-    )
-    .await
-    .expect("signup goes on");
+    test.attach(&mut tx, pending.id, &headers, user)
+        .await
+        .expect("signup goes on");
     tx.commit().await.expect("commit");
     let emails = test.app.database.emails().list(user).await.expect("emails");
     assert!(emails.is_empty(), "{emails:?}");

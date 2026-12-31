@@ -10,11 +10,11 @@ use super::{
     providers::{IdentityStrategy, ProviderEndpoints},
     *,
 };
-use crate::tests::{Browser, pending_sign_in, unusable_passkey};
+use crate::tests::{Browser, location, parameter, pending_sign_in, unusable_passkey};
 use axum::{
     Json,
     body::Body,
-    http::{HeaderValue, Method, Request, StatusCode, header},
+    http::{HeaderValue, Request, StatusCode, header},
     routing::post,
 };
 use sourceorigin_common::{ErrorChain, PasskeyId};
@@ -45,10 +45,6 @@ impl Drop for TestApp {
     }
 }
 impl TestApp {
-    /// The federation routes, as the public listener serves them.
-    fn routes(&self) -> Router {
-        self.app.clone().routes()
-    }
     /// Creates a provider fixture with no verified contact address.
     async fn new() -> Self {
         Self::with_email(None).await
@@ -143,18 +139,12 @@ impl TestApp {
         else {
             panic!("starting a sign-in sets the flow's cookie")
         };
-        let state = url
-            .query_pairs()
-            .find(|(name, _)| name == "state")
-            .expect("state")
-            .1
-            .into_owned();
         let cookie = format!(
             "{}={}",
             BrowserCookie::Federation.as_str(),
             browser.encoded()
         );
-        (state, cookie)
+        (parameter(&url, "state"), cookie)
     }
     /// Runs [`Self::callback`] in a browser that may hold a `session` cookie pair.
     async fn callback_from(&self, session: Option<&str>) -> Response {
@@ -162,15 +152,8 @@ impl TestApp {
         if let Some(session) = session {
             cookie = format!("{cookie}; {session}");
         }
-        self.routes()
-            .oneshot(TestApp::request(
-                Method::GET,
-                &format!("/login/github/callback?state={state}&code=mock-code"),
-                Some(&cookie),
-                &serde_json::Value::Null,
-            ))
-            .await
-            .expect("callback")
+        let path = format!("/login/github/callback?state={state}&code=mock-code");
+        self.visit(&path, Some(&cookie)).await
     }
     /// Creates a unique account with optional verified email and passkey.
     async fn user(&self, email: Option<&str>, with_key: bool) -> UserId {
@@ -262,37 +245,26 @@ impl TestApp {
     /// anywhere.
     fn refused(response: &Response, error: &str) -> Option<String> {
         assert_eq!(response.status(), StatusCode::SEE_OTHER);
-        let location = response.headers()[header::LOCATION]
-            .to_str()
-            .expect("location");
-        let target = Url::parse(location).expect("target");
+        let target = location(response);
         assert_eq!(target.path(), routes::page::LOGIN);
-        assert!(
-            target
-                .query_pairs()
-                .any(|(key, value)| key == "error" && value == error),
-            "{location}"
-        );
+        assert_eq!(parameter(&target, "error"), error, "{target}");
         target
             .query_pairs()
             .find(|(key, _)| key == "return_to")
             .map(|(_, value)| value.into_owned())
     }
-    /// Builds a JSON HTTP request with an optional browser-cookie header.
-    fn request(
-        method: Method,
-        path: &str,
-        cookie: Option<&str>,
-        body: &serde_json::Value,
-    ) -> Request<Body> {
-        let mut request = Request::builder()
-            .extension(RequestContext::TEST)
-            .method(method)
-            .uri(path)
-            .header(header::CONTENT_TYPE, "application/json");
+    /// Visits `path` of the federation routes in a browser sending the `cookie` pairs,
+    /// if any.
+    async fn visit(&self, path: &str, cookie: Option<&str>) -> Response {
+        let mut request = Request::get(path).extension(RequestContext::TEST);
         if let Some(cookie) = cookie {
             request = request.header(header::COOKIE, cookie);
         }
-        request.body(Body::from(body.to_string())).expect("request")
+        self.app
+            .clone()
+            .routes()
+            .oneshot(request.body(Body::empty()).expect("request"))
+            .await
+            .expect("response")
     }
 }
