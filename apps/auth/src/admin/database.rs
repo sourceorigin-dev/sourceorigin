@@ -1,6 +1,7 @@
 use super::{AdminError, Operator};
 use crate::handles::Handles;
 use sourceorigin_database::{Database, DatabaseError, DatabaseTransaction};
+use sourceorigin_telemetry::analytics::Store;
 
 /// The database as [`AdminService`](super::AdminService)'s operations reach it:
 /// a read gets it from [`Self::read`], which checks its operator first, and a
@@ -38,5 +39,33 @@ impl AdminDatabase {
     /// transaction and checks its operator.
     pub(super) const fn handles(&self) -> Handles<'_> {
         Handles::new(&self.0)
+    }
+}
+
+/// The analytics database as [`AdminService`](super::AdminService)'s operations
+/// reach it, through ClickHouse's read-only user: [`Self::read`] checks the
+/// operator first.
+#[derive(Clone)]
+pub(crate) struct AdminAnalytics(Store);
+
+impl AdminAnalytics {
+    /// Guards `reader`, ClickHouse's read-only user.
+    #[must_use]
+    pub(crate) const fn new(reader: Store) -> Self {
+        Self(reader)
+    }
+
+    /// The analytics database, for a read `operator` runs, once `database` says
+    /// they may.
+    ///
+    /// # Errors
+    /// Fails when [`AdminDatabase::read`] does.
+    pub(super) async fn read(
+        &self,
+        database: &AdminDatabase,
+        operator: &Operator,
+    ) -> Result<&Store, AdminError> {
+        database.read(operator).await?;
+        Ok(&self.0)
     }
 }

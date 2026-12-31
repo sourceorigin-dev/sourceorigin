@@ -58,7 +58,8 @@ Add the method to `AdminService`, in the module of its area under
   `sourceorigin_common::admin`, which the dashboard renders and the CLI prints
   as JSON: `Self::views` converts stored records into them. A read of an
   account's personal data records a view with `operator.record_view`, as
-  `view_user` does.
+  `view_user` does. A read of the analytics takes the `AdminAnalytics` and gets
+  ClickHouse from `analytics.read(&self.database, operator)`.
 - **A change** takes the operator's `Reason` and runs in one transaction. On an
   account, it locks the account with `operator.lock(&mut tx, user_id)` first,
   which refuses another administrator's account unless the CLI acts. It ends

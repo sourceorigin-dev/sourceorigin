@@ -54,7 +54,10 @@ use crate::{
     AdminError, AdminService, AuthConfig, KeyEncryptionKeys, KeyStore, MAX_DASHBOARD_BODY_BYTES,
     Reason,
     account::{AccountError, AccountService, Viewer},
-    admin::{AdminOperation, DashboardCookie, DashboardSignIn, Overview, Problem, SignedInAdmin},
+    admin::{
+        AdminAnalytics, AdminOperation, DashboardCookie, DashboardSignIn, Overview, Problem,
+        SignedInAdmin,
+    },
     assets::EmbeddedAssets,
     config::{DashboardConfig, PolicyLinks},
     federation::ReturnTo,
@@ -69,7 +72,7 @@ use serde::Deserialize;
 use sourceorigin_common::{ClientId, ErrorChain, ResourceId, UserId, config::Origin};
 use sourceorigin_crypto::NoteVerifier;
 use sourceorigin_database::Database;
-use sourceorigin_telemetry::{HttpTelemetry, analytics::Store};
+use sourceorigin_telemetry::HttpTelemetry;
 use sourceorigin_ui::{
     Action, Change, Charted, Confirming, Crumb, Dashboard, DashboardTab, Health, PreferenceChange,
     SearchAction, SearchPage, Shortcut, ShortcutKind, Target, Who,
@@ -226,7 +229,7 @@ pub(crate) struct AdminApplication {
     service: AdminService,
     /// Reads the analytics database for the Analytics and trace pages, if
     /// configured.
-    analytics: Option<Store>,
+    analytics: Option<AdminAnalytics>,
     /// The settings administrators share with owners.
     account: AccountService,
     /// Who is signed in, and signing in through auth.
@@ -332,7 +335,7 @@ impl AdminApplication {
         let auth = config.passkey.origin.clone();
         Self {
             service: AdminService::new(database.clone(), config.email.smtp.is_some()),
-            analytics: config.analytics.clone(),
+            analytics: config.analytics.clone().map(AdminAnalytics::new),
             account: AccountService::new(database.clone()),
             keys: KeyStore::new(database.clone(), Arc::clone(&config.key_encryption_keys)),
             sign_in: DashboardSignIn::new(database, config, &dashboard.origin),
@@ -619,12 +622,12 @@ impl AdminApplication {
     async fn charted<T>(
         &self,
         page: &'static str,
-        read: impl AsyncFnOnce(&Store) -> Result<T, AdminError>,
+        read: impl AsyncFnOnce(&AdminAnalytics) -> Result<T, AdminError>,
     ) -> Result<Charted<T>> {
-        let Some(reader) = &self.analytics else {
+        let Some(analytics) = &self.analytics else {
             return Ok(Charted::Off);
         };
-        match read(reader).await {
+        match read(analytics).await {
             Ok(read) => Ok(Charted::Shown(read)),
             Err(AdminError::Analytics(error)) => {
                 tracing::warn!(error = %ErrorChain(&error), page, "analytics could not be read");

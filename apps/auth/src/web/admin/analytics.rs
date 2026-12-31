@@ -18,8 +18,8 @@ pub(super) async fn analytics(cx: &Cx) -> Result<Response> {
     let admin = App::admin(cx).await?;
     let app = App::of(cx);
     let page = app
-        .charted("analytics", async |reader| {
-            app.service.analytics(&admin.operator, reader).await
+        .charted("analytics", async |analytics| {
+            app.service.analytics(&admin.operator, analytics).await
         })
         .await?
         .map(|analytics| Box::new(analytics.report()));
