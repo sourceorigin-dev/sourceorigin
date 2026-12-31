@@ -98,7 +98,7 @@ function sequence(text, token) {
 
 /**
  * A result, as it is matched: its folded title and other words.
- * @typedef {{ option: HTMLAnchorElement; title: string; titleWords: string[]; other: string; otherWords: string[]; label: string; order: number }} Entry
+ * @typedef {{ option: HTMLAnchorElement; title: string; titleWords: string[]; other: string; otherWords: string[] }} Entry
  */
 
 /**
@@ -136,13 +136,15 @@ function score(entry, tokens) {
 }
 
 /**
- * Writes `label` into `title`, its parts matching `tokens` marked. Accented
- * titles, whose folded letters do not line up, are written plain.
- * @param {HTMLElement} title
- * @param {string} label
+ * Marks the parts of `option`'s title matching `tokens`, and no other. Accented
+ * titles, whose folded letters do not line up, are left plain.
+ * @param {HTMLAnchorElement} option
  * @param {string[]} tokens
  */
-function highlight(title, label, tokens) {
+function highlight(option, tokens) {
+  const title = option.querySelector('.result-title');
+  if (!(title instanceof HTMLElement)) return;
+  const label = title.textContent;
   const folded = fold(label);
   /** @type {boolean[]} */
   const marked = new Array(label.length).fill(false);
@@ -169,25 +171,15 @@ function highlight(title, label, tokens) {
 }
 
 /**
- * `option` as it is matched, `order`th in the page.
+ * `option` as it is matched.
  * @param {HTMLAnchorElement} option
- * @param {number} order
  * @returns {Entry}
  */
-function entry(option, order) {
-  const label = option.querySelector('.result-title')?.textContent ?? '';
+function entry(option) {
   const trail = option.querySelector('small')?.textContent ?? '';
   const other = fold(`${trail} ${option.dataset.terms ?? ''}`);
-  const title = fold(label);
-  return {
-    option,
-    title,
-    titleWords: words(title),
-    other,
-    otherWords: words(other),
-    label,
-    order
-  };
+  const title = fold(option.querySelector('.result-title')?.textContent ?? '');
+  return { option, title, titleWords: words(title), other, otherWords: words(other) };
 }
 
 /**
@@ -222,13 +214,10 @@ function wireSearch(form) {
   const allGroup = all?.closest('[data-group]') ?? null;
   const allQuery = all?.querySelector('q');
   const suggest = form.dataset.suggest;
-  /** The groups the page holds, and their results. */
-  const groups = /** @type {HTMLElement[]} */ ([...held.querySelectorAll('[data-group]')]).filter(
-    (group) => group !== allGroup
-  );
-  const entries = groups
-    .flatMap((group) => optionsOf(group))
-    .map((option, order) => entry(option, order));
+  /** The groups the page holds, each with its results as the page orders them. */
+  const groups = /** @type {HTMLElement[]} */ ([...held.querySelectorAll('[data-group]')])
+    .filter((group) => group !== allGroup)
+    .map((group) => ({ group, entries: optionsOf(group).map(entry) }));
   for (const [index, option] of optionsOf(held).entries())
     option.id = `search-result-${String(index)}`;
   /**
@@ -289,27 +278,20 @@ function wireSearch(form) {
     const tokens = words(query);
     /** @type {Map<HTMLElement, number>} The best score of each group shown. */
     const best = new Map();
-    for (const group of groups) {
+    for (const { group, entries } of groups) {
       const ranked = entries
-        .filter((one) => group.contains(one.option))
         .map((one) => ({
           one,
           score: tokens.length ? score(one, tokens) : group.dataset.group === 'pages' ? 1 : 0
         }))
         .filter(({ score }) => score > 0)
-        .sort(
-          (a, b) =>
-            b.score - a.score ||
-            a.one.title.length - b.one.title.length ||
-            a.one.order - b.one.order
-        );
+        .sort((a, b) => b.score - a.score || a.one.title.length - b.one.title.length);
       const kept = new Set(
         ranked.slice(0, tokens.length ? SHOWN : undefined).map(({ one }) => one)
       );
-      for (const one of entries.filter((one) => group.contains(one.option))) {
+      for (const one of entries) {
         one.option.hidden = !kept.has(one);
-        const title = one.option.querySelector('.result-title');
-        if (title instanceof HTMLElement) highlight(title, one.label, tokens);
+        highlight(one.option, tokens);
       }
       // Ranked first, then the rest as they were.
       group.append(...ranked.map(({ one }) => one.option));
@@ -318,10 +300,7 @@ function wireSearch(form) {
     // The server's groups rank between a word's start and anything weaker.
     const current = remote.query === asked() ? remote.groups : [];
     for (const group of current) {
-      for (const option of optionsOf(group)) {
-        const title = option.querySelector('.result-title');
-        if (title instanceof HTMLElement) highlight(title, title.textContent, tokens);
-      }
+      for (const option of optionsOf(group)) highlight(option, tokens);
       best.set(group, 60 * tokens.length);
     }
     const order = [...best].sort(([, a], [, b]) => b - a).map(([group]) => group);
