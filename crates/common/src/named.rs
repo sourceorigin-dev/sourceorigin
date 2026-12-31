@@ -53,15 +53,6 @@ pub struct Named<I: Nameable> {
 }
 
 impl<I: Nameable> Named<I> {
-    /// Whether it is deleted, or there is none to name: a field's
-    /// `skip_serializing_if`.
-    pub fn is_unnamed<'a, T>(named: &'a T) -> bool
-    where
-        Option<&'a Self>: From<&'a T>,
-    {
-        Option::<&Self>::from(named).is_none_or(|named| named.name.is_none())
-    }
-
     /// Writes its name alone, or `null` once deleted or without one to name: a
     /// field's `serialize_with`.
     ///

@@ -781,14 +781,15 @@ pub struct Event {
     pub occurred_at: DateTime<Utc>,
     /// Who caused it, e.g. `{"type": "admin", "user_id": …, "session_id": …}`.
     pub actor: serde_json::Value,
-    /// The administrator who caused it, when one did. Its JSON holds their handle,
-    /// while their account still exists.
+    /// The administrator who caused it, when one did and their account still exists.
+    /// Its JSON holds their handle.
     #[serde(
-        skip_serializing_if = "AccountRef::is_unnamed",
+        skip_serializing_if = "Option::is_none",
         serialize_with = "AccountRef::name_only"
     )]
     pub administrator: Option<AccountRef>,
-    /// The account that caused it, when its owner did. Left out of its JSON.
+    /// The account that caused it, when its owner did and it still exists. Left out
+    /// of its JSON.
     #[serde(skip)]
     pub user: Option<AccountRef>,
     /// The account it concerns, if any. Its JSON holds the account's ID.

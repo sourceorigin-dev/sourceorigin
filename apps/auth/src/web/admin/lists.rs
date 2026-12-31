@@ -3,7 +3,7 @@
 use super::{AdminApplication as App, Links};
 use crate::AdminError;
 use sourceorigin_common::{
-    EventId, UserId,
+    AccountRef, EventId, UserId,
     admin::{Event, EventSearch},
     events::{Actor, EventKind},
 };
@@ -112,17 +112,19 @@ impl App {
         list.iter()
             .map(|event| {
                 let client = (event.client.as_ref()).map(|client| pages.client(&client.id));
+                let account = |account: &AccountRef| pages.account(account.id);
                 let actor = match event.actor() {
-                    Ok(Actor::User { user_id, .. } | Actor::Admin { user_id, .. }) => {
-                        Some(pages.account(user_id))
-                    }
                     Ok(Actor::Client { .. }) => client.clone(),
-                    _ => None,
+                    _ => (event.user.as_ref())
+                        .or(event.administrator.as_ref())
+                        .map(account),
                 };
                 EventRow {
                     event,
                     page: href!(detail, Recorded(event.id)).resolve(cx),
-                    account: (event.subject.as_ref()).map(|subject| pages.account(subject.id)),
+                    account: (event.subject.as_ref())
+                        .filter(|subject| subject.name.is_some())
+                        .map(account),
                     client,
                     api: (event.api.as_ref())
                         .filter(|api| api.name.is_some())

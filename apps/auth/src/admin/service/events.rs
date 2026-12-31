@@ -185,9 +185,10 @@ impl Names {
             id,
             name: self.accounts.get(&id).cloned(),
         };
+        let existing = |id: &UserId| Some(account(*id)).filter(|account| account.name.is_some());
         let (administrator, user) = match stored.actor.known() {
-            Some(Actor::Admin { user_id, .. }) => (Some(account(*user_id)), None),
-            Some(Actor::User { user_id, .. }) => (None, Some(account(*user_id))),
+            Some(Actor::Admin { user_id, .. }) => (existing(user_id), None),
+            Some(Actor::User { user_id, .. }) => (None, existing(user_id)),
             _ => (None, None),
         };
         let client = stored.client_id().map(|id| ClientRef {
