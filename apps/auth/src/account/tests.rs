@@ -6,7 +6,7 @@ use super::*;
 use crate::{
     AdminError, GracePeriod, Operator, Reason,
     admin::tests::{Account, Harness, assert_refused, cli, operator},
-    clients::{ClientPatch, ClientSettings, NewClient},
+    clients::{ClientSettings, NewClient},
     config::EmailConfig,
     passkey::PasskeyError,
     security::ApiError,
@@ -35,6 +35,7 @@ use sourceorigin_common::{
 use sourceorigin_crypto::Secret;
 use sourceorigin_database::PendingFederation;
 use sourceorigin_database::{InsertExternalIdentity, InsertPasskey};
+use sourceorigin_ui::{ClientDraft, ClientRow};
 use std::{fmt::Debug, mem::discriminant};
 
 /// The reason the scenarios give.
@@ -796,11 +797,12 @@ impl Confirming {
             }
             Self::UpdateClientRedirects => {
                 let client = service.owned_client(owner, state.client.as_str()).await?;
-                let patch = ClientPatch {
-                    redirect_uris: Some(vec!["https://attacker.example/callback".into()]),
-                    ..ClientPatch::default()
+                let shown = ClientDraft::from(&ClientRow::from(client.client()));
+                let settings = ClientSettings {
+                    redirect_uris: vec!["https://attacker.example/callback".into()],
+                    ..shown.into()
                 };
-                service.update_client(&client, patch).await.map(drop)
+                service.update_client(&client, settings).await.map(drop)
             }
             Self::RotateClientSecret => {
                 let client = service.owned_client(owner, state.client.as_str()).await?;

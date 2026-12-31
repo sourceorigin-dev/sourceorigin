@@ -5,7 +5,7 @@
 use crate::{
     account::{AccountError, Owner},
     charted::Period,
-    clients::{AppInsights, ClientPatch, ClientSettings, DayOfTokens, FLOOR, Floored},
+    clients::{AppInsights, DayOfTokens, FLOOR, Floored},
     routes::{
         oidc::DISCOVERY,
         page::developers::{self, APP, APP_INSIGHTS, APP_SECRETS, APP_SETTINGS, HOME},
@@ -189,8 +189,7 @@ impl AccountPage for AppSettings {
         let app = web.app(cx, owner).await?;
         let notice = match change {
             AppChange::Save { draft } => {
-                let patch = ClientPatch::from(ClientSettings::from(draft));
-                web.account.update_client(&app, patch).await?;
+                web.account.update_client(&app, draft.into()).await?;
                 Notice::ClientSaved
             }
             AppChange::Disable {} => {

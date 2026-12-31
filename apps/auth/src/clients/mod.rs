@@ -41,8 +41,8 @@ mod owned;
 pub(crate) use insights::DayOfStep;
 pub(crate) use insights::{AppInsights, DayOfTokens, FLOOR, Floored, Noise};
 pub(crate) use owned::{
-    ClientPatch, ClientSettings, InvalidSetting, NewClient, OperatorSettings, OwnedClient,
-    OwnedClientError, OwnedClientView,
+    ClientSettings, InvalidSetting, NewClient, OperatorSettings, OwnedClient, OwnedClientError,
+    OwnedClientView,
 };
 
 /// Live clients an account may manage at once. Deleting one frees its place.
