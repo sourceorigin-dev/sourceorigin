@@ -102,7 +102,39 @@ impl<M: Mailer> EmailSender<M> {
     }
 }
 
+impl EmailConfig {
+    /// Test settings of the service at [`AUTH_ORIGIN`], with email on.
+    fn on_auth() -> Self {
+        Self::test(&AUTH_ORIGIN.parse().expect("auth origin"), true)
+    }
+}
+
+/// A new account whose primary verified address is `{user_id}@example.com`: its
+/// ID, the address and the address's ID.
+async fn addressed(database: &Database) -> (UserId, String, EmailId) {
+    let user_id = database.users().insert_named("mail").await;
+    let address = format!("{user_id}@example.com");
+    let email_id = verified_address(database, user_id, &address, true).await;
+    (user_id, address, email_id)
+}
+
+/// `message` as sent, with its quoted-printable line breaks and `=` decoded.
+fn decoded(message: &Message) -> String {
+    String::from_utf8_lossy(&message.formatted())
+        .replace("=\r\n", "")
+        .replace("=3D", "=")
+}
+
 impl Outbox {
+    /// A sender on `database`, with `config`'s links and keys, to this relay.
+    fn sender(
+        self: &Arc<Self>,
+        database: &Database,
+        config: &EmailConfig,
+    ) -> EmailSender<Arc<Self>> {
+        EmailSender::with_mailer(database.clone(), Some(Arc::clone(self)), config)
+    }
+
     /// The `Message-ID` and `To` of every message received.
     fn headers(&self) -> Vec<(String, String)> {
         self.sent
@@ -119,10 +151,7 @@ impl Outbox {
     /// from its body, which may be quoted-printable.
     fn verification_token(&self) -> String {
         let sent = self.sent.lock();
-        let formatted = sent.last().expect("a message").formatted();
-        let body = String::from_utf8_lossy(&formatted)
-            .replace("=\r\n", "")
-            .replace("=3D", "=");
+        let body = decoded(sent.last().expect("a message"));
         let (_, token) = body
             .split_once("/settings/emails/verify#token=")
             .expect("a verification link");
@@ -143,7 +172,7 @@ impl Outbox {
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn retries_resend_the_same_message_to_the_current_address() {
     let database = Replicas::database().await;
-    let config = EmailConfig::test(&AUTH_ORIGIN.parse().expect("auth origin"), true);
+    let config = EmailConfig::on_auth();
     let user_id = database.users().insert_named("mail").await;
     let email_id = EmailId::new();
     let token = config.verification_keys.token(email_id);
@@ -160,7 +189,7 @@ async fn retries_resend_the_same_message_to_the_current_address() {
         .expect("address");
     let outbox = Arc::new(Outbox::default());
     outbox.ambiguous.store(true, Ordering::SeqCst);
-    let sender = EmailSender::with_mailer(database.clone(), Some(Arc::clone(&outbox)), &config);
+    let sender = outbox.sender(&database, &config);
     let id = DeliveryId::new();
     let verify = EmailMessage::VerifyAddress { email_id };
 
@@ -227,7 +256,7 @@ async fn a_verification_link_survives_a_change_of_key() {
     );
     let settings = |current: &Secret, accepted: Option<&Secret>| {
         let derive = |key: &Secret| TokenDigestKey::derive(key.as_bytes());
-        let mut config = EmailConfig::test(&AUTH_ORIGIN.parse().expect("auth origin"), true);
+        let mut config = EmailConfig::on_auth();
         config.verification_keys =
             TokenDigestKeys::new(derive(current), accepted.map(derive)).verification_keys();
         config
@@ -254,7 +283,7 @@ async fn a_verification_link_survives_a_change_of_key() {
     };
     let send = async |config: &EmailConfig, user_id, message: &EmailMessage| {
         let outbox = Arc::new(Outbox::default());
-        let sender = EmailSender::with_mailer(database.clone(), Some(Arc::clone(&outbox)), config);
+        let sender = outbox.sender(&database, config);
         let outcome = sender.deliver(DeliveryId::new(), user_id, message).await;
         (outcome, outbox)
     };
@@ -294,10 +323,8 @@ async fn a_verification_link_survives_a_change_of_key() {
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn a_recovery_link_is_sent_while_it_works() {
     let database = Replicas::database().await;
-    let mut config = EmailConfig::test(&AUTH_ORIGIN.parse().expect("auth origin"), true);
-    let user_id = database.users().insert_named("mail").await;
-    let address = format!("{user_id}@example.com");
-    let email_id = verified_address(&database, user_id, &address, true).await;
+    let mut config = EmailConfig::on_auth();
+    let (user_id, address, email_id) = addressed(&database).await;
     let origin: Origin = "https://auth.sourceorigin.dev".parse().expect("origin");
     let started = Secret::generate().expect("recovery key");
     let current = Secret::generate().expect("recovery key");
@@ -306,7 +333,7 @@ async fn a_recovery_link_is_sent_while_it_works() {
     config.recovery_links = RecoveryLinks::new(origin.clone(), keys);
     let (recovery_id, token) = recover(&database, user_id, &before).await;
     let outbox = Arc::new(Outbox::default());
-    let sender = EmailSender::with_mailer(database.clone(), Some(Arc::clone(&outbox)), &config);
+    let sender = outbox.sender(&database, &config);
     let link = EmailMessage::RecoveryLink {
         recovery_id,
         email_id,
@@ -332,7 +359,7 @@ async fn a_recovery_link_is_sent_while_it_works() {
     sender.assert_renders(user_id, &link).await;
 
     config.recovery_links = RecoveryLinks::new(origin, LinkKeys::new(current, None));
-    let unkeyed = EmailSender::with_mailer(database.clone(), Some(Arc::clone(&outbox)), &config);
+    let unkeyed = outbox.sender(&database, &config);
     let content = unkeyed.content(user_id, &link).await;
     assert!(
         matches!(content, Err(DeliveryError::Permanent(Failure::Message))),
@@ -393,9 +420,8 @@ async fn a_recovery_link_is_sent_while_it_works() {
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn an_invitation_is_mailed_while_it_is_open() {
     let database = Replicas::database().await;
-    let config = EmailConfig::test(&AUTH_ORIGIN.parse().expect("auth origin"), true);
-    let sender =
-        EmailSender::with_mailer(database.clone(), Some(Arc::new(Outbox::default())), &config);
+    let config = EmailConfig::on_auth();
+    let sender = Arc::<Outbox>::default().sender(&database, &config);
     let id = TokenId::new();
     let token = config.invitation_links.token(id);
     let address = format!("{id}@example.com");
@@ -433,10 +459,8 @@ async fn an_invitation_is_mailed_while_it_is_open() {
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn recovery_notices_link_to_the_undo_page() {
     let database = Replicas::database().await;
-    let config = EmailConfig::test(&AUTH_ORIGIN.parse().expect("auth origin"), true);
-    let user_id = database.users().insert_named("mail").await;
-    let address = format!("{user_id}@example.com");
-    let email_id = verified_address(&database, user_id, &address, true).await;
+    let config = EmailConfig::on_auth();
+    let (user_id, address, email_id) = addressed(&database).await;
     let (recovery_id, _) = recover(&database, user_id, &config.recovery_links).await;
     let sender = EmailSender::with_mailer(database.clone(), None::<Arc<Outbox>>, &config);
     let link = EmailMessage::RecoveryLink {
@@ -488,9 +512,7 @@ async fn recovery_notices_link_to_the_undo_page() {
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn notifications_are_emailed_to_the_addresses_their_kind_names() {
     let database = Replicas::database().await;
-    let user_id = database.users().insert_named("mail").await;
-    let primary =
-        verified_address(&database, user_id, &format!("{user_id}@example.com"), true).await;
+    let (user_id, _, primary) = addressed(&database).await;
     let other = verified_address(
         &database,
         user_id,
@@ -588,17 +610,15 @@ async fn a_raised_alert_notifies_active_administrators() {
         events::JobName,
     };
     let database = Replicas::database().await;
-    let addressed = async || {
-        let user_id = database.users().insert_named("mail").await;
-        let primary =
-            verified_address(&database, user_id, &format!("{user_id}@example.com"), true).await;
+    let account = async || {
+        let (user_id, _, primary) = addressed(&database).await;
         let other = format!("other-{user_id}@example.com");
         let other = verified_address(&database, user_id, &other, false).await;
         (user_id, primary, other)
     };
-    let (admin, primary, other) = addressed().await;
-    let (disabled, disabled_primary, _) = addressed().await;
-    let (member, member_primary, _) = addressed().await;
+    let (admin, primary, other) = account().await;
+    let (disabled, disabled_primary, _) = account().await;
+    let (member, member_primary, _) = account().await;
     for user_id in [admin, disabled] {
         database
             .administrators()
@@ -659,7 +679,7 @@ async fn a_raised_alert_notifies_active_administrators() {
 async fn an_alerts_email_links_the_dashboard() {
     let database = Replicas::database().await;
     let user_id = database.users().insert_named("mail").await;
-    let config = EmailConfig::test(&AUTH_ORIGIN.parse().expect("auth origin"), true);
+    let config = EmailConfig::on_auth();
     let message = EmailMessage::Notification {
         address: format!("{user_id}@example.com"),
         notification_id: NotificationId::new(),
@@ -698,7 +718,7 @@ async fn an_alerts_email_links_the_dashboard() {
 async fn security_emails_carry_the_sign_out_link() {
     let database = Replicas::database().await;
     let user_id = database.users().insert_named("mail").await;
-    let config = EmailConfig::test(&AUTH_ORIGIN.parse().expect("auth origin"), true);
+    let config = EmailConfig::on_auth();
     let sender = EmailSender::with_mailer(database.clone(), None::<Arc<Outbox>>, &config);
     let notification_id = NotificationId::new();
     let message = |notification| EmailMessage::Notification {
@@ -750,8 +770,7 @@ async fn security_emails_carry_the_sign_out_link() {
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn announcement_emails_offer_unsubscribing_unless_essential() {
     let database = Replicas::database().await;
-    let user_id = database.users().insert_named("mail").await;
-    verified_address(&database, user_id, &format!("{user_id}@example.com"), true).await;
+    let (user_id, ..) = addressed(&database).await;
     let sent = async |essential| {
         let id = AnnouncementId::new();
         let mut tx = database.begin().await.expect("transaction");
@@ -769,10 +788,9 @@ async fn announcement_emails_offer_unsubscribing_unless_essential() {
         tx.commit().await.expect("commit");
         id
     };
-    let origin: Origin = AUTH_ORIGIN.parse().expect("origin");
-    let config = EmailConfig::test(&origin, true);
+    let config = EmailConfig::on_auth();
     let outbox = Arc::new(Outbox::default());
-    let sender = EmailSender::with_mailer(database.clone(), Some(outbox.clone()), &config);
+    let sender = outbox.sender(&database, &config);
     for id in [sent(false).await, sent(true).await] {
         sender
             .announce(DeliveryId::new(), user_id, id)
@@ -800,10 +818,7 @@ async fn announcement_emails_offer_unsubscribing_unless_essential() {
         token: query["token"].clone(),
     };
     assert_eq!(config.unsubscribe_links.check(&unsubscribe), Some(user_id));
-    let body = String::from_utf8_lossy(&news.formatted())
-        .replace("=\r\n", "")
-        .replace("=3D", "=")
-        .replace("&amp;", "&");
+    let body = decoded(news).replace("&amp;", "&");
     assert!(body.contains(link), "{body}");
     assert_eq!(header(essential, "List-Unsubscribe"), None);
     for announcement in [news, essential] {
@@ -826,8 +841,7 @@ async fn announcement_emails_offer_unsubscribing_unless_essential() {
 async fn a_messages_email_is_its_preview() {
     let database = Replicas::database().await;
     let user_id = database.users().insert_named("mail").await;
-    let origin: Origin = AUTH_ORIGIN.parse().expect("origin");
-    let config = EmailConfig::test(&origin, true);
+    let config = EmailConfig::on_auth();
     let letter = Letter::new(
         "About your account",
         "First line.\nSecond line.\n\nWrite to support@example.com.",
@@ -843,9 +857,10 @@ async fn a_messages_email_is_its_preview() {
         recovery_id: None,
     };
     let outbox = Arc::new(Outbox::default());
-    let sender = EmailSender::with_mailer(database.clone(), Some(outbox.clone()), &config);
+    let sender = outbox.sender(&database, &config);
     let content = sender.content(user_id, &message).await.expect("content");
     let mail = content.expect("an email").said.mail();
+    let origin: Origin = AUTH_ORIGIN.parse().expect("origin");
     assert_eq!(mail, EmailSender::preview(&letter, &origin));
     let html = mail.html().await.expect("HTML");
     assert!(

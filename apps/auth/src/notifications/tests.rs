@@ -36,8 +36,9 @@ impl Harness {
         }
     }
 
-    /// An administrator enabling `account`, which tells its owner.
-    async fn enable(&self, account: &Browser) {
+    /// Records an administrator enabling `account`, and returns the ID of the
+    /// notification that tells its owner.
+    async fn enable(&self, account: &Browser) -> NotificationId {
         let context = EventContext {
             actor: Actor::Admin {
                 user_id: UserId::new(),
@@ -54,6 +55,20 @@ impl Harness {
         )
         .await
         .expect("record");
+        tx.commit().await.expect("commit");
+        let mut notifications = self.database.notifications();
+        let newest = notifications.list(account.user_id, None, 1).await;
+        newest.expect("inbox")[0].id
+    }
+
+    /// Ages the notification `id` past the sign-out link's lifetime.
+    async fn outlive_sign_out_link(&self, id: NotificationId) {
+        let past = Utc::now() - SIGN_OUT_LINK_LIFETIME - chrono::Duration::minutes(1);
+        let mut tx = self.database.begin().await.expect("transaction");
+        tx.notifications()
+            .backdate(id, past)
+            .await
+            .expect("backdate");
         tx.commit().await.expect("commit");
     }
 
@@ -284,8 +299,8 @@ async fn owners_choose_which_notifications_are_emailed() {
     assert_eq!(checked(bob.user_id, &token), None, "another account's");
     assert_eq!(checked(alice.user_id, "garbage"), None);
 
-    let service = AccountService::new(harness.database.clone());
-    service
+    harness
+        .service
         .unsubscribe(alice.user_id, RequestContext::TEST)
         .await
         .expect("unsubscribe");
@@ -310,15 +325,8 @@ async fn the_sign_out_link_works_once_within_seven_days() {
     let harness = Harness::new().await;
     let alice = Browser::new_account(&harness.database).await;
     let other = Browser::sign_in(&harness.database, alice.user_id).await;
-    harness.enable(&alice).await;
-    let id = harness
-        .database
-        .notifications()
-        .list(alice.user_id, None, 1)
-        .await
-        .expect("inbox")[0]
-        .id;
-    let service = AccountService::new(harness.database.clone());
+    let id = harness.enable(&alice).await;
+    let service = &harness.service;
     let context = RequestContext::TEST;
     let passkeys = harness
         .database
@@ -381,15 +389,8 @@ async fn the_sign_out_link_works_once_within_seven_days() {
             .expect("again"),
         "it works once"
     );
-    harness.enable(&alice).await;
-    let stale = harness
-        .database
-        .notifications()
-        .list(alice.user_id, None, 1)
-        .await
-        .expect("inbox")[0]
-        .id;
-    sqlx_age(&harness.database, stale).await;
+    let stale = harness.enable(&alice).await;
+    harness.outlive_sign_out_link(stale).await;
     assert!(
         !service
             .sign_out_everywhere(stale, context)
@@ -404,19 +405,6 @@ async fn the_sign_out_link_works_once_within_seven_days() {
             .expect("unknown"),
         "nor for a notification that does not exist"
     );
-}
-
-/// Ages the notification `id` past the sign-out link's lifetime.
-async fn sqlx_age(database: &Database, id: NotificationId) {
-    let mut tx = database.begin().await.expect("transaction");
-    tx.notifications()
-        .backdate(
-            id,
-            Utc::now() - SIGN_OUT_LINK_LIFETIME - chrono::Duration::minutes(1),
-        )
-        .await
-        .expect("backdate");
-    tx.commit().await.expect("commit");
 }
 
 /// Support ending every session of an account tells its owner once, and not at
@@ -484,16 +472,7 @@ async fn support_signing_an_account_out_tells_its_owner_once() {
 async fn every_use_of_the_sign_out_link_is_in_the_history() {
     let harness = Harness::new().await;
     let alice = Browser::new_account(&harness.database).await;
-    let service = AccountService::new(harness.database.clone());
-    let latest = async || {
-        harness.enable(&alice).await;
-        let mut notifications = harness.database.notifications();
-        notifications
-            .list(alice.user_id, None, 1)
-            .await
-            .expect("inbox")[0]
-            .id
-    };
+    let service = &harness.service;
     let uses = async || -> Vec<NotificationId> {
         let mut events = harness.database.events();
         let history = events.history_for_user(alice.user_id, 50).await;
@@ -509,14 +488,14 @@ async fn every_use_of_the_sign_out_link_is_in_the_history() {
             .collect()
     };
     let context = RequestContext::TEST;
-    let first = latest().await;
+    let first = harness.enable(&alice).await;
     assert!(
         service
             .sign_out_everywhere(first, context)
             .await
             .expect("first")
     );
-    let second = latest().await;
+    let second = harness.enable(&alice).await;
     assert!(
         service
             .sign_out_everywhere(second, context)
