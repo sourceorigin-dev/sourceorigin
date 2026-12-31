@@ -636,7 +636,8 @@ impl From<ClientRegistryError> for ApiError {
             ClientRegistryError::Policy(breach) => Self::bad_request(breach.for_owner()),
             error @ (ClientRegistryError::Untrusted(_)
             | ClientRegistryError::NotRedirectOrigin { .. }
-            | ClientRegistryError::PublicSuffix(_)) => Self::bad_request(error.to_string()),
+            | ClientRegistryError::PublicSuffix(_)
+            | ClientRegistryError::AccountOwned(_)) => Self::bad_request(error.to_string()),
             error @ (ClientRegistryError::TooManyDomains(_)
             | ClientRegistryError::OriginApproved { .. }) => Self::conflict(error.to_string()),
             error @ ClientRegistryError::OriginNotApproved { .. } => {

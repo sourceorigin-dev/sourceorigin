@@ -15,8 +15,8 @@ use sourceorigin_common::{
     ClientId, UserId,
     admin::ClientResource,
     clients::{
-        ClientField, ClientKind, ClientOwner, ClientRegistration, OpenRegistrationLimit,
-        RegistrationPolicy, RelatedOrigin,
+        AccountClientLimit, ClientField, ClientKind, ClientOwner, ClientRegistration,
+        OpenRegistrationLimit, RegistrationPolicy, RelatedOrigin,
     },
     events::{
         Actor, ClientEvent, DomainEvent, EventContext, RelatedOriginEvent, RequestOrigin,
@@ -105,6 +105,9 @@ pub(crate) enum ClientRegistryError {
     /// or secrets.
     #[error("client {0}'s ID and kind cannot change; register a new client instead")]
     Immutable(ClientId),
+    /// An account owns the client, and the registration breaks a limit of those.
+    #[error(transparent)]
+    AccountOwned(#[from] AccountClientLimit),
     /// The account already manages [`MAX_OWNED_CLIENTS`] clients.
     #[error("an account may manage at most {MAX_OWNED_CLIENTS} clients")]
     QuotaExceeded,
@@ -205,9 +208,9 @@ impl<'a, 't> ClientRegistry<'a, 't> {
     /// register at most [`MAX_DAILY_REGISTRATIONS`] a day.
     ///
     /// # Errors
-    /// Fails if the ID is taken, the registration breaks its policy, the owner's
-    /// quota or daily limit is used up, a public client is given a secret, a
-    /// secret cannot be generated or the database fails.
+    /// Fails if the ID is taken, the registration breaks its policy or the limits
+    /// of accounts' clients, the owner's quota or daily limit is used up, a public
+    /// client is given a secret, a secret cannot be generated or the database fails.
     pub(crate) async fn create(
         &mut self,
         owner: ClientOwner,
@@ -217,7 +220,7 @@ impl<'a, 't> ClientRegistry<'a, 't> {
         if registration.kind == ClientKind::Public && secret.is_some() {
             return Err(ClientRegistryError::Public(registration.id.clone()));
         }
-        Self::within_policy(registration, &[])?;
+        Self::within_limits(registration, owner.user_id(), &[])?;
         if let Some(user_id) = owner.user_id() {
             self.reserve(user_id).await?;
         }
@@ -278,7 +281,8 @@ impl<'a, 't> ClientRegistry<'a, 't> {
     ///
     /// # Errors
     /// Fails if the client does not exist or was deleted, `edit` fails, changes
-    /// the ID or kind or breaks the registration's policy, or the database fails.
+    /// the ID or kind or breaks the registration's policy or the limits of
+    /// accounts' clients, or the database fails.
     pub(crate) async fn update<E: From<ClientRegistryError>>(
         &mut self,
         id: &ClientId,
@@ -289,7 +293,7 @@ impl<'a, 't> ClientRegistry<'a, 't> {
         if registration.id != *id || registration.kind != current.kind {
             return Err(ClientRegistryError::Immutable(id.clone()).into());
         }
-        Self::within_policy(&registration, &current.resources)?;
+        Self::within_limits(&registration, current.owner_id, &current.resources)?;
         let changed = current.changes(&registration);
         if !changed.is_empty() {
             self.replace(&registration, changed.clone()).await?;
@@ -306,7 +310,7 @@ impl<'a, 't> ClientRegistry<'a, 't> {
     /// # Errors
     /// Fails if `secret` is missing for a confidential client or given for a public
     /// one, the client's kind differs, it was deleted, the registration breaks its
-    /// policy, or the database fails.
+    /// policy or the limits of accounts' clients, or the database fails.
     pub(crate) async fn apply(
         &mut self,
         mut registration: ClientRegistration,
@@ -333,7 +337,7 @@ impl<'a, 't> ClientRegistry<'a, 't> {
             return Err(ClientRegistryError::Immutable(id.clone()));
         }
         registration.registration_policy = current.registration_policy;
-        Self::within_policy(&registration, &current.resources)?;
+        Self::within_limits(&registration, current.owner_id, &current.resources)?;
         let mut applied = Applied::Unchanged;
         let changed = current.changes(&registration);
         if !changed.is_empty() {
@@ -349,11 +353,16 @@ impl<'a, 't> ClientRegistry<'a, 't> {
     }
 
     /// Refuses a registration that breaks the policy it is registered under, for
-    /// a client with access to `resources`.
-    fn within_policy(
+    /// a client with access to `resources`, or, when an account is its `owner`,
+    /// the limits of accounts' clients.
+    fn within_limits(
         registration: &ClientRegistration,
+        owner: Option<UserId>,
         resources: &[ClientResource],
     ) -> Result<(), ClientRegistryError> {
+        if owner.is_some() {
+            registration.check_account_limits()?;
+        }
         let policy = registration.registration_policy;
         (policy.check(registration))
             .and_then(|()| match resources {

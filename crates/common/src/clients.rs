@@ -1009,6 +1009,24 @@ pub struct ClientRegistration {
     pub registration_policy: RegistrationPolicy,
 }
 
+/// What a client an account owns may not have, whoever writes its registration.
+#[derive(Clone, Debug, PartialEq, Eq, Error)]
+pub enum AccountClientLimit {
+    /// Trust, which skips the consent screen.
+    #[error("client {0} cannot be trusted, since an account owns it; save it as untrusted")]
+    Trusted(ClientId),
+    /// A name containing a brand of [`RESERVED_BRANDS`], or a look-alike.
+    #[error(
+        "client {client} cannot have a name containing \"{brand}\", or a look-alike, since an account owns it; choose another name"
+    )]
+    ReservedName {
+        /// The client.
+        client: ClientId,
+        /// The brand its name contains.
+        brand: &'static str,
+    },
+}
+
 /// Focused tests for each field's rules.
 #[cfg(test)]
 mod tests;

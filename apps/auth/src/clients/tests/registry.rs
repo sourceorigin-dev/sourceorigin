@@ -350,6 +350,50 @@ async fn apply_refuses_mismatched_secrets_and_kinds() {
     ));
 }
 
+/// Operators cannot trust a client an account owns or name it after a reserved
+/// brand, by creating, updating or applying it. They still change the rest.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn operators_keep_to_the_limits_of_accounts_clients() {
+    let account = Account::new().await;
+    let database = &account.database;
+    let client = ClientRegistration {
+        id: account.create(ClientKind::Public).await,
+        ..registration(ClientKind::Public, "https://notes.example")
+    };
+    let trusted = ClientRegistration {
+        trusted: true,
+        ..client.clone()
+    };
+    let branded = ClientRegistration {
+        display_name: "G00gle Notes".parse().expect("name"),
+        ..client.clone()
+    };
+    let owner = ClientOwner::Account(account.browser.user_id);
+    for refused in [trusted, branded] {
+        let expected = refused.check_account_limits().expect_err("a limit");
+        for result in [
+            replace(database, &refused).await.map(drop),
+            change(database, async |registry| {
+                registry.create(owner, &refused, None).await
+            })
+            .await
+            .map(drop),
+            change(database, async |registry| {
+                registry.apply(refused, None, GracePeriod::default()).await
+            })
+            .await
+            .map(drop),
+        ] {
+            assert!(
+                matches!(&result, Err(ClientRegistryError::AccountOwned(limit)) if *limit == expected),
+                "{result:?}"
+            );
+        }
+    }
+    replace(database, &client).await.expect("other settings");
+}
+
 /// Concurrent registrations by one account count one another: exactly
 /// [`MAX_OWNED_CLIENTS`] succeed. Deleting one frees a place, until the account
 /// registered [`MAX_DAILY_REGISTRATIONS`] clients that day.
