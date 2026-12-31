@@ -1,7 +1,7 @@
 //! Owners finding and changing only their own clients, with a passkey
 //! confirmation, valid settings, and never past an operator's suspension.
 use super::*;
-use crate::security::SessionError;
+use crate::security::{ApiError, SessionError};
 use sourceorigin_common::protocol::oauth::GrantType;
 
 /// An account lists and finds only its own live clients: another account's, an
@@ -175,7 +175,8 @@ async fn invalid_settings_name_their_field_first() {
     let invalid = |result: Result<(), AccountError>, field: ClientField| match result {
         Err(AccountError::Client(OwnedClientError::InvalidSetting(error))) => {
             assert_eq!(error.field(), &field);
-            assert_eq!(error.to_string(), format!("{field}: {}", error.reason()));
+            let message = format!("{field}: {}", error.reason());
+            assert_eq!(ApiError::from(error).public().1, message);
         }
         result => panic!("{field}: {result:?}"),
     };

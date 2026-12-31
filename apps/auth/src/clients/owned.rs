@@ -131,7 +131,7 @@ pub(crate) enum OwnedClientError {
 /// A setting an owner gave that is invalid, with the field it was given for, so
 /// a form can show the message next to it.
 #[derive(Debug, Error)]
-#[error("{field}: {source}")]
+#[error("invalid {field}")]
 pub(crate) struct InvalidSetting {
     /// The rejected setting.
     field: ClientField,
@@ -227,7 +227,7 @@ impl OperatorSettings {
 
 impl InvalidSetting {
     /// Rejects `field` for `reason`.
-    fn new(field: ClientField, reason: impl Into<Box<dyn Error + Send + Sync>>) -> Self {
+    pub(crate) fn new(field: ClientField, reason: impl Into<Box<dyn Error + Send + Sync>>) -> Self {
         Self {
             field,
             source: reason.into(),
@@ -509,7 +509,7 @@ impl From<OwnedClientError> for ApiError {
 impl From<InvalidSetting> for ApiError {
     /// Names the field before what is wrong with it.
     fn from(error: InvalidSetting) -> Self {
-        Self::bad_request(error.to_string())
+        Self::bad_request(format!("{}: {}", error.field(), error.reason()))
     }
 }
 
