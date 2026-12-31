@@ -201,15 +201,17 @@ test("the dashboard's pages", async ({ browser }) => {
     await openDashboard(admin, resource + suffix);
     await expectAccessible(admin, resource + suffix);
   }
-  // A trusted app's page, before and after it has an approved origin, which its
-  // row removes.
+  // A trusted app's page, before and after it has an approved origin. The
+  // service approves origins on five domains in all, so every run shares one and
+  // removes its origin.
   const client = `axe-admin-${Date.now().toString(36)}`;
+  const origin = `https://${client}.axe-admin.test`;
   await openDashboard(admin, '/clients/new');
   await admin.getByLabel('Client ID', { exact: true }).fill(client);
   await admin.getByLabel('App name', { exact: true }).fill('Accessibility app');
   await admin
     .getByRole('textbox', { name: 'Redirect URIs', exact: true })
-    .fill(`https://${client}.test/callback`);
+    .fill(`${origin}/callback`);
   await admin.getByRole('switch', { name: 'Trusted', exact: true }).check();
   await admin.getByLabel('Reason').fill('Check an app');
   await admin.getByRole('button', { name: 'Register', exact: true }).click();
@@ -219,13 +221,16 @@ test("the dashboard's pages", async ({ browser }) => {
   await openDashboard(admin, `/clients/${client}/overview`);
   await expectAccessible(admin, "an app's page");
   await admin.getByRole('link', { name: 'Add approved origin', exact: true }).click();
-  await admin.getByLabel('Origin', { exact: true }).fill(`https://${client}.test`);
+  await admin.getByLabel('Origin', { exact: true }).fill(origin);
   await admin.getByLabel('Reason').fill('Check an approved origin');
   await admin.getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(
-    admin.getByRole('link', { name: `Remove https://${client}.test`, exact: true })
-  ).toBeVisible();
+  const remove = admin.getByRole('link', { name: `Remove ${origin}`, exact: true });
+  await expect(remove).toBeVisible();
   await expectAccessible(admin, "an app's page with an approved origin");
+  await remove.click();
+  await admin.getByLabel('Reason').fill('The check is over');
+  await admin.getByRole('button', { name: 'Remove', exact: true }).click();
+  await expect(admin.getByText('No origin is approved.', { exact: true })).toBeVisible();
   // An announcement's draft.
   await openDashboard(admin, '/announcements/new');
   await admin.getByRole('textbox', { name: /^Subject/ }).fill('Accessibility draft');
