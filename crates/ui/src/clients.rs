@@ -607,7 +607,8 @@ pub(crate) async fn client_facts<'a>(
     })
 }
 
-/// Help with the input `of`, below it.
+/// Help with the input `of`, below it, then why the service refused its setting,
+/// if it did.
 #[component]
 async fn help<'a>(
     /// The input described.
@@ -617,6 +618,7 @@ async fn help<'a>(
 ) -> Result<impl View> {
     Ok(view! {
         <small class="field-help" id=(of.help())>(child)</small>
+        refusal(of: of)
     })
 }
 
@@ -719,60 +721,23 @@ async fn kind_question(
     })
 }
 
-/// A switch for each standard scope, those of `chosen` checked, and why the
-/// service refused them, as `scopes` says, if it did.
+/// The settings `title` names, a switch for each in `child`, and why the service
+/// refused them, as `of` says, if it did.
 #[component]
-async fn scope_choices<'a>(
-    /// The scopes checked.
-    chosen: ScopeChoice,
-    /// The input of the scopes, with why they were refused if they were.
-    scopes: &'a Described<'a>,
+async fn choices<'a>(
+    /// What the settings are.
+    title: &'a str,
+    /// The settings' input, with any refusal of them.
+    of: &'a Described<'a>,
+    /// The switches.
+    child: Child<'_>,
 ) -> Result<impl View> {
     Ok(view! {
-        <fieldset aria-describedby=(scopes.refused().then(|| scopes.error()))>
-            <legend>"Scopes"</legend>
-            <div class="choices">
-                for scope in Scope::ALL {
-                    choice(
-                        name: scope.as_str(),
-                        checked: chosen.has(scope),
-                        autofocus: scopes.refused() && scope == Scope::ALL[0],
-                        label: view! { <code>(scope.as_str())</code> },
-                        detail: view! { (scope_description(scope)) },
-                    )
-                }
-            </div>
+        <fieldset aria-describedby=(of.refused().then(|| of.error()))>
+            <legend>(title)</legend>
+            <div class="choices">(child)</div>
         </fieldset>
-        refusal(of: scopes)
-    })
-}
-
-/// A switch for each grant type, those of `chosen` checked, and why the service
-/// refused them, as `grants` says, if it did.
-#[component]
-async fn grant_choices<'a>(
-    /// The grant types checked.
-    chosen: GrantChoice,
-    /// The input of the grant types, with why they were refused if they were.
-    grants: &'a Described<'a>,
-) -> Result<impl View> {
-    Ok(view! {
-        <fieldset aria-describedby=(grants.refused().then(|| grants.error()))>
-            <legend>"Grant types"</legend>
-            <div class="choices">
-                for grant in GrantType::ALL {
-                    let (label, detail) = grant_description(grant);
-                    choice(
-                        name: grant.as_str(),
-                        checked: chosen.has(grant),
-                        autofocus: grants.refused() && grant == GrantType::ALL[0],
-                        label: view! { (label) },
-                        detail: view! { (detail) },
-                    )
-                }
-            </div>
-        </fieldset>
-        refusal(of: grants)
+        refusal(of: of)
     })
 }
 
@@ -840,7 +805,6 @@ pub(crate) async fn client_form<'a>(
                     >
                 </label>
                 help(of: &name, "Users see it when they sign in to your app.")
-                refusal(of: &name)
                 (head)
                 if let Some(chosen) = kind {
                     kind_question(chosen: chosen)
@@ -860,7 +824,6 @@ pub(crate) async fn client_form<'a>(
                     of: &redirects,
                     "One per line: where Origin Auth sends users back after signing in, matched exactly, but for the port of an HTTP loopback IP in an app without a backend. HTTPS, or HTTP on a loopback IP for native apps. A native app may use its own scheme named after a domain it owns, such as com.example.app:/callback. An app without the authorization code grant needs none."
                 )
-                refusal(of: &redirects)
                 <label>
                     "Post-logout URIs"
                     <textarea
@@ -873,9 +836,33 @@ pub(crate) async fn client_form<'a>(
                     >(draft.post_logout_uris.text())</textarea>
                 </label>
                 help(of: &logouts, "Optional, one per line: pages users may return to after signing out.")
-                refusal(of: &logouts)
-                scope_choices(chosen: draft.scopes, scopes: &scopes)
-                grant_choices(chosen: draft.grants, grants: &grants)
+                choices(
+                    title: "Scopes",
+                    of: &scopes,
+                    for scope in Scope::ALL {
+                        choice(
+                            name: scope.as_str(),
+                            checked: draft.scopes.has(scope),
+                            autofocus: scopes.refused() && scope == Scope::ALL[0],
+                            label: view! { <code>(scope.as_str())</code> },
+                            detail: view! { (scope_description(scope)) },
+                        )
+                    }
+                )
+                choices(
+                    title: "Grant types",
+                    of: &grants,
+                    for grant in GrantType::ALL {
+                        let (label, detail) = grant_description(grant);
+                        choice(
+                            name: grant.as_str(),
+                            checked: draft.grants.has(grant),
+                            autofocus: grants.refused() && grant == GrantType::ALL[0],
+                            label: view! { (label) },
+                            detail: view! { (detail) },
+                        )
+                    }
+                )
                 <div class="choices">
                     choice(
                         name: "require_pushed_authorization_requests",
@@ -919,7 +906,6 @@ async fn backchannel_input<'a>(
             of: of,
             "Optional: where Origin Auth posts a logout token when a user's session ends, so your app can end its own. The Origin Auth SDKs serve it beside their login routes, e.g. at " <code>"/auth/backchannel-logout"</code> ". Origin Auth posts only to HTTPS URIs with public addresses."
         )
-        refusal(of: of)
     })
 }
 
