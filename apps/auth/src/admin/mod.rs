@@ -7,6 +7,8 @@
 
 /// The dashboard's Analytics page.
 mod analytics;
+/// The database, which reads reach only once their operator is checked.
+mod database;
 /// Admin failures and their status and message.
 mod error;
 /// The list of operations the CLI covers.
@@ -25,6 +27,7 @@ mod traces;
 mod types;
 
 pub(crate) use analytics::Analytics;
+use database::AdminDatabase;
 pub(crate) use error::AdminError;
 pub(crate) use operation::AdminOperation;
 use operator::AdminSession;

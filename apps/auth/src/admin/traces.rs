@@ -140,7 +140,7 @@ impl AdminService {
         reader: &Store,
         id: TraceId,
     ) -> Result<Trace, AdminError> {
-        operator.authorize_read(&self.database).await?;
+        self.database.read(operator).await?;
         let id = id.to_string();
         let (mut spans, mut logs): (Vec<Span>, Vec<LogLine>) = tokio::try_join!(
             reader

@@ -159,7 +159,7 @@ impl AdminService {
         operator: &Operator,
         reader: &Store,
     ) -> Result<Analytics, AdminError> {
-        operator.authorize_read(&self.database).await?;
+        self.database.read(operator).await?;
         let now = Utc::now();
         let (hour, day) = (HourOfRequests::current(now), DayOfSignIns::current(now));
         let (hours, days) = (HourOfRequests::since(hour), DayOfSignIns::since(day));
@@ -263,7 +263,7 @@ impl AdminService {
         reader: &Store,
         statement: &str,
     ) -> Result<Vec<serde_json::Map<String, serde_json::Value>>, AdminError> {
-        operator.authorize_read(&self.database).await?;
+        self.database.read(operator).await?;
         Ok(reader.rows(statement).await?)
     }
 }
