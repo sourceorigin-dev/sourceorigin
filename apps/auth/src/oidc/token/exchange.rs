@@ -162,7 +162,7 @@ impl OidcApplication {
             .resources()
             .find_by_identifier(audience)
             .await?
-            .filter(|api| api.client_id.as_ref() == Some(recipient))
+            .filter(|api| api.client_id() == Some(recipient))
         else {
             return Ok(None);
         };

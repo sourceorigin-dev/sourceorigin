@@ -236,7 +236,7 @@ impl Client {
     fn new(client: StoredOidcClient, origins: &[ApprovedOrigin]) -> Self {
         Self {
             related_origins: (origins.iter())
-                .filter(|origin| origin.client_id == client.id)
+                .filter(|origin| origin.client.id == client.id)
                 .cloned()
                 .collect(),
             created_at: client.created_at,

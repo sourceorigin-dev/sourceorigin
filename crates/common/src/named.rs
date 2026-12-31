@@ -72,6 +72,15 @@ impl<I: Nameable> Named<I> {
     }
 }
 
+impl<I: Nameable + fmt::Display> Named<I> {
+    /// Its name with its ID, which commands take and which tells apart two of the
+    /// same name, e.g. `Notes (c_notes)`.
+    #[must_use]
+    pub fn name_and_id(&self) -> String {
+        format!("{self} ({})", self.id)
+    }
+}
+
 impl<I: Nameable> fmt::Display for Named<I> {
     /// Its current name as people read it, e.g. `@alice`, or that it was deleted.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

@@ -53,7 +53,7 @@ async fn resources_are_registered_changed_and_deleted_from_the_dashboard() {
         .find_resource(&operator(), &identifier.parse().expect("identifier"))
         .await
         .expect("resource");
-    assert_eq!(found.owner_id, None);
+    assert_eq!(found.owner, None);
     let page = format!("/resources/{}", found.id);
     let list = html(harness.visit(&dashboard, "/resources").await).await;
     assert!(list.contains(&format!(r#"href="{page}""#)), "{list}");

@@ -7,8 +7,8 @@ use crate::{
     form::icon_link,
     icons::Icon,
     layout::page_head,
-    named::name_link,
-    resources::defined_scope,
+    named::{Pages, managed_by, name_link},
+    resources::{api_client, defined_scope},
 };
 use sourceorigin_common::admin::{Resource, ResourceAccess, ResourceDetail, ScopeDefinition};
 use topcoat::{
@@ -30,8 +30,6 @@ pub struct AdminResourceRow<'a> {
 pub struct ResourcePage<'a> {
     /// The resource, its scopes and the clients it admits.
     pub detail: &'a ResourceDetail,
-    /// The page of the account that manages it; none for operators'.
-    pub owner: Option<String>,
     /// The page renaming it.
     pub rename: String,
     /// The page defining a scope.
@@ -52,9 +50,8 @@ pub struct ResourcePage<'a> {
     /// Each delegation another API offers it, with the change accepting it, until
     /// it is, and the change declining it.
     pub offers: Vec<(ShownDelegation<'a>, Option<Action>, Action)>,
-    /// Each client it admits, with the client's page and the change revoking its
-    /// access.
-    pub access: Vec<(&'a ResourceAccess, String, Action)>,
+    /// Each client it admits, with the change revoking its access.
+    pub access: Vec<(&'a ResourceAccess, Action)>,
 }
 
 /// The resources, each linking its page, with the page registering one at `new`.
@@ -62,6 +59,8 @@ pub struct ResourcePage<'a> {
 pub async fn resource_list<'a>(
     /// The resources.
     rows: &'a [AdminResourceRow<'a>],
+    /// The dashboard's pages, which the accounts managing them link.
+    pages: &'a dyn Pages,
     /// Where a resource is registered.
     new: &'a str,
 ) -> Result<impl View> {
@@ -83,7 +82,7 @@ pub async fn resource_list<'a>(
                     <tr>
                         <td><a href=(row.href.as_str())>(resource.display_name.as_str())</a></td>
                         <td><code>(resource.identifier.as_str())</code></td>
-                        <td>(if resource.owner_id.is_some() { "An account" } else { "Operators" })</td>
+                        <td>managed_by(owner: resource.owner.as_ref(), pages: pages)</td>
                         <td>moment(at: resource.created_at)</td>
                     </tr>
                 }
@@ -98,6 +97,8 @@ pub async fn resource_list<'a>(
 pub async fn resource_page<'a>(
     /// The resource and its changes.
     page: &'a ResourcePage<'a>,
+    /// The dashboard's pages, which the account managing it and the clients link.
+    pages: &'a dyn Pages,
 ) -> Result<impl View> {
     let resource = &page.detail.resource;
     Ok(view! {
@@ -116,13 +117,7 @@ pub async fn resource_page<'a>(
                     <dt>"Identifier"</dt><dd><code>(resource.identifier.as_str())</code></dd>
                     <dt>"ID"</dt><dd><code>(resource.id.to_string())</code></dd>
                     <dt>"Managed by"</dt>
-                    <dd>
-                        if let Some(owner) = &page.owner {
-                            <a href=(owner.as_str())>"An account"</a>
-                        } else {
-                            "Operators"
-                        }
-                    </dd>
+                    <dd>managed_by(owner: resource.owner.as_ref(), pages: pages)</dd>
                     <dt>"Registered"</dt><dd>moment(at: resource.created_at)</dd>
                     <dt>"Changed"</dt><dd>moment(at: resource.updated_at)</dd>
                 </dl>
@@ -148,7 +143,7 @@ pub async fn resource_page<'a>(
                 </ul>
             }
         </section>
-        token_exchange(page: page)
+        token_exchange(page: page, pages: pages)
         <section class="card" aria-labelledby="access-heading">
             <header>
                 <h2 id="access-heading">"Clients with access " <span class="count">(page.access.len().to_string())</span></h2>
@@ -158,10 +153,11 @@ pub async fn resource_page<'a>(
                 <p class="empty">"No client may ask for its tokens."</p>
             } else {
                 <ul class="list">
-                    for (access, client, revoke) in &page.access {
+                    for (access, revoke) in &page.access {
+                        let client = access.client.name_and_id();
                         <li>
                             <div class="text">
-                                <strong>name_link(to: &access.client, href: client.clone())</strong>
+                                <strong>name_link(to: &access.client, href: pages.client(&access.client.id))</strong>
                                 <small>
                                     <code>(access.client.id.as_str())</code>
                                     " · "
@@ -173,7 +169,7 @@ pub async fn resource_page<'a>(
                                     " · since " moment(at: access.granted_at)
                                 </small>
                             </div>
-                            confirm(action: revoke, change: Change::RevokeAccess, glyph: Icon::Trash, subject: access.client.id.as_str())
+                            confirm(action: revoke, change: Change::RevokeAccess, glyph: Icon::Trash, subject: client.as_str())
                         </li>
                     }
                 </ul>
@@ -187,7 +183,10 @@ pub async fn resource_page<'a>(
 async fn token_exchange<'a>(
     /// The resource and its changes.
     page: &'a ResourcePage<'a>,
+    /// The dashboard's pages, which its API client links.
+    pages: &'a dyn Pages,
 ) -> Result<impl View> {
+    let client = page.detail.resource.client.as_ref();
     Ok(view! {
         <section class="card" aria-labelledby="exchange-heading">
             <header>
@@ -198,7 +197,7 @@ async fn token_exchange<'a>(
             <div class="body">
                 <dl class="facts">
                     <dt>"API client"</dt>
-                    <dd>(page.detail.api_client())</dd>
+                    <dd>api_client(client: client, href: client.map(|client| pages.client(&client.id)))</dd>
                 </dl>
             </div>
             <ul class="list">

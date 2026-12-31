@@ -287,6 +287,11 @@ On the dashboard, the pencil and the bin beside the resource's name rename and
 delete it, and the bin beside each scope and client removes the scope or revokes
 the client's access.
 
+Both name who manages a resource by the account's handle, and a client by its
+name. The dashboard links each to its page. In the terminal's tables, a client's
+ID follows its name, for the commands that take it. With `--json`, `owner_id` and
+`client_id` hold their IDs.
+
 - **Removing a scope** takes it from what every client may request. A refresh
   token that holds it is refused at its next use.
 - **Revoking a client's access** ends its refresh tokens and consents for the API.

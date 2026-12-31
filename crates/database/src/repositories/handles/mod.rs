@@ -11,7 +11,7 @@ use super::{HandleRepository, RepositoryExecutor};
 use crate::{DatabaseError, DatabaseTransaction};
 use chrono::{DateTime, Utc};
 use sourceorigin_common::{
-    Handle, UserId,
+    AccountRef, Handle, UserId,
     admin::{ReleasedHandle, ReservedHandle},
 };
 
@@ -49,17 +49,6 @@ macro_rules! handles {
             $($query)*
         )
     };
-}
-
-impl From<StoredHandle> for ReleasedHandle {
-    /// Keeps who held it and when they stopped.
-    fn from(row: StoredHandle) -> Self {
-        Self {
-            handle: row.handle,
-            user_id: row.user_id,
-            released_at: row.released_at,
-        }
-    }
 }
 
 impl From<StoredReservation> for ReservedHandle {
@@ -132,20 +121,29 @@ impl HandleRepository<'_> {
     }
 
     /// Lists released handles, including purged accounts' last handles, in
-    /// alphabetical order. Skips live project holds and confirmed project names.
+    /// alphabetical order, each with the account that held it. Skips live project
+    /// holds and confirmed project names.
     ///
     /// # Errors
     ///
     /// Returns [`DatabaseError`] if the query fails or a row is invalid.
-    pub async fn list_released(&mut self) -> Result<Vec<StoredHandle>, DatabaseError> {
+    pub async fn list_released(&mut self) -> Result<Vec<ReleasedHandle>, DatabaseError> {
         run!(
             self,
             fetch_all,
-            handles!(
-                "SELECT",
-                "FROM handles h
-                WHERE h.released_at IS NOT NULL AND (h.project_id IS NULL OR h.hold_until <= clock_timestamp())
-                ORDER BY h.handle",
+            sqlx::query_as!(
+                ReleasedHandle,
+                r#"SELECT h.handle AS "handle: Handle",
+                    CASE
+                        WHEN h.user_id IS NOT NULL THEN ROW(h.user_id, current.handle)
+                    END AS "account: AccountRef",
+                    h.released_at
+                FROM handles h
+                LEFT JOIN handles current
+                    ON current.user_id = h.user_id AND current.released_at IS NULL
+                WHERE h.released_at IS NOT NULL
+                    AND (h.project_id IS NULL OR h.hold_until <= clock_timestamp())
+                ORDER BY h.handle"#,
             )
         )
     }

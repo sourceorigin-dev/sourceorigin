@@ -59,6 +59,8 @@ struct Awaited {
 pub struct ShownDelegation<'a> {
     /// The other API.
     other: &'a ApiRef,
+    /// The other API's page, if the viewer has one.
+    page: Option<String>,
     /// The other API's identifier.
     identifier: &'a ResourceIdentifier,
     /// Who manages the other API.
@@ -96,6 +98,7 @@ impl<'a> ShownDelegation<'a> {
         };
         Self {
             other: &incoming.source,
+            page: viewer.api(&incoming.source),
             identifier: &mapping.source,
             manager,
             account: viewer.account(manager),
@@ -122,6 +125,7 @@ impl<'a> ShownDelegation<'a> {
         };
         Self {
             other: &outgoing.target,
+            page: viewer.api(&outgoing.target),
             identifier: &offer.target,
             manager,
             account: viewer.account(manager),
@@ -172,11 +176,19 @@ impl DelegationViewer<'_> {
         match &terms.owner {
             None => Manager::Operators,
             Some(owner)
-                if matches!(self, Self::Owner) && Some(owner.id) == detail.resource.owner_id =>
+                if matches!(self, Self::Owner) && Some(owner.id) == detail.resource.owner_id() =>
             {
                 Manager::You
             }
             Some(owner) => Manager::Account(owner),
+        }
+    }
+
+    /// The page of `api`, if the viewer has one.
+    fn api(self, api: &ApiRef) -> Option<String> {
+        match self {
+            Self::Owner => None,
+            Self::Administrator(pages) => Some(pages.api(api.id)),
         }
     }
 
@@ -192,8 +204,8 @@ impl DelegationViewer<'_> {
 /// The delegation `shown`: the other API, who manages it, what an app must be
 /// allowed at the first API and whether that API can then do something at the
 /// second, and whose answer it waits for, if it does. The names and descriptions
-/// people wrote are quoted, and the account managing the other API is linked when
-/// the viewer has its page.
+/// people wrote are quoted, and the other API and the account managing it are
+/// linked when the viewer has their pages.
 #[component]
 pub async fn delegation<'a>(
     /// The delegation.
@@ -214,7 +226,7 @@ pub async fn delegation<'a>(
             </dl>
         });
         <div class="text delegation">
-            <p><strong><q dir="auto">(shown.other.to_string())</q></strong></p>
+            <p><strong><q dir="auto">name_link(to: shown.other, href: shown.page.clone())</q></strong></p>
             <dl class="facts">
                 <dt>"Managed by"</dt>
                 <dd>

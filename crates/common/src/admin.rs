@@ -21,7 +21,7 @@ use crate::{
     resources::{ClientResource, Delegation, Offer},
 };
 use chrono::{DateTime, Utc};
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::{fmt::Display, net::IpAddr, num::NonZeroU32};
 use url::Url;
 
@@ -146,7 +146,7 @@ impl Paging {
 }
 
 /// Everything an administrator sees about one account.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct UserDetail {
     /// Profile and status.
     pub user: User,
@@ -166,7 +166,7 @@ pub struct UserDetail {
     /// Remembered consents to applications.
     pub consents: Vec<Consent>,
     /// The account's deletion, while it is scheduled.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub deletion: Option<ScheduledDeletion>,
 }
 
@@ -205,7 +205,7 @@ pub struct Email {
 }
 
 /// An active browser session of an account.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Session {
     /// Session ID, the `sid` of the tokens issued from it.
     pub id: SessionId,
@@ -220,9 +220,9 @@ pub struct Session {
     /// When it expires.
     pub expires_at: DateTime<Utc>,
     /// The client whose device it is, when a device signed in to that client
-    /// with a code; absent for a browser's session.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub client_id: Option<ClientId>,
+    /// with a code; absent for a browser's session. Its JSON holds the client's ID.
+    #[serde(rename = "client_id", skip_serializing_if = "Option::is_none")]
+    pub client: Option<ClientRef>,
     /// The admin dashboard's sessions resting on it, newest first: an
     /// administrator's, while they last.
     pub dashboard: Vec<DashboardSession>,
@@ -268,10 +268,11 @@ pub struct KnownDevice {
 }
 
 /// The scopes granted to one application for an account.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Consent {
-    /// The application's client ID.
-    pub client_id: String,
+    /// The application. Its JSON holds the client's ID.
+    #[serde(rename = "client_id")]
+    pub client: ClientRef,
     /// The audience of the tokens it receives.
     pub audience: String,
     /// Whether the app received access through trust without a consent prompt.
@@ -351,22 +352,40 @@ pub enum InvitationSent {
 
 /// An API registered as a resource (RFC 8707): what access tokens are issued
 /// for, under its identifier.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Resource {
     /// Its ID, which never changes or comes back.
     pub id: ResourceId,
-    /// The confidential client that authenticates as this API.
-    pub client_id: Option<ClientId>,
+    /// The confidential client that authenticates as this API. Its JSON holds the
+    /// client's ID.
+    #[serde(rename = "client_id")]
+    pub client: Option<ClientRef>,
     /// Its identifier, an absolute https URI: the `aud` of its tokens.
     pub identifier: String,
     /// The name consent screens show.
     pub display_name: String,
-    /// The account that manages it; `None` for one operators manage.
-    pub owner_id: Option<UserId>,
+    /// The account that manages it; `None` for one operators manage. Its JSON
+    /// holds the account's ID.
+    #[serde(rename = "owner_id")]
+    pub owner: Option<AccountRef>,
     /// When it was registered.
     pub created_at: DateTime<Utc>,
     /// When its name or scopes last changed.
     pub updated_at: DateTime<Utc>,
+}
+
+impl Resource {
+    /// The ID of the account that manages it; `None` for one operators manage.
+    #[must_use]
+    pub fn owner_id(&self) -> Option<UserId> {
+        self.owner.as_ref().map(|owner| owner.id)
+    }
+
+    /// The ID of the client that authenticates as this API, if one does.
+    #[must_use]
+    pub fn client_id(&self) -> Option<&ClientId> {
+        self.client.as_ref().map(|client| &client.id)
+    }
 }
 
 /// A scope a resource defines, with what the consent page says of it.
@@ -491,15 +510,13 @@ pub struct OutgoingDelegation {
 /// A resource with its scopes and the clients it admits.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct ResourceDetail {
-    /// The resource.
-    #[serde(flatten)]
+    /// The resource. Its JSON also holds its API client's name, as `client_name`.
+    #[serde(flatten, serialize_with = "ResourceDetail::with_client_name")]
     pub resource: Resource,
     /// The scopes it defines, by name.
     pub scopes: Vec<ScopeDefinition>,
     /// The clients that may ask for its tokens, by client ID.
     pub access: Vec<ResourceAccess>,
-    /// The name of its API client, or `None` when it has none.
-    pub client_name: Option<String>,
     /// Permissions this API gives other APIs to act for a user.
     pub delegations: Vec<IncomingDelegation>,
     /// Permissions other APIs offer this one, accepted or not.
@@ -530,14 +547,22 @@ impl ResourceDetail {
         })
     }
 
-    /// Its API client as `<name> (<id>)`, or the text "None" when it has none.
-    #[must_use]
-    pub fn api_client(&self) -> String {
-        match (&self.resource.client_id, &self.client_name) {
-            (Some(id), Some(name)) => format!("{name} ({id})"),
-            (Some(id), None) => id.to_string(),
-            (None, _) => "None".to_owned(),
+    /// Writes `resource`, then its API client's name, or `null` when it has none.
+    fn with_client_name<S: Serializer>(
+        resource: &Resource,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        #[derive(Serialize)]
+        struct WithClientName<'a> {
+            #[serde(flatten)]
+            resource: &'a Resource,
+            client_name: Option<&'a str>,
         }
+        WithClientName {
+            resource,
+            client_name: (resource.client.as_ref()).and_then(|client| client.name.as_deref()),
+        }
+        .serialize(serializer)
     }
 }
 
@@ -831,12 +856,13 @@ impl Event {
 
 /// An origin approved for a client's pages to sign users in with passkeys, which
 /// `/.well-known/webauthn` lists as a `WebAuthn` related origin.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct ApprovedOrigin {
     /// The origin, as browsers send it.
     pub origin: RelatedOrigin,
-    /// The client whose pages are on it.
-    pub client_id: ClientId,
+    /// The client whose pages are on it. Its JSON holds the client's ID.
+    #[serde(rename = "client_id")]
+    pub client: ClientRef,
     /// When it was approved.
     pub approved_at: DateTime<Utc>,
 }
@@ -1518,12 +1544,14 @@ pub struct ReservedHandle {
 /// A handle no account holds, but that is kept from others until an
 /// administrator or operator releases it: one an account held before, which
 /// only it may claim again, or a purged account's last one.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct ReleasedHandle {
     /// The handle.
     pub handle: Handle,
-    /// The account that held it, or `None` once purged.
-    pub user_id: Option<UserId>,
+    /// The account that held it, or `None` once purged. Its JSON holds the
+    /// account's ID.
+    #[serde(rename = "user_id")]
+    pub account: Option<AccountRef>,
     /// When the account stopped using it, or `None` for a purged account's last one.
     pub released_at: Option<DateTime<Utc>>,
 }

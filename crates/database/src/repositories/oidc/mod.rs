@@ -4,7 +4,7 @@ use super::{JsonArray, OidcRepository, RepositoryExecutor};
 use crate::{DatabaseError, SessionAuthentication};
 use chrono::{DateTime, Utc};
 use sourceorigin_common::{
-    ClientId, SessionId, TokenId, UserId,
+    ClientId, ClientRef, SessionId, TokenId, UserId,
     admin::{Consent, GrantedResource},
     protocol::{claims::Acr, oauth::Interaction},
 };
@@ -752,11 +752,12 @@ impl OidcRepository<'_> {
             fetch_all,
             sqlx::query_as!(
                 Consent,
-                r#"SELECT client_id AS "client_id!", audience AS "audience!", implicit AS "implicit!",
-                    scopes AS "scopes!: JsonArray<String>"
-                FROM oidc_grants
-                WHERE user_id = $1
-                ORDER BY client_id, audience, implicit"#,
+                r#"SELECT ROW(c.id, NULLIF(c.display_name, '')) AS "client!: ClientRef",
+                    g.audience AS "audience!", g.implicit AS "implicit!",
+                    g.scopes AS "scopes!: JsonArray<String>"
+                FROM oidc_grants g JOIN oidc_clients c ON c.id = g.client_id
+                WHERE g.user_id = $1
+                ORDER BY g.client_id, g.audience, g.implicit"#,
                 user.as_uuid(),
             )
         )

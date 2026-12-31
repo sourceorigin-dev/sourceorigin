@@ -335,6 +335,10 @@ impl Pages for Links<'_> {
     fn client(&self, id: &ClientId) -> String {
         href!(clients::detail, clients::Client(id.clone())).resolve(self.0)
     }
+
+    fn api(&self, id: ResourceId) -> String {
+        href!(resources::detail, resources::Resource(id)).resolve(self.0)
+    }
 }
 
 impl AdminApplication {

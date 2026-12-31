@@ -12,7 +12,7 @@ use crate::{
 use chrono::{DateTime, Duration, Utc};
 use serde::Serialize;
 use sourceorigin_common::{
-    ClientId, ClientSecretId, TokenId, UserId,
+    ClientId, ClientRef, ClientSecretId, TokenId, UserId,
     admin::{ApprovedOrigin, Client, ClientDetail, SecretLifetime},
     clients::{
         BackchannelLogoutUri, ClientField, ClientKind, ClientOwner, ClientRegistration, CreatedVia,
@@ -1151,10 +1151,11 @@ impl OidcRepository<'_> {
             sqlx::query_as!(
                 ApprovedOrigin,
                 r#"SELECT
-                    origin AS "origin: RelatedOrigin", client_id AS "client_id: ClientId",
-                    approved_at
-                FROM client_webauthn_origins
-                ORDER BY origin"#,
+                    o.origin AS "origin: RelatedOrigin",
+                    ROW(c.id, NULLIF(c.display_name, '')) AS "client!: ClientRef",
+                    o.approved_at
+                FROM client_webauthn_origins o JOIN oidc_clients c ON c.id = o.client_id
+                ORDER BY o.origin"#,
             )
         )
     }

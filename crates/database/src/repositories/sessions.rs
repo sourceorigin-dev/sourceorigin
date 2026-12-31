@@ -5,7 +5,7 @@ use crate::{DatabaseError, DatabaseTransaction};
 use chrono::{DateTime, TimeDelta, Utc};
 use serde::{Deserialize, Serialize};
 use sourceorigin_common::{
-    AuthenticationMethod, ClientId, PasskeyId, SessionId, UserId,
+    AuthenticationMethod, ClientId, ClientRef, PasskeyId, SessionId, UserId,
     admin::{KnownDevice, Session},
     events::{DomainEvent, EventContext, RevocationReason, SessionEvent, UserAgentFamily},
     protocol::claims::{Acr, Amr},
@@ -72,7 +72,7 @@ pub struct StoredSession {
     pub last_seen_ip: Option<IpAddr>,
     /// The client a device's session belongs to, whose device authorization
     /// created it; `None` for a browser's session.
-    pub client_id: Option<ClientId>,
+    pub client: Option<ClientRef>,
 }
 
 /// A [`query_record!`] returning [`StoredSession`]s, read as `s`. With `active`
@@ -98,7 +98,10 @@ macro_rules! sessions {
             s.authentication_methods AS "authentication_methods: JsonArray<AuthenticationMethod>",
             s.authenticated_at, s.expires_at, s.last_seen_at, s.revoked_at,
             s.passkey_confirmed_at, s.user_agent_family AS "user_agent_family: UserAgentFamily",
-            s.last_seen_ip AS "last_seen_ip: IpAddr", s.client_id AS "client_id: ClientId""#,
+            s.last_seen_ip AS "last_seen_ip: IpAddr",
+            CASE WHEN s.client_id IS NOT NULL THEN ROW(s.client_id,
+                (SELECT NULLIF(display_name, '') FROM oidc_clients WHERE id = s.client_id))
+            END AS "client: ClientRef""#,
             $($query)*
         )
     };
@@ -136,7 +139,7 @@ impl From<StoredSession> for Session {
             passkey_confirmed_at: session.passkey_confirmed_at,
             last_seen_at: session.last_seen_at,
             expires_at: session.expires_at,
-            client_id: session.client_id,
+            client: session.client,
             dashboard: Vec::new(),
         }
     }

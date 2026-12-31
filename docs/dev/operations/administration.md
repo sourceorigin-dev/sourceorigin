@@ -461,7 +461,8 @@ auth-service handle release old-name --reason "Trademark dispute"
   A name in use by a project stays reserved and cannot be released.
 
 `handle reserved`, `handle released` and `handle check` list the reserved
-handles, the released ones, and the accounts whose handle is reserved. The
+handles, the released ones with the current handle of the account that held each,
+and the accounts whose handle is reserved. The
 dashboard's **Handles** page does all of this, and an account's **Change
 handle** page renames it.
 

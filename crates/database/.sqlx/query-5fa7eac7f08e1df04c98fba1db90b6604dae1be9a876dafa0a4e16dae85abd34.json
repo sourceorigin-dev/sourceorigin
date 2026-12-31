@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "WITH active_user AS (\n                    SELECT id\n                    FROM users\n                    WHERE id = $2\n                    AND status = 'active'\n                    FOR NO KEY UPDATE\n                )\n                INSERT INTO sessions AS s (\n                    id, user_id, authentication_methods, authenticated_at, expires_at,\n                    last_seen_at, user_agent_family, passkey_confirmed_at, created_ip,\n                    last_seen_ip, passkey_id\n                )\n                SELECT $1, id, $3, $4, $5, $4, $6, $7, $8, $8, $9\n                FROM active_user\n                RETURNING s.id AS \"id: SessionId\", s.user_id AS \"user_id: UserId\",\n            s.authentication_methods AS \"authentication_methods: JsonArray<AuthenticationMethod>\",\n            s.authenticated_at, s.expires_at, s.last_seen_at, s.revoked_at,\n            s.passkey_confirmed_at, s.user_agent_family AS \"user_agent_family: UserAgentFamily\",\n            s.last_seen_ip AS \"last_seen_ip: IpAddr\", s.client_id AS \"client_id: ClientId\" ",
+  "query": "UPDATE sessions s\n                SET expires_at = LEAST($2, s.created_at + make_interval(days => $3)),\n                    last_seen_at = now(), last_seen_ip = COALESCE($4, s.last_seen_ip)\n                WHERE s.id = $1\n                AND s.client_id IS NOT NULL\n                AND s.revoked_at IS NULL\n                AND s.expires_at > now()\n                RETURNING s.id AS \"id: SessionId\", s.user_id AS \"user_id: UserId\",\n            s.authentication_methods AS \"authentication_methods: JsonArray<AuthenticationMethod>\",\n            s.authenticated_at, s.expires_at, s.last_seen_at, s.revoked_at,\n            s.passkey_confirmed_at, s.user_agent_family AS \"user_agent_family: UserAgentFamily\",\n            s.last_seen_ip AS \"last_seen_ip: IpAddr\",\n            CASE WHEN s.client_id IS NOT NULL THEN ROW(s.client_id,\n                (SELECT NULLIF(display_name, '') FROM oidc_clients WHERE id = s.client_id))\n            END AS \"client: ClientRef\" ",
   "describe": {
     "columns": [
       {
@@ -55,21 +55,16 @@
       },
       {
         "ordinal": 10,
-        "name": "client_id: ClientId",
-        "type_info": "Text"
+        "name": "client: ClientRef",
+        "type_info": "Record"
       }
     ],
     "parameters": {
       "Left": [
         "Uuid",
-        "Uuid",
-        "Jsonb",
         "Timestamptz",
-        "Timestamptz",
-        "Text",
-        "Timestamptz",
-        "Inet",
-        "Uuid"
+        "Int4",
+        "Inet"
       ]
     },
     "nullable": [
@@ -83,8 +78,8 @@
       true,
       true,
       true,
-      true
+      null
     ]
   },
-  "hash": "47a571b7622f9bd67e8ac72ed7c1949ce6a47b002c9dbdb1c015ddc46cffed0d"
+  "hash": "5fa7eac7f08e1df04c98fba1db90b6604dae1be9a876dafa0a4e16dae85abd34"
 }

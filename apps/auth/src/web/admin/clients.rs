@@ -76,7 +76,7 @@ pub(super) async fn detail(cx: &Cx) -> Result<Response> {
     let secrets: Vec<_> = found.secrets.iter().map(SecretRow::from).collect();
     let origins = approved
         .iter()
-        .filter(|approved| approved.client_id == id)
+        .filter(|approved| approved.client.id == id)
         .map(|approved| {
             let query = OriginQuery {
                 origin: approved.origin.clone(),

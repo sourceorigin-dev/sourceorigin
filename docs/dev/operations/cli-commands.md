@@ -458,13 +458,13 @@ Options:
 
 Commands:
 
-- [`auth-service registration-token list`](#auth-service-registration-token-list): List tokens and the client IDs registered with each, without secrets.
+- [`auth-service registration-token list`](#auth-service-registration-token-list): List tokens and the clients registered with each, without secrets.
 - [`auth-service registration-token create`](#auth-service-registration-token-create): Print a new initial access token once.
 - [`auth-service registration-token revoke`](#auth-service-registration-token-revoke): Stop new registrations without changing existing clients. If an account owns the token, its history shows the reason.
 
 ## `auth-service registration-token list`
 
-List tokens and the client IDs registered with each, without secrets.
+List tokens and the clients registered with each, without secrets.
 
 ```text
 auth-service registration-token list [OPTIONS]

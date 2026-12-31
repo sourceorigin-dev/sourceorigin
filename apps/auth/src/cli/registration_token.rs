@@ -8,12 +8,12 @@ use crate::{
     AdminError, UserRef, admin::RegistrationExpiry, registration_tokens::NewRegistrationToken,
 };
 use clap::Subcommand;
-use sourceorigin_common::{TokenId, admin::RegistrationToken};
+use sourceorigin_common::{ClientRef, TokenId, admin::RegistrationToken};
 
 /// Issuing and revoking permission to register clients.
 #[derive(Subcommand)]
 pub(super) enum RegistrationTokenCommand {
-    /// List tokens and the client IDs registered with each, without secrets.
+    /// List tokens and the clients registered with each, without secrets.
     List {
         /// Only tokens for this account, by ID, handle or verified email.
         #[arg(long)]
@@ -114,12 +114,11 @@ report!([RegistrationToken], self, out, {
         ],
         "No registration tokens.",
         self.iter().map(|t| {
-            let clients: Vec<_> = t.clients.iter().map(|client| &client.id).collect();
+            let clients: Vec<_> = t.clients.iter().map(ClientRef::name_and_id).collect();
             [
                 Cell::new(t.id),
                 Cell::new(&t.label),
-                (t.owner.as_ref())
-                    .map_or_else(|| Cell::new("Operator"), |owner| Cell::new(owner.id)),
+                (t.owner.as_ref()).map_or_else(|| Cell::new("Operator"), Cell::new),
                 t.remaining_uses
                     .map_or_else(|| Cell::new("Unlimited"), Cell::new),
                 t.expires_at.into(),

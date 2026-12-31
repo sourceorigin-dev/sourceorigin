@@ -14,6 +14,7 @@ use crate::{
         AvatarSize, Destination, Group, Label, Pager, Who, alert_notice, avatar, info, navigation,
         page_head, pager, private_address, refused_button,
     },
+    named::name_link,
     recovery::{Recovery, RecoveryStage},
     settings::{
         Audience, ConnectedAppRow, ConnectedAppsState, EmailRow, EmailsState, ProfilePages,
@@ -122,6 +123,8 @@ impl<'a> From<&'a UserRow<'a>> for Destination<'a> {
 pub struct SessionRow<'a> {
     /// The session.
     pub session: &'a Session,
+    /// The page of the app whose device it is, for a device's.
+    pub app: Option<String>,
     /// Ending it.
     pub revoke: Option<Action>,
 }
@@ -617,8 +620,8 @@ async fn session_list<'a>(
                         <td>moment(at: row.session.authenticated_at)</td>
                         <td>
                             (row.methods())
-                            if let Some(client) = &row.session.client_id {
-                                <br><small>"device of " <code>(client.as_str())</code></small>
+                            if let Some(client) = &row.session.client {
+                                <br><small>"device of " name_link(to: client, href: row.app.clone())</small>
                             }
                             if let Some(dashboard) = row.session.dashboard.first() {
                                 <br><small>"dashboard, used " moment(at: dashboard.last_used_at)</small>

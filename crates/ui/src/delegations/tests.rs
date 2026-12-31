@@ -28,16 +28,18 @@ fn reviews(owner: Option<UserId>, terms: &DelegationTerms) -> ResourceDetail {
     ResourceDetail {
         resource: Resource {
             id: ResourceId::new(),
-            client_id: None,
+            client: None,
             identifier: "https://reviews.example/api".to_owned(),
             display_name: "Reviews API".to_owned(),
-            owner_id: owner,
+            owner: owner.map(|id| AccountRef {
+                id,
+                name: Some("owner".parse().expect("handle")),
+            }),
             created_at: Utc::now(),
             updated_at: Utc::now(),
         },
         scopes: Vec::new(),
         access: Vec::new(),
-        client_name: None,
         delegations: vec![IncomingDelegation {
             source: statements.clone(),
             mapping: Delegation {
@@ -75,6 +77,10 @@ impl Pages for Links {
 
     fn client(&self, id: &ClientId) -> String {
         format!("/clients/{id}")
+    }
+
+    fn api(&self, id: ResourceId) -> String {
+        format!("/resources/{id}")
     }
 }
 
@@ -214,7 +220,10 @@ async fn what_people_wrote_is_quoted() {
     let mut detail = reviews(None, &terms(None, false));
     detail.outgoing[0].target.name = Some("Files API managed by operators".to_owned());
     let shown = ShownDelegation::offered(&detail, &detail.outgoing[0], DelegationViewer::Owner);
-    let html = html(&shown).await;
+    let html = html(&shown)
+        .await
+        .replace("<bdi>", "")
+        .replace("</bdi>", "");
     for written in [
         "Files API managed by operators",
         "Reviews API",

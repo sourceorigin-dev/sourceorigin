@@ -312,7 +312,7 @@ impl ClientCommand {
     /// operators' own, or a muted dash for any other client no account owns.
     fn owner(client: &Client) -> Cell {
         if client.owner_id.is_some() || client.created_via.by_operators() {
-            Cell::owner(client.owner_id)
+            client.owner_id.map_or_else(|| Cell::owner(None), Cell::new)
         } else {
             Cell::none()
         }
@@ -419,7 +419,7 @@ report!([ApprovedOrigin], self, out, {
         self.iter().map(|approved| {
             [
                 Cell::new(&approved.origin),
-                Cell::new(&approved.client_id),
+                Cell::new(approved.client.name_and_id()),
                 approved.approved_at.into(),
             ]
         }),

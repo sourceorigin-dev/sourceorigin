@@ -55,7 +55,7 @@ test('an API is registered with a scope, and an app given access gets tokens for
   await page.getByLabel('Scopes', { exact: true }).fill('notes:read');
   await page.getByRole('button', { name: 'Grant access', exact: true }).click();
   await expect(page.getByText('Your changes were saved.')).toBeVisible();
-  await expect(page.getByRole('button', { name: `Revoke the access of ${id}` })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Revoke the access of APIs E2E' })).toBeVisible();
 
   // The app asks for a token for the API: the consent page names it and says what
   // the scope allows, and the access token is for the API.
@@ -93,7 +93,7 @@ test('an API is registered with a scope, and an app given access gets tokens for
   // confirmation would: a cancelled prompt leaves the bin as it was, focused.
   await page.goto('/developers/resources');
   await page.getByRole('link', { name: 'Notes API', exact: true }).click();
-  const revoke = page.getByRole('button', { name: `Revoke the access of ${id}` });
+  const revoke = page.getByRole('button', { name: 'Revoke the access of APIs E2E' });
   const revoking = page.locator('form', { has: revoke });
   await revoking.evaluate((form) => {
     form.setAttribute('data-passkey-confirm', '');

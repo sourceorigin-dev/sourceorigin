@@ -1,7 +1,8 @@
 //! Account search, one account's page, and the changes made to an account.
 
 use super::{
-    AdminApplication as App, ReasonForm, ReasonPage, Refusal, Refused, invitations, lists, settings,
+    AdminApplication as App, Links, ReasonForm, ReasonPage, Refusal, Refused, invitations, lists,
+    settings,
 };
 use crate::{
     AdminError, Letter, Reason,
@@ -16,8 +17,8 @@ use sourceorigin_common::{
 };
 use sourceorigin_ui::{
     AccountLinks, AccountPages, AccountRows, AccountView, Action, Change, ConnectedAppRow, Crumb,
-    EmailRow, MessageIntent, MessagePreview, MessageUser, Pager, Query, RecoveryKey, RecoveryRow,
-    Rights, SessionRow, Tab, Target, UserFilter, UserRow, UserSearch,
+    EmailRow, MessageIntent, MessagePreview, MessageUser, Pager, Pages, Query, RecoveryKey,
+    RecoveryRow, Rights, SessionRow, Tab, Target, UserFilter, UserRow, UserSearch,
 };
 use topcoat::{
     Result,
@@ -556,6 +557,7 @@ impl App {
             .iter()
             .map(|session| SessionRow {
                 session,
+                app: (session.client.as_ref()).map(|client| Links(cx).client(&client.id)),
                 revoke: changeable.then(|| {
                     action(href!(revoke_session, Account(id), Session(session.id)).resolve(cx))
                 }),

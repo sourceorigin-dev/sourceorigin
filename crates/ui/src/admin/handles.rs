@@ -5,6 +5,7 @@ use super::{Action, Change, confirm, moment};
 use crate::{
     clients::choice,
     layout::{info, page_head},
+    named::{Pages, name_link},
 };
 use sourceorigin_common::admin::{ReleasedHandle, ReservedHandle};
 use topcoat::{
@@ -34,14 +35,12 @@ pub struct ReservationRow<'a> {
     pub unreserve: Action,
 }
 
-/// A handle no account holds but that is kept from others, the page of the
-/// account that held it, if not purged, and the change releasing it.
+/// A handle no account holds but that is kept from others, and the change
+/// releasing it.
 #[derive(Clone, Debug)]
 pub struct ReleasedRow<'a> {
     /// The handle.
     pub released: &'a ReleasedHandle,
-    /// The page of the account that held it, unless it was purged.
-    pub account: Option<String>,
     /// Releasing it.
     pub release: Action,
 }
@@ -67,6 +66,8 @@ pub struct HandlesPage<'a> {
 pub async fn handle_list<'a>(
     /// The handles shown.
     page: HandlesPage<'a>,
+    /// The dashboard's pages, which the accounts that held a handle link.
+    pages: &'a dyn Pages,
 ) -> Result<impl View> {
     Ok(view! {
         page_head(
@@ -139,9 +140,9 @@ pub async fn handle_list<'a>(
                             <div class="text">
                                 <strong>(handle.as_str())</strong>
                                 <small>
-                                    match (&row.account, row.released.released_at) {
+                                    match (&row.released.account, row.released.released_at) {
                                         (Some(account), Some(at)) => {
-                                            "Held by " <a href=(account.as_str())>"an account"</a> " until " moment(at: at)
+                                            "Held by " name_link(to: account, href: pages.account(account.id)) " until " moment(at: at)
                                         },
                                         (None, Some(at)) => {
                                             "Held by an account purged " moment(at: at)

@@ -6,7 +6,7 @@
 use crate::{
     account::{AccountError, Owner},
     resources::{NewResource, OwnedResource, OwnedResourceError, ResourceEdit},
-    routes::page::developers::{self, RESOURCE, RESOURCES},
+    routes::page::developers::{self, APP, RESOURCE, RESOURCES},
     web::{
         Failure, WebApplication,
         account::{AccountPage, Applied, Reader},
@@ -164,10 +164,13 @@ impl AccountPage for Resource {
         let resource = web.resource(cx, reader.owner().clone()).await?;
         let detail = resource.detail();
         let here = developers::of(RESOURCE, &detail.resource.id);
+        let client =
+            (detail.resource.client.as_ref()).map(|client| developers::of(APP, &client.id));
         let page = view! { cx =>
             sourceorigin_ui::resource_settings(
                 page: here.as_str(),
                 detail: detail,
+                client_page: client.as_deref(),
                 confirmed: reader.is_recent(),
                 refused: refused,
                 alert: alert,

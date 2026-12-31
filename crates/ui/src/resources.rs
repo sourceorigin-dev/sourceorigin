@@ -11,7 +11,7 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use sourceorigin_common::{
-    MAX_NAME_CHARS, ResourceId,
+    ClientRef, MAX_NAME_CHARS, ResourceId,
     admin::{Resource, ResourceDetail, ScopeDefinition},
     clients::MAX_SCOPE_DESCRIPTION_CHARS,
     protocol::{constants::MAX_IDENTIFIER_BYTES, resource::ResourceIdentifier},
@@ -322,6 +322,8 @@ pub async fn resource_settings<'a>(
     page: &'a str,
     /// The resource, its scopes and the clients it admits.
     detail: &'a ResourceDetail,
+    /// The page of its API client, when it has one.
+    client_page: Option<&'a str>,
     /// Whether a passkey confirmed the session recently enough to change it.
     confirmed: bool,
     /// The change just refused, if one was.
@@ -347,7 +349,7 @@ pub async fn resource_settings<'a>(
             resource_access(page: page, detail: detail, confirmed: confirmed, refused: refused, alert: alert)
         });
         let delegations = Child::new(view! {
-            delegation_settings(page: page, detail: detail, confirmed: confirmed, refused: refused, alert: alert)
+            delegation_settings(page: page, detail: detail, client_page: client_page, confirmed: confirmed, refused: refused, alert: alert)
         });
         let outgoing = Child::new(view! {
             outgoing_delegations(page: page, detail: detail, confirmed: confirmed)
@@ -515,7 +517,7 @@ async fn resource_access<'a>(
             </header>
             <ul class="list">
                 for access in &detail.access {
-                    let named = format!("Revoke the access of {}", access.client.id);
+                    let named = format!("Revoke the access of {}", access.client);
                     <li>
                         <div class="text">
                             <strong>name_link(to: &access.client)</strong>
@@ -621,6 +623,8 @@ async fn delegation_settings<'a>(
     page: &'a str,
     /// The API being edited.
     detail: &'a ResourceDetail,
+    /// The page of its API client, when it has one.
+    client_page: Option<&'a str>,
     /// Whether a passkey recently confirmed the session.
     confirmed: bool,
     /// A refused edit, with the values typed.
@@ -628,11 +632,8 @@ async fn delegation_settings<'a>(
     /// Why the change was refused.
     alert: Option<&'a str>,
 ) -> Result<impl View> {
-    let client = detail
-        .resource
-        .client_id
-        .as_ref()
-        .map_or("", |id| id.as_str());
+    let bound = detail.resource.client.as_ref();
+    let client = bound.map_or("", |client| client.id.as_str());
     let binding = match refused {
         Some(ResourceChange::Bind { client }) => Some(client.as_str()),
         _ => None,
@@ -662,7 +663,7 @@ async fn delegation_settings<'a>(
             </header>
             <div class="body">
                 <dl class="facts">
-                    <dt>"API client"</dt><dd>(detail.api_client())</dd>
+                    <dt>"API client"</dt><dd>api_client(client: bound, href: client_page.map(str::to_owned))</dd>
                 </dl>
             </div>
             <ul class="list">
@@ -706,5 +707,25 @@ async fn delegation_settings<'a>(
                 <small class="field-help">"The source API's owner accepts it on their API's page. Between your own APIs, it counts at once."</small>
             )
         )
+    })
+}
+
+/// The API `client` that authenticates as an API, with its ID and linking its
+/// page, `href`, when the reader has one, or `None` for an API without one.
+#[component]
+pub(crate) async fn api_client<'a>(
+    /// The API client.
+    client: Option<&'a ClientRef>,
+    #[default]
+    /// Its page.
+    href: Option<String>,
+) -> Result<impl View> {
+    Ok(view! {
+        match client {
+            Some(client) => {
+                name_link(to: client, href: href.clone()) " " <code>(client.id.as_str())</code>
+            },
+            None => "None",
+        }
     })
 }

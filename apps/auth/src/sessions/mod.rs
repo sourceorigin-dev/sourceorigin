@@ -13,8 +13,8 @@ use sourceorigin_common::{
     admin::{DashboardSession, KnownDevice},
     events::{RevocationReason, UserAgentFamily},
 };
-use sourceorigin_database::{DatabaseError, OidcRepository, SessionScope, StoredSession};
-use std::{collections::BTreeMap, net::IpAddr};
+use sourceorigin_database::{SessionScope, StoredSession};
+use std::net::IpAddr;
 
 /// Sign-out failures and their browser response mapping.
 mod error;
@@ -82,33 +82,20 @@ impl SignedOut {
 
 impl SessionItem {
     /// Shows `sessions`, in order, marking the `current` one, each with those of
-    /// the `dashboard`'s sessions resting on it, and a device's with its app, by
-    /// the names `apps` reads.
-    pub(crate) async fn all(
+    /// the `dashboard`'s sessions resting on it, and a device's with its app.
+    pub(crate) fn all(
         sessions: Vec<StoredSession>,
         dashboard: &[DashboardSession],
         current: Option<SessionId>,
-        mut apps: OidcRepository<'_>,
-    ) -> Result<Vec<Self>, DatabaseError> {
-        let mut names = BTreeMap::new();
-        for client_id in sessions
-            .iter()
-            .filter_map(|session| session.client_id.as_ref())
-        {
-            if !names.contains_key(client_id) {
-                let client = apps.find_client(client_id.as_str()).await?;
-                let name = client.map_or_default(|client| client.display_name);
-                names.insert(client_id.clone(), name);
-            }
-        }
-        Ok(sessions
+    ) -> Vec<Self> {
+        sessions
             .into_iter()
             .map(|session| Self {
                 current: Some(session.id) == current,
                 id: session.id,
-                app: session.client_id.map(|client_id| SessionApp {
-                    name: names.get(&client_id).cloned().unwrap_or_default(),
-                    client_id,
+                app: session.client.map(|client| SessionApp {
+                    client_id: client.id,
+                    name: client.name.unwrap_or_default(),
                 }),
                 device: session.user_agent_family,
                 ip: session.last_seen_ip,
@@ -118,7 +105,7 @@ impl SessionItem {
                 expires_at: session.expires_at,
                 dashboard: DashboardSession::on(dashboard, session.id),
             })
-            .collect())
+            .collect()
     }
 }
 
@@ -136,8 +123,7 @@ impl AccountService {
         let dashboard = (self.database.dashboard())
             .of_user(user, DashboardSignIn::idle_since())
             .await?;
-        let apps = self.database.oidc();
-        Ok(SessionItem::all(sessions, &dashboard, viewer.own_session(), apps).await?)
+        Ok(SessionItem::all(sessions, &dashboard, viewer.own_session()))
     }
 
     /// Lists the browsers the account knows, most recently seen first.

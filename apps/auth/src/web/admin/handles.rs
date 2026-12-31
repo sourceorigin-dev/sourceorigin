@@ -2,7 +2,7 @@
 //! released handles, with reserving, unreserving and releasing one.
 
 use super::{
-    AdminApplication as App, Administered, ReasonForm, ReasonPage, settings, users::Account,
+    AdminApplication as App, Administered, Links, ReasonForm, ReasonPage, settings, users::Account,
 };
 use crate::{Reason, handles::HandlesError};
 use serde::{Deserialize, Serialize};
@@ -75,7 +75,6 @@ pub(super) async fn check(cx: &Cx) -> Result<Response> {
         .map(|released| {
             Ok(ReleasedRow {
                 released,
-                account: released.user_id.map(|user| App::account(cx, user)),
                 release: link(href!(release).resolve(cx), &released.handle)?,
             })
         })
@@ -88,7 +87,8 @@ pub(super) async fn check(cx: &Cx) -> Result<Response> {
         holders: &holders,
         released: &released,
     };
-    let view = view! { cx => sourceorigin_ui::handle_list(page: page) };
+    let pages = Links(cx);
+    let view = view! { cx => sourceorigin_ui::handle_list(page: page, pages: &pages) };
     App::render(cx, StatusCode::OK, "Handles", view).await
 }
 

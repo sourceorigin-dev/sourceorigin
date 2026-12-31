@@ -10,7 +10,7 @@ use crate::{
 };
 use clap::Subcommand;
 use sourceorigin_common::{
-    ClientId,
+    ClientId, ClientRef,
     admin::{Resource, ResourceDetail},
     clients::{DisplayName, ScopeDescription},
     protocol::resource::{ResourceIdentifier, ResourceScope},
@@ -360,7 +360,7 @@ report!([Resource], self, out, {
             [
                 Cell::new(&resource.identifier),
                 Cell::new(&resource.display_name),
-                Cell::owner(resource.owner_id),
+                Cell::owner(resource.owner.as_ref()),
                 resource.created_at.into(),
             ]
         }),
@@ -375,10 +375,15 @@ report!(ResourceDetail, self, out, {
     ))?;
     out.fields(&[
         ("ID", Cell::new(resource.id)),
-        ("Owner", Cell::owner(resource.owner_id)),
+        ("Owner", Cell::owner(resource.owner.as_ref())),
         (
             "API client",
-            resource.client_id.as_ref().map(ClientId::as_str).into(),
+            resource
+                .client
+                .as_ref()
+                .map(ClientRef::name_and_id)
+                .map(Cell::new)
+                .into(),
         ),
         ("Registered", resource.created_at.into()),
         ("Changed", resource.updated_at.into()),
@@ -411,7 +416,7 @@ report!(ResourceDetail, self, out, {
             [
                 Cell::new(&mapping.source),
                 Cell::new(&incoming.source),
-                Cell::manager(&incoming.terms),
+                Cell::owner(incoming.terms.owner.as_ref()),
                 Cell::new(&mapping.from_scope),
                 Cell::new(&mapping.to_scope),
                 incoming.accepted.into(),
@@ -434,7 +439,7 @@ report!(ResourceDetail, self, out, {
             [
                 Cell::new(&offer.target),
                 Cell::new(&outgoing.target),
-                Cell::manager(&outgoing.terms),
+                Cell::owner(outgoing.terms.owner.as_ref()),
                 Cell::new(&offer.from_scope),
                 Cell::new(&offer.to_scope),
                 outgoing.accepted.into(),
@@ -447,7 +452,7 @@ report!(ResourceDetail, self, out, {
         "No clients.",
         self.access.iter().map(|access| {
             [
-                Cell::new(&access.client.id),
+                Cell::new(access.client.name_and_id()),
                 Cell::new(Joined(&access.scopes, " ")),
                 access.granted_at.into(),
             ]
