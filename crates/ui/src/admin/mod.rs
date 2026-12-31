@@ -1029,7 +1029,7 @@ changes! {
 }
 
 impl Change {
-    /// What it is, acting on `target` if it names one, as a row's button is
+    /// What it is, acting on `target` if it names one, as a row's icon is
     /// named: "Remove this scope: notes:read".
     pub(crate) fn confirming(self, target: Option<&str>) -> String {
         match target {
@@ -1213,8 +1213,9 @@ async fn message_fields<'a>(
 /// confirmed a passkey, which the browser opens and closes with no script; a
 /// link to the change's page otherwise. When several rows of a page make the
 /// same change to different things, each names its `subject`, which its dialog
-/// shows and its button is named by. With a `glyph`, the button is that icon
-/// alone, at the end of its row, named by its tip.
+/// shows and its button's name ends with, after the words the button shows.
+/// With a `glyph`, the button is that icon alone, at the end of its row, named
+/// by its tip, or by the change's title if it has a `subject`.
 #[component]
 pub(crate) async fn confirm<'a>(
     /// The dashboard action the button belongs to.
@@ -1246,9 +1247,11 @@ pub(crate) async fn confirm<'a>(
     };
     let dialog = action.dialog(subject);
     let tip = glyph.map(|_| change.label());
-    let name = subject
-        .map(|subject| change.confirming(Some(subject)))
-        .or_else(|| tip.map(str::to_owned));
+    let name = match subject {
+        Some(subject) if glyph.is_none() => Some(format!("{}: {subject}", change.label())),
+        Some(subject) => Some(change.confirming(Some(subject))),
+        None => tip.map(str::to_owned),
+    };
     Ok(view! {
         let label = view! {
             match glyph {
