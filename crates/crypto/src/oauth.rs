@@ -7,6 +7,8 @@ use secrecy::{ExposeSecret, SecretString, zeroize::Zeroizing};
 pub(crate) const CLIENT_SECRET_PREFIX: &str = "socs_";
 /// Starts every registration access token, so secret scanners can recognize leaked ones.
 pub(crate) const REGISTRATION_TOKEN_PREFIX: &str = "sorat_";
+/// Starts every initial access token, so secret scanners can recognize leaked ones.
+const INITIAL_ACCESS_TOKEN_PREFIX: &str = "soiat_";
 
 /// Defines a secret type: its prefix followed by 256 random bits in unpadded
 /// base64url, shown once, of which only the SHA-256 digest is stored.
@@ -72,10 +74,11 @@ prefixed_secret!(
 );
 
 prefixed_secret!(
-    /// An initial access token (RFC 7591 §1.2) that authorizes registration.
-    /// The prefix identifies the token to revoke if it leaks.
+    /// An initial access token (RFC 7591 §1.2) that authorizes registration:
+    /// `soiat_`, its ID, a dot, then 256 random bits in unpadded base64url. The ID
+    /// identifies the token to revoke if it leaks.
     InitialAccessToken(id: sourceorigin_common::TokenId),
-    &format!("pqit_{id}.")
+    &format!("{INITIAL_ACCESS_TOKEN_PREFIX}{id}.")
 );
 
 impl ClientSecret {
