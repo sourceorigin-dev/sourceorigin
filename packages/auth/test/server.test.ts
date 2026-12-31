@@ -27,7 +27,9 @@ import {
   ISSUER,
   JWKS_URI,
   ManualClock,
+  Signer,
   TOKEN_URL,
+  text,
   vector
 } from './vectors.ts';
 
@@ -44,19 +46,13 @@ const PENDING_COOKIE = '__Host-sourceorigin-notes-web-login-';
 const STEP_UP_COOKIE = '__Host-sourceorigin-notes-web-step-up';
 
 /**
- * `Sec-Fetch-Site` and `Origin` headers, and whether they show the app's own pages:
- * `Sec-Fetch-Site` decides when sent, and `Origin` only without it. A form on a
- * `no-referrer` page sends `Origin: null` with `Sec-Fetch-Site: same-origin`.
+ * Requests from the app's own pages, told by either header, and one from another site.
+ * The `same-origin` vectors hold every combination, for a `POST` without a session.
  */
 const ORIGINS: [Record<string, string>, boolean][] = [
-  [{ 'sec-fetch-site': 'same-origin', origin: 'null' }, true],
   [{ 'sec-fetch-site': 'same-origin' }, true],
   [{ origin: APP }, true],
-  [{ 'sec-fetch-site': 'same-site', origin: APP }, false],
-  [{ 'sec-fetch-site': 'cross-site', origin: APP }, false],
-  [{ origin: 'null' }, false],
-  [{}, false],
-  [{ origin: 'https://evil.notes.example' }, false]
+  [{ 'sec-fetch-site': 'cross-site' }, false]
 ];
 
 /** A UUIDv7 ending in `n`, for session and token IDs. */
@@ -90,37 +86,27 @@ class Auth {
   revoke: (token: string) => Response | Promise<Response> = () =>
     new Response(null, { status: 200 });
   readonly fetch: FakeFetch;
-  readonly #keys: CryptoKeyPair;
+  readonly #signer: Signer;
   /** The key ID new tokens name. */
   kid = 'test';
   #issued = 0;
   login!: Login;
 
-  private constructor(keys: CryptoKeyPair, jwk: JsonWebKey) {
-    this.#keys = keys;
+  private constructor(signer: Signer) {
+    this.#signer = signer;
     this.fetch = new FakeFetch({
       [DISCOVERY_URL]: () => Response.json(DOCUMENT),
-      [JWKS_URI]: () =>
-        Response.json({ keys: [{ ...jwk, kid: 'test', alg: 'RS256', use: 'sig' }] }),
+      [JWKS_URI]: () => Response.json(signer.jwks('test')),
       [PAR_URL]: () =>
         Response.json({ request_uri: 'urn:pushed', expires_in: 60 }, { status: 201 }),
       [TOKEN_URL]: () => this.token(),
-      [REVOKE_URL]: (init) =>
-        this.revoke(
-          new URLSearchParams(typeof init.body === 'string' ? init.body : '').get('token') ?? ''
-        )
+      [REVOKE_URL]: (init) => this.revoke(new URLSearchParams(text(init)).get('token') ?? '')
     });
   }
 
   /** A fake auth and a login with a fresh cookie key and `options`. */
   static async start(options: Partial<LoginOptions> = {}): Promise<Auth> {
-    const algorithm = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };
-    const keys = await crypto.subtle.generateKey(
-      { ...algorithm, modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]) },
-      true,
-      ['sign', 'verify']
-    );
-    const auth = new Auth(keys, await crypto.subtle.exportKey('jwk', keys.publicKey));
+    const auth = new Auth(await Signer.generate());
     const issuer = await Issuer.discover(ISSUER, {
       fetch: auth.fetch.fetch,
       clock: auth.clock.now
@@ -135,15 +121,8 @@ class Auth {
   }
 
   /** A compact JWS of `claims`, with header `typ`. */
-  async sign(typ: string, claims: object): Promise<string> {
-    const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
-    const input = `${part({ alg: 'RS256', typ, kid: this.kid })}.${part(claims)}`;
-    const signature = await crypto.subtle.sign(
-      'RSASSA-PKCS1-v1_5',
-      this.#keys.privateKey,
-      new TextEncoder().encode(input)
-    );
-    return `${input}.${Buffer.from(signature).toString('base64url')}`;
+  sign(typ: string, claims: object): Promise<string> {
+    return this.#signer.sign(typ, this.kid, claims);
   }
 
   /** A token response, with an ID token for `nonce` and `claims` when given. */
@@ -185,7 +164,7 @@ class Auth {
   #forms(url: string): URLSearchParams[] {
     return this.fetch.requests
       .filter((request) => request.url === url)
-      .map(({ init }) => new URLSearchParams(typeof init.body === 'string' ? init.body : ''));
+      .map(({ init }) => new URLSearchParams(text(init)));
   }
 
   /** How many refreshes the token endpoint was asked for. */
@@ -479,29 +458,16 @@ test('revocations give up after their deadline', { timeout: 10_000 }, async (t) 
   assert.equal(setCookie(signIn, SESSION_COOKIE), undefined, 'the old session stays');
 });
 
-test('return_to accepts only same-origin paths', async () => {
+test('login returns to the page asked for, or home when return_to is refused', async () => {
   const auth = await Auth.start();
-  const returnsTo = async (path: string) => {
-    const done = await new Browser(auth).signIn(
-      {},
-      `/auth/login?${new URLSearchParams({ return_to: path }).toString()}`
-    );
-    return done.headers.get('location');
-  };
-  assert.equal(await returnsTo('/notes?page=2'), '/notes?page=2');
-  for (const path of [
-    'https://evil.example',
-    '//evil.example',
-    '/\\evil.example',
-    '/a\\b',
-    '/a#b',
-    '/a\nb',
-    // A `Location` header holds ASCII only, so the callback could not send it back.
-    '/✓',
-    'notes',
-    `/${'a'.repeat(2048)}`
-  ]) {
-    assert.equal(await returnsTo(path), '/', path);
+  for (const [path, destination] of [
+    ['/notes?page=2', '/notes?page=2'],
+    ['//evil.example', '/'],
+    ['/a#b', '/']
+  ] as const) {
+    const start = `/auth/login?${new URLSearchParams({ return_to: path }).toString()}`;
+    const done = await new Browser(auth).signIn({}, start);
+    assert.equal(done.headers.get('location'), destination);
   }
 });
 

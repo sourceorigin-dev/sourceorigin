@@ -12,7 +12,9 @@ import {
   JWKS_URI,
   ManualClock,
   REDIRECT_URI,
-  TOKEN_URL
+  Signer,
+  TOKEN_URL,
+  text
 } from './vectors.ts';
 
 const APP = new URL(REDIRECT_URI).origin;
@@ -27,8 +29,8 @@ const OTHER_USER = '01936f3e-8c00-7000-8000-000000000009';
 const REVOKE_URL = `${ISSUER}/oauth/revoke`;
 const NOW = 1_767_225_540;
 
-/** Unpadded base64url of `text` or bytes. */
-const base64url = (value: string | Uint8Array) => Buffer.from(value).toString('base64url');
+/** Unpadded base64url of `value`. */
+const base64url = (value: string) => Buffer.from(value).toString('base64url');
 
 /** How a fake route answers: JSON with a status. */
 const answer =
@@ -38,8 +40,6 @@ const answer =
 const refusal = (code?: string) =>
   answer({ error: 'Sign in on SourceOrigin', ...(code === undefined ? {} : { code }) }, 400);
 
-/** The text body of a request, as the SDK sends every one. */
-const text = (init: RequestInit) => (typeof init.body === 'string' ? init.body : '');
 const jsonBody = (init: RequestInit): unknown => JSON.parse(text(init));
 const form = (init: RequestInit) => Object.fromEntries(new URLSearchParams(text(init)));
 
@@ -61,15 +61,13 @@ class FakeAuth {
   readonly #codes = new Map<string, Record<string, string>>();
   /** The sign-in each refresh token carries over. */
   readonly #grants = new Map<string, { sub: string; auth_time: number; nonce?: string }>();
-  readonly #key: CryptoKeyPair;
-  readonly #jwk: JsonWebKey;
+  readonly #signer: Signer;
 
-  private constructor(key: CryptoKeyPair, jwk: JsonWebKey) {
-    this.#key = key;
-    this.#jwk = jwk;
+  private constructor(signer: Signer) {
+    this.#signer = signer;
     this.fetch = new FakeFetch({
       [DISCOVERY_URL]: answer(DOCUMENT),
-      [JWKS_URI]: answer({ keys: [{ ...this.#jwk, kid: 'k1', use: 'sig', alg: 'RS256' }] }),
+      [JWKS_URI]: answer(signer.jwks('k1')),
       [PAR_URL]: (init) => {
         const requestUri = `urn:ietf:params:oauth:request_uri:${String(this.pushed.size + 1)}`;
         this.pushed.set(requestUri, form(init));
@@ -92,17 +90,7 @@ class FakeAuth {
   }
 
   static async start(): Promise<FakeAuth> {
-    const key = await crypto.subtle.generateKey(
-      {
-        name: 'RSASSA-PKCS1-v1_5',
-        modulusLength: 2048,
-        publicExponent: new Uint8Array([1, 0, 1]),
-        hash: 'SHA-256'
-      },
-      true,
-      ['sign', 'verify']
-    );
-    const auth = new FakeAuth(key, await crypto.subtle.exportKey('jwk', key.publicKey));
+    const auth = new FakeAuth(await Signer.generate());
     auth.fetch.routes[TOKEN_URL] = (init) => auth.#token(form(init));
     return auth;
   }
@@ -154,19 +142,12 @@ class FakeAuth {
       preferred_username: 'ada',
       ...(echoed === undefined ? {} : { nonce: echoed })
     };
-    const encode = (value: object) => base64url(JSON.stringify(value));
-    const input = `${encode({ alg: 'RS256', typ: 'JWT', kid: 'k1' })}.${encode(claims)}`;
-    const signature = await crypto.subtle.sign(
-      'RSASSA-PKCS1-v1_5',
-      this.#key.privateKey,
-      new TextEncoder().encode(input)
-    );
     return Response.json({
       access_token: `at_${String(now)}`,
       token_type: 'Bearer',
       expires_in: 300,
       scope: request.scope ?? 'openid offline_access',
-      id_token: `${input}.${base64url(new Uint8Array(signature))}`,
+      id_token: await this.#signer.sign('JWT', 'k1', claims),
       ...(this.refresh ? { refresh_token: refreshToken } : {})
     });
   }
