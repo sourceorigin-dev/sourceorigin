@@ -13,10 +13,7 @@ use crate::{
 use axum::http::{StatusCode, header};
 use sourceorigin_common::{
     AuthenticationMethod, EmailId, EventId, Provider, RecoveryId, TokenId,
-    events::{
-        AccountEvent, Actor, DomainEvent, EmailEvent, EventContext, PasskeyEvent, RecoveryEvent,
-        RequestOrigin,
-    },
+    events::{AccountEvent, Actor, DomainEvent, EmailEvent, PasskeyEvent, RecoveryEvent},
     notifications::EmailCategory,
 };
 use sourceorigin_crypto::Secret;
@@ -37,7 +34,7 @@ async fn devices_page_signs_other_devices_out() {
     let browser = Browser::new_account(&database).await;
     let other = Browser::sign_in(&database, browser.user_id).await;
     Browser::sign_in(&database, browser.user_id).await;
-    let page = html(browser.visit(&replicas.a, settings::SESSIONS).await).await;
+    let page = browser.page(&replicas.a, settings::SESSIONS).await;
     assert!(
         page.contains(r#"Signed-in devices <span class="count">3</span>"#),
         "{page}"
@@ -47,7 +44,7 @@ async fn devices_page_signs_other_devices_out() {
         "{page}"
     );
     let forged = format!("{}?done=others_signed_out", settings::SESSIONS);
-    let page = html(browser.visit(&replicas.a, &forged).await).await;
+    let page = browser.page(&replicas.a, &forged).await;
     assert!(
         !page.contains("Your other devices were signed out."),
         "{page}"
@@ -62,7 +59,7 @@ async fn devices_page_signs_other_devices_out() {
         cookie(&signed_out, BrowserCookie::Notice).0,
         "device_signed_out"
     );
-    let page = html(browser.visit(&replicas.a, settings::SESSIONS).await).await;
+    let page = browser.page(&replicas.a, settings::SESSIONS).await;
     assert!(
         page.contains(r#"Signed-in devices <span class="count">2</span>"#),
         "{page}"
@@ -113,7 +110,7 @@ async fn connected_apps_are_listed_and_removed() {
         .save_consent(browser.user_id, &client.id, client.id.as_str(), &scopes)
         .await
         .expect("consent");
-    let page = html(browser.visit(&replicas.a, settings::APPS).await).await;
+    let page = browser.page(&replicas.a, settings::APPS).await;
     assert!(page.contains("Your verified email address"), "{page}");
     assert!(
         page.contains(r#"Connected apps <span class="count">1</span>"#),
@@ -124,7 +121,7 @@ async fn connected_apps_are_listed_and_removed() {
         removing: Some(client.id.clone()),
     };
     let link = removing.on(settings::APPS).expect("link");
-    let page = html(browser.visit(&replicas.a, &link).await).await;
+    let page = browser.page(&replicas.a, &link).await;
     assert!(page.contains("will need your approval again"), "{page}");
     let remove = ConnectedAppChange::Remove {
         client_id: client.id.clone(),
@@ -132,7 +129,7 @@ async fn connected_apps_are_listed_and_removed() {
     let removed = browser.post(&replicas, settings::APPS, &remove).await;
     assert_eq!(redirect(&removed), settings::APPS);
     assert_eq!(cookie(&removed, BrowserCookie::Notice).0, "app_removed");
-    let page = html(browser.visit(&replicas.a, settings::APPS).await).await;
+    let page = browser.page(&replicas.a, settings::APPS).await;
     assert!(page.contains("No apps have access"), "{page}");
 
     let again = browser.post(&replicas, settings::APPS, &remove).await;
@@ -161,7 +158,7 @@ async fn confirmed_changes_ask_for_a_passkey_first() {
     let add = EmailChange::Add {
         email: address.clone(),
     };
-    let page = html(social.visit(&replicas.a, settings::EMAILS).await).await;
+    let page = social.page(&replicas.a, settings::EMAILS).await;
     assert!(page.contains("data-passkey-confirm"), "{page}");
     assert!(page.contains("This change needs your passkey"), "{page}");
     let send = page
@@ -179,12 +176,12 @@ async fn confirmed_changes_ask_for_a_passkey_first() {
     assert!(page.contains(&format!(r#"value="{address}""#)), "{page}");
     assert!(page.contains("data-passkey-confirm"), "{page}");
 
-    let page = html(confirmed.visit(&replicas.a, settings::EMAILS).await).await;
+    let page = confirmed.page(&replicas.a, settings::EMAILS).await;
     assert!(!page.contains("data-passkey-confirm"), "{page}");
     assert!(!page.contains("This change needs your passkey"), "{page}");
     let added = confirmed.post(&replicas, settings::EMAILS, &add).await;
     assert_eq!(cookie(&added, BrowserCookie::Notice).0, "email_added");
-    let page = html(confirmed.visit(&replicas.a, settings::EMAILS).await).await;
+    let page = confirmed.page(&replicas.a, settings::EMAILS).await;
     assert!(page.contains(&format!("<span>{address}</span>")), "{page}");
     assert!(page.contains("Waiting for confirmation"), "{page}");
 
@@ -224,7 +221,7 @@ async fn addresses_change_their_primary_and_are_removed() {
         )
         .await;
     assert_eq!(cookie(&removed, BrowserCookie::Notice).0, "email_removed");
-    let page = html(browser.visit(&replicas.a, settings::EMAILS).await).await;
+    let page = browser.page(&replicas.a, settings::EMAILS).await;
     assert!(!page.contains(&first), "{page}");
     assert!(page.contains(&format!("<span>{second}</span>")), "{page}");
     assert!(page.contains("Receives security notices"), "{page}");
@@ -250,7 +247,7 @@ async fn a_new_account_changes_its_handle_at_once() {
             .handle
     };
     let (current, taken) = (handle(&browser).await, handle(&taken).await);
-    let page = html(browser.visit(&replicas.a, settings::PROFILE).await).await;
+    let page = browser.page(&replicas.a, settings::PROFILE).await;
     assert!(
         page.contains(&format!(r#"<dd class="mono">@{current}</dd>"#)),
         "{page}"
@@ -262,7 +259,7 @@ async fn a_new_account_changes_its_handle_at_once() {
         ..ProfileState::default()
     };
     let path = opened.on(settings::PROFILE).expect("query");
-    let page = html(browser.visit(&replicas.a, &path).await).await;
+    let page = browser.page(&replicas.a, &path).await;
     assert!(page.contains(&format!(r#"value="{current}""#)), "{page}");
     let change = |handle: &str| ProfileChange::Handle {
         handle: handle.to_owned(),
@@ -281,7 +278,7 @@ async fn a_new_account_changes_its_handle_at_once() {
         .await;
     assert_eq!(redirect(&changed), settings::PROFILE);
     assert_eq!(cookie(&changed, BrowserCookie::Notice).0, "handle_changed");
-    let page = html(browser.visit(&replicas.a, settings::PROFILE).await).await;
+    let page = browser.page(&replicas.a, settings::PROFILE).await;
     assert!(
         page.contains(&format!(r#"<dd class="mono">@{renamed}</dd>"#)),
         "{page}"
@@ -307,7 +304,7 @@ async fn the_display_name_changes_without_a_confirmation() {
         ..ProfileState::default()
     };
     let path = opened.on(settings::PROFILE).expect("query");
-    let page = html(browser.visit(&replicas.a, &path).await).await;
+    let page = browser.page(&replicas.a, &path).await;
     assert!(page.contains(r#"value="Browser test""#), "{page}");
     let change = |name: &str| ProfileChange::DisplayName {
         display_name: name.to_owned(),
@@ -332,7 +329,7 @@ async fn the_display_name_changes_without_a_confirmation() {
         cookie(&changed, BrowserCookie::Notice).0,
         "display_name_changed"
     );
-    let page = html(browser.visit(&replicas.a, settings::PROFILE).await).await;
+    let page = browser.page(&replicas.a, settings::PROFILE).await;
     assert!(page.contains("<dd>Alice</dd>"), "{page}");
 }
 
@@ -355,7 +352,7 @@ async fn disabled_providers_can_still_be_unlinked() {
         })
         .await
         .expect("identity");
-    let page = html(browser.visit(&replicas.a, settings::SIGN_IN).await).await;
+    let page = browser.page(&replicas.a, settings::SIGN_IN).await;
     assert!(
         page.contains("GitHub sign-in is currently unavailable."),
         "{page}"
@@ -369,7 +366,7 @@ async fn disabled_providers_can_still_be_unlinked() {
         cookie(&unlinked, BrowserCookie::Notice).0,
         "identity_unlinked"
     );
-    let page = html(browser.visit(&replicas.a, settings::SIGN_IN).await).await;
+    let page = browser.page(&replicas.a, settings::SIGN_IN).await;
     assert!(
         page.contains("Social sign-in is not available yet."),
         "{page}"
@@ -443,32 +440,13 @@ async fn notifications_are_read_by_opening_them() {
     let replicas = Replicas::new().await;
     let database = Replicas::database().await;
     let browser = Browser::new_account(&database).await;
-    let context = EventContext {
-        actor: Actor::User {
-            user_id: browser.user_id,
-            session_id: Some(browser.session_id),
-        },
-        origin: RequestOrigin::default(),
-        reason: None,
-    };
     let removed = DomainEvent::Email(EmailEvent::Removed {
         email_id: EmailId::new(),
     });
-    let mut tx = database.begin().await.expect("transaction");
-    tx.record(&context, Some(browser.user_id), removed)
-        .await
-        .expect("record");
-    tx.commit().await.expect("commit");
-    let unread = async || {
-        database
-            .notifications()
-            .unread(browser.user_id)
-            .await
-            .expect("unread")
-    };
+    browser.record(&database, removed).await;
     let subject = "An email address was removed from your account";
 
-    let page = html(browser.visit(&replicas.a, settings::NOTIFICATIONS).await).await;
+    let page = browser.page(&replicas.a, settings::NOTIFICATIONS).await;
     assert!(
         page.contains(&format!("<strong>{subject}</strong>")),
         "{page}"
@@ -477,12 +455,7 @@ async fn notifications_are_read_by_opening_them() {
         page.contains(r#"<span class="count new" title="1 new">1</span>"#),
         "{page}"
     );
-    let id = database
-        .notifications()
-        .list(browser.user_id, None, 1)
-        .await
-        .expect("inbox")[0]
-        .id;
+    let id = browser.newest_notification(&database).await;
     let item = settings::NOTIFICATION.replace("{id}", &id.to_string());
 
     let foreign = [("sec-fetch-site", "cross-site")];
@@ -491,14 +464,18 @@ async fn notifications_are_read_by_opening_them() {
         page.contains("Origin Auth no longer sends anything to that address."),
         "{page}"
     );
-    assert_eq!(unread().await, 1, "a link from another site marks nothing");
+    assert_eq!(
+        browser.unread(&database).await,
+        1,
+        "a link from another site marks nothing"
+    );
     let page = html(browser.visit_from(&replicas.a, &item, OWN_PAGE).await).await;
-    assert_eq!(unread().await, 0);
+    assert_eq!(browser.unread(&database).await, 0);
     assert!(page.contains("This wasn’t me"), "{page}");
     let reporting = NotificationState { reporting: true }
         .on(&item)
         .expect("link");
-    let page = html(browser.visit(&replicas.a, &reporting).await).await;
+    let page = browser.page(&replicas.a, &reporting).await;
     assert!(page.contains("Secure your account?"), "{page}");
     assert!(
         page.contains(&format!(r#"action="{}""#, settings::HISTORY)),
@@ -513,11 +490,11 @@ async fn notifications_are_read_by_opening_them() {
         )
         .await;
     assert_eq!(redirect(&marked), settings::NOTIFICATIONS);
-    assert_eq!(unread().await, 1);
+    assert_eq!(browser.unread(&database).await, 1);
     browser
         .post(&replicas, settings::NOTIFICATIONS, &InboxChange::ReadAll)
         .await;
-    assert_eq!(unread().await, 0);
+    assert_eq!(browser.unread(&database).await, 0);
 
     let missing = settings::NOTIFICATION.replace("{id}", "not-an-id");
     let shown = browser.visit_from(&replicas.a, &missing, OWN_PAGE).await;
@@ -533,35 +510,11 @@ async fn a_notification_is_marked_from_its_row() {
     let replicas = Replicas::new().await;
     let database = Replicas::database().await;
     let browser = Browser::new_account(&database).await;
-    let context = EventContext {
-        actor: Actor::User {
-            user_id: browser.user_id,
-            session_id: Some(browser.session_id),
-        },
-        origin: RequestOrigin::default(),
-        reason: None,
-    };
     let removed = DomainEvent::Email(EmailEvent::Removed {
         email_id: EmailId::new(),
     });
-    let mut tx = database.begin().await.expect("transaction");
-    tx.record(&context, Some(browser.user_id), removed)
-        .await
-        .expect("record");
-    tx.commit().await.expect("commit");
-    let unread = async || {
-        database
-            .notifications()
-            .unread(browser.user_id)
-            .await
-            .expect("unread")
-    };
-    let id = database
-        .notifications()
-        .list(browser.user_id, None, 1)
-        .await
-        .expect("inbox")[0]
-        .id;
+    browser.record(&database, removed).await;
+    let id = browser.newest_notification(&database).await;
     let older = InboxState {
         before: Some(id),
         ..InboxState::default()
@@ -576,7 +529,7 @@ async fn a_notification_is_marked_from_its_row() {
         .post(&replicas, settings::NOTIFICATIONS, &read)
         .await;
     assert_eq!(redirect(&marked), here);
-    assert_eq!(unread().await, 0, "marked read unopened");
+    assert_eq!(browser.unread(&database).await, 0, "marked read unopened");
     let again = InboxChange::MarkUnread {
         id,
         before: older.before,
@@ -585,7 +538,7 @@ async fn a_notification_is_marked_from_its_row() {
         .post(&replicas, settings::NOTIFICATIONS, &again)
         .await;
     assert_eq!(redirect(&marked), here);
-    assert_eq!(unread().await, 1);
+    assert_eq!(browser.unread(&database).await, 1);
 }
 
 /// A recovery's notification offers its undo page from the moment support
@@ -608,30 +561,13 @@ async fn a_started_recoverys_notification_offers_to_undo_it() {
         })
         .await
         .expect("recovery");
-    let context = EventContext {
-        actor: Actor::User {
-            user_id: browser.user_id,
-            session_id: Some(browser.session_id),
-        },
-        origin: RequestOrigin::default(),
-        reason: None,
-    };
     let started = DomainEvent::Recovery(RecoveryEvent::Started {
         recovery_id,
         expires_at,
         revoke: None,
     });
-    let mut tx = database.begin().await.expect("transaction");
-    tx.record(&context, Some(browser.user_id), started)
-        .await
-        .expect("record");
-    tx.commit().await.expect("commit");
-    let id = database
-        .notifications()
-        .list(browser.user_id, None, 1)
-        .await
-        .expect("inbox")[0]
-        .id;
+    browser.record(&database, started).await;
+    let id = browser.newest_notification(&database).await;
 
     let item = settings::NOTIFICATION.replace("{id}", &id.to_string());
     let page = html(browser.visit_from(&replicas.a, &item, OWN_PAGE).await).await;
@@ -654,38 +590,12 @@ async fn the_bell_counts_unread_notifications_and_a_report_reads_one() {
     let database = Replicas::database().await;
     let browser = Browser::new_account(&database).await;
     let other = Browser::sign_in(&database, browser.user_id).await;
-    let context = EventContext {
-        actor: Actor::User {
-            user_id: browser.user_id,
-            session_id: Some(browser.session_id),
-        },
-        origin: RequestOrigin::default(),
-        reason: None,
-    };
     let add = async || {
         let added = DomainEvent::Passkey(PasskeyEvent::Added {
             passkey_id: sourceorigin_common::PasskeyId::new(),
         });
-        let mut tx = database.begin().await.expect("transaction");
-        let event = tx
-            .record(&context, Some(browser.user_id), added)
-            .await
-            .expect("record");
-        tx.commit().await.expect("commit");
-        let id = database
-            .notifications()
-            .list(browser.user_id, None, 1)
-            .await
-            .expect("inbox")[0]
-            .id;
-        (event, id)
-    };
-    let unread = async || {
-        database
-            .notifications()
-            .unread(browser.user_id)
-            .await
-            .expect("unread")
+        let event = browser.record(&database, added).await;
+        (event, browser.newest_notification(&database).await)
     };
     let bell = |unread: &str| {
         format!(
@@ -695,13 +605,13 @@ async fn the_bell_counts_unread_notifications_and_a_report_reads_one() {
     };
 
     add().await;
-    let page = html(other.visit(&replicas.a, settings::SIGN_IN).await).await;
+    let page = other.page(&replicas.a, settings::SIGN_IN).await;
     assert!(page.contains(&bell("Notifications, 1 unread")), "{page}");
     browser
         .post(&replicas, settings::NOTIFICATIONS, &InboxChange::ReadAll)
         .await;
-    assert_eq!(unread().await, 0);
-    let page = html(other.visit(&replicas.b, settings::SIGN_IN).await).await;
+    assert_eq!(browser.unread(&database).await, 0);
+    let page = other.page(&replicas.b, settings::SIGN_IN).await;
     assert!(
         page.contains(&bell("Notifications")),
         "read on every device: {page}"
@@ -714,7 +624,11 @@ async fn the_bell_counts_unread_notifications_and_a_report_reads_one() {
         .expect("link");
     let page = html(browser.visit_from(&replicas.a, &reporting, OWN_PAGE).await).await;
     assert!(page.contains("Secure your account?"), "{page}");
-    assert_eq!(unread().await, 1, "opening it to report marks nothing yet");
+    assert_eq!(
+        browser.unread(&database).await,
+        1,
+        "opening it to report marks nothing yet"
+    );
     let report = HistoryChange::Report {
         event_id,
         before: None,
@@ -740,29 +654,13 @@ async fn the_sign_out_link_signs_every_device_out() {
     let replicas = Replicas::of(&config).await;
     let database = Replicas::database().await;
     let browser = Browser::new_account(&database).await;
-    let context = EventContext {
-        actor: Actor::Cli {
-            os_user: "root".to_owned(),
-            host: "host".to_owned(),
-        },
-        origin: RequestOrigin::default(),
-        reason: None,
+    let operator = Actor::Cli {
+        os_user: "root".to_owned(),
+        host: "host".to_owned(),
     };
-    let mut tx = database.begin().await.expect("transaction");
-    tx.record(
-        &context,
-        Some(browser.user_id),
-        DomainEvent::Account(AccountEvent::Enabled {}),
-    )
-    .await
-    .expect("record");
-    tx.commit().await.expect("commit");
-    let id = database
-        .notifications()
-        .list(browser.user_id, None, 1)
-        .await
-        .expect("inbox")[0]
-        .id;
+    let enabled = DomainEvent::Account(AccountEvent::Enabled {});
+    browser.record_by(&database, operator, enabled).await;
+    let id = browser.newest_notification(&database).await;
     let link = config.email.sign_out_links.link(id);
     let link = url::Url::parse(&link).expect("URL");
     let path = &link[url::Position::BeforePath..];
@@ -771,12 +669,12 @@ async fn the_sign_out_link_signs_every_device_out() {
     assert_eq!(opened.status(), StatusCode::OK);
     assert!(html(opened).await.contains("Sign out everywhere?"));
     let signed_in = |page: &str| page.contains("Sign-in methods");
-    let page = html(browser.visit(&replicas.a, settings::HOME).await).await;
+    let page = browser.page(&replicas.a, settings::HOME).await;
     assert!(signed_in(&page), "opening the link changes nothing: {page}");
     let done = stranger.submit(&replicas.b, path, &[], OWN_PAGE).await;
     assert_eq!(done.status(), StatusCode::OK);
     assert!(html(done).await.contains("signed out everywhere"));
-    let page = html(browser.visit(&replicas.a, settings::HOME).await).await;
+    let page = browser.page(&replicas.a, settings::HOME).await;
     assert!(!signed_in(&page), "{page}");
     let again = stranger.submit(&replicas.b, path, &[], OWN_PAGE).await;
     assert_eq!(again.status(), StatusCode::NOT_FOUND, "it works once");
@@ -801,7 +699,7 @@ async fn announcement_emails_are_turned_off_from_the_inbox_or_their_link() {
         let preferences = database.notifications().preferences(browser.user_id).await;
         preferences.expect("preferences")[0].email
     };
-    let page = html(browser.visit(&replicas.a, settings::NOTIFICATIONS).await).await;
+    let page = browser.page(&replicas.a, settings::NOTIFICATIONS).await;
     assert!(
         page.contains(r#"aria-checked="true"><span class="visually-hidden">Emails for News"#),
         "{page}"
@@ -851,7 +749,7 @@ async fn usage_statistics_are_turned_off_from_the_data_page() {
     let replicas = Replicas::new().await;
     let database = Replicas::database().await;
     let browser = Browser::new_account(&database).await;
-    let page = html(browser.visit(&replicas.a, settings::DATA).await).await;
+    let page = browser.page(&replicas.a, settings::DATA).await;
     assert!(
         page.contains(r#"aria-checked="true"><span class="visually-hidden">Include my activity in usage statistics"#),
         "{page}"
@@ -885,23 +783,11 @@ async fn history_reports_need_confirmation_and_cannot_be_forged() {
     let replicas = Replicas::new().await;
     let database = Replicas::database().await;
     let browser = Browser::new_account(&database).await;
-    let context = EventContext {
-        actor: Actor::User {
-            user_id: browser.user_id,
-            session_id: Some(browser.session_id),
-        },
-        origin: RequestOrigin::default(),
-        reason: None,
-    };
     let created = DomainEvent::Account(AccountEvent::Created {
         method: AuthenticationMethod::Passkey,
         invited: false,
     });
-    let mut tx = database.begin().await.expect("transaction");
-    tx.record(&context, Some(browser.user_id), created)
-        .await
-        .expect("record");
-    tx.commit().await.expect("commit");
+    browser.record(&database, created).await;
     let created = database
         .events()
         .history_for_user(browser.user_id, 1)
@@ -913,7 +799,7 @@ async fn history_reports_need_confirmation_and_cannot_be_forged() {
         email: address.clone(),
     };
     browser.post(&replicas, settings::EMAILS, &add).await;
-    let page = html(browser.visit(&replicas.a, settings::HISTORY).await).await;
+    let page = browser.page(&replicas.a, settings::HISTORY).await;
     assert!(!page.contains("Secure your account?"), "{page}");
     let marker = r#"name="report" value=""#;
     let added: EventId = value_after(&page, marker).parse().expect("newest entry");
@@ -923,7 +809,7 @@ async fn history_reports_need_confirmation_and_cannot_be_forged() {
         before: Some(added),
         ..HistoryState::default()
     });
-    let page = html(browser.visit(&replicas.a, &older).await).await;
+    let page = browser.page(&replicas.a, &older).await;
     assert!(!page.contains(&format!("{marker}{added}")), "{page}");
     assert!(page.contains("Newest activity"), "{page}");
     let kept = format!(r#"<input type="hidden" name="before" value="{added}">"#);
@@ -944,19 +830,19 @@ async fn history_reports_need_confirmation_and_cannot_be_forged() {
         reported: Some(added),
         ..HistoryState::default()
     });
-    let page = html(browser.visit(&replicas.a, &forged).await).await;
+    let page = browser.page(&replicas.a, &forged).await;
     assert!(!page.contains("Your account is secured."), "{page}");
     let confirm = link(HistoryState {
         reporting: Some(added),
         ..HistoryState::default()
     });
-    let page = html(browser.visit(&replicas.a, &confirm).await).await;
+    let page = browser.page(&replicas.a, &confirm).await;
     assert!(page.contains("Secure your account?"), "{page}");
 
     let addition = report(added, None);
     let reported = browser.post(&replicas, settings::HISTORY, &addition).await;
     assert_eq!(redirect(&reported), forged);
-    let page = html(browser.visit(&replicas.a, &forged).await).await;
+    let page = browser.page(&replicas.a, &forged).await;
     assert!(
         page.contains("<strong>Your account is secured.</strong>"),
         "{page}"
@@ -994,7 +880,7 @@ async fn verification_links_are_confirmed_by_their_form() {
         email: address.clone(),
     };
     owner.post(&replicas, settings::EMAILS, &add).await;
-    let page = html(owner.visit(&replicas.a, settings::EMAILS).await).await;
+    let page = owner.page(&replicas.a, settings::EMAILS).await;
     let id = value_after(&page, r#"name="remove" value=""#)
         .parse()
         .expect("address ID");
@@ -1078,7 +964,7 @@ async fn data_page_downloads_the_data_and_deletes_the_account() {
         .to_string();
     let social =
         Browser::sign_in_with(&database, browser.user_id, AuthenticationMethod::Federation).await;
-    let page = html(social.visit(&replicas.a, settings::DATA).await).await;
+    let page = social.page(&replicas.a, settings::DATA).await;
     assert!(page.contains("data-passkey-confirm"), "{page}");
 
     let download = browser
@@ -1104,7 +990,7 @@ async fn data_page_downloads_the_data_and_deletes_the_account() {
 
     let shown = r#"class="dialog shown" id="dialog-delete-account""#;
     let opened = format!("{}?delete=true", settings::DATA);
-    let page = html(browser.visit(&replicas.a, &opened).await).await;
+    let page = browser.page(&replicas.a, &opened).await;
     assert!(page.contains(shown), "the dialog opens: {page}");
     assert!(
         page.contains(&format!("Type your handle, {handle}, to confirm")),
@@ -1137,7 +1023,7 @@ async fn data_page_downloads_the_data_and_deletes_the_account() {
         "{page}"
     );
     assert!(page.contains("Restore my account"), "{page}");
-    let page = html(social.visit(&replicas.a, settings::DATA).await).await;
+    let page = social.page(&replicas.a, settings::DATA).await;
     assert!(!page.contains("Download your data"), "signed out: {page}");
 }
 
@@ -1151,7 +1037,7 @@ async fn profile_page_sets_serves_and_removes_the_picture() {
     let replicas = Replicas::new().await;
     let database = Replicas::database().await;
     let browser = Browser::new_account(&database).await;
-    let page = html(browser.visit(&replicas.a, settings::PROFILE).await).await;
+    let page = browser.page(&replicas.a, settings::PROFILE).await;
     assert!(
         page.contains(r#"<span class="avatar large""#),
         "initials: {page}"
@@ -1178,7 +1064,7 @@ async fn profile_page_sets_serves_and_removes_the_picture() {
         cookie(&uploaded, BrowserCookie::Notice).0,
         "picture_changed"
     );
-    let page = html(browser.visit(&replicas.a, settings::PROFILE).await).await;
+    let page = browser.page(&replicas.a, settings::PROFILE).await;
     let path = value_after(&page, r#"<img class="avatar large" src=""#).to_owned();
     assert!(path.starts_with("/pictures/"), "{page}");
     assert!(
@@ -1241,7 +1127,7 @@ async fn the_top_bar_finds_every_section_of_the_settings() {
     let browser = Browser::new_account(&database).await;
     let mut checked = 0;
     for (_, path) in super::TABS {
-        let page = html(browser.visit(&replicas.a, path).await).await;
+        let page = browser.page(&replicas.a, path).await;
         let headings = page.split(r#"<h2 id=""#).skip(1).filter(|id| {
             id.split('"')
                 .next()

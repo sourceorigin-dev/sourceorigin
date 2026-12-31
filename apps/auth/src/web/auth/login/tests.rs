@@ -4,7 +4,6 @@ use super::Continuation;
 use crate::{
     AuthConfig,
     account::AccountService,
-    deletion::Deletions,
     federation::ReturnTo,
     routes::page::{LOGIN, REGISTER, settings},
     security::BrowserCookie,
@@ -20,7 +19,7 @@ use sourceorigin_common::{
     clients::{ClientKind, ClientRegistration},
     protocol::claims::Acr,
 };
-use sourceorigin_crypto::Secret;
+use sourceorigin_crypto::{Digest, Secret};
 use sourceorigin_database::{Database, PendingFederation};
 use sourceorigin_ui::{Checkbox, LoginChange, LoginQuery, PendingDestination, Query};
 use url::Position;
@@ -53,20 +52,61 @@ fn attribute(href: &str) -> String {
     href.replace('&', "&amp;")
 }
 
-/// A GitHub sign-in waiting in a new browser, as `pending` describes it, and the
-/// cookie's value, which holds its secret.
-async fn pending(
-    database: &Database,
-    pending: impl FnOnce(PendingFederation) -> PendingFederation,
-) -> (PendingFederation, String) {
-    let secret = Secret::generate().expect("browser secret");
-    let evidence = pending(pending_sign_in(&secret));
-    database
-        .federation()
-        .insert_pending(&evidence)
-        .await
-        .expect("pending sign-in");
-    (evidence, secret.encoded())
+/// A GitHub sign-in waiting in a browser.
+struct Pending<'a> {
+    /// The scenario database.
+    database: &'a Database,
+    /// What GitHub said, and where the sign-in goes on to.
+    evidence: PendingFederation,
+    /// The value of the browser's cookie: the sign-in's secret.
+    cookie: String,
+}
+
+impl<'a> Pending<'a> {
+    /// Stores the sign-in that `describe` makes of [`pending_sign_in`]'s, under a
+    /// new secret.
+    async fn new(
+        database: &'a Database,
+        describe: impl FnOnce(PendingFederation) -> PendingFederation,
+    ) -> Self {
+        let secret = Secret::generate().expect("browser secret");
+        let evidence = describe(pending_sign_in(&secret));
+        let stored = database.federation().insert_pending(&evidence).await;
+        stored.expect("pending sign-in");
+        Self {
+            database,
+            evidence,
+            cookie: secret.encoded(),
+        }
+    }
+
+    /// `browser`, also holding the sign-in's cookie.
+    fn held_by(&self, browser: &Browser) -> Browser {
+        browser.with_cookie(BrowserCookie::FederationPending, &self.cookie)
+    }
+
+    /// The digest auth looks the sign-in up by, from the browser's cookie.
+    fn digest(&self) -> Digest {
+        Secret::parse(&self.cookie).expect("secret").digest()
+    }
+
+    /// Whether the sign-in the browser's cookie names still waits.
+    async fn waits(&self) -> bool {
+        let digest = self.digest();
+        let pending = self.database.federation().pending(digest.as_bytes()).await;
+        pending.expect("lookup").is_some()
+    }
+
+    /// The account the sign-in's identity is linked to.
+    async fn linked_to(&self) -> UserId {
+        let (issuer, subject) = (&self.evidence.issuer, &self.evidence.subject);
+        let identity = self
+            .database
+            .federation()
+            .find_active(issuer, subject)
+            .await;
+        identity.expect("identity").expect("linked").user_id
+    }
 }
 
 /// Gives `user_id`'s account a passkey, which linking requires.
@@ -180,7 +220,7 @@ async fn signing_in_offers_passkeys_providers_and_a_handle() {
         handle: Checkbox(true),
         ..query
     };
-    let page = html(browser.visit(&replicas.a, &link(LOGIN, &handle)).await).await;
+    let page = browser.page(&replicas.a, &link(LOGIN, &handle)).await;
     assert!(
         page.contains(r#"name="handle" autocomplete="username webauthn""#),
         "{page}"
@@ -204,7 +244,7 @@ async fn only_signing_in_is_indexed_at_its_canonical_url() {
         return_to: Some(settings::HOME.to_owned()),
         ..LoginQuery::default()
     };
-    let sign_in = html(browser.visit(&replicas.a, &link(LOGIN, &query)).await).await;
+    let sign_in = browser.page(&replicas.a, &link(LOGIN, &query)).await;
     assert!(
         sign_in.contains(&format!(
             r#"<link rel="canonical" href="{AUTH_ORIGIN}/login">"#
@@ -212,7 +252,7 @@ async fn only_signing_in_is_indexed_at_its_canonical_url() {
         "{sign_in}"
     );
     assert!(!sign_in.contains("noindex"), "{sign_in}");
-    let register = html(browser.visit(&replicas.a, REGISTER).await).await;
+    let register = browser.page(&replicas.a, REGISTER).await;
     assert!(
         register.contains(r#"<meta name="robots" content="noindex">"#),
         "{register}"
@@ -256,11 +296,11 @@ async fn signing_in_goes_on_to_the_path_asked_for() {
         acr: Some(Acr::PhishingResistant),
         ..LoginQuery::default()
     };
-    let page = html(browser.visit(&replicas.a, &link(LOGIN, &passkey)).await).await;
+    let page = browser.page(&replicas.a, &link(LOGIN, &passkey)).await;
     assert!(page.contains(&format!("Signed in as @{handle}.")), "{page}");
     assert!(page.contains(">Sign out</button>"), "{page}");
     let gone = waiting(PendingDestination::Link, settings::SESSIONS);
-    let page = html(browser.visit(&replicas.a, &gone).await).await;
+    let page = browser.page(&replicas.a, &gone).await;
     assert!(
         page.contains("No provider sign-in is waiting in this browser. Please start again."),
         "{page}"
@@ -363,7 +403,7 @@ async fn passkey_only_sign_in_reads_the_authorization() {
     let edited = format!(
         "{LOGIN}?transaction={transaction}&acr=gold&error=nope&social=maybe&return_to=%2F%2Fevil"
     );
-    let page = html(browser.visit(&replicas.a, &edited).await).await;
+    let page = browser.page(&replicas.a, &edited).await;
     assert!(page.contains("This sign-in needs a passkey."), "{page}");
     assert!(!page.contains("or continue with"), "{page}");
     assert!(!page.contains(r#"role="alert">"#), "{page}");
@@ -510,19 +550,16 @@ async fn signing_up_starts_with_the_invitation() {
 async fn social_signup_names_its_evidence_and_keeps_where_it_goes() {
     let replicas = Replicas::of(&config(true)).await;
     let database = Replicas::database().await;
-    let (evidence, secret) = pending(&database, |pending| PendingFederation {
+    let pending = Pending::new(&database, |pending| PendingFederation {
         return_to: settings::SESSIONS.into(),
         ..pending
     })
     .await;
-    let browser = Browser::signed_out().with_cookie(BrowserCookie::FederationPending, &secret);
+    let browser = pending.held_by(&Browser::signed_out());
     let here = waiting(PendingDestination::Signup, settings::SESSIONS);
-    let page = html(
-        browser
-            .visit(&replicas.a, &format!("{LOGIN}?social=signup"))
-            .await,
-    )
-    .await;
+    let page = browser
+        .page(&replicas.a, &format!("{LOGIN}?social=signup"))
+        .await;
     assert!(
         page.contains(
             r#"<p class="notice info">Finish creating your account to add GitHub sign-in.</p>"#
@@ -532,7 +569,7 @@ async fn social_signup_names_its_evidence_and_keeps_where_it_goes() {
     assert!(
         page.contains(&format!(
             r#"<input type="hidden" name="pending_signup" value="{}">"#,
-            evidence.id
+            pending.evidence.id
         )),
         "{page}"
     );
@@ -547,12 +584,11 @@ async fn social_signup_names_its_evidence_and_keeps_where_it_goes() {
 
     database
         .federation()
-        .cancel_pending(Secret::parse(&secret).expect("secret").digest().as_bytes())
+        .cancel_pending(pending.digest().as_bytes())
         .await
         .expect("registration consumes the evidence");
-    let registered = Browser::new_account(&database)
-        .await
-        .with_cookie(BrowserCookie::FederationPending, &secret)
+    let registered = pending
+        .held_by(&Browser::new_account(&database).await)
         .post(&replicas, &here, &LoginChange::Registered {})
         .await;
     assert_eq!(registered.status(), StatusCode::SEE_OTHER);
@@ -571,7 +607,7 @@ async fn linking_confirms_the_account_with_a_passkey() {
     let owner = Browser::new_account(&database).await;
     passkey(&database, owner.user_id).await;
     let email = format!("{}@example.com", owner.user_id);
-    let (evidence, secret) = pending(&database, |pending| PendingFederation {
+    let pending = Pending::new(&database, |pending| PendingFederation {
         email: Some(email.clone()),
         return_to: settings::SESSIONS.into(),
         link_user_id: Some(owner.user_id),
@@ -579,8 +615,6 @@ async fn linking_confirms_the_account_with_a_passkey() {
     })
     .await;
     let here = waiting(PendingDestination::Link, settings::SESSIONS);
-    let holding =
-        |browser: &Browser| browser.with_cookie(BrowserCookie::FederationPending, &secret);
     let handle = database
         .users()
         .find_by_id(owner.user_id)
@@ -590,8 +624,8 @@ async fn linking_confirms_the_account_with_a_passkey() {
         .handle;
     let signed_in_as = format!("Signed in as @{handle}.");
 
-    let signed_out = holding(&Browser::signed_out());
-    let page = html(signed_out.visit(&replicas.a, &here).await).await;
+    let signed_out = pending.held_by(&Browser::signed_out());
+    let page = signed_out.page(&replicas.a, &here).await;
     assert!(
         page.contains("GitHub uses an email associated with an existing account. Verify that account with its passkey to add this provider."),
         "{page}"
@@ -619,10 +653,10 @@ async fn linking_confirms_the_account_with_a_passkey() {
     assert_eq!(refused.status(), StatusCode::UNAUTHORIZED);
     assert!(html(refused).await.contains("Sign in to continue."));
 
-    let stale = holding(
+    let stale = pending.held_by(
         &Browser::sign_in_with(&database, owner.user_id, AuthenticationMethod::Federation).await,
     );
-    let page = html(stale.visit(&replicas.a, &here).await).await;
+    let page = stale.page(&replicas.a, &here).await;
     assert!(page.contains(&signed_in_as), "{page}");
     assert!(page.contains("data-passkey-confirm"), "{page}");
     assert!(
@@ -639,8 +673,8 @@ async fn linking_confirms_the_account_with_a_passkey() {
     );
     assert!(page.contains("data-passkey-confirm"), "{page}");
 
-    let recent = holding(&owner);
-    let page = html(recent.visit(&replicas.a, &here).await).await;
+    let recent = pending.held_by(&owner);
+    let page = recent.page(&replicas.a, &here).await;
     assert!(page.contains(&signed_in_as), "{page}");
     assert!(!page.contains("data-passkey-confirm"), "{page}");
     let linked = recent.post(&replicas, &here, &LoginChange::Link {}).await;
@@ -649,13 +683,7 @@ async fn linking_confirms_the_account_with_a_passkey() {
     let (cleared, attributes) = cookie(&linked, BrowserCookie::FederationPending);
     assert_eq!(cleared, "");
     assert!(attributes.ends_with("Max-Age=0"), "{attributes}");
-    let identity = database
-        .federation()
-        .find_active(&evidence.issuer, &evidence.subject)
-        .await
-        .expect("identity")
-        .expect("linked");
-    assert_eq!(identity.user_id, owner.user_id);
+    assert_eq!(pending.linked_to().await, owner.user_id);
 }
 
 /// Linking a provider on the way to an application says it is linked, then goes
@@ -670,14 +698,14 @@ async fn linking_for_an_application_says_so_before_going_on() {
     passkey(&database, owner.user_id).await;
     let expired = Continuation::Authorization("ar_expired".into());
     let resume = expired.return_to().expect("path");
-    let (evidence, secret) = pending(&database, |pending| PendingFederation {
+    let pending = Pending::new(&database, |pending| PendingFederation {
         email: Some(format!("{}@example.com", owner.user_id)),
         return_to: resume.clone(),
         link_user_id: Some(owner.user_id),
         ..pending
     })
     .await;
-    let browser = owner.with_cookie(BrowserCookie::FederationPending, &secret);
+    let browser = pending.held_by(&owner);
     let here = waiting(PendingDestination::Link, &resume);
     let linked = browser.post(&replicas, &here, &LoginChange::Link {}).await;
     assert_eq!(linked.status(), StatusCode::SEE_OTHER);
@@ -687,16 +715,10 @@ async fn linking_for_an_application_says_so_before_going_on() {
         ..LoginQuery::default()
     };
     assert_eq!(redirect(&linked), link(LOGIN, &shown));
-    let identity = database
-        .federation()
-        .find_active(&evidence.issuer, &evidence.subject)
-        .await
-        .expect("identity")
-        .expect("linked");
-    assert_eq!(identity.user_id, owner.user_id);
+    assert_eq!(pending.linked_to().await, owner.user_id);
 
     let other = Browser::new_account(&database).await;
-    let page = html(other.visit(&replicas.a, &link(LOGIN, &shown)).await).await;
+    let page = other.page(&replicas.a, &link(LOGIN, &shown)).await;
     assert!(!page.contains("Sign-in method added"), "{page}");
 
     let page = owner.visit(&replicas.a, &link(LOGIN, &shown)).await;
@@ -742,24 +764,23 @@ async fn cancelling_a_link_abandons_it() {
         return_to: Some(settings::SESSIONS.to_owned()),
         ..LoginQuery::default()
     };
-    for (evidence, lead, switch, to) in [
+    for (pending, lead, switch, to) in [
         (
-            pending(&database, explicit).await,
+            Pending::new(&database, explicit).await,
             "Verify your passkey to add GitHub sign-in to your account.",
             false,
             settings::HOME.to_owned(),
         ),
         (
-            pending(&database, email).await,
+            Pending::new(&database, email).await,
             "GitHub uses an email associated with an existing account.",
             true,
             link(LOGIN, &sign_in),
         ),
     ] {
-        let (evidence, secret) = evidence;
-        let browser = owner.with_cookie(BrowserCookie::FederationPending, &secret);
-        let here = waiting(PendingDestination::Link, &evidence.return_to);
-        let page = html(browser.visit(&replicas.a, &here).await).await;
+        let browser = pending.held_by(&owner);
+        let here = waiting(PendingDestination::Link, &pending.evidence.return_to);
+        let page = browser.page(&replicas.a, &here).await;
         assert!(page.contains(lead), "{page}");
         assert_eq!(page.contains("Use a different account"), switch, "{page}");
         let cancelled = browser
@@ -768,13 +789,7 @@ async fn cancelling_a_link_abandons_it() {
         assert_eq!(cancelled.status(), StatusCode::SEE_OTHER, "{lead}");
         assert_eq!(redirect(&cancelled), to, "{lead}");
         assert_eq!(cookie(&cancelled, BrowserCookie::FederationPending).0, "");
-        let digest = Secret::parse(&secret).expect("secret").digest();
-        let left = database
-            .federation()
-            .pending(digest.as_bytes())
-            .await
-            .expect("lookup");
-        assert!(left.is_none(), "{lead}");
+        assert!(!pending.waits().await, "{lead}");
     }
 }
 
@@ -787,13 +802,13 @@ async fn switching_accounts_signs_out_and_keeps_the_link() {
     let database = Replicas::database().await;
     let owner = Browser::new_account(&database).await;
     let other = Browser::new_account(&database).await;
-    let (evidence, secret) = pending(&database, |pending| PendingFederation {
+    let pending = Pending::new(&database, |pending| PendingFederation {
         link_user_id: Some(owner.user_id),
         ..pending
     })
     .await;
-    let browser = other.with_cookie(BrowserCookie::FederationPending, &secret);
-    let here = waiting(PendingDestination::Link, &evidence.return_to);
+    let browser = pending.held_by(&other);
+    let here = waiting(PendingDestination::Link, &pending.evidence.return_to);
     let switched = browser
         .post(&replicas, &here, &LoginChange::SwitchAccount {})
         .await;
@@ -802,13 +817,13 @@ async fn switching_accounts_signs_out_and_keeps_the_link() {
     let (cleared, attributes) = cookie(&switched, BrowserCookie::Session);
     assert_eq!(cleared, "");
     assert!(attributes.ends_with("Max-Age=0"), "{attributes}");
-    let pending = format!("{}=", BrowserCookie::FederationPending);
+    let holding = format!("{}=", BrowserCookie::FederationPending);
     assert!(
         !switched
             .headers()
             .get_all(header::SET_COOKIE)
             .iter()
-            .any(|cookie| cookie.as_bytes().starts_with(pending.as_bytes())),
+            .any(|cookie| cookie.as_bytes().starts_with(holding.as_bytes())),
         "the browser keeps its pending link"
     );
     let session = database
@@ -817,13 +832,7 @@ async fn switching_accounts_signs_out_and_keeps_the_link() {
         .await
         .expect("lookup");
     assert!(session.is_none(), "the browser signed out");
-    let digest = Secret::parse(&secret).expect("secret").digest();
-    let left = database
-        .federation()
-        .pending(digest.as_bytes())
-        .await
-        .expect("lookup");
-    assert!(left.is_some(), "the link still waits");
+    assert!(pending.waits().await, "the link still waits");
 }
 
 /// Why a provider's sign-in failed, why no sign-in waits, why a change was refused
@@ -850,7 +859,7 @@ async fn failures_are_said_above_the_page() {
         ),
     ] {
         let failed = format!("{LOGIN}?error={error}&return_to=%2Fsettings%2Fsessions");
-        let page = html(browser.visit(&replicas.a, &failed).await).await;
+        let page = browser.page(&replicas.a, &failed).await;
         let alert = format!(r#"<span class="text">{message}</span></p>"#);
         assert!(page.contains(&alert), "{page}");
         assert!(!page.contains(&format!("error={error}")), "{page}");
@@ -861,12 +870,9 @@ async fn failures_are_said_above_the_page() {
         );
     }
 
-    let page = html(
-        browser
-            .visit(&replicas.a, &format!("{LOGIN}?social=link"))
-            .await,
-    )
-    .await;
+    let page = browser
+        .page(&replicas.a, &format!("{LOGIN}?social=link"))
+        .await;
     assert!(
         page.contains("No provider sign-in is waiting in this browser. Please start again."),
         "{page}"
@@ -875,15 +881,13 @@ async fn failures_are_said_above_the_page() {
 
     let owner = Browser::new_account(&database).await;
     passkey(&database, owner.user_id).await;
-    let (evidence, secret) = pending(&database, |pending| PendingFederation {
+    let pending = Pending::new(&database, |pending| PendingFederation {
         link_user_id: Some(owner.user_id),
         ..pending
     })
     .await;
-    let here = waiting(PendingDestination::Link, &evidence.return_to);
-    let other = Browser::new_account(&database)
-        .await
-        .with_cookie(BrowserCookie::FederationPending, &secret);
+    let here = waiting(PendingDestination::Link, &pending.evidence.return_to);
+    let other = pending.held_by(&Browser::new_account(&database).await);
     let refused = other.post(&replicas, &here, &LoginChange::Link {}).await;
     assert_eq!(refused.status(), StatusCode::FORBIDDEN);
     let page = html(refused).await;
@@ -927,37 +931,14 @@ async fn sign_in_asks_to_restore_an_account_scheduled_for_deletion() {
         .delete_account(&browser.owner(&database).await, &handle)
         .await
         .expect("delete");
-    let mut tx = database.begin().await.expect("transaction");
-    tx.users()
-        .find_by_id_for_update(browser.user_id)
-        .await
-        .expect("lock");
-    let mut offered = axum::http::Response::new(());
-    Deletions::offer_restore(tx, browser.user_id, passkey.id)
-        .await
-        .expect("offer")
-        .set_on(&mut offered)
-        .expect("cookie");
-    let offer = offered.headers()[header::SET_COOKIE]
-        .to_str()
-        .expect("cookie")
-        .split(';')
-        .next()
-        .expect("pair")
-        .to_owned();
-    let holder = Browser {
-        cookie: offer,
-        ..Browser::signed_out()
-    };
+    let offer = Browser::restore_offer(&database, browser.user_id, passkey.id).await;
+    let holder = Browser::signed_out().with_cookie(BrowserCookie::Restore, &offer);
 
-    let page = html(holder.visit(&replicas.a, LOGIN).await).await;
+    let page = holder.page(&replicas.a, LOGIN).await;
     assert!(page.contains("Restore your account?"), "{page}");
     let other = Browser::new_account(&database).await;
-    let signed_in = Browser {
-        cookie: format!("{}; {}", other.cookie, holder.cookie),
-        ..Browser::signed_out()
-    };
-    let page = html(signed_in.visit(&replicas.a, LOGIN).await).await;
+    let signed_in = other.with_cookie(BrowserCookie::Restore, &offer);
+    let page = signed_in.page(&replicas.a, LOGIN).await;
     assert!(page.contains("Restore your account?"), "{page}");
     assert!(
         page.contains(&format!("@{handle} is scheduled for deletion.")),
@@ -988,7 +969,7 @@ async fn sign_in_asks_to_restore_an_account_scheduled_for_deletion() {
         .await;
     assert_eq!(redirect(&restored), settings::SESSIONS);
     assert_ne!(cookie(&restored, BrowserCookie::Session).0, "");
-    let page = html(holder.visit(&replicas.a, LOGIN).await).await;
+    let page = holder.page(&replicas.a, LOGIN).await;
     assert!(!page.contains("Restore your account?"), "{page}");
     let again = holder
         .post(&replicas, LOGIN, &LoginChange::Restore {})
