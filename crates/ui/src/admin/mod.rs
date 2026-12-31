@@ -74,7 +74,6 @@ pub use users::{
 
 use crate::{
     Query,
-    delegations::{ShownDelegation, delegation},
     form::{Precision, time},
     icons::{Icon, icon},
     layout::{
@@ -1090,6 +1089,23 @@ pub struct Target<'a> {
     pub id: Option<&'a str>,
 }
 
+/// What a change acts on, beside its button: the name of its `target`, and its ID
+/// if it has one beside the name.
+#[component]
+async fn target_line<'a>(
+    /// What the change acts on.
+    target: Target<'a>,
+) -> Result<impl View> {
+    Ok(view! {
+        <p class="target">
+            <strong><bdi>(target.name)</bdi></strong>
+            if let Some(id) = target.id {
+                " " <code>(id)</code>
+            }
+        </p>
+    })
+}
+
 /// The page of one change: what it does, its inputs as `child`, why the last
 /// attempt was refused, if it was, and its button, beside a link back to `back`,
 /// and the `target` it acts on above them. A change that asks why shows its
@@ -1125,12 +1141,7 @@ pub async fn dashboard_change<'a>(
                 (child)
                 reason_field(change: change, value: reason)
                 if let Some(target) = target {
-                    <p class="target">
-                        <strong>(target.name)</strong>
-                        if let Some(id) = target.id {
-                            " " <code>(id)</code>
-                        }
-                    </p>
+                    target_line(target: target)
                 }
                 <div class="row actions">
                     <button class=(class!("danger" if change.danger()))>(change.button())</button>
@@ -1227,13 +1238,12 @@ pub(crate) async fn confirm(
     glyph: Option<Icon>,
     #[into]
     #[default]
-    /// What the dialog names as the subject, if any.
+    /// What the button is named by, and the dialog without `about`, if anything.
     subject: Option<&str>,
     #[into]
     #[default]
-    /// The delegation the change acts on, if any, which the dialog shows in place
-    /// of the subject.
-    about: Option<&ShownDelegation<'_>>,
+    /// What the change acts on, which the dialog shows in place of the subject.
+    about: Option<Child<'_>>,
     /// The hidden fields posted with the change.
     #[default]
     child: Child<'_>,
@@ -1261,7 +1271,7 @@ pub(crate) async fn confirm(
             <div class="dialog" id=(dialog.as_str()) popover="" role="dialog" aria-labelledby=(format!("title-{dialog}"))>
                 <h2 id=(format!("title-{dialog}"))>(change.title())</h2>
                 if let Some(about) = about {
-                    delegation(shown: about)
+                    (about)
                 } else if let Some(subject) = subject {
                     <p><strong>(subject)</strong></p>
                 }

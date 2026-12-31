@@ -13,7 +13,7 @@ use crate::{
 use sourceorigin_common::admin::{Resource, ResourceAccess, ResourceDetail, ScopeDefinition};
 use topcoat::{
     Result,
-    view::{View, component, view},
+    view::{Child, View, component, view},
 };
 
 /// A resource on the dashboard's list.
@@ -159,8 +159,7 @@ pub async fn resource_page<'a>(
                             <div class="text">
                                 <strong>name_link(to: &access.client, href: pages.client(&access.client.id))</strong>
                                 <small>
-                                    <code>(access.client.id.as_str())</code>
-                                    " · "
+                                    if let Some(id) = access.client.id_beside_name() { <code>(id.as_str())</code> " · " }
                                     if access.scopes.is_empty() {
                                         "no scope of its own"
                                     } else {
@@ -169,7 +168,9 @@ pub async fn resource_page<'a>(
                                     " · since " moment(at: access.granted_at)
                                 </small>
                             </div>
-                            confirm(action: revoke, change: Change::RevokeAccess, glyph: Icon::Trash, subject: client.as_str())
+                            confirm(action: revoke, change: Change::RevokeAccess, glyph: Icon::Trash, subject: client.as_str(), about: Child::new(view! {
+                                <p><strong>api_client(client: &access.client)</strong></p>
+                            }))
                         </li>
                     }
                 </ul>
@@ -205,7 +206,7 @@ async fn token_exchange<'a>(
                     let subject = incoming.summary();
                     <li>
                         delegation(shown: incoming)
-                        confirm(action: revoke, change: Change::RevokeDelegation, glyph: Icon::Trash, subject: subject.as_str(), about: incoming)
+                        confirm(action: revoke, change: Change::RevokeDelegation, glyph: Icon::Trash, subject: subject.as_str(), about: Child::new(view! { delegation(shown: incoming) }))
                     </li>
                 }
             </ul>
@@ -219,9 +220,9 @@ async fn token_exchange<'a>(
                     <li>
                         delegation(shown: outgoing)
                         if let Some(accept) = accept {
-                            confirm(action: accept, change: Change::AcceptDelegation, subject: subject.as_str(), about: outgoing)
+                            confirm(action: accept, change: Change::AcceptDelegation, subject: subject.as_str(), about: Child::new(view! { delegation(shown: outgoing) }))
                         }
-                        confirm(action: decline, change: Change::DeclineDelegation, glyph: Icon::Trash, subject: subject.as_str(), about: outgoing)
+                        confirm(action: decline, change: Change::DeclineDelegation, glyph: Icon::Trash, subject: subject.as_str(), about: Child::new(view! { delegation(shown: outgoing) }))
                     </li>
                 }
             </ul>

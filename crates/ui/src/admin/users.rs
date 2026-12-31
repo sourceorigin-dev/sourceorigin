@@ -2,7 +2,7 @@
 
 use super::{
     Action, Change, EventRow, Target, account_status, confirm, data_table, event_rows,
-    message_fields, moment,
+    message_fields, moment, target_line,
 };
 use crate::{
     Query,
@@ -707,12 +707,7 @@ pub async fn message_page<'a>(
                         </dl>
                         email_preview(mail: preview.email)
                         if let Some(target) = target {
-                            <p class="target">
-                                <strong>(target.name)</strong>
-                                if let Some(id) = target.id {
-                                    " " <code>(id)</code>
-                                }
-                            </p>
+                            target_line(target: target)
                         }
                         <div class="row actions">
                             <button name="intent" value="send">(change.button())</button>

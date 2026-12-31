@@ -842,3 +842,17 @@ fn event_decoding_errors_name_the_kind_or_field() {
     let field = read(r#"{"kind":"passkey_added","data":{"passkey":"x"}}"#).to_string();
     assert!(field.contains("missing field `passkey_id`"), "{field}");
 }
+
+/// An app reads as its name with its ID, or as its ID once when it has no other
+/// name.
+#[cfg(feature = "admin")]
+#[test]
+fn an_app_named_by_its_id_shows_it_once() {
+    let mut client = ClientRef {
+        id: "notes".parse().expect("client ID"),
+        name: Some("Notes".into()),
+    };
+    assert_eq!(client.name_and_id(), "Notes (notes)");
+    client.name = Some("notes".into());
+    assert_eq!(client.name_and_id(), "notes");
+}

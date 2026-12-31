@@ -12,7 +12,7 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use sourceorigin_common::{
-    ClientId, MAX_NAME_CHARS, ResourceId,
+    ClientId, ClientRef, MAX_NAME_CHARS, ResourceId,
     protocol::{
         constants::MAX_IDENTIFIER_BYTES,
         resource::{ResourceIdentifier, ResourceScope},
@@ -400,9 +400,14 @@ pub(super) async fn revoke(cx: &Cx, form: Option<Form<ReasonForm>>) -> Result<Re
         .service
         .client_detail(&admin.operator, id)
         .await?;
+    let client = ClientRef {
+        id: id.clone(),
+        name: Some(client.client.display_name).filter(|name| !name.is_empty()),
+    };
+    let name = client.to_string();
     let target = Target {
-        name: App::title(&client),
-        id: Some(id.as_str()),
+        name: &name,
+        id: client.id_beside_name().map(ClientId::as_str),
     };
     let edit = ResourceEdit::Revoke(id.clone());
     App::resource_reason_change(cx, form, Change::RevokeAccess, Some(target), edit, ()).await

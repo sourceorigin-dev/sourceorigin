@@ -633,7 +633,7 @@ async fn a_change_page_names_its_target() {
     let handle = format!("browser-{}", &user.user_id.to_string()[24..]);
     assert!(
         page.contains(&format!(
-            r#"<p class="target"><strong>{handle}</strong> <code>{}</code></p>"#,
+            r#"<p class="target"><strong><bdi>{handle}</bdi></strong> <code>{}</code></p>"#,
             user.user_id
         )),
         "{page}"
@@ -757,7 +757,7 @@ async fn messages_are_previewed_then_sent_from_the_dashboard() {
     assert!(preview.contains(r#"value="send""#), "{preview}");
     let handle = format!("browser-{}", &owner.user_id.to_string()[24..]);
     let target = format!(
-        r#"<p class="target"><strong>{handle}</strong> <code>{}</code></p>"#,
+        r#"<p class="target"><strong><bdi>{handle}</bdi></strong> <code>{}</code></p>"#,
         owner.user_id
     );
     assert!(preview.contains(&target), "{preview}");

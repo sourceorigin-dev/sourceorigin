@@ -517,13 +517,12 @@ async fn resource_access<'a>(
             </header>
             <ul class="list">
                 for access in &detail.access {
-                    let named = format!("Revoke the access of {}", access.client);
+                    let named = format!("Revoke the access of {}", access.client.name_and_id());
                     <li>
                         <div class="text">
                             <strong>name_link(to: &access.client)</strong>
                             <small>
-                                <code>(access.client.id.as_str())</code>
-                                " · "
+                                if let Some(id) = access.client.id_beside_name() { <code>(id.as_str())</code> " · " }
                                 if access.scopes.is_empty() {
                                     "no scope of this API"
                                 } else {
@@ -710,11 +709,12 @@ async fn delegation_settings<'a>(
     })
 }
 
-/// The API `client` that authenticates as an API, with its ID and linking its
-/// page, `href`, when the reader has one, or `None` for an API without one.
+/// A `client` by name, with its ID and linking its page, `href`, when the reader
+/// has one, or `None` for an API that no client authenticates as.
 #[component]
 pub(crate) async fn api_client<'a>(
-    /// The API client.
+    /// The client.
+    #[into]
     client: Option<&'a ClientRef>,
     #[default]
     /// Its page.
@@ -723,7 +723,8 @@ pub(crate) async fn api_client<'a>(
     Ok(view! {
         match client {
             Some(client) => {
-                name_link(to: client, href: href.clone()) " " <code>(client.id.as_str())</code>
+                name_link(to: client, href: href.clone())
+                if let Some(id) = client.id_beside_name() { " " <code>(id.as_str())</code> }
             },
             None => "None",
         }
