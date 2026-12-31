@@ -146,16 +146,28 @@ struct Panel {
     base: f64,
 }
 
+/// Where the strip of columns below a line chart's plot sits, and the
+/// baselines of both their titles.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Strip {
+    /// The plot of its columns.
+    panel: Panel,
+    /// The baseline of the lines' title, above their plot.
+    main_title: f64,
+    /// The baseline of its own title.
+    title: f64,
+}
+
 /// Where a line chart's parts sit: its height, its plot, the strip below it
-/// when it has one, with the baselines of their titles, and its time labels.
+/// when it has one, and its time labels.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Layout {
     /// The drawing's height.
     height: f64,
     /// The plot of its lines.
     main: Panel,
-    /// The strip of its columns, and where the titles of both sit.
-    strip: Option<(Panel, f64, f64)>,
+    /// The strip of its columns, if it has one.
+    strip: Option<Strip>,
     /// The baseline of the time labels.
     labels: f64,
 }
@@ -178,21 +190,20 @@ impl Layout {
             top: 22.0,
             base: 172.0,
         },
-        strip: Some((
-            Panel {
+        strip: Some(Strip {
+            panel: Panel {
                 top: 206.0,
                 base: 266.0,
             },
-            14.0,
-            198.0,
-        )),
+            main_title: 14.0,
+            title: 198.0,
+        }),
         labels: 286.0,
     };
 
     /// The lowest base: where the crosshair ends.
     fn bottom(&self) -> f64 {
-        self.strip
-            .map_or(self.main.base, |(strip, _, _)| strip.base)
+        self.strip.map_or(self.main.base, |strip| strip.panel.base)
     }
 }
 
@@ -385,8 +396,8 @@ const COLUMN: f64 = 14.0;
 const READOUT: f64 = 4.0;
 
 /// The largest of `values`, or zero.
-fn peak(values: &[f64]) -> f64 {
-    values.iter().copied().fold(0.0, f64::max)
+fn peak(values: impl IntoIterator<Item = f64>) -> f64 {
+    values.into_iter().fold(0.0, f64::max)
 }
 
 /// The `i`th of `values`, or zero past its end.
@@ -402,15 +413,17 @@ impl<'a> Drawing<'a> {
         } else {
             Layout::SINGLE
         };
-        let top = series
-            .iter()
-            .map(|series| peak(&series.values))
-            .fold(0.0, f64::max);
+        let top = peak(
+            series
+                .iter()
+                .flat_map(|series| series.values.iter().copied()),
+        );
         let inset = if strip.is_some() { COLUMN / 2.0 } else { 0.0 };
         let mut drawing = Self {
             scale: Scale::of(top, 4.0, layout.main),
-            strip: strip.zip(layout.strip).map(|(strip, (panel, _, _))| {
-                (strip.name, Scale::of(peak(&strip.values), 2.0, panel))
+            strip: strip.zip(layout.strip).map(|(strip, place)| {
+                let top = peak(strip.values.iter().copied());
+                (strip.name, Scale::of(top, 2.0, place.panel))
             }),
             strip_hue: Hue::nth(series.len()),
             inset,
@@ -422,22 +435,14 @@ impl<'a> Drawing<'a> {
             readout: (0.0, 0.0),
         };
         drawing.lines = drawing.lines(series);
-        let widest = |text: &str| float(text.chars().count());
-        let (name_room, value_room) =
-            series
-                .iter()
-                .chain(strip)
-                .fold((0.0, 0.0), |(name, value), series| {
-                    let longest = series
-                        .values
-                        .iter()
-                        .map(|value| widest(&compact(*value)))
-                        .fold(0.0, f64::max);
-                    (
-                        f64::max(name, widest(series.name)),
-                        f64::max(value, longest),
-                    )
-                });
+        let length = |text: &str| float(text.chars().count());
+        let shown = || series.iter().chain(strip);
+        let name_room = peak(shown().map(|series| length(series.name)));
+        let value_room = peak(
+            shown()
+                .flat_map(|series| &series.values)
+                .map(|value| length(&compact(*value))),
+        );
         drawing.readout = (
             (54.0 + 7.5 * name_room + 8.5 * value_room).max(140.0),
             34.0 + 20.0 * float(series.len() + usize::from(strip.is_some())),
@@ -621,12 +626,12 @@ pub async fn line_chart<'a>(
             <div class="chart-frame" tabindex="0">
                 <svg viewBox=(format!("0 0 {WIDTH} {height}")) role="img" aria-label=(caption)>
                     value_axis(scale: &drawing.scale)
-                    if let (Some((strip_name, strip_scale)), Some((_, title, strip_title))) = (&drawing.strip, drawing.layout.strip) {
+                    if let (Some((strip_name, strip_scale)), Some(place)) = (&drawing.strip, drawing.layout.strip) {
                         value_axis(scale: strip_scale)
                         if let [line] = drawing.lines.as_slice() {
-                            <text class="panel-title" x=(format!("{LEFT}")) y=(format!("{title}"))>(line.name)</text>
+                            <text class="panel-title" x=(format!("{LEFT}")) y=(format!("{}", place.main_title))>(line.name)</text>
                         }
-                        <text class="panel-title" x=(format!("{LEFT}")) y=(format!("{strip_title}"))>(*strip_name)</text>
+                        <text class="panel-title" x=(format!("{LEFT}")) y=(format!("{}", place.title))>(*strip_name)</text>
                     }
                     for (i, label) in labels.iter().enumerate() {
                         if labelled(i, labels.len(), every) {
@@ -744,11 +749,7 @@ pub async fn bar_chart<'a>(
     } else {
         0.0
     };
-    let max = points
-        .iter()
-        .map(|point| point.value)
-        .fold(0.0, f64::max)
-        .max(1.0);
+    let max = peak(points.iter().map(|point| point.value)).max(1.0);
     let mut row_top = 0.0;
     let bars: Vec<(f64, String, String, &Bar)> = points
         .iter()
