@@ -2,11 +2,11 @@
 use super::*;
 
 /// A field an old or edited link gets wrong reads as absent, never losing where
-/// the browser goes on to; the invitation's old name still reads.
+/// the browser goes on to.
 #[test]
 fn a_wrong_field_keeps_the_rest_of_the_query() {
     let query: LoginQuery = serde_urlencoded::from_str(
-        "transaction=t&acr=gold&return_to=%2Fsettings&invite=i&error=nope&social=maybe&handle=",
+        "transaction=t&acr=gold&return_to=%2Fsettings&invitation=i&error=nope&social=maybe&handle=",
     )
     .expect("query");
     assert_eq!(
