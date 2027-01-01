@@ -1,7 +1,7 @@
 //! Accounts, apps and APIs as people read of them: by their current name.
 
 use crate::{ClientId, Handle, ResourceId, UserId};
-use serde::{Serialize, Serializer, ser::SerializeMap};
+use serde::{Serialize, Serializer};
 use std::fmt;
 
 /// What a [`Named`] names, by the type of its ID.
@@ -12,29 +12,24 @@ pub trait Nameable: Serialize + Sync + 'static {
     const PREFIX: &'static str;
     /// What it reads as once deleted.
     const DELETED: &'static str;
-    /// The keys of its ID and its name in JSON that holds both.
-    const KEYS: [&'static str; 2];
 }
 
 impl Nameable for UserId {
     type Name = Handle;
     const PREFIX: &'static str = "@";
     const DELETED: &'static str = "Deleted account";
-    const KEYS: [&'static str; 2] = ["user_id", "handle"];
 }
 
 impl Nameable for ClientId {
     type Name = String;
     const PREFIX: &'static str = "";
     const DELETED: &'static str = "Deleted client";
-    const KEYS: [&'static str; 2] = ["client_id", "client_name"];
 }
 
 impl Nameable for ResourceId {
     type Name = String;
     const PREFIX: &'static str = "";
     const DELETED: &'static str = "Deleted API";
-    const KEYS: [&'static str; 2] = ["resource_id", "resource_name"];
 }
 
 /// An account, by its current handle.
@@ -45,11 +40,11 @@ pub type ClientRef = Named<ClientId>;
 pub type ApiRef = Named<ResourceId>;
 
 /// Something of ID `I` with its current name: an [`AccountRef`], a [`ClientRef`]
-/// or an [`ApiRef`]. It displays as people read it, e.g. `@alice` or `Notes`,
-/// and serializes as its ID. A query selects it as
-/// `ROW(id, name) AS "client: ClientRef"`: selecting anything else, such as the
-/// ID alone, compiles, and is an error when the query runs.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// or an [`ApiRef`]. It displays as people read it, e.g. `@alice` or `Notes`.
+/// A query selects it as `ROW(id, name) AS "client: ClientRef"`: selecting
+/// anything else, such as the ID alone, compiles, and is an error when the query
+/// runs.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Named<I: Nameable> {
     /// Its ID.
     pub id: I,
@@ -75,31 +70,6 @@ impl<I: Nameable> Named<I> {
             .and_then(|named| named.name.as_ref())
             .serialize(serializer)
     }
-
-    /// Writes its ID and, unless it is deleted, its name, under its
-    /// [`Nameable::KEYS`], or nothing without one to name: a flattened field's
-    /// `serialize_with`.
-    ///
-    /// # Errors
-    ///
-    /// Returns the serializer's error.
-    pub(crate) fn with_name<'a, T, S: Serializer>(
-        named: &'a T,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
-    where
-        Option<&'a Self>: From<&'a T>,
-    {
-        let mut map = serializer.serialize_map(None)?;
-        if let Some(named) = Option::<&Self>::from(named) {
-            let [id, name] = I::KEYS;
-            map.serialize_entry(id, &named.id)?;
-            if let Some(current) = &named.name {
-                map.serialize_entry(name, current)?;
-            }
-        }
-        map.end()
-    }
 }
 
 impl<I: Nameable> fmt::Display for Named<I> {
@@ -109,13 +79,6 @@ impl<I: Nameable> fmt::Display for Named<I> {
             Some(name) => write!(f, "{}{name}", I::PREFIX),
             None => f.write_str(I::DELETED),
         }
-    }
-}
-
-impl<I: Nameable> Serialize for Named<I> {
-    /// Writes its ID.
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        self.id.serialize(serializer)
     }
 }
 

@@ -137,7 +137,7 @@ It holds every record auth keeps about the account, and no secret, digest or key
 material: passkeys show their label, dates and backup state only. Only the owner
 may download it, never an administrator, since it carries every IP address and
 every event about the account out of auth. Like every response, it is never
-cached. Version 12 holds:
+cached. Version 13 holds:
 
 - the profile, with when the account left usage statistics, if it did, the
   picture, handles, confirmed project names and IDs, administrator rights,
@@ -152,9 +152,9 @@ cached. Version 12 holds:
   related origins;
 - the APIs it registered, with their scopes, the clients with access, the client
   each authenticates as, and their incoming and outgoing delegations;
-- initial access tokens (`registration_tokens`), with each token's ID, owner
-  ID, label, dates, uses left and registered client IDs. The export omits the
-  token secret. Account purge deletes these tokens and clears the links to them;
+- initial access tokens (`registration_tokens`), with each token's ID, owner,
+  label, dates, uses left and registered clients. The export omits the token
+  secret. Account purge deletes these tokens and clears the links to them;
 - its recoveries (dates, state and the passkey each enrolled, never a link);
 - the inbox as stored, with when each notification was read, a kind a newer
   release wrote included, which categories are emailed, and the announcements

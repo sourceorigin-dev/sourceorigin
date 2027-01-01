@@ -432,7 +432,6 @@ pub struct DelegatedScope {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct ResourceAccess {
     /// The client.
-    #[serde(flatten, serialize_with = "ClientRef::with_name")]
     pub client: ClientRef,
     /// The scopes of the resource the client may request.
     pub scopes: Vec<String>,
@@ -1363,10 +1362,10 @@ pub struct DeliverySummary {
     pub notification: Option<NotificationKind>,
     /// The account it is sent to, or the one a logout token signs out. None for
     /// an invitation, whose address belongs to no account.
-    #[serde(flatten, serialize_with = "AccountRef::with_name")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub account: Option<AccountRef>,
     /// The app a logout token tells.
-    #[serde(flatten, serialize_with = "ClientRef::with_name")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub client: Option<ClientRef>,
     /// Where it goes, as stored: an endpoint's URL, or the IDs its sender
     /// finds an address by.
@@ -1576,8 +1575,7 @@ pub struct RegistrationToken {
     /// Identifies the token for revocation.
     pub id: TokenId,
     /// The account that manages the token and its clients, or none for an
-    /// operator. Its JSON holds the account's ID.
-    #[serde(rename = "owner_id")]
+    /// operator.
     pub owner: Option<AccountRef>,
     /// The name its creator gave it.
     pub label: String,
@@ -1589,8 +1587,7 @@ pub struct RegistrationToken {
     pub expires_at: DateTime<Utc>,
     /// When it was revoked, if ever.
     pub revoked_at: Option<DateTime<Utc>>,
-    /// Clients in registration order, including deleted clients. Its JSON holds
-    /// their IDs.
+    /// Clients in registration order, including deleted clients.
     pub clients: Vec<ClientRef>,
 }
 
