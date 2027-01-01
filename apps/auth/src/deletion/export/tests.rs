@@ -206,7 +206,7 @@ fn serializes_every_section_in_its_documented_shape() {
                 display_name: "Notes API".into(),
                 owner: Some(AccountRef {
                     id: user,
-                    name: Some("alice".parse().expect("handle")),
+                    name: Some("ada".parse().expect("handle")),
                 }),
                 created_at: at,
                 updated_at: at,
@@ -359,7 +359,7 @@ fn serializes_every_section_in_its_documented_shape() {
                 "first_seen_at": time,
                 "last_seen_at": time,
             }],
-            "consents": [{"implicit": false, "client_id": "notes", "audience": "notes", "scopes": ["openid"]}],
+            "consents": [{"implicit": false, "client": {"id": "notes", "name": "Notes"}, "audience": "notes", "scopes": ["openid"]}],
             "grants": [{
                 "id": grant,
                 "client_id": "notes",
@@ -399,14 +399,13 @@ fn serializes_every_section_in_its_documented_shape() {
                 "deleted_at": null,
                 "related_origins": [{
                     "origin": "https://notes.example",
-                    "client_id": "notes",
+                    "client": {"id": "notes", "name": "Notes"},
                     "approved_at": time,
                 }],
             }],
             "resources": [{
                 "id": resource,
-                "client_id": "notes",
-                "client_name": "Notes",
+                "client": {"id": "notes", "name": "Notes"},
                 "delegations": [{
                     "source_name": "Files API",
                     "source": "https://files.example/api",
@@ -431,7 +430,7 @@ fn serializes_every_section_in_its_documented_shape() {
                 }],
                 "identifier": "https://notes.example/api",
                 "display_name": "Notes API",
-                "owner_id": user,
+                "owner": {"id": user, "name": "ada"},
                 "created_at": time,
                 "updated_at": time,
                 "scopes": [{ "name": "notes:read", "description": "Read your notes", "sensitive": false }],

@@ -289,8 +289,8 @@ the client's access.
 
 Both name who manages a resource by the account's handle, and a client by its
 name. The dashboard links each to its page. In the terminal's tables, a client's
-ID follows its name, for the commands that take it. With `--json`, `owner_id` and
-`client_id` hold their IDs.
+ID follows its name, for the commands that take it. With `--json`, `owner` and
+`client` each hold an `id` and a `name`.
 
 - **Removing a scope** takes it from what every client may request. A refresh
   token that holds it is refused at its next use.

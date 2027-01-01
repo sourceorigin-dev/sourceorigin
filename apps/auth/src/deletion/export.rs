@@ -40,7 +40,7 @@ use tracing::Instrument;
 /// The `format` of every export.
 const FORMAT: &str = "sourceorigin.account-export";
 /// The export's version; a change to its shape gets a new one.
-const VERSION: u32 = 13;
+const VERSION: u32 = 14;
 /// Where the serialized credential holds whether the passkey may be synced.
 const BACKUP_ELIGIBLE_POINTER: &str = "/cred/backup_eligible";
 /// Where the serialized credential holds whether the passkey is synced.

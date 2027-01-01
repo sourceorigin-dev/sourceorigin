@@ -21,7 +21,7 @@ use crate::{
     resources::{ClientResource, Delegation, Offer},
 };
 use chrono::{DateTime, Utc};
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde::{Deserialize, Deserializer, Serialize};
 use std::{fmt::Display, net::IpAddr, num::NonZeroU32};
 use url::Url;
 
@@ -220,8 +220,8 @@ pub struct Session {
     /// When it expires.
     pub expires_at: DateTime<Utc>,
     /// The client whose device it is, when a device signed in to that client
-    /// with a code; absent for a browser's session. Its JSON holds the client's ID.
-    #[serde(rename = "client_id", skip_serializing_if = "Option::is_none")]
+    /// with a code; absent for a browser's session.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub client: Option<ClientRef>,
     /// The admin dashboard's sessions resting on it, newest first: an
     /// administrator's, while they last.
@@ -270,8 +270,7 @@ pub struct KnownDevice {
 /// The scopes granted to one application for an account.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Consent {
-    /// The application. Its JSON holds the client's ID.
-    #[serde(rename = "client_id")]
+    /// The application.
     pub client: ClientRef,
     /// The audience of the tokens it receives.
     pub audience: String,
@@ -356,17 +355,13 @@ pub enum InvitationSent {
 pub struct Resource {
     /// Its ID, which never changes or comes back.
     pub id: ResourceId,
-    /// The confidential client that authenticates as this API. Its JSON holds the
-    /// client's ID.
-    #[serde(rename = "client_id")]
+    /// The confidential client that authenticates as this API.
     pub client: Option<ClientRef>,
     /// Its identifier, an absolute https URI: the `aud` of its tokens.
     pub identifier: String,
     /// The name consent screens show.
     pub display_name: String,
-    /// The account that manages it; `None` for one operators manage. Its JSON
-    /// holds the account's ID.
-    #[serde(rename = "owner_id")]
+    /// The account that manages it; `None` for one operators manage.
     pub owner: Option<AccountRef>,
     /// When it was registered.
     pub created_at: DateTime<Utc>,
@@ -510,8 +505,8 @@ pub struct OutgoingDelegation {
 /// A resource with its scopes and the clients it admits.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct ResourceDetail {
-    /// The resource. Its JSON also holds its API client's name, as `client_name`.
-    #[serde(flatten, serialize_with = "ResourceDetail::with_client_name")]
+    /// The resource.
+    #[serde(flatten)]
     pub resource: Resource,
     /// The scopes it defines, by name.
     pub scopes: Vec<ScopeDefinition>,
@@ -545,24 +540,6 @@ impl ResourceDetail {
                 && known.offer.from_scope == *from
                 && known.offer.to_scope == *to
         })
-    }
-
-    /// Writes `resource`, then its API client's name, or `null` when it has none.
-    fn with_client_name<S: Serializer>(
-        resource: &Resource,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error> {
-        #[derive(Serialize)]
-        struct WithClientName<'a> {
-            #[serde(flatten)]
-            resource: &'a Resource,
-            client_name: Option<&'a str>,
-        }
-        WithClientName {
-            resource,
-            client_name: (resource.client.as_ref()).and_then(|client| client.name.as_deref()),
-        }
-        .serialize(serializer)
     }
 }
 
@@ -860,8 +837,7 @@ impl Event {
 pub struct ApprovedOrigin {
     /// The origin, as browsers send it.
     pub origin: RelatedOrigin,
-    /// The client whose pages are on it. Its JSON holds the client's ID.
-    #[serde(rename = "client_id")]
+    /// The client whose pages are on it.
     pub client: ClientRef,
     /// When it was approved.
     pub approved_at: DateTime<Utc>,
@@ -1548,9 +1524,7 @@ pub struct ReservedHandle {
 pub struct ReleasedHandle {
     /// The handle.
     pub handle: Handle,
-    /// The account that held it, or `None` once purged. Its JSON holds the
-    /// account's ID.
-    #[serde(rename = "user_id")]
+    /// The account that held it, or `None` once purged.
     pub account: Option<AccountRef>,
     /// When the account stopped using it, or `None` for a purged account's last one.
     pub released_at: Option<DateTime<Utc>>,
