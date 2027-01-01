@@ -82,11 +82,11 @@ impl AccountPage for Addresses {
                 ..EmailsState::default()
             },
             EmailChange::Remove { id } => EmailsState {
-                removing: Some(*id),
+                remove: Some(*id),
                 ..EmailsState::default()
             },
             EmailChange::Primary { id } => EmailsState {
-                making_primary: Some(*id),
+                primary: Some(*id),
                 ..EmailsState::default()
             },
         }

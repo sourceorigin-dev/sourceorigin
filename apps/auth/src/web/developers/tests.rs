@@ -244,7 +244,7 @@ async fn public_apps_are_registered_then_deleted() {
 
     let settings = developers::of(APP_SETTINGS, &id);
     let deleting = AppSettingsState {
-        deleting: Checkbox(true),
+        delete: Checkbox(true),
         draft: None,
     };
     let page = html(

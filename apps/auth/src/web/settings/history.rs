@@ -40,7 +40,7 @@ impl AccountPage for History {
     ) -> HistoryState {
         HistoryState {
             before,
-            reporting: Some(event_id),
+            report: Some(event_id),
             reported: None,
         }
     }
@@ -70,7 +70,7 @@ impl AccountPage for History {
         }
         Ok(Applied::Opened(HistoryState {
             before,
-            reporting: None,
+            report: None,
             reported: Some(event_id),
         }))
     }

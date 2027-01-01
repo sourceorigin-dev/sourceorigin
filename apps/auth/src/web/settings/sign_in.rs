@@ -36,16 +36,16 @@ impl AccountPage for SignInMethods {
         let closed = SignInState::default();
         match change {
             SignInChange::Rename { id, friendly_name } => SignInState {
-                renaming: Some(*id),
+                rename: Some(*id),
                 name: Some(friendly_name.clone()),
                 ..closed
             },
             SignInChange::Remove { id } => SignInState {
-                removing: Some(*id),
+                remove: Some(*id),
                 ..closed
             },
             SignInChange::Unlink { provider } => SignInState {
-                unlinking: Some(*provider),
+                unlink: Some(*provider),
                 ..closed
             },
             SignInChange::Link { .. } | SignInChange::Enrolled {} => closed,

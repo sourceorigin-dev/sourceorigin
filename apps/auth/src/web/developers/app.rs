@@ -169,7 +169,7 @@ impl AccountPage for AppSettings {
                 ..AppSettingsState::default()
             },
             AppChange::Delete {} => AppSettingsState {
-                deleting: Checkbox(true),
+                delete: Checkbox(true),
                 draft: None,
             },
             AppChange::Disable {}
