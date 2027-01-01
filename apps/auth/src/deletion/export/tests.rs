@@ -3,17 +3,21 @@ use super::*;
 use chrono::TimeZone;
 use serde_json::json;
 use sourceorigin_common::{
-    AnnouncementId, AuthenticationMethod, EmailId, EventId, NotificationId, Provider, ResourceId,
-    TokenId,
-    admin::{DashboardSession, RecoveryPasskey, Resource, ResourceAccess, ScopeDefinition},
+    AccountRef, AnnouncementId, ApiRef, AuthenticationMethod, ClientRef, EmailId, EventId,
+    NotificationId, Provider, ResourceId, TokenId,
+    admin::{
+        DashboardSession, DelegationTerms, IncomingDelegation, OutgoingDelegation, RecoveryPasskey,
+        Resource, ResourceAccess, ScopeDefinition,
+    },
     clients::ClientKind,
     events::{Browser, Platform, UserAgentFamily},
     notifications::{EmailCategory, NotificationPreference},
     protocol::oauth::GrantType,
-    resources::ClientResource,
+    resources::{ClientResource, Delegation, Offer},
 };
 
 /// Every section but the events serializes under its documented name and shape.
+/// A delegation names its other API, and that API's owner by handle.
 #[test]
 fn serializes_every_section_in_its_documented_shape() {
     let at = Utc
@@ -33,6 +37,23 @@ fn serializes_every_section_in_its_documented_shape() {
     let announcement = AnnouncementId::new();
     let resource = ResourceId::new();
     let client: ClientId = "notes".parse().expect("client");
+    let named = ClientRef {
+        id: client.clone(),
+        name: Some("Notes".into()),
+    };
+    let theirs = ApiRef {
+        id: ResourceId::new(),
+        name: Some("Files API".into()),
+    };
+    let terms = DelegationTerms {
+        owner: Some(AccountRef {
+            id: UserId::new(),
+            name: Some("bob".parse().expect("handle")),
+        }),
+        from_description: "Read files".into(),
+        to_description: "Read notes".into(),
+        sensitive: false,
+    };
     let device = UserAgentFamily {
         browser: Browser::Firefox,
         platform: Platform::Linux,
@@ -139,17 +160,16 @@ fn serializes_every_section_in_its_documented_shape() {
         }],
         registration_tokens: vec![admin::RegistrationToken {
             id: registration,
-            owner_id: Some(user),
-            owner_handle: Some("ada".parse().expect("handle")),
+            owner: Some(AccountRef {
+                id: user,
+                name: Some("ada".parse().expect("handle")),
+            }),
             label: "Notes installer".into(),
             remaining_uses: Some(0),
             created_at: at,
             expires_at: at + chrono::Duration::days(1),
             revoked_at: None,
-            clients: vec![admin::TokenClient {
-                id: client.clone(),
-                name: "Notes".into(),
-            }],
+            clients: vec![named.clone()],
         }],
         clients: vec![Client {
             view: OwnedClientView {
@@ -194,11 +214,28 @@ fn serializes_every_section_in_its_documented_shape() {
                 sensitive: false,
             }],
             client_name: Some("Notes".into()),
-            delegations: vec![],
-            outgoing: vec![],
+            delegations: vec![IncomingDelegation {
+                source: theirs.clone(),
+                mapping: Delegation {
+                    source: "https://files.example/api".parse().expect("identifier"),
+                    from_scope: "files:read".parse().expect("scope"),
+                    to_scope: "notes:read".parse().expect("scope"),
+                },
+                terms: terms.clone(),
+                accepted: true,
+            }],
+            outgoing: vec![OutgoingDelegation {
+                target: theirs,
+                offer: Offer {
+                    target: "https://files.example/api".parse().expect("identifier"),
+                    from_scope: "notes:read".parse().expect("scope"),
+                    to_scope: "files:read".parse().expect("scope"),
+                },
+                terms,
+                accepted: false,
+            }],
             access: vec![ResourceAccess {
-                client_id: client.clone(),
-                client_name: "Notes".into(),
+                client: named,
                 scopes: vec!["notes:read".into()],
                 granted_at: at,
             }],
@@ -331,13 +368,13 @@ fn serializes_every_section_in_its_documented_shape() {
             }],
             "registration_tokens": [{
                 "id": registration,
-                "owner_id": user,
+                "owner": {"id": user, "name": "ada"},
                 "label": "Notes installer",
                 "remaining_uses": 0,
                 "created_at": time,
                 "expires_at": "2026-10-23T09:30:00Z",
                 "revoked_at": null,
-                "clients": ["notes"],
+                "clients": [{"id": "notes", "name": "Notes"}],
             }],
             "clients": [{
                 "id": "notes",
@@ -368,8 +405,28 @@ fn serializes_every_section_in_its_documented_shape() {
                 "id": resource,
                 "client_id": "notes",
                 "client_name": "Notes",
-                "delegations": [],
-                "outgoing": [],
+                "delegations": [{
+                    "source_name": "Files API",
+                    "source": "https://files.example/api",
+                    "from_scope": "files:read",
+                    "to_scope": "notes:read",
+                    "owner_handle": "bob",
+                    "from_description": "Read files",
+                    "to_description": "Read notes",
+                    "sensitive": false,
+                    "accepted": true,
+                }],
+                "outgoing": [{
+                    "target_name": "Files API",
+                    "target": "https://files.example/api",
+                    "from_scope": "notes:read",
+                    "to_scope": "files:read",
+                    "owner_handle": "bob",
+                    "from_description": "Read files",
+                    "to_description": "Read notes",
+                    "sensitive": false,
+                    "accepted": false,
+                }],
                 "identifier": "https://notes.example/api",
                 "display_name": "Notes API",
                 "owner_id": user,
@@ -377,8 +434,7 @@ fn serializes_every_section_in_its_documented_shape() {
                 "updated_at": time,
                 "scopes": [{ "name": "notes:read", "description": "Read your notes", "sensitive": false }],
                 "access": [{
-                    "client_id": "notes",
-                    "client_name": "Notes",
+                    "client": {"id": "notes", "name": "Notes"},
                     "scopes": ["notes:read"],
                     "granted_at": time,
                 }],

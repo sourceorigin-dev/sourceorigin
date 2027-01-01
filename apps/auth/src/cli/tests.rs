@@ -777,7 +777,7 @@ async fn resource_commands_run_the_admin_operations() {
     let shown = detail().await;
     assert_eq!(shown.resource.display_name, "Notes");
     assert_eq!(shown.scopes[0].description, "Read your notes");
-    assert_eq!(shown.access[0].client_id.as_str(), client);
+    assert_eq!(shown.access[0].client.id.as_str(), client);
     assert_eq!(shown.access[0].scopes, ["notes:read"]);
 
     run(&["revoke", client, api]).await;

@@ -8,7 +8,7 @@ use crate::{
     repositories::{JsonArray, RepositoryExecutor, ResourceRepository, Unsigned},
 };
 use sourceorigin_common::{
-    ClientId, ResourceId, UserId,
+    ClientId, ClientRef, ResourceId, UserId,
     admin::{
         DelegatedScope, GrantedResource, Resource, ResourceAccess, ResourceDetail, ScopeDefinition,
     },
@@ -160,7 +160,7 @@ impl ResourceRepository<'_> {
             sqlx::query_as!(
                 ResourceAccess,
                 r#"SELECT
-                    a.client_id AS "client_id: ClientId", c.display_name AS client_name,
+                    ROW(c.id, NULLIF(c.display_name, '')) AS "client!: ClientRef",
                     a.scopes AS "scopes: JsonArray<String>", a.granted_at
                 FROM client_resource_access a
                 JOIN oidc_clients c ON c.id = a.client_id

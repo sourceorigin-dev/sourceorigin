@@ -5,23 +5,19 @@ use crate::{
     form::{Precision, time},
     icons::{Icon, icon},
     layout::page_head,
+    named::{Pages, name_link},
 };
 use sourceorigin_common::admin::{DeliveryChannel, DeliveryKind, DeliveryStatus, DeliverySummary};
 use topcoat::{
     Result,
-    view::{View, class, component, view},
+    view::{View, component, view},
 };
 
-/// A delivery, the pages of whom it goes to, and the changes an administrator
-/// may make to it now.
+/// A delivery, and the changes an administrator may make to it now.
 #[derive(Clone, Debug)]
 pub struct DeliveryRow<'a> {
     /// The delivery.
     pub delivery: &'a DeliverySummary,
-    /// The page of the account it goes to, while the account has a handle.
-    pub account: Option<String>,
-    /// The page of the app a logout token tells.
-    pub client: Option<String>,
     /// Attempting it again, while it may be.
     pub retry: Option<Action>,
     /// Cancelling it, while it may be.
@@ -91,6 +87,8 @@ pub async fn delivery_list<'a>(
     channel: Option<DeliveryChannel>,
     /// The deliveries, newest first.
     rows: &'a [DeliveryRow<'a>],
+    /// The dashboard's pages, which the accounts and apps link.
+    pages: &'a dyn Pages,
     /// The most deliveries shown.
     limit: u32,
 ) -> Result<impl View> {
@@ -120,7 +118,7 @@ pub async fn delivery_list<'a>(
                         <td title=(row.facts())>
                             <span class="row nowrap">
                                 <span class="muted">icon(kind: row.glyph())</span>
-                                <span>(delivery.what()) <br> <small>recipient(row: row)</small></span>
+                                <span>(delivery.what()) <br> <small>recipient(delivery: delivery, pages: pages)</small></span>
                             </span>
                         </td>
                         <td>
@@ -182,38 +180,34 @@ async fn filters<'a>(
     })
 }
 
-/// Whom `row`'s delivery goes to, as its row says below what it sends: "to" the
-/// app a logout token tells, by its name, linked to its page, "for" the
-/// account, by its handle, linked to its page. An invitation goes to an address
-/// of no account, and a kind this release does not know to its destination as
-/// stored.
+/// Whom `delivery` goes to, as its row says below what it sends: "to" the app a
+/// logout token tells, by its name, "for" the account, by its handle, each linked
+/// to its page. An app reads as its ID once deleted. An invitation goes to an
+/// address of no account, and a kind this release does not know to its
+/// destination as stored.
 #[component]
 async fn recipient<'a>(
-    /// The delivery, and the pages of whom it goes to.
-    row: &'a DeliveryRow<'a>,
+    /// The delivery.
+    delivery: &'a DeliverySummary,
+    /// The dashboard's pages.
+    pages: &'a dyn Pages,
 ) -> Result<impl View> {
-    let delivery = row.delivery;
-    let app = delivery.client_id.as_ref().map(|id| {
-        let name = delivery.client_name.as_deref();
-        name.unwrap_or_else(|| id.as_str())
-    });
-    let handle = delivery.handle.as_ref().map(|handle| format!("@{handle}"));
     Ok(view! {
         "to "
-        if let Some(app) = app {
-            match &row.client {
-                Some(href) => <a class=(class!("mono" if delivery.client_name.is_none())) href=(href.as_str())>(app)</a>,
-                None => (app),
+        if let Some(app) = &delivery.client {
+            let page = pages.client(&app.id);
+            match app.name {
+                Some(_) => name_link(to: app, href: page),
+                None => <a class="mono" href=(page)>(app.id.as_str())</a>,
             }
             " for "
         }
-        match (&handle, &row.account, delivery.kind) {
-            (Some(handle), Some(href), _) => <a class="mono" href=(href.as_str())>(handle.as_str())</a>,
-            (Some(handle), None, _) => <span class="mono">(handle.as_str())</span>,
-            (None, _, DeliveryKind::Invitation) => "an invited address",
-            (None, _, DeliveryKind::Other) => (delivery.destination.as_str()),
+        match (&delivery.account, delivery.kind) {
+            (Some(account), _) if account.name.is_some() =>
+                <span class="mono">name_link(to: account, href: pages.account(account.id))</span>,
+            (_, DeliveryKind::Invitation) => "an invited address",
+            (_, DeliveryKind::Other) => (delivery.destination.as_str()),
             (
-                None,
                 _,
                 DeliveryKind::VerifyAddress
                 | DeliveryKind::RecoveryLink

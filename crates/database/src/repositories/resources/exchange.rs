@@ -2,10 +2,10 @@
 
 use super::{
     ClientId, DatabaseError, Delegation, RepositoryExecutor, ResourceId, ResourceIdentifier,
-    ResourceRepository, ResourceScope, UserId,
+    ResourceRepository, ResourceScope,
 };
 use sourceorigin_common::{
-    Handle,
+    AccountRef, ApiRef,
     admin::{DelegationTerms, IncomingDelegation, OutgoingDelegation},
     protocol::oauth::Scopes,
     resources::Offer,
@@ -15,8 +15,7 @@ use sourceorigin_common::{
 macro_rules! terms {
     ($row:ident) => {
         DelegationTerms {
-            owner_id: $row.owner_id,
-            owner_handle: $row.owner_handle,
+            owner: $row.owner,
             from_description: $row.from_description,
             to_description: $row.to_description,
             sensitive: $row.sensitive,
@@ -185,10 +184,11 @@ impl ResourceRepository<'_> {
             self,
             fetch_all,
             sqlx::query!(
-                r#"SELECT r.display_name AS source_name, r.identifier AS "source: ResourceIdentifier",
+                r#"SELECT ROW(r.id, r.display_name) AS "source!: ApiRef",
+                r.identifier AS "identifier: ResourceIdentifier",
                 d.from_scope AS "from_scope: ResourceScope", d.to_scope AS "to_scope: ResourceScope",
                 d.accepted_at IS NOT NULL AS "accepted!",
-                r.owner_id AS "owner_id: UserId", h.handle AS "owner_handle?: Handle",
+                CASE WHEN r.owner_id IS NOT NULL THEN ROW(r.owner_id, h.handle) END AS "owner: AccountRef",
                 f.description AS from_description, t.description AS to_description, t.sensitive
             FROM resource_delegations d JOIN resources r ON r.id = d.from_resource_id
             JOIN resource_scopes f ON (f.resource_id, f.name) = (d.from_resource_id, d.from_scope)
@@ -201,9 +201,9 @@ impl ResourceRepository<'_> {
         Ok(rows
             .into_iter()
             .map(|row| IncomingDelegation {
-                source_name: row.source_name,
+                source: row.source,
                 mapping: Delegation {
-                    source: row.source,
+                    source: row.identifier,
                     from_scope: row.from_scope,
                     to_scope: row.to_scope,
                 },
@@ -214,7 +214,7 @@ impl ResourceRepository<'_> {
     }
 
     /// Lists the mappings other APIs offer `source`, accepted or not, with the
-    /// targets' IDs, names and managers, and what the scopes mean.
+    /// targets' names and managers, and what the scopes mean.
     pub(super) async fn outgoing(
         &mut self,
         source: ResourceId,
@@ -223,11 +223,11 @@ impl ResourceRepository<'_> {
             self,
             fetch_all,
             sqlx::query!(
-                r#"SELECT r.id AS "target_id: ResourceId", r.display_name AS target_name,
-                r.identifier AS "target: ResourceIdentifier",
+                r#"SELECT ROW(r.id, r.display_name) AS "target!: ApiRef",
+                r.identifier AS "identifier: ResourceIdentifier",
                 d.from_scope AS "from_scope: ResourceScope", d.to_scope AS "to_scope: ResourceScope",
                 d.accepted_at IS NOT NULL AS "accepted!",
-                r.owner_id AS "owner_id: UserId", h.handle AS "owner_handle?: Handle",
+                CASE WHEN r.owner_id IS NOT NULL THEN ROW(r.owner_id, h.handle) END AS "owner: AccountRef",
                 f.description AS from_description, t.description AS to_description, t.sensitive
             FROM resource_delegations d JOIN resources r ON r.id = d.to_resource_id
             JOIN resource_scopes f ON (f.resource_id, f.name) = (d.from_resource_id, d.from_scope)
@@ -240,10 +240,9 @@ impl ResourceRepository<'_> {
         Ok(rows
             .into_iter()
             .map(|row| OutgoingDelegation {
-                target_id: row.target_id,
-                target_name: row.target_name,
+                target: row.target,
                 offer: Offer {
-                    target: row.target,
+                    target: row.identifier,
                     from_scope: row.from_scope,
                     to_scope: row.to_scope,
                 },

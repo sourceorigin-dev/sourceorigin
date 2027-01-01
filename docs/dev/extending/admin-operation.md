@@ -206,6 +206,11 @@ pub(super) async fn reserve(
   `Reason` on. A change whose form posts only its reason takes a `ReasonForm`,
   an `Administered<()>`, and `App::reason_change` serves its whole page.
 
+A page that lists or shows an account, app or API holds its `AccountRef`,
+`ClientRef` or `ApiRef`, and renders it with ui's `name_link`: people read a name,
+linked to its page. The service's view brings it from the
+[query](../architecture/database.md).
+
 Declare the form beside the page, as `Reservation` is, when the page's own
 markup writes its fields. A form that a `sourceorigin-ui` component renders,
 such as `DraftAnnouncement`, is declared in ui beside that component, and the

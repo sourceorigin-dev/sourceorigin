@@ -410,7 +410,7 @@ report!(ResourceDetail, self, out, {
             let mapping = &incoming.mapping;
             [
                 Cell::new(&mapping.source),
-                Cell::new(&incoming.source_name),
+                Cell::new(&incoming.source),
                 Cell::manager(&incoming.terms),
                 Cell::new(&mapping.from_scope),
                 Cell::new(&mapping.to_scope),
@@ -433,7 +433,7 @@ report!(ResourceDetail, self, out, {
             let offer = &outgoing.offer;
             [
                 Cell::new(&offer.target),
-                Cell::new(&outgoing.target_name),
+                Cell::new(&outgoing.target),
                 Cell::manager(&outgoing.terms),
                 Cell::new(&offer.from_scope),
                 Cell::new(&offer.to_scope),
@@ -447,7 +447,7 @@ report!(ResourceDetail, self, out, {
         "No clients.",
         self.access.iter().map(|access| {
             [
-                Cell::new(&access.client_id),
+                Cell::new(&access.client.id),
                 Cell::new(Joined(&access.scopes, " ")),
                 access.granted_at.into(),
             ]

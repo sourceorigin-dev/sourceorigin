@@ -1,0 +1,70 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT ROW(r.id, r.display_name) AS \"source!: ApiRef\",\n                r.identifier AS \"identifier: ResourceIdentifier\",\n                d.from_scope AS \"from_scope: ResourceScope\", d.to_scope AS \"to_scope: ResourceScope\",\n                d.accepted_at IS NOT NULL AS \"accepted!\",\n                CASE WHEN r.owner_id IS NOT NULL THEN ROW(r.owner_id, h.handle) END AS \"owner: AccountRef\",\n                f.description AS from_description, t.description AS to_description, t.sensitive\n            FROM resource_delegations d JOIN resources r ON r.id = d.from_resource_id\n            JOIN resource_scopes f ON (f.resource_id, f.name) = (d.from_resource_id, d.from_scope)\n            JOIN resource_scopes t ON (t.resource_id, t.name) = (d.to_resource_id, d.to_scope)\n            LEFT JOIN handles h ON h.user_id = r.owner_id AND h.released_at IS NULL\n            WHERE to_resource_id = $1 ORDER BY r.display_name, r.identifier, d.from_scope, d.to_scope",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "source!: ApiRef",
+        "type_info": "Record"
+      },
+      {
+        "ordinal": 1,
+        "name": "identifier: ResourceIdentifier",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "from_scope: ResourceScope",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "to_scope: ResourceScope",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "accepted!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 5,
+        "name": "owner: AccountRef",
+        "type_info": "Record"
+      },
+      {
+        "ordinal": 6,
+        "name": "from_description",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "to_description",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "sensitive",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      false,
+      false,
+      false,
+      null,
+      null,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "b0185430006a93481f7e2e5d5bf503de199bded6440bb7dc2d25099604448b5f"
+}

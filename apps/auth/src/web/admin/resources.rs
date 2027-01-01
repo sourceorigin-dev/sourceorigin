@@ -4,7 +4,7 @@
 //! a client's access.
 
 use super::{
-    AdminApplication as App, Administered, ReasonForm, ReasonPage, Refusal,
+    AdminApplication as App, Administered, Links, ReasonForm, ReasonPage, Refusal,
     clients::{self, Client},
 };
 use crate::{
@@ -16,7 +16,6 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use sourceorigin_common::{
     ClientId, MAX_NAME_CHARS, ResourceId,
-    admin::DelegationTerms,
     protocol::{
         constants::MAX_IDENTIFIER_BYTES,
         resource::{ResourceIdentifier, ResourceScope},
@@ -226,13 +225,15 @@ pub(super) async fn detail(cx: &Cx) -> Result<Response> {
         .iter()
         .map(|access| {
             let query = ClientQuery {
-                client: access.client_id.clone(),
+                client: access.client.id.clone(),
             };
             let page = href!(revoke, Resource(id)).resolve(cx);
-            let client = href!(clients::detail, Client(access.client_id.clone())).resolve(cx);
+            let client = href!(clients::detail, Client(access.client.id.clone())).resolve(cx);
             Ok((access, client, action(query.on(&page)?)))
         })
         .collect::<Result<_>>()?;
+    let links = Links(cx);
+    let viewer = DelegationViewer::Administrator(&links);
     let delegations = found
         .delegations
         .iter()
@@ -241,11 +242,7 @@ pub(super) async fn detail(cx: &Cx) -> Result<Response> {
                 mapping: incoming.mapping.clone(),
             };
             let page = href!(revoke_delegation, Resource(id)).resolve(cx);
-            let shown = ShownDelegation::granted(
-                &found,
-                incoming,
-                App::delegation_viewer(cx, &incoming.terms),
-            );
+            let shown = ShownDelegation::granted(&found, incoming, viewer);
             Ok((shown, action(query.on(&page)?)))
         })
         .collect::<Result<_>>()?;
@@ -254,7 +251,7 @@ pub(super) async fn detail(cx: &Cx) -> Result<Response> {
         .iter()
         .map(|outgoing| {
             let query = OfferQuery {
-                target: outgoing.target_id,
+                target: outgoing.target.id,
                 from_scope: outgoing.offer.from_scope.clone(),
                 to_scope: outgoing.offer.to_scope.clone(),
             };
@@ -263,11 +260,7 @@ pub(super) async fn detail(cx: &Cx) -> Result<Response> {
                 .transpose()?
                 .map(&action);
             let decline = href!(decline_delegation, Resource(id)).resolve(cx);
-            let shown = ShownDelegation::offered(
-                &found,
-                outgoing,
-                App::delegation_viewer(cx, &outgoing.terms),
-            );
+            let shown = ShownDelegation::offered(&found, outgoing, viewer);
             Ok((shown, accept, action(query.on(&decline)?)))
         })
         .collect::<Result<_>>()?;
@@ -507,12 +500,6 @@ impl App {
         Self::reason_page(cx, page, refused, child).await
     }
 
-    /// How an administrator sees a delegation of `terms`: with the page of the
-    /// account managing the other API, unless operators do.
-    fn delegation_viewer(cx: &Cx, terms: &DelegationTerms) -> DelegationViewer {
-        DelegationViewer::Administrator(terms.owner_id.map(|owner| Self::account(cx, owner)))
-    }
-
     /// The page of `change`, which accepts the delegation the query names, or, if
     /// not `accept`, declines it. One no longer offered is not found.
     async fn answer_change(
@@ -529,8 +516,9 @@ impl App {
         let offered = found
             .offered(query.target, (&query.from_scope, &query.to_scope))
             .ok_or(AdminError::from(ResourceRegistryError::UnknownDelegation))?;
-        let shown =
-            &ShownDelegation::offered(&found, offered, Self::delegation_viewer(cx, &offered.terms));
+        let links = Links(cx);
+        let viewer = DelegationViewer::Administrator(&links);
+        let shown = &ShownDelegation::offered(&found, offered, viewer);
         let about = Child::new(view! { cx => sourceorigin_ui::delegation(shown: shown) });
         let edit = ResourceEdit::Answer {
             target: query.target,
@@ -636,8 +624,9 @@ pub(super) async fn revoke_delegation(cx: &Cx, form: Option<Form<ReasonForm>>) -
     let granted = found
         .granted(&mapping)
         .ok_or(AdminError::from(ResourceRegistryError::UnknownDelegation))?;
-    let shown =
-        &ShownDelegation::granted(&found, granted, App::delegation_viewer(cx, &granted.terms));
+    let links = Links(cx);
+    let viewer = DelegationViewer::Administrator(&links);
+    let shown = &ShownDelegation::granted(&found, granted, viewer);
     let about = Child::new(view! { cx => sourceorigin_ui::delegation(shown: shown) });
     let edit = ResourceEdit::Delegate {
         mapping,

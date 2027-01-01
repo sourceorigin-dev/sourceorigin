@@ -1089,7 +1089,8 @@ async fn a_delegation_shows_the_other_owner_only_by_handle() {
         let user = database.users().find_by_id(other.user_id).await;
         let handle = user.expect("user").expect("the other owner").handle;
         let shown = html(viewer.visit(&replicas.a, &page).await).await;
-        assert!(shown.contains(&format!("<dd>@{handle}</dd>")), "{shown}");
+        let manager = format!("<dd><bdi>@{handle}</bdi></dd>");
+        assert!(shown.contains(&manager), "{shown}");
         assert!(shown.contains(&format!("managed by @{handle}")), "{shown}");
         assert!(!shown.contains(&other.user_id.to_string()), "{shown}");
         assert!(!shown.contains("/users/"), "{shown}");

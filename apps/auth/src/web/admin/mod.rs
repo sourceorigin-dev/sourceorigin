@@ -74,8 +74,8 @@ use sourceorigin_crypto::NoteVerifier;
 use sourceorigin_database::Database;
 use sourceorigin_telemetry::HttpTelemetry;
 use sourceorigin_ui::{
-    Action, Change, Charted, Confirming, Crumb, Dashboard, DashboardTab, Health, PreferenceChange,
-    SearchAction, SearchPage, Shortcut, ShortcutKind, Target, Who,
+    Action, Change, Charted, Confirming, Crumb, Dashboard, DashboardTab, Health, Pages,
+    PreferenceChange, SearchAction, SearchPage, Shortcut, ShortcutKind, Target, Who,
 };
 use std::{
     future::Future,
@@ -322,6 +322,19 @@ impl From<AccountError> for Refusal {
 struct SignInQuery {
     /// The handoff code.
     code: String,
+}
+
+/// The addresses of the dashboard's pages, as a request's context resolves them.
+struct Links<'a>(&'a Cx);
+
+impl Pages for Links<'_> {
+    fn account(&self, id: UserId) -> String {
+        AdminApplication::account(self.0, id)
+    }
+
+    fn client(&self, id: &ClientId) -> String {
+        href!(clients::detail, clients::Client(id.clone())).resolve(self.0)
+    }
 }
 
 impl AdminApplication {

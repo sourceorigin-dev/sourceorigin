@@ -12,7 +12,7 @@ use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
 pub use sourceorigin_common::admin::{DeliveryStatus, DeliverySummary};
 use sourceorigin_common::{
-    ClientId, DeliveryId, EventId, Handle, UserId,
+    AccountRef, ClientRef, DeliveryId, EventId, UserId,
     admin::{DeliveryKind, NotificationKind},
     events::DomainEvent,
 };
@@ -425,9 +425,12 @@ impl DeliveryRepository<'_> {
                     CASE d.channel
                         WHEN 'email' THEN d.payload -> 'notification' ->> 'kind'
                     END AS "notification: NotificationKind",
-                    account.user_id AS "user_id: UserId", h.handle AS "handle?: Handle",
-                    c.id AS "client_id?: ClientId",
-                    NULLIF(c.display_name, '') AS client_name,
+                    CASE
+                        WHEN account.user_id IS NOT NULL THEN ROW(account.user_id, h.handle)
+                    END AS "account: AccountRef",
+                    CASE
+                        WHEN c.id IS NOT NULL THEN ROW(c.id, NULLIF(c.display_name, ''))
+                    END AS "client: ClientRef",
                     d.destination, d.status AS "status: DeliveryStatus",
                     d.attempts::bigint AS "attempts!: Unsigned",
                     d.next_attempt_at, d.last_error, d.created_at, d.finished_at

@@ -65,6 +65,8 @@ mod icons;
 mod layout;
 /// The sign-in pages.
 mod login;
+/// An account, app or API by its current name.
+mod named;
 /// The pages of OAuth and `OpenID` Connect flows.
 mod oidc;
 /// Account recovery: the pages its links open, and what the account's pages ask
@@ -121,6 +123,7 @@ pub use login::{
     CallbackError, Invited, LinkKind, LoginChange, LoginQuery, PendingDestination, SignedIn, Step,
     sign_in,
 };
+pub use named::Pages;
 pub use oidc::{
     DeviceCodeDecision, DeviceCodeForm, DeviceCodeQuery, LogoutNotice, Onward, consent,
     device_approval, device_code, device_decided, failure, logout, onward,

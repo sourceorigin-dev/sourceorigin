@@ -9,9 +9,9 @@
 pub use crate::protocol::api::{Identity, Passkey};
 pub use crate::user_agent::{Browser, Platform, UserAgentFamily};
 use crate::{
-    AccountStatus, AnnouncementId, AuthenticationMethod, ClientId, ClientSecretId, DeliveryId,
-    EventId, Handle, PasskeyId, PictureId, RecoveryId, ResourceId, SessionId, TokenId, TraceId,
-    UserId,
+    AccountRef, AccountStatus, AnnouncementId, ApiRef, AuthenticationMethod, ClientId, ClientRef,
+    ClientSecretId, DeliveryId, EventId, Handle, Nameable, Named, PasskeyId, PictureId, RecoveryId,
+    ResourceId, SessionId, TokenId, TraceId, UserId,
     clients::{ClientKind, ClientStatus, CreatedVia, RegistrationPolicy, RelatedOrigin},
     protocol::{
         jwt::KeyId,
@@ -22,7 +22,7 @@ use crate::{
 };
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Deserializer, Serialize};
-use std::{net::IpAddr, num::NonZeroU32};
+use std::{fmt::Display, net::IpAddr, num::NonZeroU32};
 use url::Url;
 
 /// Most Unicode characters in the reason an administrator or operator gives for a
@@ -429,12 +429,10 @@ pub struct DelegatedScope {
 }
 
 /// A client's access to a resource: the scopes of the resource it may request.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct ResourceAccess {
     /// The client.
-    pub client_id: ClientId,
-    /// The client's consent-screen name; empty once it is deleted.
-    pub client_name: String,
+    pub client: ClientRef,
     /// The scopes of the resource the client may request.
     pub scopes: Vec<String>,
     /// When the access was first granted.
@@ -444,12 +442,10 @@ pub struct ResourceAccess {
 /// Who manages the other API of a delegation, and what its scopes let an app do.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct DelegationTerms {
-    /// The account managing the other API, or `None` when operators do. Left out
-    /// of its JSON.
-    #[serde(skip)]
-    pub owner_id: Option<UserId>,
-    /// That account's current handle, if it has one.
-    pub owner_handle: Option<Handle>,
+    /// The account managing the other API, or `None` when operators do. Its JSON
+    /// holds the account's handle.
+    #[serde(rename = "owner_handle", serialize_with = "AccountRef::name_only")]
+    pub owner: Option<AccountRef>,
     /// What `from_scope` lets an app do, as the source API's owner described it.
     pub from_description: String,
     /// What `to_scope` lets an app do, as the target API's owner described it.
@@ -458,12 +454,13 @@ pub struct DelegationTerms {
     pub sensitive: bool,
 }
 
-/// An incoming permission, with its source API's name and whether that API's
+/// An incoming permission, with its source API and whether that API's
 /// owner accepted it: until then, exchange ignores it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct IncomingDelegation {
-    /// The source API's name.
-    pub source_name: String,
+    /// The source API. Its JSON holds the API's name.
+    #[serde(rename = "source_name", serialize_with = "ApiRef::name_only")]
+    pub source: ApiRef,
     /// The permission.
     #[serde(flatten)]
     pub mapping: Delegation,
@@ -474,15 +471,13 @@ pub struct IncomingDelegation {
     pub accepted: bool,
 }
 
-/// An outgoing permission, with its target API's name and whether this API's
+/// An outgoing permission, with its target API and whether this API's
 /// owner accepted it: until then, exchange ignores it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct OutgoingDelegation {
-    /// The target API, as an answer names it. Left out of its JSON.
-    #[serde(skip)]
-    pub target_id: ResourceId,
-    /// The target API's name.
-    pub target_name: String,
+    /// The target API. Its JSON holds the API's name.
+    #[serde(rename = "target_name", serialize_with = "ApiRef::name_only")]
+    pub target: ApiRef,
     /// The permission.
     #[serde(flatten)]
     pub offer: Offer,
@@ -529,7 +524,7 @@ impl ResourceDetail {
         (from, to): (&ResourceScope, &ResourceScope),
     ) -> Option<&OutgoingDelegation> {
         self.outgoing.iter().find(|known| {
-            known.target_id == target
+            known.target.id == target
                 && known.offer.from_scope == *from
                 && known.offer.to_scope == *to
         })
@@ -1002,7 +997,7 @@ pub struct ChainPoint {
     pub hash: String,
 }
 
-impl std::fmt::Display for ChainPoint {
+impl Display for ChainPoint {
     /// Writes the position and hash, e.g. `3037 b3Fx…=`.
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(formatter, "{} {}", self.position, self.hash)
@@ -1047,7 +1042,7 @@ pub enum ChainProblem {
     CheckpointBeyondChain,
 }
 
-impl std::fmt::Display for ChainProblem {
+impl Display for ChainProblem {
     /// Explains the problem in a sentence fragment.
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter.write_str(match self {
@@ -1086,7 +1081,7 @@ pub enum VerificationKeys {
     Uncommitted,
 }
 
-impl std::fmt::Display for VerificationKeys {
+impl Display for VerificationKeys {
     /// Describes the keys.
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter.write_str(match self {
@@ -1354,7 +1349,7 @@ impl NotificationKind {
 
 /// A delivery as operators list it: what it sends and to whom, read from its
 /// recipient and payload, which it leaves out, an emailed address above all.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct DeliverySummary {
     /// Delivery identifier.
     pub id: DeliveryId,
@@ -1363,21 +1358,15 @@ pub struct DeliverySummary {
     /// What it sends.
     pub kind: DeliveryKind,
     /// Which notification it emails, when it emails one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub notification: Option<NotificationKind>,
     /// The account it is sent to, or the one a logout token signs out. None for
     /// an invitation, whose address belongs to no account.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub user_id: Option<UserId>,
-    /// That account's handle, while the account exists.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub handle: Option<Handle>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub account: Option<AccountRef>,
     /// The app a logout token tells.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub client_id: Option<ClientId>,
-    /// That app's name, until the app is deleted.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub client_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub client: Option<ClientRef>,
     /// Where it goes, as stored: an endpoint's URL, or the IDs its sender
     /// finds an address by.
     pub destination: String,
@@ -1420,15 +1409,15 @@ impl DeliverySummary {
     /// belongs to no account, and for a kind this release does not know.
     #[must_use]
     pub fn recipient(&self) -> Option<String> {
-        let app = self.client_name.clone().or_else(|| {
-            let id = self.client_id.as_ref();
-            id.map(ToString::to_string)
-        });
-        let account = self
-            .handle
-            .as_ref()
-            .map(|handle| format!("@{handle}"))
-            .or_else(|| self.user_id.map(|id| id.to_string()));
+        /// Its name, or its ID once deleted.
+        fn shown<I: Nameable + Display>(named: &Named<I>) -> String {
+            match named.name {
+                Some(_) => named.to_string(),
+                None => named.id.to_string(),
+            }
+        }
+        let app = self.client.as_ref().map(shown);
+        let account = self.account.as_ref().map(shown);
         match (app, account) {
             (Some(app), Some(account)) => Some(format!("{app}, for {account}")),
             (name, None) | (None, name) => name,
@@ -1585,11 +1574,9 @@ crate::str_enum! {
 pub struct RegistrationToken {
     /// Identifies the token for revocation.
     pub id: TokenId,
-    /// The account that manages the token and its clients, or none for an operator.
-    pub owner_id: Option<UserId>,
-    /// The owner's current handle, if any.
-    #[serde(skip)]
-    pub owner_handle: Option<Handle>,
+    /// The account that manages the token and its clients, or none for an
+    /// operator.
+    pub owner: Option<AccountRef>,
     /// The name its creator gave it.
     pub label: String,
     /// Registrations left, or none for unlimited use.
@@ -1601,24 +1588,7 @@ pub struct RegistrationToken {
     /// When it was revoked, if ever.
     pub revoked_at: Option<DateTime<Utc>>,
     /// Clients in registration order, including deleted clients.
-    #[serde(serialize_with = "RegistrationToken::client_ids")]
-    pub clients: Vec<TokenClient>,
-}
-
-/// A client registered with an initial access token.
-#[derive(Clone, Debug, Deserialize)]
-pub struct TokenClient {
-    /// The ID that links to this client's page.
-    pub id: ClientId,
-    /// Current display name, empty after deletion.
-    pub name: String,
-}
-
-impl std::fmt::Display for TokenClient {
-    /// Writes the client ID.
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(self.id.as_str())
-    }
+    pub clients: Vec<ClientRef>,
 }
 
 /// Whether an initial access token can register another client.
@@ -1635,14 +1605,6 @@ pub enum RegistrationTokenState {
 }
 
 impl RegistrationToken {
-    /// Writes the client IDs to the account export and CLI output.
-    fn client_ids<S: serde::Serializer>(
-        clients: &[TokenClient],
-        serializer: S,
-    ) -> Result<S::Ok, S::Error> {
-        serializer.collect_seq(clients.iter().map(|client| &client.id))
-    }
-
     /// The token's state at `now`, in order of precedence: revoked, expired, exhausted, active.
     #[must_use]
     pub fn state(&self, now: DateTime<Utc>) -> RegistrationTokenState {

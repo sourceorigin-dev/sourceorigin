@@ -339,9 +339,8 @@ auth-service resource answer https://api.sourceorigin.dev/ reviews:submit \
 
 Add `--decline` to decline it. `resource show` lists each resource's incoming
 and outgoing delegations, each with the other resource's owner and whether it
-was accepted. The owner is an account's handle, `an account` for one without a
-handle, or `operator` for a resource no account owns. With `--json`,
-`owner_handle` is `null` for the last two.
+was accepted. The owner is an account's handle, or `operator` for a resource no
+account owns, whose `owner_handle` is `null` with `--json`.
 `resource scope sensitivity <identifier> <scope> true` blocks exchange into a
 scope, and `false` lets existing mappings grant it again. Supply `--reason`
 on each change.
@@ -353,7 +352,7 @@ may call** lists the mappings other resources offer it, each with **Accept** and
 **Decline this delegation**. Both lists, and the pages confirming a change to a
 delegation, say who manages the other resource and what the delegation allows, in
 the scopes' own descriptions. **Managed by** is the account's handle, which links
-its page, **An account** with no link for one without a handle, or **Operators**.
+its page, or **Operators**.
 Names and descriptions people wrote are quoted. Beside each scope,
 **Mark sensitive** and **Clear sensitivity** change whether exchange can grant
 it. Each change needs a reason.

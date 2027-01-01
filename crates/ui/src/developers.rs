@@ -17,6 +17,7 @@ use crate::{
     form::{Checkbox, Precision, Query, change_form, icon_link, open, time},
     icons::Icon,
     layout::{Destination, Group, Label, Spot, info, navigation, page_head, refused_button},
+    named::name_link,
 };
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -994,10 +995,9 @@ pub async fn registration_tokens<'a>(
                                     "Registered apps "
                                     for (index, client) in token.clients.iter().enumerate() {
                                         if index > 0 { ", " }
-                                        if client.name.is_empty() {
-                                            "Deleted app"
-                                        } else {
-                                            <a href=(client_page(&client.id))><bdi>(client.name.as_str())</bdi></a>
+                                        match client.name {
+                                            Some(_) => name_link(to: client, href: client_page(&client.id)),
+                                            None => "Deleted app",
                                         }
                                     }
                                 </small>

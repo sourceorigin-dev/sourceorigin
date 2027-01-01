@@ -114,15 +114,17 @@ report!([RegistrationToken], self, out, {
         ],
         "No registration tokens.",
         self.iter().map(|t| {
+            let clients: Vec<_> = t.clients.iter().map(|client| &client.id).collect();
             [
                 Cell::new(t.id),
                 Cell::new(&t.label),
-                t.owner_id.map_or_else(|| Cell::new("Operator"), Cell::new),
+                (t.owner.as_ref())
+                    .map_or_else(|| Cell::new("Operator"), |owner| Cell::new(owner.id)),
                 t.remaining_uses
                     .map_or_else(|| Cell::new("Unlimited"), Cell::new),
                 t.expires_at.into(),
                 t.revoked_at.into(),
-                Cell::new(Joined(&t.clients, ", ")),
+                Cell::new(Joined(&clients, ", ")),
             ]
         }),
     )
