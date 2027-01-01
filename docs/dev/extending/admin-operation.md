@@ -112,7 +112,8 @@ compiler then asks for its arms:
   stored in columns of their own;
 - `DomainEvent::history_entry` (`crates/common/src/events/history.rs`): whether
   the owner sees it in their security history. An entry also needs its
-  `HistoryEntry` variant and its text in `crates/ui/src/settings/timeline.rs`;
+  `HistoryEntry` variant, named after the event's stored kind, and its text in
+  `crates/ui/src/settings/timeline.rs`;
 - `DomainEvent::notification`: whether the owner is told. See
   [adding a notification](notification.md);
 - the dashboard's words for it, in `EventRow::describe`

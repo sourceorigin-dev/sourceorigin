@@ -153,7 +153,7 @@ impl DomainEvent {
                 target,
                 target_name,
                 ..
-            }) => HistoryEntry::Delegated {
+            }) => HistoryEntry::TokenExchanged {
                 source: source_name.as_ref().unwrap_or(source).clone(),
                 target: target_name.as_ref().unwrap_or(target).clone(),
             },
@@ -201,7 +201,7 @@ impl DomainEvent {
             Self::Profile(ProfileEvent::PictureRemoved {}) => HistoryEntry::PictureRemoved,
             Self::Recovery(RecoveryEvent::Started { .. }) => HistoryEntry::RecoveryStarted,
             Self::Recovery(RecoveryEvent::Completed { passkey_id, .. }) => {
-                HistoryEntry::Recovered {
+                HistoryEntry::RecoveryCompleted {
                     passkey_id: *passkey_id,
                 }
             }
@@ -230,7 +230,7 @@ impl DomainEvent {
                 }
             }
             Self::Account(AccountEvent::DeletionScheduled { purge_after }) => {
-                HistoryEntry::DeletionScheduled {
+                HistoryEntry::AccountDeletionScheduled {
                     purge_after: *purge_after,
                 }
             }
@@ -288,22 +288,19 @@ impl DomainEvent {
     }
 }
 
-tagged_enum! {
 /// What an entry of an account's security history says happened, serialized as a
 /// stable `kind` with its details beside it, e.g.
-/// `{"kind": "passkey.added", "passkey_id": …}`. Built by
+/// `{"kind": "passkey_added", "passkey_id": …}`. Built by
 /// [`DomainEvent::history_entry`].
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-#[serde(tag = "kind")]
+#[serde(tag = "kind", rename_all = "snake_case")]
 pub enum HistoryEntry {
     /// The account was created.
-    #[serde(rename = "account.created")]
     AccountCreated {
         /// How the person proved who they are.
         method: AuthenticationMethod,
     },
     /// A browser signed in.
-    #[serde(rename = "session.signed_in")]
     SignedIn {
         /// How it authenticated.
         method: AuthenticationMethod,
@@ -317,46 +314,38 @@ pub enum HistoryEntry {
     },
     /// A browser signed out, at the user's or an application's request, or by
     /// signing in to another account.
-    #[serde(rename = "session.signed_out")]
     SignedOut,
     /// A session was ended for the user.
-    #[serde(rename = "session.revoked")]
     SessionRevoked {
         /// Why.
         reason: RevocationReason,
     },
     /// A passkey was added.
-    #[serde(rename = "passkey.added")]
     PasskeyAdded {
         /// The passkey.
         passkey_id: PasskeyId,
     },
     /// A passkey was renamed.
-    #[serde(rename = "passkey.renamed")]
     PasskeyRenamed {
         /// The passkey.
         passkey_id: PasskeyId,
     },
     /// A passkey was removed.
-    #[serde(rename = "passkey.removed")]
     PasskeyRemoved {
         /// The passkey.
         passkey_id: PasskeyId,
     },
     /// A provider identity was linked.
-    #[serde(rename = "identity.linked")]
     IdentityLinked {
         /// Its provider.
         provider: Provider,
     },
     /// A provider identity was unlinked.
-    #[serde(rename = "identity.unlinked")]
     IdentityUnlinked {
         /// Its provider.
         provider: Provider,
     },
     /// An email address was added.
-    #[serde(rename = "email.added")]
     EmailAdded {
         /// The address's ID.
         email_id: EmailId,
@@ -366,136 +355,101 @@ pub enum HistoryEntry {
         provider: Option<Provider>,
     },
     /// An email address was verified.
-    #[serde(rename = "email.verified")]
     EmailVerified {
         /// The address's ID.
         email_id: EmailId,
     },
     /// Another address became the primary one.
-    #[serde(rename = "email.primary_changed")]
     PrimaryEmailChanged {
         /// The new primary address's ID.
         email_id: EmailId,
     },
     /// An email address was removed.
-    #[serde(rename = "email.removed")]
     EmailRemoved {
         /// The address's ID.
         email_id: EmailId,
     },
     /// An API acted for this account at another API.
-    #[serde(rename = "token.exchanged")]
-    Delegated {
+    TokenExchanged {
         /// The name of the API that acted, or its identifier if none was recorded.
         source: String,
         /// The name of the API it acted at, or its identifier if none was recorded.
         target: String,
     },
     /// The user approved an application's access.
-    #[serde(rename = "consent.granted")]
     ConsentGranted {
         /// The approved scopes.
         scopes: Vec<String>,
     },
     /// The user signed a device in to an application, by approving the code it
     /// showed.
-    #[serde(rename = "device.authorized")]
     DeviceAuthorized,
     /// An application's access was withdrawn.
-    #[serde(rename = "consent.revoked")]
     ConsentRevoked,
     /// A refresh token or authorization code was used twice, so the access it
     /// granted was revoked.
-    #[serde(rename = "token.reused")]
     TokenReused,
     /// The account was disabled.
-    #[serde(rename = "account.disabled")]
     AccountDisabled,
     /// The account was reactivated.
-    #[serde(rename = "account.enabled")]
     AccountEnabled,
     /// The account became an administrator.
-    #[serde(rename = "administrator.granted")]
     AdministratorGranted,
     /// The account's administrator rights were removed.
-    #[serde(rename = "administrator.revoked")]
     AdministratorRevoked,
     /// The account signed in to the admin dashboard.
-    #[serde(rename = "administrator.dashboard_signed_in")]
     DashboardSignedIn,
     /// The account's dashboard session ended: it signed out, or lost its rights.
-    #[serde(rename = "administrator.dashboard_signed_out")]
     DashboardSignedOut,
     /// The project catalog confirmed a name for the account.
-    #[serde(rename = "account.project_name_confirmed")]
     ProjectNameConfirmed {
         /// The project name, unless erased.
         name: Option<Handle>,
     },
     /// The account's handle changed.
-    #[serde(rename = "account.handle_changed")]
     HandleChanged,
     /// The account's display name changed.
-    #[serde(rename = "account.display_name_changed")]
     DisplayNameChanged,
     /// The account got a new profile picture.
-    #[serde(rename = "account.picture_changed")]
     PictureChanged,
     /// The account's profile picture was removed.
-    #[serde(rename = "account.picture_removed")]
     PictureRemoved,
     /// An administrator or operator started recovering the account.
-    #[serde(rename = "account.recovery_started")]
     RecoveryStarted,
     /// A recovery link enrolled a new passkey.
-    #[serde(rename = "account.recovered")]
-    Recovered {
+    RecoveryCompleted {
         /// The passkey it enrolled.
         passkey_id: PasskeyId,
     },
     /// A recovery was undone or cancelled.
-    #[serde(rename = "account.recovery_undone")]
     RecoveryUndone,
     /// The user reported an entry as not theirs.
-    #[serde(rename = "compromise.reported")]
     CompromiseReported {
         /// The reported entry.
         event_id: EventId,
     },
     /// An initial access token was issued for this account.
-    #[serde(rename = "registration_token.created")]
     RegistrationTokenCreated,
     /// An initial access token for this account was revoked.
-    #[serde(rename = "registration_token.revoked")]
     RegistrationTokenRevoked,
     /// The user downloaded their data.
-    #[serde(rename = "account.exported")]
     AccountExported,
     /// A security email's sign-out link signed every device out.
-    #[serde(rename = "session.signed_out_everywhere")]
     SignedOutEverywhere,
     /// The user turned a category of notifications' email on or off.
-    #[serde(rename = "notifications.preference_changed")]
     NotificationPreferenceChanged(NotificationPreference),
     /// The user included their account in usage statistics, or left them.
-    #[serde(rename = "account.usage_statistics_changed")]
     UsageStatisticsChanged {
         /// Whether it takes part from now on.
         included: bool,
     },
     /// The account was scheduled for deletion.
-    #[serde(rename = "account.deletion_scheduled")]
-    DeletionScheduled {
+    AccountDeletionScheduled {
         /// When it is purged, unless it is restored first.
         purge_after: DateTime<Utc>,
     },
     /// The account was restored before its deletion.
-    #[serde(rename = "account.restored")]
     AccountRestored,
-}
-
-/// The entry's stable `kind`, e.g. `passkey.added`, as it serializes.
-fn kind;
 }
 
 impl HistoryEntry {
@@ -513,9 +467,9 @@ impl HistoryEntry {
             | Self::SessionRevoked { .. }
             | Self::CompromiseReported { .. }
             | Self::ConsentRevoked
-            | Self::Delegated { .. }
+            | Self::TokenExchanged { .. }
             | Self::RecoveryStarted
-            | Self::Recovered { .. }
+            | Self::RecoveryCompleted { .. }
             | Self::RecoveryUndone => false,
             Self::SignedIn { .. }
             | Self::SignedOut
@@ -548,7 +502,7 @@ impl HistoryEntry {
             | Self::SignedOutEverywhere
             | Self::NotificationPreferenceChanged(_)
             | Self::UsageStatisticsChanged { .. }
-            | Self::DeletionScheduled { .. }
+            | Self::AccountDeletionScheduled { .. }
             | Self::AccountRestored => true,
         }
     }
@@ -581,7 +535,7 @@ impl HistoryEntry {
             | Self::PrimaryEmailChanged { .. }
             | Self::EmailRemoved { .. }
             | Self::ConsentGranted { .. }
-            | Self::Delegated { .. }
+            | Self::TokenExchanged { .. }
             | Self::DeviceAuthorized
             | Self::ConsentRevoked
             | Self::TokenReused
@@ -597,7 +551,7 @@ impl HistoryEntry {
             | Self::PictureChanged
             | Self::PictureRemoved
             | Self::RecoveryStarted
-            | Self::Recovered { .. }
+            | Self::RecoveryCompleted { .. }
             | Self::RecoveryUndone
             | Self::CompromiseReported { .. }
             | Self::RegistrationTokenCreated
@@ -606,7 +560,7 @@ impl HistoryEntry {
             | Self::SignedOutEverywhere
             | Self::NotificationPreferenceChanged(_)
             | Self::UsageStatisticsChanged { .. }
-            | Self::DeletionScheduled { .. }
+            | Self::AccountDeletionScheduled { .. }
             | Self::AccountRestored => None,
         }
     }

@@ -487,6 +487,25 @@ fn history_kinds_are_the_kinds_the_history_shows() {
     assert_eq!(listed, shown);
 }
 
+/// Every history entry serializes under its event's stored kind, except
+/// `signed_out` and `token_reused`.
+#[cfg(feature = "events")]
+#[test]
+fn history_entries_are_named_after_their_event() {
+    for event in one_event_per_kind() {
+        let Some(entry) = event.history_entry() else {
+            continue;
+        };
+        let expected = match entry {
+            events::HistoryEntry::SignedOut => "signed_out",
+            events::HistoryEntry::TokenReused => "token_reused",
+            _ => event.kind(),
+        };
+        let entry = serde_json::to_value(entry).expect("serialize");
+        assert_eq!(entry["kind"], expected, "{event:?}");
+    }
+}
+
 /// An invitation created before invitations could be mailed, stored without its
 /// ID, still reads as known.
 #[cfg(feature = "events")]

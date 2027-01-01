@@ -143,7 +143,7 @@ async fn owners_read_and_mark_their_notifications() {
     let id = id_of(&notifications[0]);
 
     let shown = harness.view(&alice, id).await.expect("shown");
-    assert_eq!(shown["history"]["kind"], "account.enabled");
+    assert_eq!(shown["history"]["kind"], "account_enabled");
     assert_eq!(harness.unread(&alice).await, 2, "reading marks nothing");
 
     harness.mark(&alice, id, true).await.expect("read");

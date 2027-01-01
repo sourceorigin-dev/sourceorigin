@@ -191,7 +191,7 @@ impl HistoryRow<'_> {
                 format!("Access approved: {}", scopes.join(", "))
             }
             HistoryEntry::DeviceAuthorized => "Device signed in with a code".to_owned(),
-            HistoryEntry::Delegated { source, target } => {
+            HistoryEntry::TokenExchanged { source, target } => {
                 format!("{source} used {target} as you")
             }
             HistoryEntry::ConsentRevoked => "App access withdrawn".to_owned(),
@@ -215,7 +215,9 @@ impl HistoryRow<'_> {
             HistoryEntry::RecoveryStarted => {
                 "Account recovery started by SourceOrigin support".to_owned()
             }
-            HistoryEntry::Recovered { .. } => "Account recovered: a passkey was added".to_owned(),
+            HistoryEntry::RecoveryCompleted { .. } => {
+                "Account recovered: a passkey was added".to_owned()
+            }
             HistoryEntry::RecoveryUndone => "Account recovery undone".to_owned(),
             HistoryEntry::RegistrationTokenCreated => "Registration token created".to_owned(),
             HistoryEntry::RegistrationTokenRevoked => "Registration token revoked".to_owned(),
@@ -227,7 +229,7 @@ impl HistoryRow<'_> {
             HistoryEntry::UsageStatisticsChanged { included } => {
                 super::statistics_change(*included).to_owned()
             }
-            HistoryEntry::DeletionScheduled { purge_after } => format!(
+            HistoryEntry::AccountDeletionScheduled { purge_after } => format!(
                 "Account deletion scheduled for {}",
                 Precision::Day.write(*purge_after)
             ),
@@ -292,9 +294,9 @@ impl HistoryRow<'_> {
                 | HistoryEntry::AccountDisabled
                 | HistoryEntry::CompromiseReported { .. }
                 | HistoryEntry::RecoveryStarted
-                | HistoryEntry::Recovered { .. }
+                | HistoryEntry::RecoveryCompleted { .. }
                 | HistoryEntry::RecoveryUndone
-                | HistoryEntry::DeletionScheduled { .. }
+                | HistoryEntry::AccountDeletionScheduled { .. }
         ) || matches!(
             self.actor,
             Some(HistoryActor::Admin | HistoryActor::Operator)
@@ -631,7 +633,7 @@ mod tests {
             .with_ymd_and_hms(2026, 12, 3, 9, 30, 0)
             .single()
             .expect("a moment");
-        let scheduled = HistoryEntry::DeletionScheduled { purge_after };
+        let scheduled = HistoryEntry::AccountDeletionScheduled { purge_after };
         let row = HistoryRow {
             id: EventId::new(),
             occurred_at: Utc::now(),

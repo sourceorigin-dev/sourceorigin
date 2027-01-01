@@ -163,13 +163,13 @@ async fn pages_hold_only_the_callers_entries() {
     assert_eq!(entries.len(), 50);
     assert_eq!(
         (&entries[0]["kind"], &entries[0]["actor"]),
-        (&json!("administrator.granted"), &json!("operator"))
+        (&json!("administrator_granted"), &json!("operator"))
     );
     assert_eq!(
         (&entries[1]["kind"], &entries[1]["actor"]),
-        (&json!("account.enabled"), &json!("admin"))
+        (&json!("account_enabled"), &json!("admin"))
     );
-    assert_eq!(entries[2]["kind"], "passkey.renamed");
+    assert_eq!(entries[2]["kind"], "passkey_renamed");
     assert_eq!(entries[2]["actor"], "account");
     assert_eq!(entries[2]["erased"], false);
 
@@ -183,7 +183,7 @@ async fn pages_hold_only_the_callers_entries() {
     assert_eq!(second["next"], Value::Null);
     let second = second["entries"].as_array().expect("entries");
     assert_eq!(second.len(), 63 - 50);
-    assert_eq!(second.last().expect("sign-in")["kind"], "session.signed_in");
+    assert_eq!(second.last().expect("sign-in")["kind"], "signed_in");
 
     let mut ids: Vec<_> = entries
         .iter()
@@ -236,7 +236,7 @@ async fn events_a_newer_release_wrote_are_hidden() {
         .expect("event");
     let page = harness.page(&alice, None).await;
     assert_eq!(page["entries"].as_array().expect("entries").len(), 1);
-    assert_eq!(page["entries"][0]["kind"], "session.signed_in");
+    assert_eq!(page["entries"][0]["kind"], "signed_in");
     assert_eq!(
         harness.report(&alice, unknown).await,
         Err(StatusCode::NOT_FOUND)
@@ -267,7 +267,7 @@ async fn pages_stop_reading_after_a_bound() {
     let first = harness.page(&alice, None).await;
     assert_eq!(first["entries"], json!([]));
     let second = harness.page(&alice, Some(&first["next"])).await;
-    assert_eq!(second["entries"][0]["kind"], "passkey.renamed");
+    assert_eq!(second["entries"][0]["kind"], "passkey_renamed");
     assert_eq!(second["next"], Value::Null);
 }
 

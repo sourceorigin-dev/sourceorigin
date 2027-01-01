@@ -201,7 +201,7 @@ async fn administrators_change_another_account_on_its_behalf() {
         .as_array()
         .expect("entries")
         .iter()
-        .find(|entry| entry["kind"] == "passkey.renamed")
+        .find(|entry| entry["kind"] == "passkey_renamed")
         .expect("the rename");
     assert_eq!(entry["actor"], "admin");
     assert_eq!(entry["reason"], REASON);
@@ -213,7 +213,7 @@ async fn administrators_change_another_account_on_its_behalf() {
         .as_array()
         .expect("entries")
         .iter()
-        .find(|entry| entry["kind"] == "session.signed_in")
+        .find(|entry| entry["kind"] == "signed_in")
         .expect("the owner's sign-in");
     assert!(!signed_in["ip"].is_null(), "{signed_in}");
 }

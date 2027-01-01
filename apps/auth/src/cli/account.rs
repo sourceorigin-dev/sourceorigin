@@ -600,18 +600,20 @@ report!([ConnectedApp], self, out, {
 });
 
 report!(HistoryPage, self, out, {
+    let rows = self.entries.iter().map(|item| {
+        let entry = serde_json::to_value(&item.entry)?;
+        Ok([
+            Cell::new(item.id),
+            item.occurred_at.into(),
+            entry["kind"].as_str().into(),
+            item.actor.map(HistoryActor::as_str).into(),
+            item.reason.as_deref().into(),
+        ])
+    });
     out.table(
         ["ID", "TIME", "KIND", "BY", "REASON"],
         "No history.",
-        self.entries.iter().map(|item| {
-            [
-                Cell::new(item.id),
-                item.occurred_at.into(),
-                Cell::new(item.entry.kind()),
-                item.actor.map(HistoryActor::as_str).into(),
-                item.reason.as_deref().into(),
-            ]
-        }),
+        rows.collect::<std::io::Result<Vec<_>>>()?,
     )?;
     out.more(self.next)
 });
