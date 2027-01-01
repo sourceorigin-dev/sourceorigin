@@ -782,23 +782,15 @@ pub struct Event {
     /// Who caused it, e.g. `{"type": "admin", "user_id": …, "session_id": …}`.
     pub actor: serde_json::Value,
     /// The administrator who caused it, when one did and their account still exists.
-    /// Its JSON holds their handle.
-    #[serde(
-        skip_serializing_if = "Option::is_none",
-        serialize_with = "AccountRef::name_only"
-    )]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub administrator: Option<AccountRef>,
-    /// The account that caused it, when its owner did and it still exists. Left out
-    /// of its JSON.
-    #[serde(skip)]
+    /// The account that caused it, when its owner did and it still exists.
     pub user: Option<AccountRef>,
-    /// The account it concerns, if any. Its JSON holds the account's ID.
+    /// The account it concerns, if any.
     pub subject: Option<AccountRef>,
-    /// The app it concerns, or that caused it. Left out of its JSON.
-    #[serde(skip)]
+    /// The app it concerns, or that caused it.
     pub client: Option<ClientRef>,
-    /// The API it concerns. Left out of its JSON.
-    #[serde(skip)]
+    /// The API it concerns.
     pub api: Option<ApiRef>,
     /// The trace of the request or job that recorded it, to look up in telemetry
     /// while the trace is kept. Absent for events recorded outside a trace, such as

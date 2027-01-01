@@ -230,9 +230,9 @@ URIs, so that its sign-ins send codes to them, or delete the client.
      client.
    - **Refresh tokens** keep working after the client is enabled, even those from
      a redirect URI you removed. List the sign-ins, page by page as in step 3,
-     until they are older than that first change. Collect the `subject`, the
-     account, of each whose `event.data.client_id` is the client's, once each, and
-     remove the client's access to each account:
+     until they are older than that first change. Collect the `subject.id`, the
+     account's ID, of each whose `event.data.client_id` is the client's, once
+     each, and remove the client's access to each account:
 
      ```sh
      auth-service --json audit list --kind grant_issued
