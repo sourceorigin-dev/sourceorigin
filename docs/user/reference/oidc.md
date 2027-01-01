@@ -265,9 +265,10 @@ HTTP Basic and posts form fields to `/oauth/token`
 `actor_token`, `actor_token_type` and `audience` are refused. The response includes
 `access_token`, `token_type=Bearer`, `issued_token_type` equal to the access
 token type URN, `expires_in` and `scope`. The new token preserves `sub`, `sid`,
-`auth_time`, `acr`, `amr` and the original grant reference (`grant_client_id`,
-`grant_aud`, `grant_gen` and, when present, `grant_family`). It has a new
-`jti`, the target's `aud` and the exchanging client's `client_id`.
+`auth_time`, `acr`, `amr` and the original grant, `grant`: an object of its
+`client`, `audience`, `generation` and, when it came with a refresh token,
+`family`. It has a new `jti`, the target's `aud` and the exchanging client's
+`client_id`.
 `act.sub` identifies that client. Earlier actors nest under `act.act` up to
 three actors in all. Profile and email claims do not travel downstream.
 

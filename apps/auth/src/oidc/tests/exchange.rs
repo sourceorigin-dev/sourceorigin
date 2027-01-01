@@ -166,19 +166,14 @@ async fn delegated_tokens_follow_the_user_and_original_grant() {
     assert_eq!(claims["sub"], app.user_id.to_string());
     assert_eq!(claims["aud"], second.uri.as_str());
     assert_eq!(claims["client_id"], first.client.client.id.as_str());
-    assert_eq!(claims["grant_client_id"], app.client.id.as_str());
-    assert_eq!(claims["grant_aud"], first.uri.as_str());
+    assert_eq!(claims["grant"]["client"], app.client.id.as_str());
+    assert_eq!(claims["grant"]["audience"], first.uri.as_str());
+    for name in ["generation", "family"] {
+        assert!(claims["grant"][name].is_string(), "{name}");
+    }
     assert_ne!(claims["jti"], subject["jti"]);
     assert!(claims.get("name").is_none());
-    for name in [
-        "sid",
-        "auth_time",
-        "amr",
-        "acr",
-        "grant_gen",
-        "grant_family",
-        "exp",
-    ] {
+    for name in ["sid", "auth_time", "amr", "acr", "grant", "exp"] {
         assert_eq!(claims[name], subject[name], "{name}");
         assert!(!claims[name].is_null(), "{name}");
     }
@@ -216,8 +211,8 @@ async fn delegated_tokens_follow_the_user_and_original_grant() {
         .tokens_for(first.uri.as_str(), "openid notes:read")
         .await;
     assert_ne!(
-        first.inspect(&app, &renewed).await["grant_gen"],
-        subject["grant_gen"]
+        first.inspect(&app, &renewed).await["grant"]["generation"],
+        subject["grant"]["generation"]
     );
     assert_eq!(second.inspect(&app, &three).await, json!({"active": false}));
     assert_eq!(

@@ -2,7 +2,7 @@
 
 /// Live validation and delegated access.
 mod exchange;
-use exchange::GrantRef;
+use exchange::{GrantClaims, GrantRef};
 
 use super::{
     ACCESS_TOKEN_SECONDS, AuthScheme, Challenge, GrantType, OAuthCode, OAuthError, OidcApplication,
@@ -192,11 +192,7 @@ impl AccessGrant<'_> {
 
     /// The claims of a token for `subject` that say nothing of a user: no
     /// session, no authentication and no profile.
-    fn claims(
-        &self,
-        app: &OidcApplication,
-        subject: String,
-    ) -> AccessTokenClaims<Option<GrantRef>> {
+    fn claims(&self, app: &OidcApplication, subject: String) -> AccessTokenClaims<GrantClaims> {
         AccessTokenClaims {
             iss: app.issuer.clone(),
             sub: subject,
@@ -211,7 +207,7 @@ impl AccessGrant<'_> {
             act: None,
             cnf: None,
             profile: ProfileClaims::default(),
-            extra: None,
+            extra: GrantClaims::default(),
         }
     }
 
@@ -293,7 +289,9 @@ impl TokenGrant<'_> {
             &AccessTokenClaims {
                 authentication: authentication.clone(),
                 profile: profile.clone(),
-                extra: reference.clone(),
+                extra: GrantClaims {
+                    grant: reference.clone(),
+                },
                 ..grant.claims(app, user.id.to_string())
             },
         )?;

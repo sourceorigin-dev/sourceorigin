@@ -9,20 +9,26 @@ use super::{
 use serde::{Deserialize, Serialize};
 use sourceorigin_common::{admin::Resource, clients::ClientKind, protocol::claims::Actor};
 
+/// The additional claims of an access token auth signs: the `X` of
+/// [`AccessTokenClaims`].
+#[derive(Default, Serialize, Deserialize)]
+pub(super) struct GrantClaims {
+    /// The original grant, on a user's token for a resource; `None` on any other.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) grant: Option<GrantRef>,
+}
+
 /// The grant behind a user's resource token, unchanged through every exchange.
 #[derive(Clone, Serialize, Deserialize)]
 pub(super) struct GrantRef {
     /// The app the user signed in to.
-    #[serde(rename = "grant_client_id")]
     client: ClientId,
     /// The resource the user approved.
-    #[serde(rename = "grant_aud")]
     audience: String,
     /// This consent's generation, replaced on reapproval after withdrawal.
-    #[serde(rename = "grant_gen")]
     generation: TokenId,
     /// The refresh family, when revoking it also ends this grant.
-    #[serde(rename = "grant_family", skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     family: Option<TokenId>,
 }
 
@@ -114,7 +120,7 @@ struct Inspected {
     /// The registered API that received it.
     resource: Resource,
     /// The signed claims.
-    claims: AccessTokenClaims<Option<GrantRef>>,
+    claims: AccessTokenClaims<GrantClaims>,
     /// The account and its grant deadline, absent on a client credentials token.
     user: Option<(UserId, chrono::DateTime<Utc>)>,
 }
@@ -135,7 +141,7 @@ pub(in crate::oidc) struct Introspection {
     active: bool,
     /// The verified claims of an active token.
     #[serde(flatten)]
-    claims: Option<AccessTokenClaims<Option<GrantRef>>>,
+    claims: Option<AccessTokenClaims<GrantClaims>>,
 }
 
 impl OidcApplication {
@@ -151,7 +157,7 @@ impl OidcApplication {
         let Ok(claims) = self
             .keys
             .current()?
-            .verify::<AccessTokenClaims<Option<GrantRef>>>(token, &self.issuer, Utc::now())
+            .verify::<AccessTokenClaims<GrantClaims>>(token, &self.issuer, Utc::now())
         else {
             return Ok(None);
         };
@@ -185,7 +191,7 @@ impl OidcApplication {
                 return Ok(None);
             }
         }
-        let user = match (&claims.extra, claims.authentication.sid) {
+        let user = match (&claims.extra.grant, claims.authentication.sid) {
             (Some(grant), Some(session)) => {
                 let Ok(user) = claims.sub.parse::<UserId>() else {
                     return Ok(None);
