@@ -521,8 +521,10 @@ Origin Auth stores it. The events on an account's page and on the overview
 open the same pages.
 
 With `--json`, `audit list` prints the same. The `administrator`, `user`,
-`subject`, `client` and `api` of an event each hold an `id` and a `name`, which
-is `null` once it is deleted.
+`subject`, `client` and `api` of an event each hold an `id` and a `name`. Once
+deleted, a `subject`, `client` or `api` keeps its `id`, and its `name` is `null`.
+When the account that acted is purged, `administrator` is left out and `user` is
+`null`; `actor` still holds its ID.
 
 An event about a changed app names the settings that changed. One about a
 changed API says that it was renamed, or which of its scopes was added,
