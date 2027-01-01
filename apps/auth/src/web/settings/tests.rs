@@ -121,7 +121,7 @@ async fn connected_apps_are_listed_and_removed() {
     );
 
     let removing = ConnectedAppsState {
-        removing: Some(client.id.clone()),
+        remove: Some(client.id.clone()),
     };
     let link = removing.on(settings::APPS).expect("link");
     let page = html(browser.visit(&replicas.a, &link).await).await;
@@ -947,7 +947,7 @@ async fn history_reports_need_confirmation_and_cannot_be_forged() {
     let page = html(browser.visit(&replicas.a, &forged).await).await;
     assert!(!page.contains("Your account is secured."), "{page}");
     let confirm = link(HistoryState {
-        reporting: Some(added),
+        report: Some(added),
         ..HistoryState::default()
     });
     let page = html(browser.visit(&replicas.a, &confirm).await).await;
@@ -971,7 +971,7 @@ async fn history_reports_need_confirmation_and_cannot_be_forged() {
     let reported = browser.post(&replicas, settings::HISTORY, &sign_in).await;
     let shown = link(HistoryState {
         before: Some(added),
-        reporting: None,
+        report: None,
         reported: Some(signed_in),
     });
     assert_eq!(redirect(&reported), shown);

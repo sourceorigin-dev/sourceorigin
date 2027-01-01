@@ -41,10 +41,9 @@ pub enum EmailChange {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct EmailsState {
     /// The address whose removal awaits confirmation.
-    #[serde(rename = "remove")]
-    pub removing: Option<EmailId>,
+    pub remove: Option<EmailId>,
     /// Whether the dialog adding an address shows open, as a link to it asks.
-    #[serde(rename = "add", default, skip_serializing_if = "std::ops::Not::not")]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub add: bool,
     /// The address an addition that failed asked for, to ask for it again in
     /// that dialog.
@@ -52,8 +51,7 @@ pub struct EmailsState {
     pub adding: Option<String>,
     /// The address about to become the primary one, whose row an administrator
     /// opens to say why.
-    #[serde(rename = "primary")]
-    pub making_primary: Option<EmailId>,
+    pub primary: Option<EmailId>,
 }
 
 impl Query for EmailsState {}
@@ -206,7 +204,7 @@ async fn address_row<'a>(
     let blocked = email.primary && replaceable;
     let promotable = email.verified && !email.primary;
     Ok(view! {
-        if state.removing == Some(id) && audience.changes() {
+        if state.remove == Some(id) && audience.changes() {
             <li class="open">
                 <p tabindex="-1" autofocus="">
                     (format!("Remove {address}?"))
@@ -228,7 +226,7 @@ async fn address_row<'a>(
                     cancel: page.to_owned(),
                 )
             </li>
-        } else if let Some(reason) = audience.asks_reason().filter(|_| state.making_primary == Some(id) && promotable) {
+        } else if let Some(reason) = audience.asks_reason().filter(|_| state.primary == Some(id) && promotable) {
             <li class="open">
                 <p tabindex="-1" autofocus="">(format!("Make {address} the primary address? Security notices go to it, and apps receive it."))</p>
                 change_form(
@@ -268,7 +266,7 @@ async fn address_row<'a>(
                 } else if promotable && audience.changes() {
                     open(
                         page: page,
-                        opens: EmailsState { making_primary: Some(id), ..EmailsState::default() },
+                        opens: EmailsState { primary: Some(id), ..EmailsState::default() },
                         label: "Make primary",
                         aria_label: format!("Make primary {address}"),
                         secondary: true,
@@ -287,7 +285,7 @@ async fn address_row<'a>(
                 if audience.changes() {
                     open(
                         page: page,
-                        opens: EmailsState { removing: Some(id), ..EmailsState::default() },
+                        opens: EmailsState { remove: Some(id), ..EmailsState::default() },
                         label: "Remove",
                         glyph: Icon::Trash,
                         aria_label: format!("Remove {address}"),

@@ -36,7 +36,7 @@ impl AccountPage for ConnectedApps {
     fn reopened(change: &ConnectedAppChange) -> ConnectedAppsState {
         match change {
             ConnectedAppChange::Remove { client_id } => ConnectedAppsState {
-                removing: Some(client_id.clone()),
+                remove: Some(client_id.clone()),
             },
         }
     }

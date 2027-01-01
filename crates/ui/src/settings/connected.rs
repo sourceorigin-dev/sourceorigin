@@ -29,8 +29,7 @@ pub enum ConnectedAppChange {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct ConnectedAppsState {
     /// The app.
-    #[serde(rename = "remove")]
-    pub removing: Option<ClientId>,
+    pub remove: Option<ClientId>,
 }
 
 impl Query for ConnectedAppsState {}
@@ -81,7 +80,7 @@ pub async fn connected_apps<'a>(
                     app_row(
                         page: page,
                         row: *row,
-                        removing: state.removing.as_ref() == Some(row.client_id),
+                        removing: state.remove.as_ref() == Some(row.client_id),
                         audience: audience,
                     )
                 }
@@ -156,7 +155,7 @@ async fn app_row<'a>(
             } else if audience.changes() {
                 open(
                     page: page,
-                    opens: ConnectedAppsState { removing: Some(row.client_id.clone()) },
+                    opens: ConnectedAppsState { remove: Some(row.client_id.clone()) },
                     label: "Remove access",
                     aria_label: format!("Remove access for {name}"),
                     danger: true,

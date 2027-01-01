@@ -44,8 +44,7 @@ pub struct HistoryState {
     /// The entry the page starts after, if not the newest.
     pub before: Option<EventId>,
     /// The entry whose report awaits confirmation.
-    #[serde(rename = "report")]
-    pub reporting: Option<EventId>,
+    pub report: Option<EventId>,
     /// The entry just reported.
     pub reported: Option<EventId>,
 }
@@ -500,7 +499,7 @@ async fn entry<'a>(
     let before = page.shown.before;
     let description = row.describe(holds);
     let reportable = row.reportable && page.audience.owns();
-    let reporting = reportable && page.shown.reporting == Some(row.id);
+    let reporting = reportable && page.shown.report == Some(row.id);
     Ok(view! {
         <li>
             time(at: row.occurred_at, precision: Precision::Clock)
@@ -518,7 +517,7 @@ async fn entry<'a>(
             if reportable && !reporting {
                 open(
                     page: page.page,
-                    opens: HistoryState { before, reporting: Some(row.id), reported: None },
+                    opens: HistoryState { before, report: Some(row.id), reported: None },
                     label: "This wasn’t me",
                     aria_label: format!("This wasn’t me: {description}"),
                 )

@@ -39,7 +39,7 @@ impl AccountPage for AccountData {
 
     fn reopened(change: &DataChange) -> DataState {
         DataState {
-            deleting: matches!(change, DataChange::Delete { .. }),
+            delete: matches!(change, DataChange::Delete { .. }),
         }
     }
 
@@ -71,7 +71,7 @@ impl AccountPage for AccountData {
         let viewer = reader.viewer();
         let profile = web.account.profile(&viewer).await?;
         let statistics = web.account.usage_statistics(&viewer).await?;
-        let (alert, messages) = messages.into_dialog(state.deleting);
+        let (alert, messages) = messages.into_dialog(state.delete);
         let page = Child::new(view! { cx =>
             sourceorigin_ui::account_data(
                 page: settings::DATA,

@@ -54,20 +54,17 @@ pub enum SignInChange {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct SignInState {
     /// The passkey being renamed.
-    #[serde(rename = "rename")]
-    pub renaming: Option<PasskeyId>,
+    pub rename: Option<PasskeyId>,
     /// The passkey whose removal awaits confirmation.
-    #[serde(rename = "remove")]
-    pub removing: Option<PasskeyId>,
+    pub remove: Option<PasskeyId>,
     /// The provider whose unlinking awaits confirmation.
-    #[serde(rename = "unlink")]
-    pub unlinking: Option<Provider>,
+    pub unlink: Option<Provider>,
     /// The name a rename that failed asked for, to ask for it again.
     #[serde(skip)]
     pub name: Option<String>,
     /// Whether the dialog adding a passkey shows open, as a link to it asks.
-    #[serde(rename = "add", default, skip_serializing_if = "std::ops::Not::not")]
-    pub adding: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub add: bool,
 }
 
 impl Query for SignInState {}
@@ -76,7 +73,7 @@ impl SignInState {
     /// The page with its dialog adding a passkey open, as a link to it asks.
     pub(crate) fn adds() -> Self {
         Self {
-            adding: true,
+            add: true,
             ..Self::default()
         }
     }
@@ -211,7 +208,7 @@ async fn passkey_list<'a>(
             }
         </section>
         if audience.owns() {
-            dialog(id: ADD_DIALOG, title: "Add a passkey", shown: state.adding, back: page,
+            dialog(id: ADD_DIALOG, title: "Add a passkey", shown: state.add, back: page,
                 enroll(page: page, android: android)
             )
         }
@@ -251,7 +248,7 @@ async fn passkey_row<'a>(
         (name, format!("Remove “{name}”?"), Precision::Day)
     };
     Ok(view! {
-        if state.renaming == Some(id) && !recovered && audience.changes() {
+        if state.rename == Some(id) && !recovered && audience.changes() {
             <li class="open">
                 change_form(
                     action: page,
@@ -271,7 +268,7 @@ async fn passkey_row<'a>(
                     </label>
                 )
             </li>
-        } else if state.removing == Some(id) && kept.is_none() && audience.changes() {
+        } else if state.remove == Some(id) && kept.is_none() && audience.changes() {
             <li class="open">
                 <strong tabindex="-1" autofocus="">(removal)</strong>
                 <p class="help">
@@ -305,7 +302,7 @@ async fn passkey_row<'a>(
                 if !recovered && audience.changes() {
                     open(
                         page: page,
-                        opens: SignInState { renaming: Some(id), ..SignInState::default() },
+                        opens: SignInState { rename: Some(id), ..SignInState::default() },
                         label: "Rename",
                         glyph: Icon::Pencil,
                         aria_label: format!("Rename {name}"),
@@ -314,7 +311,7 @@ async fn passkey_row<'a>(
                 if audience.changes() {
                     open(
                         page: page,
-                        opens: SignInState { removing: Some(id), ..SignInState::default() },
+                        opens: SignInState { remove: Some(id), ..SignInState::default() },
                         label: "Remove",
                         glyph: Icon::Trash,
                         aria_label: format!("Remove {name}"),
@@ -380,7 +377,7 @@ async fn social<'a>(
                     provider_row(
                         page: page,
                         row: *row,
-                        unlinking: state.unlinking == Some(row.provider),
+                        unlinking: state.unlink == Some(row.provider),
                         audience: audience,
                     )
                 }
@@ -445,7 +442,7 @@ async fn provider_row<'a>(
                 if row.identity.is_some() && audience.changes() {
                     open(
                         page: page,
-                        opens: SignInState { unlinking: Some(provider), ..SignInState::default() },
+                        opens: SignInState { unlink: Some(provider), ..SignInState::default() },
                         label: "Unlink",
                         aria_label: format!("Unlink {name}"),
                         danger: true,

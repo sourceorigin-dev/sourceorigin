@@ -409,11 +409,11 @@ async fn settings_show_the_recovery() {
 
     let opened = |state: SignInState| state.on(settings::SIGN_IN).expect("link");
     let removing = opened(SignInState {
-        removing: Some(passkey.id),
+        remove: Some(passkey.id),
         ..SignInState::default()
     });
     let renaming = opened(SignInState {
-        renaming: Some(passkey.id),
+        rename: Some(passkey.id),
         ..SignInState::default()
     });
     for path in [settings::SIGN_IN, &removing, &renaming, settings::HISTORY] {
@@ -430,7 +430,7 @@ async fn settings_show_the_recovery() {
         .into_iter()
         .find(|key| key.id != passkey.id);
     let older = opened(SignInState {
-        removing: Some(older.expect("a passkey from before").id),
+        remove: Some(older.expect("a passkey from before").id),
         ..SignInState::default()
     });
     let page = html(browser.visit(&replicas.a, &older).await).await;

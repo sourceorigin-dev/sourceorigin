@@ -123,8 +123,8 @@ pub enum AppChange {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct AppSettingsState {
     /// The deletion awaits confirmation.
-    #[serde(rename = "delete", default, skip_serializing_if = "Checkbox::is_off")]
-    pub deleting: Checkbox,
+    #[serde(default, skip_serializing_if = "Checkbox::is_off")]
+    pub delete: Checkbox,
     /// What a save that failed was given, to ask for it again.
     #[serde(skip)]
     pub draft: Option<ClientDraft>,
@@ -753,7 +753,7 @@ pub async fn app_settings<'a>(
                         )
                     }
                 </li>
-                if state.deleting.0 {
+                if state.delete.0 {
                     <li class="open">
                         <strong tabindex="-1" autofocus="">(format!("Delete “{}”?", client.name))</strong>
                         <p class="help">
@@ -776,7 +776,7 @@ pub async fn app_settings<'a>(
                         </div>
                         open(
                             page: page,
-                            opens: AppSettingsState { deleting: Checkbox(true), draft: None },
+                            opens: AppSettingsState { delete: Checkbox(true), draft: None },
                             label: "Delete",
                             danger: true,
                         )

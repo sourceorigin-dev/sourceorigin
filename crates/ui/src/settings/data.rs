@@ -46,8 +46,8 @@ const DELETES: &str = "Every device is signed out, and the apps you registered a
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
 pub struct DataState {
     /// The deletion awaits its confirmation.
-    #[serde(rename = "delete", default)]
-    pub deleting: bool,
+    #[serde(default)]
+    pub delete: bool,
 }
 
 impl Query for DataState {}
@@ -132,7 +132,7 @@ pub async fn account_data<'a>(
                 </li>
             </ul>
         </section>
-        dialog(id: DELETE_DIALOG, title: "Delete your account?", shown: state.deleting, back: page, alert: alert,
+        dialog(id: DELETE_DIALOG, title: "Delete your account?", shown: state.delete, back: page, alert: alert,
             <p class="help">(leaving.as_str())</p>
             <p class="help">(DELETES)</p>
             change_form(
