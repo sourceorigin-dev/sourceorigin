@@ -234,7 +234,7 @@ async fn signing_in_to_an_account_scheduled_for_deletion_offers_to_restore_it() 
         .expect("schedule");
     tx.commit().await.expect("commit");
 
-    let username = json!({"username": fixture.username});
+    let username = json!({"handle": fixture.username});
     let (started, browser) = fixture
         .on(&replicas.a)
         .start("/webauthn/authenticate/start", "", username.clone())

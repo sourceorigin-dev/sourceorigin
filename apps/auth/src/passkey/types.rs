@@ -65,9 +65,7 @@ pub(super) struct RegistrationStart {
     /// Requested authenticator selection.
     #[serde(default)]
     pub(super) passkey_kind: PasskeyKind,
-    /// Account handle, validated before starting `WebAuthn`. Pages of the release
-    /// before handles send it as `username`.
-    #[serde(alias = "username")]
+    /// Account handle, validated before starting `WebAuthn`.
     pub(super) handle: String,
     /// Account display name, trimmed; a blank one defaults to the handle.
     #[serde(default)]
@@ -108,9 +106,7 @@ impl RegistrationFinish {
 /// Handle-based login, or account-picker login when absent or empty.
 #[derive(Deserialize)]
 pub(super) struct LoginStart {
-    /// An account's handle, trimmed and lowercased like signup's. Pages of the
-    /// release before handles send it as `username`.
-    #[serde(alias = "username")]
+    /// An account's handle, trimmed and lowercased like signup's.
     pub(super) handle: Option<String>,
 }
 

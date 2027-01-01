@@ -102,9 +102,8 @@ pub struct LoginQuery {
     /// The path on auth the browser goes on to, without a pending authorization.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub return_to: Option<String>,
-    /// The invitation creating an account starts with. Links once called it
-    /// `invite`.
-    #[serde(alias = "invite", skip_serializing_if = "Option::is_none")]
+    /// The invitation creating an account starts with.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub invitation: Option<String>,
     /// Why the provider's sign-in that brought the browser here failed.
     #[serde(

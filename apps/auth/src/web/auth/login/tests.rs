@@ -446,16 +446,16 @@ async fn social_sign_in_starts_at_the_provider() {
     }
 }
 
-/// Creating an account starts with the invitation its link holds, under its old
-/// name too, and asks for the handle and the passkey's name. Once the passkey
-/// script created it, the browser goes on to the settings.
+/// Creating an account starts with the invitation its link holds, and asks for
+/// the handle and the passkey's name. Once the passkey script created it, the
+/// browser goes on to the settings.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
 async fn signing_up_starts_with_the_invitation() {
     let replicas = Replicas::of(&config(true)).await;
     let database = Replicas::database().await;
     let response = Browser::signed_out()
-        .visit(&replicas.a, &format!("{REGISTER}?invite=invited"))
+        .visit(&replicas.a, &format!("{REGISTER}?invitation=invited"))
         .await;
     assert_eq!(response.status(), StatusCode::OK);
     let page = html(response).await;
