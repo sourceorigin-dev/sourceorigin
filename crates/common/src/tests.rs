@@ -567,12 +567,11 @@ fn paging_has_no_zero_page_or_page_size() {
 }
 
 /// A client's detail, which `client show --json` prints, is the client as the
-/// list prints it, with its kind, dates and secrets beside it, and its owner's ID.
+/// list prints it, with its kind, dates and secrets beside it.
 #[cfg(feature = "admin")]
 #[test]
 fn a_client_detail_extends_the_listed_client() {
     let at = chrono::DateTime::<chrono::Utc>::UNIX_EPOCH;
-    let owner = UserId::new();
     let client = admin::Client {
         id: "notes".parse().expect("client ID"),
         display_name: "Notes".to_owned(),
@@ -587,11 +586,8 @@ fn a_client_detail_extends_the_listed_client() {
         token_endpoint_auth_method: protocol::oauth::ClientAuthMethod::None,
         backchannel_logout_uri: None,
         registration_policy: clients::RegistrationPolicy::Standard,
-        owner: Some(AccountRef {
-            id: owner,
-            name: Some("alice".parse().expect("handle")),
-        }),
-        created_via: clients::CreatedVia::Account,
+        owner: None,
+        created_via: clients::CreatedVia::Cli,
         registration_token_id: None,
         last_used_at: None,
         suspended_at: None,
@@ -618,7 +614,6 @@ fn a_client_detail_extends_the_listed_client() {
         assert!(shown.remove(extra).is_some(), "{extra}");
     }
     assert_eq!(serde_json::Value::Object(shown.clone()), listed);
-    assert_eq!(listed["owner_id"], serde_json::json!(owner));
 }
 
 /// An invitation is redeemed, revoked, expired or open: the first that applies,

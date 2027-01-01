@@ -412,8 +412,9 @@ deletes the token. **Managed by** names the account that owns the token, or says
 **Registered by**, and under **Owner** the account's handle, or a dash when no
 account owns the client.
 `client show` adds the token's ID under **Registration token**. With `--json`,
-the fields are `created_via`, which is `registration` for these clients, and
-`registration_token_id`.
+the fields are `created_via`, which is `registration` for these clients,
+`registration_token_id`, and `owner`, an `id` and a `name`, for a client an
+account owns.
 
 ### Initial access tokens
 

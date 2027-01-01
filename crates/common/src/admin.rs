@@ -575,9 +575,8 @@ pub struct Client {
     /// The limits it is registered under. Absent from auth releases that predate
     /// dynamic registration, whose clients are all standard.
     pub registration_policy: RegistrationPolicy,
-    /// The account that manages it; absent when none does. Its JSON holds the
-    /// account's ID.
-    #[serde(rename = "owner_id", skip_serializing_if = "Option::is_none")]
+    /// The account that manages it; absent when none does.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub owner: Option<AccountRef>,
     /// How it was registered.
     pub created_via: CreatedVia,
