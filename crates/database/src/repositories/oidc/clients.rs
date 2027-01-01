@@ -12,7 +12,7 @@ use crate::{
 use chrono::{DateTime, Duration, Utc};
 use serde::Serialize;
 use sourceorigin_common::{
-    ClientId, ClientRef, ClientSecretId, TokenId, UserId,
+    AccountRef, ClientId, ClientRef, ClientSecretId, TokenId, UserId,
     admin::{ApprovedOrigin, Client, ClientDetail, SecretLifetime},
     clients::{
         BackchannelLogoutUri, ClientField, ClientKind, ClientOwner, ClientRegistration, CreatedVia,
@@ -62,7 +62,7 @@ pub struct StoredOidcClient {
     /// When its registration last changed.
     pub updated_at: DateTime<Utc>,
     /// The account that manages it; `None` when none does.
-    pub owner_id: Option<UserId>,
+    pub owner: Option<AccountRef>,
     /// How it was registered.
     pub created_via: CreatedVia,
     /// The registration token it registered itself with, while the token is kept.
@@ -156,6 +156,12 @@ impl StoredOidcClient {
 }
 
 impl StoredOidcClient {
+    /// The ID of the account that manages it; `None` when none does.
+    #[must_use]
+    pub fn owner_id(&self) -> Option<UserId> {
+        self.owner.as_ref().map(|owner| owner.id)
+    }
+
     /// Whether an authorization response may be sent to `requested`, as
     /// [`ClientKind::redirects_to`] matches it against each registered URI.
     #[must_use]
@@ -230,7 +236,7 @@ impl From<StoredOidcClient> for Client {
             require_pushed_authorization_requests: client.require_pushed_authorization_requests,
             backchannel_logout_uri: client.backchannel_logout_uri,
             registration_policy: client.registration_policy,
-            owner_id: client.owner_id,
+            owner: client.owner,
             created_via: client.created_via,
             registration_token_id: client.registration_token_id,
             last_used_at: client.last_used_at,
@@ -914,7 +920,10 @@ impl OidcRepository<'_> {
                     c.enabled, c.grant_types AS "grant_types: JsonArray<GrantType>", c.trusted,
                     c.require_pushed_authorization_requests, c.backchannel_logout_uri,
                     c.created_at, c.updated_at,
-                    c.owner_id AS "owner_id: UserId",
+                    CASE WHEN c.owner_id IS NOT NULL THEN ROW(c.owner_id, (
+                        SELECT handle FROM handles
+                        WHERE user_id = c.owner_id AND released_at IS NULL
+                    )) END AS "owner: AccountRef",
                     c.created_via AS "created_via: CreatedVia",
                     c.initial_token_id AS "registration_token_id: TokenId",
                     c.last_used_at, c.deleted_at, c.suspended_at,

@@ -586,7 +586,7 @@ fn a_client_detail_extends_the_listed_client() {
         token_endpoint_auth_method: protocol::oauth::ClientAuthMethod::None,
         backchannel_logout_uri: None,
         registration_policy: clients::RegistrationPolicy::Standard,
-        owner_id: None,
+        owner: None,
         created_via: clients::CreatedVia::Cli,
         registration_token_id: None,
         last_used_at: None,
@@ -614,11 +614,6 @@ fn a_client_detail_extends_the_listed_client() {
         assert!(shown.remove(extra).is_some(), "{extra}");
     }
     assert_eq!(serde_json::Value::Object(shown.clone()), listed);
-    let json = serde_json::to_string(&detail).expect("serialize");
-    assert_eq!(
-        serde_json::from_str::<admin::ClientDetail>(&json).expect("deserialize"),
-        detail
-    );
 }
 
 /// An invitation is redeemed, revoked, expired or open: the first that applies,

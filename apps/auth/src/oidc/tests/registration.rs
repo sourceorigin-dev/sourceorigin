@@ -133,7 +133,7 @@ async fn clients_register_and_manage_themselves() {
         .expect("find")
         .expect("client");
     assert_eq!(stored.registration_policy, RegistrationPolicy::Open);
-    assert_eq!(stored.owner_id, None);
+    assert_eq!(stored.owner, None);
     assert_eq!(stored.created_via, CreatedVia::Registration);
     assert_eq!(stored.registration_token_id, None);
 

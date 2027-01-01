@@ -406,7 +406,7 @@ impl<'a, 't> ResourceRegistry<'a, 't> {
             let registered = self.tx.oidc().share_client(client).await?;
             if !registered.is_some_and(|c| {
                 c.kind == ClientKind::Confidential
-                    && c.owner_id == resource.owner_id()
+                    && c.owner_id() == resource.owner_id()
                     && c.deleted_at.is_none()
             }) {
                 return Err(ResourceRegistryError::InvalidBinding);

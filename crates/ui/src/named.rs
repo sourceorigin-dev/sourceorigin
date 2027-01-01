@@ -57,19 +57,22 @@ pub(crate) async fn name_or_id_link<'a, I: Nameable + Display>(
     })
 }
 
-/// Who manages an app or API: its `owner`, linking its page, or `Operators` for
-/// one no account owns.
+/// Who manages an app or API: its `owner`, linking its page, or `otherwise`,
+/// `Operators` by default, for one no account owns.
 #[component]
 pub(crate) async fn managed_by<'a>(
     /// The account that manages it.
     owner: Option<&'a AccountRef>,
+    #[default("Operators")]
+    /// Who does without an owner.
+    otherwise: &'static str,
     /// The dashboard's pages.
     pages: &'a dyn Pages,
 ) -> Result<impl View> {
     Ok(view! {
         match owner {
             Some(owner) => name_link(to: owner, href: pages.account(owner.id)),
-            None => "Operators",
+            None => (otherwise),
         }
     })
 }

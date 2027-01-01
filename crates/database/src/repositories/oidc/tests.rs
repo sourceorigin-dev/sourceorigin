@@ -272,7 +272,7 @@ async fn purging_an_owner_needs_its_live_clients_deleted() {
         .await
         .expect("find")
         .expect("the tombstone stays");
-    assert_eq!(tombstone.owner_id, None);
+    assert_eq!(tombstone.owner, None);
     assert!(tombstone.deleted_at.is_some());
     let kept = serde_json::to_string(&tombstone).expect("serialize");
     for personal in [site.as_str(), "Client test"] {

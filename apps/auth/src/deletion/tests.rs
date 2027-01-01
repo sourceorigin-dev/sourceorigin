@@ -911,7 +911,7 @@ async fn operators_and_the_purge_job_delete_accounts() {
         .await
         .expect("lookup")
         .expect("tombstone");
-    assert!(tombstone.deleted_at.is_some() && tombstone.owner_id.is_none());
+    assert!(tombstone.deleted_at.is_some() && tombstone.owner.is_none());
 
     let kinds: Vec<_> = fixture
         .events(browser.user_id)

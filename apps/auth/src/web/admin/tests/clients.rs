@@ -131,7 +131,7 @@ async fn clients_are_registered_changed_and_suspended_from_the_dashboard() {
         .shown_once(&dashboard, &created, "socs_", &format!("{client}/secret"))
         .await;
     let stored = stored_client(&harness.database, &id).await;
-    assert_eq!((stored.trusted, stored.owner_id), (true, None));
+    assert_eq!((stored.trusted, stored.owner), (true, None));
     assert_eq!(stored.allowed_scopes, ["openid", "profile"]);
     assert_eq!(
         stored.backchannel_logout_uri.as_deref(),
