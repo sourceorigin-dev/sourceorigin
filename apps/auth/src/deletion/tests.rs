@@ -606,7 +606,7 @@ async fn actors_a_newer_release_wrote_are_read() {
     let export = fixture.account.export(&owner).await.expect("export");
     let export: serde_json::Value = serde_json::from_str(&download(export).await).expect("JSON");
     for (surface, entries, kind) in [
-        ("history", &history, "passkey.renamed"),
+        ("history", &history, "passkey_renamed"),
         ("export", &export["events"], "passkey_renamed"),
     ] {
         let renamed: Vec<_> = (entries.as_array().expect("entries").iter())

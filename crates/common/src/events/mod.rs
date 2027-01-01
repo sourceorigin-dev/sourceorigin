@@ -5,47 +5,11 @@
 //! that made the change, keeping every [`Personal`] value and the
 //! [`RequestOrigin`](crate::events::RequestOrigin) apart from the event so both can be deleted on their own.
 
-/// Declares an enum with each variant's serde tag written once, in its rename, and a
-/// `kind` method returning that tag, so `kind` always says what a value serializes as.
-macro_rules! tagged_enum {
-    (
-        $(#[$meta:meta])*
-        pub enum $name:ident {
-            $(
-                $(#[doc = $doc:literal])*
-                #[serde(rename = $kind:literal)]
-                $variant:ident $({ $($fields:tt)* })? $(( $($tuple:tt)* ))?
-            ),* $(,)?
-        }
-        $(#[doc = $kind_doc:literal])+
-        fn kind;
-    ) => {
-        $(#[$meta])*
-        pub enum $name {
-            $(
-                $(#[doc = $doc])*
-                #[serde(rename = $kind)]
-                $variant $({ $($fields)* })? $(( $($tuple)* ))?
-            ),*
-        }
-
-        impl $name {
-            $(#[doc = $kind_doc])+
-            #[must_use]
-            pub const fn kind(&self) -> &'static str {
-                match self {
-                    $(Self::$variant { .. } => $kind,)*
-                }
-            }
-        }
-    };
-}
-
-/// Declares [`DomainEvent`] with one variant per group of events, each group an enum
-/// declared by [`tagged_enum!`], so each event's serde tag is written once, in its
-/// rename. `DomainEvent` serializes as its group's event alone, and reads back through
-/// the group whose tag the stored `kind` is; `kind` returns that tag, and `columns`
-/// the IDs the group's event is filtered by.
+/// Declares [`DomainEvent`] with one variant per group of events, each group an enum of
+/// its own whose variants each give their serde tag in a `rename`. `DomainEvent`
+/// serializes as its group's event alone, and reads back through the group whose tag
+/// the stored `kind` is; `kind` returns that tag, and `columns` the IDs the group's
+/// event is filtered by.
 macro_rules! domain_events {
     (
         $(#[doc = $doc:literal])*
@@ -63,25 +27,28 @@ macro_rules! domain_events {
         }
     ) => {
         $(
-            tagged_enum! {
-                $(#[doc = $group_doc])*
-                #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-                #[serde(tag = "kind", content = "data")]
-                pub enum $group_enum {
-                    $(
-                        $(#[doc = $variant_doc])*
-                        #[serde(rename = $kind)]
-                        $variant $({ $($fields)* })? $(( $($tuple)* ))?
-                    ),*
-                }
-
-                /// The event's serde tag, e.g. `signed_in`: the `kind` it is stored under.
-                fn kind;
+            $(#[doc = $group_doc])*
+            #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+            #[serde(tag = "kind", content = "data")]
+            pub enum $group_enum {
+                $(
+                    $(#[doc = $variant_doc])*
+                    #[serde(rename = $kind)]
+                    $variant $({ $($fields)* })? $(( $($tuple)* ))?
+                ),*
             }
 
             impl $group_enum {
                 /// Every event's serde tag.
                 const KINDS: &'static [&'static str] = &[$($kind),*];
+
+                /// The event's serde tag, e.g. `signed_in`: the `kind` it is stored under.
+                #[must_use]
+                pub const fn kind(&self) -> &'static str {
+                    match self {
+                        $(Self::$variant { .. } => $kind,)*
+                    }
+                }
             }
         )*
 

@@ -218,14 +218,14 @@ async fn every_change_to_an_account_shows_its_reason_to_the_owner() {
             .map(|entry| entry["reason"].as_str().expect("a reason"))
             .collect::<Vec<_>>()
     };
-    assert_eq!(reasons("account.disabled"), ["Spam"]);
-    assert_eq!(reasons("account.enabled"), ["Appealed"]);
+    assert_eq!(reasons("account_disabled"), ["Spam"]);
+    assert_eq!(reasons("account_enabled"), ["Appealed"]);
     assert_eq!(
-        reasons("session.revoked"),
+        reasons("session_revoked"),
         ["Phone stolen too", "Laptop stolen", "Spam"]
     );
-    assert_eq!(reasons("administrator.granted"), ["Joined support"]);
-    assert_eq!(reasons("administrator.revoked"), ["Left support"]);
+    assert_eq!(reasons("administrator_granted"), ["Joined support"]);
+    assert_eq!(reasons("administrator_revoked"), ["Left support"]);
 }
 
 /// An event a newer release wrote, of a kind this one does not know, is listed

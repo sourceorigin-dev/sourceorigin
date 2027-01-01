@@ -221,14 +221,14 @@ async fn links_verify_once_and_the_primary_address_moves() {
     assert_eq!(
         kinds[..8],
         [
-            "email.removed",
-            "email.removed",
-            "email.primary_changed",
-            "email.verified",
-            "email.added",
-            "email.primary_changed",
-            "email.verified",
-            "email.added",
+            "email_removed",
+            "email_removed",
+            "primary_email_changed",
+            "email_verified",
+            "email_added",
+            "primary_email_changed",
+            "email_verified",
+            "email_added",
         ]
     );
 }
