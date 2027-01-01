@@ -65,6 +65,19 @@ impl Actor {
         }
     }
 
+    /// The account acting, a user's or an administrator's, if any.
+    #[must_use]
+    pub const fn user_id(&self) -> Option<UserId> {
+        match self {
+            Self::User { user_id, .. } | Self::Admin { user_id, .. } => Some(*user_id),
+            Self::Cli { .. }
+            | Self::Client { .. }
+            | Self::System { .. }
+            | Self::Catalog
+            | Self::Anonymous => None,
+        }
+    }
+
     /// The session acting, if any.
     #[must_use]
     pub const fn session_id(&self) -> Option<SessionId> {

@@ -78,6 +78,17 @@ pub struct StoredEvent {
     pub reason: Option<String>,
 }
 
+impl StoredEvent {
+    /// The client it concerns, or else the one that caused it, if this release
+    /// knows its event and actor.
+    #[must_use]
+    pub fn client_id(&self) -> Option<&ClientId> {
+        (self.event.known())
+            .and_then(DomainEvent::client_id)
+            .or(self.actor.known().and_then(Actor::client_id))
+    }
+}
+
 /// What a stored event says happened. A deploy keeps the previous release serving
 /// while the next one starts, and a rollback runs it again, so a release reads
 /// events newer releases wrote: kinds it does not know, or a known kind in a newer

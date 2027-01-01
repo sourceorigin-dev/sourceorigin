@@ -23,7 +23,7 @@ use sourceorigin_common::{
 };
 use sqlx::types::Json;
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeSet, HashMap},
     ops::{Deref, DerefMut},
 };
 
@@ -849,6 +849,31 @@ impl OidcRepository<'_> {
         id: &str,
     ) -> Result<Option<StoredOidcClient>, DatabaseError> {
         Ok(self.clients(Some(id), None).await?.pop())
+    }
+
+    /// The names of those of `clients` that aren't deleted, by client.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DatabaseError`] if the query fails or a row is invalid.
+    pub async fn client_names(
+        &mut self,
+        clients: &[ClientId],
+    ) -> Result<HashMap<ClientId, String>, DatabaseError> {
+        let ids: Vec<_> = clients.iter().map(ToString::to_string).collect();
+        let rows = run!(
+            self,
+            fetch_all,
+            sqlx::query!(
+                r#"SELECT id AS "id: ClientId", display_name
+                FROM oidc_clients WHERE id = ANY($1) AND display_name <> ''"#,
+                &ids,
+            )
+        )?;
+        Ok(rows
+            .into_iter()
+            .map(|row| (row.id, row.display_name))
+            .collect())
     }
 
     /// Lists every client, enabled, disabled or deleted, by ID.

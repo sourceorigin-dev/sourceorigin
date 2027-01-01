@@ -319,7 +319,9 @@ async fn recoveries_are_started_and_undone_from_the_dashboard() {
     ] {
         assert!(detail.contains(said), "{said}: {detail}");
     }
-    assert_eq!(started.administrator, Some(handle));
+    let administrator = started.administrator.as_ref();
+    let administrator = administrator.and_then(|account| account.name.as_ref());
+    assert_eq!(administrator, Some(&handle));
     assert_eq!(started.reason.as_deref(), Some("Lost every passkey"));
     assert!(!started.erased && started.ip.is_some(), "{started:?}");
     assert!(

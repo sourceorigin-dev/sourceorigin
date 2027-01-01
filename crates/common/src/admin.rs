@@ -10,8 +10,8 @@ pub use crate::protocol::api::{Identity, Passkey};
 pub use crate::user_agent::{Browser, Platform, UserAgentFamily};
 use crate::{
     AccountRef, AccountStatus, AnnouncementId, ApiRef, AuthenticationMethod, ClientId, ClientRef,
-    ClientSecretId, DeliveryId, EventId, Handle, Nameable, Named, PasskeyId, PictureId, RecoveryId,
-    ResourceId, SessionId, TokenId, TraceId, UserId,
+    ClientSecretId, DeliveryId, EventId, Handle, PasskeyId, PictureId, RecoveryId, ResourceId,
+    SessionId, TokenId, TraceId, UserId,
     clients::{ClientKind, ClientStatus, CreatedVia, RegistrationPolicy, RelatedOrigin},
     protocol::{
         jwt::KeyId,
@@ -764,7 +764,7 @@ pub struct EventSearch {
 }
 
 /// One page of domain events, newest first.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct EventPage {
     /// The matching events.
     pub events: Vec<Event>,
@@ -773,7 +773,7 @@ pub struct EventPage {
 }
 
 /// A recorded domain event.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Event {
     /// Event ID.
     pub id: EventId,
@@ -781,16 +781,21 @@ pub struct Event {
     pub occurred_at: DateTime<Utc>,
     /// Who caused it, e.g. `{"type": "admin", "user_id": …, "session_id": …}`.
     pub actor: serde_json::Value,
-    /// The current handle of the administrator who caused it, when one did and
-    /// their account still exists.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub administrator: Option<Handle>,
+    /// The administrator who caused it, when one did and their account still exists.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub administrator: Option<AccountRef>,
+    /// The account that caused it, when its owner did and it still exists.
+    pub user: Option<AccountRef>,
     /// The account it concerns, if any.
-    pub subject: Option<UserId>,
+    pub subject: Option<AccountRef>,
+    /// The app it concerns, or that caused it.
+    pub client: Option<ClientRef>,
+    /// The API it concerns.
+    pub api: Option<ApiRef>,
     /// The trace of the request or job that recorded it, to look up in telemetry
     /// while the trace is kept. Absent for events recorded outside a trace, such as
     /// by the command line.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub trace_id: Option<TraceId>,
     /// What happened: `{"kind": …, "data": …}`, as auth stores it. Personal values
     /// read `{"$personal": value}`, or `"$erased"` once deleted. An event of a kind
@@ -799,17 +804,16 @@ pub struct Event {
     pub event: serde_json::Value,
     /// Why the administrator or operator who caused it did, as they wrote it,
     /// while kept.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
     /// The request's IP address, while kept.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub ip: Option<IpAddr>,
     /// The request's browser and platform, while kept.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub device: Option<UserAgentFamily>,
     /// Whether retention or a purge deleted its personal data: the IP address,
     /// device and reason.
-    #[serde(default)]
     pub erased: bool,
 }
 
@@ -1411,15 +1415,8 @@ impl DeliverySummary {
     /// belongs to no account, and for a kind this release does not know.
     #[must_use]
     pub fn recipient(&self) -> Option<String> {
-        /// Its name, or its ID once deleted.
-        fn shown<I: Nameable + Display>(named: &Named<I>) -> String {
-            match named.name {
-                Some(_) => named.to_string(),
-                None => named.id.to_string(),
-            }
-        }
-        let app = self.client.as_ref().map(shown);
-        let account = self.account.as_ref().map(shown);
+        let app = self.client.as_ref().map(ClientRef::name_or_id);
+        let account = self.account.as_ref().map(AccountRef::name_or_id);
         match (app, account) {
             (Some(app), Some(account)) => Some(format!("{app}, for {account}")),
             (name, None) | (None, name) => name,

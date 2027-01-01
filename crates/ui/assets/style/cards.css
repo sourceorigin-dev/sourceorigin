@@ -19,6 +19,10 @@
   align-items: center;
   gap: 0.5rem;
 }
+/* A title beside an arrow back may hold a long name, which breaks. */
+.card > header > .grow h2 {
+  overflow-wrap: anywhere;
+}
 /* A mark beside a card's title keeps to the title, outside the heading, and
    what acts on the card keeps to the far end, however many controls it has. */
 .card > header > :is(h2, h3):not(:has(+ .info)) {

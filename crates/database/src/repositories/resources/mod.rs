@@ -17,6 +17,7 @@ use sourceorigin_common::{
     resources::Delegation,
 };
 use sqlx::types::Json;
+use std::collections::HashMap;
 
 /// A [`query_record!`] returning [`Resource`]s, read as `r`.
 macro_rules! resources {
@@ -122,6 +123,31 @@ impl ResourceRepository<'_> {
                 owner.map(UserId::as_uuid)
             )
         )
+    }
+
+    /// The names of those of `resources` that exist, by resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DatabaseError`] if the query fails or a row is invalid.
+    pub async fn names(
+        &mut self,
+        resources: &[ResourceId],
+    ) -> Result<HashMap<ResourceId, String>, DatabaseError> {
+        let ids: Vec<_> = resources.iter().map(|id| id.as_uuid()).collect();
+        let rows = run!(
+            self,
+            fetch_all,
+            sqlx::query!(
+                r#"SELECT id AS "id: ResourceId", display_name
+                FROM resources WHERE id = ANY($1)"#,
+                &ids,
+            )
+        )?;
+        Ok(rows
+            .into_iter()
+            .map(|row| (row.id, row.display_name))
+            .collect())
     }
 
     /// How many resources `owner` manages.

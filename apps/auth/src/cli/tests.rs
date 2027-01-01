@@ -11,7 +11,7 @@ use crate::{
 };
 use output::Cell;
 use sourceorigin_common::{
-    AccountStatus, EventId, Handle, SessionId, UserId,
+    AccountRef, AccountStatus, ClientRef, EventId, Handle, SessionId, UserId,
     admin::Event,
     clients::ClientKind,
     events::{AccountEvent, Actor, DomainEvent, GrantEvent, RevocationReason, SessionEvent},
@@ -568,20 +568,35 @@ impl Administration {
     }
 }
 
-/// `audit list` names an administrator by their handle, and prints why they
-/// acted.
+/// `audit list` names an administrator by their handle, an account by its ID once
+/// deleted and an app by its name with its ID, and prints why they acted.
 #[test]
-fn audit_list_names_the_administrator_and_their_reason() {
+fn audit_list_names_who_acted_and_their_reason() {
+    let (administrator, session_id) = (UserId::new(), SessionId::new());
     let actor = Actor::Admin {
-        user_id: UserId::new(),
-        session_id: SessionId::new(),
+        user_id: administrator,
+        session_id,
+    };
+    let deleted = UserId::new();
+    let client = ClientRef {
+        id: "notes".parse().expect("client ID"),
+        name: Some("Notes".into()),
     };
     let event = Event {
         id: EventId::new(),
         occurred_at: chrono::Utc::now(),
         actor: serde_json::to_value(actor).expect("actor"),
-        administrator: Some(Handle::parse("alice").expect("handle")),
-        subject: None,
+        administrator: Some(AccountRef {
+            id: administrator,
+            name: Some(Handle::parse("alice").expect("handle")),
+        }),
+        user: None,
+        subject: Some(AccountRef {
+            id: deleted,
+            name: None,
+        }),
+        client: Some(client.clone()),
+        api: None,
         trace_id: None,
         event: serde_json::json!({"kind": "recovery_started"}),
         reason: Some("Lost every passkey".into()),
@@ -589,10 +604,21 @@ fn audit_list_names_the_administrator_and_their_reason() {
         device: None,
         erased: false,
     };
-    let [.., actor, _, kind, reason] = audit::ListEvents::row(&event);
+    let [.., actor, subject, kind, reason] = audit::ListEvents::row(&event);
     assert_eq!(actor, Cell::new("admin @alice"));
+    assert_eq!(subject, Cell::new(deleted));
     assert_eq!(kind, Cell::new("recovery_started"));
     assert_eq!(reason, Cell::new("Lost every passkey"));
+
+    let actor = Actor::Client {
+        client_id: client.id,
+    };
+    let event = Event {
+        actor: serde_json::to_value(actor).expect("actor"),
+        ..event
+    };
+    let [.., actor, _, _, _] = audit::ListEvents::row(&event);
+    assert_eq!(actor, Cell::new("client Notes (notes)"));
 }
 
 /// The first event of `kind` in `user`'s history, newest first, which must exist.

@@ -445,6 +445,7 @@ img.avatar {
 .events.compact > li {
   position: relative;
   align-items: baseline;
+  overflow-wrap: anywhere;
 }
 .events.compact > li:hover {
   background: var(--surface-2);
@@ -484,7 +485,6 @@ img.avatar {
   font-family: var(--mono);
   font-size: 0.76rem;
   color: var(--muted);
-  overflow-wrap: anywhere;
 }
 .events.compact .by {
   flex: none;

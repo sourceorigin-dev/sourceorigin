@@ -1,13 +1,13 @@
 //! Domain events: the feed, and each event's own page.
 
-use super::AdminApplication as App;
+use super::{AdminApplication as App, Links};
 use crate::AdminError;
 use sourceorigin_common::{
-    EventId, UserId,
+    AccountRef, EventId, UserId,
     admin::{Event, EventSearch},
     events::{Actor, EventKind},
 };
-use sourceorigin_ui::{Checkbox, EventRow, Pager, Query};
+use sourceorigin_ui::{Checkbox, EventRow, Pager, Pages, Query};
 use topcoat::{
     Result,
     context::Cx,
@@ -105,21 +105,30 @@ pub(super) async fn detail(cx: &Cx) -> Result<Response> {
 
 impl App {
     /// The events `list` holds, as the dashboard lists them, each linking to its
-    /// own page, to the account it concerns, and to the account that caused it,
-    /// when one did.
+    /// own page, to those of what it concerns, and to the account or app that
+    /// caused it, when one did.
     pub(super) fn event_rows<'a>(cx: &Cx, list: &'a [Event]) -> Vec<EventRow<'a>> {
+        let pages = Links(cx);
         list.iter()
             .map(|event| {
+                let client = (event.client.as_ref()).map(|client| pages.client(&client.id));
+                let account = |account: &AccountRef| pages.account(account.id);
                 let actor = match event.actor() {
-                    Ok(Actor::User { user_id, .. } | Actor::Admin { user_id, .. }) => {
-                        Some(App::account(cx, user_id))
-                    }
-                    _ => None,
+                    Ok(Actor::Client { .. }) => client.clone(),
+                    _ => (event.user.as_ref())
+                        .or(event.administrator.as_ref())
+                        .map(account),
                 };
                 EventRow {
                     event,
                     page: href!(detail, Recorded(event.id)).resolve(cx),
-                    account: event.subject.map(|subject| App::account(cx, subject)),
+                    account: (event.subject.as_ref())
+                        .filter(|subject| subject.name.is_some())
+                        .map(account),
+                    client,
+                    api: (event.api.as_ref())
+                        .filter(|api| api.name.is_some())
+                        .map(|api| pages.api(api.id)),
                     actor,
                     trace: event.trace_id.map(|id| {
                         href!(super::traces::trace, super::traces::Trace(id)).resolve(cx)

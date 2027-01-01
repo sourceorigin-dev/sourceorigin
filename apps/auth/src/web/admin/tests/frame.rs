@@ -2,7 +2,10 @@
 //! and the page explaining a server error.
 
 use super::*;
-use sourceorigin_common::EventId;
+use sourceorigin_common::{
+    EventId, SessionId,
+    events::{EventContext, PasskeyEvent, RequestOrigin},
+};
 
 /// A page that fails internally says so on the dashboard's page, which shows the
 /// trace ID its `X-Trace-Id` header carries, for a report to quote.
@@ -78,6 +81,35 @@ async fn an_unknown_events_page_is_not_found() {
         let missing = harness.visit(&dashboard, &format!("/events/{id}")).await;
         assert_eq!(missing.status(), StatusCode::NOT_FOUND, "{id}");
     }
+}
+
+/// An event by an account purged since, about itself, links no page of it.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn an_event_links_no_page_of_a_purged_account() {
+    let harness = Harness::new().await;
+    let admin = harness.admin().await;
+    let (purged, session_id) = (UserId::new(), SessionId::new());
+    let context = EventContext {
+        actor: Actor::User {
+            user_id: purged,
+            session_id: None,
+        },
+        origin: RequestOrigin::default(),
+        reason: None,
+    };
+    let confirmed = PasskeyEvent::Confirmed { session_id };
+    let mut tx = harness.database.begin().await.expect("begin");
+    let event = tx
+        .record(&context, Some(purged), DomainEvent::Passkey(confirmed))
+        .await;
+    tx.commit().await.expect("commit");
+    let path = format!("/events/{}", event.expect("record"));
+    let dashboard = harness.sign_in(&admin, &path).await;
+    let page = html(harness.visit(&dashboard, &path).await).await;
+    assert!(page.contains("<dd>the account</dd>"), "{page}");
+    assert!(page.contains(&format!(">{purged}</span></dd>")), "{page}");
+    assert!(!page.contains(&format!("/users/{purged}")), "{page}");
 }
 
 /// The top bar's bell counts the administrator's own unread notifications and

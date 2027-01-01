@@ -89,6 +89,15 @@ impl<I: Nameable + fmt::Display> Named<I> {
             None => self.to_string(),
         }
     }
+
+    /// Its current name as people read it, or its ID once deleted.
+    #[must_use]
+    pub fn name_or_id(&self) -> String {
+        match self.name {
+            Some(_) => self.to_string(),
+            None => self.id.to_string(),
+        }
+    }
 }
 
 impl<I: Nameable> fmt::Display for Named<I> {
