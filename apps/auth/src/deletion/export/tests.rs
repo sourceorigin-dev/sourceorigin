@@ -146,7 +146,7 @@ fn serializes_every_section_in_its_documented_shape() {
         }],
         consents: vec![Consent {
             implicit: false,
-            client_id: client.to_string(),
+            client: named.clone(),
             audience: "notes".into(),
             scopes: vec!["openid".into()],
         }],
@@ -194,17 +194,20 @@ fn serializes_every_section_in_its_documented_shape() {
             deleted_at: None,
             related_origins: vec![ApprovedOrigin {
                 origin: "https://notes.example".parse().expect("origin"),
-                client_id: client.clone(),
+                client: named.clone(),
                 approved_at: at,
             }],
         }],
         resources: vec![ResourceDetail {
             resource: Resource {
                 id: resource,
-                client_id: Some(client.clone()),
+                client: Some(named.clone()),
                 identifier: "https://notes.example/api".into(),
                 display_name: "Notes API".into(),
-                owner_id: Some(user),
+                owner: Some(AccountRef {
+                    id: user,
+                    name: Some("ada".parse().expect("handle")),
+                }),
                 created_at: at,
                 updated_at: at,
             },
@@ -213,7 +216,6 @@ fn serializes_every_section_in_its_documented_shape() {
                 description: "Read your notes".into(),
                 sensitive: false,
             }],
-            client_name: Some("Notes".into()),
             delegations: vec![IncomingDelegation {
                 source: theirs.clone(),
                 mapping: Delegation {
@@ -357,7 +359,7 @@ fn serializes_every_section_in_its_documented_shape() {
                 "first_seen_at": time,
                 "last_seen_at": time,
             }],
-            "consents": [{"implicit": false, "client_id": "notes", "audience": "notes", "scopes": ["openid"]}],
+            "consents": [{"implicit": false, "client": {"id": "notes", "name": "Notes"}, "audience": "notes", "scopes": ["openid"]}],
             "grants": [{
                 "id": grant,
                 "client_id": "notes",
@@ -397,14 +399,13 @@ fn serializes_every_section_in_its_documented_shape() {
                 "deleted_at": null,
                 "related_origins": [{
                     "origin": "https://notes.example",
-                    "client_id": "notes",
+                    "client": {"id": "notes", "name": "Notes"},
                     "approved_at": time,
                 }],
             }],
             "resources": [{
                 "id": resource,
-                "client_id": "notes",
-                "client_name": "Notes",
+                "client": {"id": "notes", "name": "Notes"},
                 "delegations": [{
                     "source_name": "Files API",
                     "source": "https://files.example/api",
@@ -429,7 +430,7 @@ fn serializes_every_section_in_its_documented_shape() {
                 }],
                 "identifier": "https://notes.example/api",
                 "display_name": "Notes API",
-                "owner_id": user,
+                "owner": {"id": user, "name": "ada"},
                 "created_at": time,
                 "updated_at": time,
                 "scopes": [{ "name": "notes:read", "description": "Read your notes", "sensitive": false }],

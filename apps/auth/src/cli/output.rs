@@ -17,8 +17,8 @@ use chrono::{DateTime, Utc};
 use parking_lot::{Mutex, MutexGuard};
 use serde::{Serialize, Serializer, ser::SerializeMap};
 use sourceorigin_common::{
-    AccountStatus, UserId,
-    admin::{DelegationTerms, DeliveryStatus, Paging, SigningKeyState},
+    AccountRef, AccountStatus,
+    admin::{DeliveryStatus, Paging, SigningKeyState},
     alerts::AlertState,
     clients::ClientStatus,
     config::Variable,
@@ -577,16 +577,10 @@ impl Cell {
         Cell::new("-").style(Style::Muted)
     }
 
-    /// Who manages a client or resource: its `owner`'s account ID, or a muted
+    /// Who manages an app or API: its `owner`'s handle, e.g. `@alice`, or a muted
     /// `operator` for one no account owns.
-    pub(super) fn owner(owner: Option<UserId>) -> Self {
+    pub(super) fn owner(owner: Option<&AccountRef>) -> Self {
         owner.map_or_else(|| Self::new("operator").style(Style::Muted), Self::new)
-    }
-
-    /// Who manages the other API of a delegation of `terms`: its owner's handle,
-    /// or a muted `operator` for an API no account owns.
-    pub(super) fn manager(terms: &DelegationTerms) -> Self {
-        (terms.owner.as_ref()).map_or_else(|| Self::owner(None), Self::new)
     }
 
     /// This value, in `style`.

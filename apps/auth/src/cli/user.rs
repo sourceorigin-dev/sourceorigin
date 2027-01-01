@@ -10,7 +10,7 @@ use crate::{
 };
 use clap::Subcommand;
 use sourceorigin_common::{
-    PasskeyId,
+    ClientRef, PasskeyId,
     admin::{Recovery, RecoveryStanding, RecoveryState, UserDetail, UserPage},
 };
 
@@ -401,7 +401,12 @@ report!(UserDetail, self, out, {
             [
                 Cell::new(session.id),
                 Cell::new(Joined(&session.methods, ", ")),
-                session.client_id.as_ref().map(Cell::new).into(),
+                session
+                    .client
+                    .as_ref()
+                    .map(ClientRef::name_and_id)
+                    .map(Cell::new)
+                    .into(),
                 session.authenticated_at.into(),
                 session.last_seen_at.into(),
                 session.expires_at.into(),
@@ -416,7 +421,7 @@ report!(UserDetail, self, out, {
         "No consents.",
         self.consents.iter().map(|consent| {
             [
-                Cell::new(&consent.client_id),
+                Cell::new(consent.client.name_and_id()),
                 Cell::new(&consent.audience),
                 Cell::new(if consent.implicit { "trust" } else { "user" }),
                 Cell::new(consent.scopes.join(" ")),

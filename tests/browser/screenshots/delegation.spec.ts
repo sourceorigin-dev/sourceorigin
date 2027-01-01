@@ -64,11 +64,11 @@ test('calling another API for a user', async ({ page, context, browser }) => {
   await page.getByLabel('Client ID', { exact: true }).fill(appId);
   await page.getByLabel('Scopes', { exact: true }).fill('reviews:submit');
   await page.getByRole('button', { name: 'Grant access', exact: true }).click();
-  await expect(page.getByRole('button', { name: `Revoke the access of ${appId}` })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Revoke the access of Reviews' })).toBeVisible();
   await page.getByRole('button', { name: 'Set the API client', exact: true }).click();
   await page.getByLabel('API client ID', { exact: true }).fill(serverId);
   await page.getByRole('button', { name: 'Save API client', exact: true }).click();
-  await expect(page.getByText('Reviews API server (')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Reviews API server', exact: true })).toBeVisible();
 
   const reviewsPage = page.url();
   const bob = await signedUp(browser, handle('bob'));

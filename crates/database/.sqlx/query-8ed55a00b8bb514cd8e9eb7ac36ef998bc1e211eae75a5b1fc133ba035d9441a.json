@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT h.handle AS \"handle: Handle\",\n                    CASE\n                        WHEN h.user_id IS NOT NULL THEN ROW(h.user_id, current.handle)\n                    END AS \"account: AccountRef\",\n                    h.released_at\n                FROM handles h\n                LEFT JOIN handles current\n                    ON current.user_id = h.user_id AND current.released_at IS NULL\n                WHERE h.released_at IS NOT NULL\n                    AND (h.project_id IS NULL OR h.hold_until <= clock_timestamp())\n                ORDER BY h.handle",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "handle: Handle",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "account: AccountRef",
+        "type_info": "Record"
+      },
+      {
+        "ordinal": 2,
+        "name": "released_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      null,
+      true
+    ]
+  },
+  "hash": "8ed55a00b8bb514cd8e9eb7ac36ef998bc1e211eae75a5b1fc133ba035d9441a"
+}

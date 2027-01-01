@@ -796,7 +796,9 @@ impl OidcApplication {
                 });
                 tx.record(&context, Some(family.user_id), revoked).await?;
                 let session = tx.sessions().find_by_id(family.session_id).await?;
-                if session.is_some_and(|session| session.client_id.as_ref() == Some(&client.id)) {
+                if session.is_some_and(|session| {
+                    (session.client.as_ref()).is_some_and(|app| app.id == client.id)
+                }) {
                     let reason = RevocationReason::RelyingPartyLogout {
                         client_id: client.id.clone(),
                     };

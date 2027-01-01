@@ -70,7 +70,7 @@ impl AccountService {
             Err(_) => None,
         };
         let resource = found
-            .filter(|detail| detail.resource.owner_id == Some(owner.user()))
+            .filter(|detail| detail.resource.owner_id() == Some(owner.user()))
             .ok_or(OwnedResourceError::NotFound)?;
         Ok(OwnedResource { owner, resource })
     }

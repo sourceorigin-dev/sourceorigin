@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT s.id AS \"id: SessionId\", s.user_id AS \"user_id: UserId\",\n            s.authentication_methods AS \"authentication_methods: JsonArray<AuthenticationMethod>\",\n            s.authenticated_at, s.expires_at, s.last_seen_at, s.revoked_at,\n            s.passkey_confirmed_at, s.user_agent_family AS \"user_agent_family: UserAgentFamily\",\n            s.last_seen_ip AS \"last_seen_ip: IpAddr\", s.client_id AS \"client_id: ClientId\" FROM sessions s JOIN users u ON u.id = s.user_id WHERE (s.id = $1) AND s.revoked_at IS NULL AND s.expires_at > now() AND u.status = 'active' ",
+  "query": "SELECT s.id AS \"id: SessionId\", s.user_id AS \"user_id: UserId\",\n            s.authentication_methods AS \"authentication_methods: JsonArray<AuthenticationMethod>\",\n            s.authenticated_at, s.expires_at, s.last_seen_at, s.revoked_at,\n            s.passkey_confirmed_at, s.user_agent_family AS \"user_agent_family: UserAgentFamily\",\n            s.last_seen_ip AS \"last_seen_ip: IpAddr\",\n            CASE WHEN s.client_id IS NOT NULL THEN ROW(s.client_id,\n                (SELECT NULLIF(display_name, '') FROM oidc_clients WHERE id = s.client_id))\n            END AS \"client: ClientRef\" FROM browser_session_secrets b JOIN sessions s ON s.id = b.session_id JOIN users u ON u.id = s.user_id WHERE (b.secret_digest = $1) AND s.revoked_at IS NULL AND s.expires_at > now() AND u.status = 'active' ",
   "describe": {
     "columns": [
       {
@@ -55,13 +55,13 @@
       },
       {
         "ordinal": 10,
-        "name": "client_id: ClientId",
-        "type_info": "Text"
+        "name": "client: ClientRef",
+        "type_info": "Record"
       }
     ],
     "parameters": {
       "Left": [
-        "Uuid"
+        "Bytea"
       ]
     },
     "nullable": [
@@ -75,8 +75,8 @@
       true,
       true,
       true,
-      true
+      null
     ]
   },
-  "hash": "f1f32718b33aa0d0eef11c96d080bb6ed80cc11047c2f0f8f7fdfd0ac2d27210"
+  "hash": "f839f8d3c5247e4a2ff850c7ef730eedfa733e12daba85407bed070cd08bbcb4"
 }

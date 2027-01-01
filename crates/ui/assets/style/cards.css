@@ -159,6 +159,7 @@
 }
 .list .text strong {
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 /* A delegation between two APIs, in a row, a dialog or a form: the other API, who
    manages it, then what an app must be allowed and what an API may then do, each
@@ -278,6 +279,10 @@
 .refused small {
   font-size: 0.76rem;
 }
+/* What a change's own page acts on. */
+.target {
+  overflow-wrap: anywhere;
+}
 /* A confirmation the browser opens over the page, with no script or from the
    dashboard's, and closes on a click outside or Escape. */
 .dialog {
@@ -287,6 +292,7 @@
   max-height: calc(100vh - 2rem);
   max-height: calc(100dvh - 2rem);
   overflow: auto;
+  overflow-wrap: anywhere;
   padding: 1.1rem 1.2rem;
   border: 1px solid var(--line);
   border-radius: 10px;

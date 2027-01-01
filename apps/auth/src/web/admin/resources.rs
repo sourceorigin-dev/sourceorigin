@@ -3,10 +3,7 @@
 //! one, renaming it, defining and removing its scopes, and granting and revoking
 //! a client's access.
 
-use super::{
-    AdminApplication as App, Administered, Links, ReasonForm, ReasonPage, Refusal,
-    clients::{self, Client},
-};
+use super::{AdminApplication as App, Administered, Links, ReasonForm, ReasonPage, Refusal};
 use crate::{
     AdminError,
     resources::{
@@ -15,7 +12,7 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use sourceorigin_common::{
-    ClientId, MAX_NAME_CHARS, ResourceId,
+    ClientId, ClientRef, MAX_NAME_CHARS, ResourceId,
     protocol::{
         constants::MAX_IDENTIFIER_BYTES,
         resource::{ResourceIdentifier, ResourceScope},
@@ -138,8 +135,10 @@ pub(super) async fn list(cx: &Cx) -> Result<Response> {
             href: href!(detail, Resource(resource.id)).resolve(cx),
         })
         .collect();
-    let (rows, new) = (&rows, &href!(create).resolve(cx));
-    let page = view! { cx => sourceorigin_ui::resource_list(rows: rows, new: new) };
+    let (rows, new, pages) = (&rows, &href!(create).resolve(cx), Links(cx));
+    let page = view! { cx =>
+        sourceorigin_ui::resource_list(rows: rows, pages: &pages, new: new)
+    };
     App::render(cx, StatusCode::OK, "Resources", page).await
 }
 
@@ -228,8 +227,7 @@ pub(super) async fn detail(cx: &Cx) -> Result<Response> {
                 client: access.client.id.clone(),
             };
             let page = href!(revoke, Resource(id)).resolve(cx);
-            let client = href!(clients::detail, Client(access.client.id.clone())).resolve(cx);
-            Ok((access, client, action(query.on(&page)?)))
+            Ok((access, action(query.on(&page)?)))
         })
         .collect::<Result<_>>()?;
     let links = Links(cx);
@@ -266,7 +264,6 @@ pub(super) async fn detail(cx: &Cx) -> Result<Response> {
         .collect::<Result<_>>()?;
     let shown = ResourcePage {
         detail: &found,
-        owner: (found.resource.owner_id).map(|owner| App::account(cx, owner)),
         rename: href!(rename, Resource(id)).resolve(cx),
         define: href!(define_scope, Resource(id)).resolve(cx),
         grant: href!(grant, Resource(id)).resolve(cx),
@@ -278,7 +275,7 @@ pub(super) async fn detail(cx: &Cx) -> Result<Response> {
         offers,
         access,
     };
-    let page = view! { cx => sourceorigin_ui::resource_page(page: &shown) };
+    let page = view! { cx => sourceorigin_ui::resource_page(page: &shown, pages: &links) };
     let title = Crumb::Name(&found.resource.display_name);
     App::render(cx, StatusCode::OK, title, page).await
 }
@@ -349,7 +346,8 @@ pub(super) async fn define_scope(
 pub(super) async fn remove_scope(cx: &Cx, form: Option<Form<ReasonForm>>) -> Result<Response> {
     let scope = query_params::<ScopeQuery>(cx)?.scope.clone();
     let edit = ResourceEdit::RemoveScope(scope.clone());
-    App::resource_reason_change(cx, form, Change::RemoveScope, Some(&scope), edit, ()).await
+    let target = App::scope_target(cx, &scope).await;
+    App::resource_reason_change(cx, form, Change::RemoveScope, target, edit, ()).await
 }
 
 /// `/resources/{resource}/access/grant`: lets a client ask for the resource's
@@ -396,17 +394,23 @@ pub(super) async fn grant(cx: &Cx, form: Option<Form<Administered<Grant>>>) -> R
 /// resource, with its refresh tokens for it.
 #[route([GET, POST] "/resources/{resource}/access/revoke")]
 pub(super) async fn revoke(cx: &Cx, form: Option<Form<ReasonForm>>) -> Result<Response> {
-    let client = query_params::<ClientQuery>(cx)?.client.clone();
-    let edit = ResourceEdit::Revoke(client.clone());
-    App::resource_reason_change(
-        cx,
-        form,
-        Change::RevokeAccess,
-        Some(client.as_str()),
-        edit,
-        (),
-    )
-    .await
+    let admin = App::confirmed(cx).await?;
+    let id = &query_params::<ClientQuery>(cx)?.client;
+    let client = App::of(cx)
+        .service
+        .client_detail(&admin.operator, id)
+        .await?;
+    let client = ClientRef {
+        id: id.clone(),
+        name: Some(client.client.display_name).filter(|name| !name.is_empty()),
+    };
+    let name = client.to_string();
+    let target = Target {
+        name: &name,
+        id: client.id_beside_name().map(ClientId::as_str),
+    };
+    let edit = ResourceEdit::Revoke(id.clone());
+    App::resource_reason_change(cx, form, Change::RevokeAccess, Some(target), edit, ()).await
 }
 
 /// `/resources/{resource}/delete`: deletes the resource for good.
@@ -456,14 +460,14 @@ impl App {
     }
 
     /// The page of `change`, which asks only why, making `edit` to the resource
-    /// the path names: removing the scope or revoking the client `subject` names,
-    /// then back to the resource's page, or deleting the resource, then back to
-    /// the list. The page shows `child` above the reason.
+    /// the path names, then back to the resource's page, or, once deleted, to the
+    /// list. The page names `target`, or the resource without one, and shows `child`
+    /// above the reason.
     async fn resource_reason_change(
         cx: &Cx,
         form: Option<Form<ReasonForm>>,
         change: Change,
-        subject: Option<&str>,
+        target: Option<Target<'_>>,
         edit: ResourceEdit,
         child: impl View,
     ) -> Result<Response> {
@@ -483,12 +487,8 @@ impl App {
             | ResourceEdit::Bind(_)
             | ResourceEdit::Revoke(_) => back.clone(),
         };
-        let resource = id.to_string();
         let page = ReasonPage {
-            target: subject.map(|name| Target {
-                name,
-                id: Some(&resource),
-            }),
+            target,
             ..ReasonPage::new(change, &back)
         };
         let refused = Self::submit_reason(cx, form, done, async |(), reason| {
@@ -539,7 +539,18 @@ impl App {
     ) -> Result<Response> {
         let scope = &query_params::<SensitivityQuery>(cx)?.scope;
         let edit = ResourceEdit::Sensitivity(scope.clone(), sensitive);
-        Self::resource_reason_change(cx, form, change, Some(scope.as_str()), edit, ()).await
+        let target = Self::scope_target(cx, scope.as_str()).await;
+        Self::resource_reason_change(cx, form, change, target, edit, ()).await
+    }
+
+    /// What a change to `scope` acts on: the scope, of the resource the path names,
+    /// by its identifier.
+    async fn scope_target<'a>(cx: &'a Cx, scope: &'a str) -> Option<Target<'a>> {
+        let resource = Self::target(cx).await?;
+        Some(Target {
+            name: scope,
+            ..resource
+        })
     }
 }
 

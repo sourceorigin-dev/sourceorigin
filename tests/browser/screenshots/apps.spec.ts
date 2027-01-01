@@ -124,7 +124,7 @@ test('accounts and apps', async ({ page, context }) => {
   await page.getByLabel('Client ID', { exact: true }).fill(id);
   await page.getByLabel('Scopes', { exact: true }).fill('notes:read notes:write');
   await page.getByRole('button', { name: 'Grant access', exact: true }).click();
-  await expect(page.getByRole('button', { name: `Revoke the access of ${id}` })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Revoke the access of Notes' })).toBeVisible();
   await page.goto(page.url());
   await shoot(page, 'apps/api', page.locator('main'));
 

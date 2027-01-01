@@ -399,14 +399,14 @@ impl<'a, 't> ResourceRegistry<'a, 't> {
         client: Option<&ClientId>,
     ) -> Result<Option<DomainEvent>, ResourceRegistryError> {
         let resource = self.locked(id).await?;
-        if resource.client_id.as_ref() == client {
+        if resource.client_id() == client {
             return Ok(None);
         }
         if let Some(client) = client {
             let registered = self.tx.oidc().share_client(client).await?;
             if !registered.is_some_and(|c| {
                 c.kind == ClientKind::Confidential
-                    && c.owner_id == resource.owner_id
+                    && c.owner_id == resource.owner_id()
                     && c.deleted_at.is_none()
             }) {
                 return Err(ResourceRegistryError::InvalidBinding);
@@ -459,7 +459,7 @@ impl<'a, 't> ResourceRegistry<'a, 't> {
         let changed = if revoke {
             resources.withdraw(source.id, id, scopes).await?
         } else {
-            let accepted = source.owner_id == target.owner_id;
+            let accepted = source.owner_id() == target.owner_id();
             resources.offer(source.id, id, scopes, accepted).await?
         };
         if revoke && !changed {
@@ -544,7 +544,7 @@ impl<'a, 't> ResourceRegistry<'a, 't> {
         name: &DisplayName,
     ) -> Result<Option<DomainEvent>, ResourceRegistryError> {
         let resource = self.locked(id).await?;
-        if resource.owner_id.is_some() {
+        if resource.owner.is_some() {
             name.ensure_unreserved()?;
         }
         if resource.display_name == name.as_str() {

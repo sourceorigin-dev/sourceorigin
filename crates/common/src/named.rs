@@ -72,6 +72,25 @@ impl<I: Nameable> Named<I> {
     }
 }
 
+impl<I: Nameable + fmt::Display> Named<I> {
+    /// Its ID, to show beside its name, or `None` when its ID is its name, as for
+    /// an app registered without one.
+    #[must_use]
+    pub fn id_beside_name(&self) -> Option<&I> {
+        Some(&self.id).filter(|id| id.to_string() != self.to_string())
+    }
+
+    /// Its name with its ID, which commands take and which tells apart two of the
+    /// same name, e.g. `Notes (c_notes)`, or its ID once when that is its name.
+    #[must_use]
+    pub fn name_and_id(&self) -> String {
+        match self.id_beside_name() {
+            Some(id) => format!("{self} ({id})"),
+            None => self.to_string(),
+        }
+    }
+}
+
 impl<I: Nameable> fmt::Display for Named<I> {
     /// Its current name as people read it, e.g. `@alice`, or that it was deleted.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

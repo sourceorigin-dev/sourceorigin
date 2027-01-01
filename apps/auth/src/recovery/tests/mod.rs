@@ -268,10 +268,10 @@ impl Scenario {
     }
 
     /// The clients the account consented to.
-    async fn consents(&self) -> Vec<String> {
+    async fn consents(&self) -> Vec<ClientId> {
         let consents = self.database().oidc().list_consents(self.user()).await;
         let consents = consents.expect("consents").into_iter();
-        consents.map(|consent| consent.client_id).collect()
+        consents.map(|consent| consent.client.id).collect()
     }
 
     /// The account's active passkeys.

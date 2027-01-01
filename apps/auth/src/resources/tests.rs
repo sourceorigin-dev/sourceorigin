@@ -50,7 +50,7 @@ async fn owners_register_and_find_only_their_own() {
     let listed = service.resources(&owner).await.expect("resources");
     assert_eq!(listed.len(), 1);
     assert_eq!(listed[0].identifier, notes.identifier.as_str());
-    assert_eq!(listed[0].owner_id, Some(browser.user_id));
+    assert_eq!(listed[0].owner_id(), Some(browser.user_id));
     let registered = service
         .owned_resource(owner.clone(), &id.to_string())
         .await
@@ -318,7 +318,7 @@ async fn only_the_owners_confidential_client_can_represent_an_api() {
             .await
             .expect("detail")
             .expect("resource");
-        assert_eq!(detail.resource.client_id, binding);
+        assert_eq!(detail.resource.client_id(), binding.as_ref());
     }
 }
 

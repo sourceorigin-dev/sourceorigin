@@ -89,7 +89,7 @@ impl Flow {
             .await
             .expect("sessions")
             .into_iter()
-            .filter(|session| session.client_id.is_some())
+            .filter(|session| session.client.is_some())
             .collect()
     }
 }
@@ -168,7 +168,8 @@ async fn a_device_signs_in_once_its_user_approves() {
         Acr::Social.as_str(),
         "an approval can be phished, so the device's tokens are never phishing-resistant"
     );
-    assert_eq!(device.client_id.as_ref(), Some(&flow.client.id));
+    let app = device.client.as_ref().map(|client| &client.id);
+    assert_eq!(app, Some(&flow.client.id));
     assert!(device.expires_at > Utc::now() + chrono::Duration::days(29));
     assert_eq!(
         flow.poll_error(device_code).await,

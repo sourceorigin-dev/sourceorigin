@@ -8,7 +8,7 @@ use crate::{
     repositories::{JsonArray, RepositoryExecutor, ResourceRepository, Unsigned},
 };
 use sourceorigin_common::{
-    ClientId, ClientRef, ResourceId, UserId,
+    AccountRef, ClientId, ClientRef, ResourceId, UserId,
     admin::{
         DelegatedScope, GrantedResource, Resource, ResourceAccess, ResourceDetail, ScopeDefinition,
     },
@@ -23,8 +23,14 @@ macro_rules! resources {
     ($($query:tt)*) => {
         query_record!(
             Resource,
-            r#"r.id AS "id: ResourceId", r.identifier, r.display_name, r.client_id AS "client_id: ClientId",
-            r.owner_id AS "owner_id: UserId", r.created_at, r.updated_at"#,
+            r#"r.id AS "id: ResourceId", r.identifier, r.display_name,
+            CASE WHEN r.client_id IS NOT NULL THEN ROW(r.client_id,
+                (SELECT NULLIF(display_name, '') FROM oidc_clients WHERE id = r.client_id))
+            END AS "client: ClientRef",
+            CASE WHEN r.owner_id IS NOT NULL THEN ROW(r.owner_id,
+                (SELECT handle FROM handles WHERE user_id = r.owner_id AND released_at IS NULL))
+            END AS "owner: AccountRef",
+            r.created_at, r.updated_at"#,
             $($query)*
         )
     };
@@ -169,21 +175,9 @@ impl ResourceRepository<'_> {
                 id.as_uuid(),
             )
         )?;
-        let client_name = match &resource.client_id {
-            Some(client) => run!(
-                self,
-                fetch_optional,
-                sqlx::query_scalar!(
-                    "SELECT display_name FROM oidc_clients WHERE id = $1",
-                    client.as_str()
-                )
-            )?,
-            None => None,
-        };
         Ok(Some(ResourceDetail {
             delegations: self.delegations(id).await?,
             outgoing: self.outgoing(id).await?,
-            client_name,
             resource,
             scopes,
             access,

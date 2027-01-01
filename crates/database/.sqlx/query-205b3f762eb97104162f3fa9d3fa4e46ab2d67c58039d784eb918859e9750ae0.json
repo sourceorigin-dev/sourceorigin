@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE sessions s\n                SET expires_at = LEAST($2, s.created_at + make_interval(days => $3)),\n                    last_seen_at = now(), last_seen_ip = COALESCE($4, s.last_seen_ip)\n                WHERE s.id = $1\n                AND s.client_id IS NOT NULL\n                AND s.revoked_at IS NULL\n                AND s.expires_at > now()\n                RETURNING s.id AS \"id: SessionId\", s.user_id AS \"user_id: UserId\",\n            s.authentication_methods AS \"authentication_methods: JsonArray<AuthenticationMethod>\",\n            s.authenticated_at, s.expires_at, s.last_seen_at, s.revoked_at,\n            s.passkey_confirmed_at, s.user_agent_family AS \"user_agent_family: UserAgentFamily\",\n            s.last_seen_ip AS \"last_seen_ip: IpAddr\", s.client_id AS \"client_id: ClientId\" ",
+  "query": "SELECT s.id AS \"id: SessionId\", s.user_id AS \"user_id: UserId\",\n            s.authentication_methods AS \"authentication_methods: JsonArray<AuthenticationMethod>\",\n            s.authenticated_at, s.expires_at, s.last_seen_at, s.revoked_at,\n            s.passkey_confirmed_at, s.user_agent_family AS \"user_agent_family: UserAgentFamily\",\n            s.last_seen_ip AS \"last_seen_ip: IpAddr\",\n            CASE WHEN s.client_id IS NOT NULL THEN ROW(s.client_id,\n                (SELECT NULLIF(display_name, '') FROM oidc_clients WHERE id = s.client_id))\n            END AS \"client: ClientRef\" FROM sessions s\n                WHERE s.id = $1",
   "describe": {
     "columns": [
       {
@@ -55,16 +55,13 @@
       },
       {
         "ordinal": 10,
-        "name": "client_id: ClientId",
-        "type_info": "Text"
+        "name": "client: ClientRef",
+        "type_info": "Record"
       }
     ],
     "parameters": {
       "Left": [
-        "Uuid",
-        "Timestamptz",
-        "Int4",
-        "Inet"
+        "Uuid"
       ]
     },
     "nullable": [
@@ -78,8 +75,8 @@
       true,
       true,
       true,
-      true
+      null
     ]
   },
-  "hash": "c61c49d5760b7a018da3e7604c2dbc7428fd33158c66502db5106ccc7b3cee99"
+  "hash": "205b3f762eb97104162f3fa9d3fa4e46ab2d67c58039d784eb918859e9750ae0"
 }

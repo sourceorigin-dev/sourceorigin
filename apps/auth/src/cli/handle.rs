@@ -165,8 +165,7 @@ report!([ReleasedHandle], self, out, {
         self.iter().map(|released| {
             [
                 Cell::new(&released.handle),
-                released
-                    .user_id
+                (released.account.as_ref())
                     .map_or_else(|| Cell::new("purged").style(Style::Muted), Cell::new),
                 released.released_at.into(),
             ]

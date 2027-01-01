@@ -140,5 +140,5 @@ async fn origin_approval_needs_trust_a_redirect_origin_and_few_domains() {
     .await
     .expect("deleted");
     let approved = database.oidc().related_origins().await.expect("origins");
-    assert!(approved.iter().all(|origin| origin.client_id != client.id));
+    assert!(approved.iter().all(|origin| origin.client.id != client.id));
 }
